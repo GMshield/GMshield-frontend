@@ -79,6 +79,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  // A download lets its address go 1 s later: fake timers keep one test's pending revoke out of the next test.
+  vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout'] });
   fetched = [];
   downloads = [];
   revoked = [];
@@ -93,6 +95,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.clearAllTimers();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
