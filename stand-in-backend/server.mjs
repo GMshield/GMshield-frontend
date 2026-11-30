@@ -88,7 +88,10 @@
 // login of that one route is read from a body, and never kept or logged. Story 8.3 (contract 1.71.0): a recovery request
 // (POST /password-recovery) answers 202 with no body, every link checks as usable (POST /password-recovery/check, 204),
 // and a reset (POST /password-recovery/reset) grants the example session, so "Salvar senha" on
-// `/reset-password?token=<43 characters>` lands signed in.
+// `/reset-password?token=<43 characters>` lands signed in. Story 8.4 part A (contract 1.72.0): the account page reads
+// a password account with nothing chosen yet (GET /account), a preference change answers 204, and a password change
+// (POST /account/password) grants the example session, so "Salvar senha" on `/account` stays signed in. Every session
+// grant is the example session without a stored language or theme, so a sign-in leaves the preference cookies alone.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -354,6 +357,23 @@ export const EXAMPLES = {
   'POST /api/v1/sign-in/password': { outcome: 'signed_in', session: EXAMPLE_SESSION },
   // Story 8.3: a new password signs in with the example session.
   'POST /api/v1/password-recovery/reset': EXAMPLE_SESSION,
+  // Story 8.4: a session grant carries no stored language or theme (the account chose none), so signing in through the
+  // stand-in never changes the preference cookies; the contract's example grant would carry both.
+  'POST /api/v1/sign-in/google/callback': { outcome: 'signed_in', session: EXAMPLE_SESSION },
+  'POST /api/v1/sign-in/complete': EXAMPLE_SESSION,
+  'POST /api/v1/sign-up/confirm': EXAMPLE_SESSION,
+  'POST /api/v1/session/renewal': EXAMPLE_SESSION,
+  // Story 8.4: the account page's password account, and a changed password's new session.
+  'GET /api/v1/account': {
+    username: 'mestre_ana',
+    email: 'ana@example.test',
+    hasPassword: true,
+    hasGoogle: false,
+    tier: 'ordinary',
+    language: null,
+    theme: null,
+  },
+  'POST /api/v1/account/password': EXAMPLE_SESSION,
   'GET /api/v1/campaigns/current': STARTER,
   'PUT /api/v1/campaigns/current': STARTER,
   'GET /api/v1/campaigns/{id}': STARTER,

@@ -32,6 +32,7 @@
     },
     "account": "Conta de {username}",
     "accountMenu": "Conta e preferências",
+    "accountPage": "Conta",
     "signedInLabel": "Conectado como",
     "home": "GMshield, ir para Consultas",
     "skip": "Pular para o conteúdo",
@@ -671,7 +672,10 @@
         "account_unconfirmed": "Confirme seu endereço pelo link que enviamos.",
         "credentials_wrong": "Nome de usuário, e-mail ou senha incorretos.",
         "account_blocked": "Esta conta está bloqueada.",
-        "address_in_use": "Já existe uma conta com este endereço. Entre com a senha dela. Se não lembrar dela, ou se não foi você que criou a conta, cadastre-se de novo com este endereço."
+        "address_in_use": "Já existe uma conta com este endereço. Entre com a senha dela. Se não lembrar dela, ou se não foi você que criou a conta, cadastre-se de novo com este endereço.",
+        "current_password_wrong": "A senha atual está incorreta.",
+        "password_not_set": "Esta conta entra com Google e não tem senha.",
+        "preference_invalid": "Esta preferência não existe."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",
@@ -818,6 +822,32 @@
     "unavailableTitle": "Não foi possível abrir este link",
     "back": "Voltar para a entrada"
   },
+  "account": {
+    "title": "Conta",
+    "lead": "Seus dados de acesso e preferências.",
+    "details": "Dados da conta",
+    "username": "Nome de usuário",
+    "email": "E-mail",
+    "methods": {
+      "label": "Formas de entrar",
+      "password": "Senha",
+      "google": "Google",
+      "both": "Senha e Google"
+    },
+    "tier": "Plano",
+    "tiers": {
+      "ordinary": "Comum"
+    },
+    "password": "Senha",
+    "currentPassword": "Senha atual",
+    "newPassword": "Nova senha",
+    "savePassword": "Salvar senha",
+    "passwordChanged": "Senha alterada.",
+    "googleOnly": "Esta conta entra com Google. Ela não tem senha para alterar.",
+    "preferences": "Preferências",
+    "preferencesNotStored": "A preferência vale neste navegador, mas não foi salva na conta. Tente de novo em instantes.",
+    "legal": "Documentos"
+  },
   "legal": {
     "draft": "Rascunho / Draft",
     "draftNote": "Este texto é um rascunho. A versão revisada o substitui antes do lançamento público.",
@@ -836,7 +866,7 @@
       "p2": "O Google fica sabendo que você usa o GMshield, porque é ele quem confirma a sua identidade quando você entra.",
       "p3": "As perguntas que você faz ao assistente, com os trechos dos seus materiais usados para respondê-las, são processadas pelo Azure OpenAI, da Microsoft.",
       "p4": "Seus materiais e anotações são guardados criptografados, e só você os vê.",
-      "p5": "Tema, idioma e sessão ficam em cookies do seu navegador que só o servidor lê. Não há cookies de publicidade nem de rastreamento.",
+      "p5": "Tema, idioma e sessão ficam em cookies do seu navegador que só o servidor lê. O tema e o idioma que você escolhe com a conta aberta também ficam guardados na conta, para valerem em outro navegador. Não há cookies de publicidade nem de rastreamento.",
       "p6": "Este rascunho ainda não descreve por quanto tempo os dados são guardados, como apagar a conta, como entrar em contato nem os seus direitos pela LGPD. A versão revisada descreverá."
     }
   },

@@ -37,7 +37,7 @@ at least two weeks old that day (hash-wasm 4.13.0 was nine days old, so 4.12.0).
 | `src/app/styles/tokens.css` | the design tokens: primitives, and the roles of each theme |
 | `src/app/globals.css` | base styles, the focus ring, reduced motion, the illustrated backdrop under its scrim |
 | `src/app/assets` | images bundled into `/_next/static`: `backdrop.webp`, the illustrated theme's backdrop |
-| `src/app/preferences-action.ts` | the Server Action that stores theme and language |
+| `src/app/preferences-action.ts` | the Server Action that sets the theme and language cookies and, signed in, stores them on the account (Story 8.4) |
 | `src/app/sign-in` | the start of a sign-in (`google/route.ts`), the clearing of an ended session's cookie (`ended/route.ts`), the Server Actions of the username step and sign-out (`actions.ts`), the username page, and the allowlist of outcomes `/` may show (`notice.ts`) |
 | `src/app/auth/google/callback/route.ts` | the Route Handler Google redirects to; it relays the redirect to the backend |
 | `src/app/session/renew/route.ts` | renews the session token when the backend asks for it (`session.renewal_required`) and goes back to the page |
@@ -1474,6 +1474,31 @@ they sit in `src/`.
     (`safeReturnPath`). Nothing logs an address, a token or a password.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.71.0. The stand-in answers a request with 202, every check with 204, and a
     reset with the example session.
+- **The Account page (Story 8.4 part A, public contract 1.72.0).** "Conta" in the account menu (a pill above the
+  preferences; moving to another page closes the menu) opens `/account`, a signed-in page with the shared header and
+  cards, usable without JavaScript and at 390 px:
+  - It reads `GET /api/v1/account` (`accountDetails`): the username, the address, how the account signs in ("Senha",
+    "Google", "Senha e Google") and the tier as a word (`ordinary` "Comum"; a tier the interface does not name is shown
+    as spelled). `session.required` goes through `/sign-in/ended`, `session.renewal_required` through `/session/renew`,
+    both back to `/account`; any other failure says why, and the preferences and links still show.
+  - "Senha": "Senha atual" (`current-password`), "Nova senha" (`new-password`, with sign-up's rules as the hint) and
+    "Salvar senha", the page's one solid pill (`ChangePasswordForm`). `changePasswordAction` posts `{currentPassword,
+    newPassword, language}` (as typed) to `POST /api/v1/account/password`. Accepted: the new grant replaces the session
+    cookie (and its stored preferences the cookies), the layout is revalidated, the toast says "Senha alterada." and the
+    visitor stays on `/account`; the backend has ended every other session. `current_password_wrong` comes back under
+    "Senha atual", `password_too_short`, `_too_long` and `_breached` under "Nova senha", anything else above the form.
+    An account without a password shows "Esta conta entra com Google. Ela não tem senha para alterar." and no form.
+  - "Preferências" is the account menu's `PreferencesForm`, and both post to `savePreferences`: the cookie is set at
+    once (no "Aplicar") and, signed in, the one changed value is stored with `PATCH /api/v1/account/preferences`
+    (`storePreferences`); a failed store keeps the cookie and flashes an error toast.
+  - At every sign-in (Google callback, username step, password sign-in, confirmation, recovery, password change)
+    `setPreferenceCookies` writes the grant's `language` and `theme` into their cookies; an absent or null value, or one
+    off the allowlist, leaves its cookie alone.
+  - "Documentos" links to `/terms` and `/privacy`. The email change (8.4 part B), usage meters, export (8.6) and deletion
+    (8.7) come with their stories.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.72.0. The stand-in reads a password account with nothing chosen, answers a
+    preference change with 204 and a password change with the example session; every stand-in grant carries no stored
+    preference.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

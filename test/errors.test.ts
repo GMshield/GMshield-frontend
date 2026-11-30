@@ -34,7 +34,9 @@ const BACKEND_CODES = {
     // Story 8.2 part B: a Google sign-in at an address Google does not host, where a password account is.
     'address_in_use',
     // Story 8.3: a recovery link that is malformed, unknown, expired, used or older than a reset.
-    'recovery_invalid'],
+    'recovery_invalid',
+    // Story 8.4: a wrong current password, a Google-only account's password change, and a preference not offered.
+    'current_password_wrong', 'password_not_set', 'preference_invalid'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],

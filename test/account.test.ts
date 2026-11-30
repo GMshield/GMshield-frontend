@@ -1,0 +1,364 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type SetCall = { name: string; value: string; options: Record<string, unknown> };
+let setCalls: SetCall[] = [];
+let cookieJar: Record<string, string> = {};
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers({ traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01' }),
+  cookies: async () => ({
+    get: (name: string) => (Object.hasOwn(cookieJar, name) ? { name, value: cookieJar[name] } : undefined),
+    set: (name: string, value: string, options: Record<string, unknown>) => {
+      setCalls.push({ name, value, options });
+      cookieJar[name] = value;
+    },
+  }),
+}));
+
+const revalidatePath = vi.fn();
+vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => revalidatePath(...args) }));
+
+const { NextRequest } = await import('next/server');
+const accounts = await import('@/server/accounts');
+const { LANGUAGE_COOKIE, THEME_COOKIE, setPreferenceCookies } = await import('@/preferences');
+const { savePreferences } = await import('@/app/preferences-action');
+const { changePasswordAction } = await import('@/app/(signed-in)/account/actions');
+const { INITIAL_CHANGE_PASSWORD_FORM } = await import('@/app/(signed-in)/account/form-state');
+const { default: AccountPage } = await import('@/app/(signed-in)/account/page');
+const { GET: callback } = await import('@/app/auth/google/callback/route');
+const { completeSignInAction, passwordSignInAction } = await import('@/app/sign-in/actions');
+const { INITIAL_PASSWORD_SIGN_IN_FORM, INITIAL_USERNAME_FORM } = await import('@/app/sign-in/form-state');
+const { confirmSignUpAction } = await import('@/app/confirm/actions');
+const { INITIAL_CONFIRM_FORM } = await import('@/app/confirm/form-state');
+const { resetPasswordAction } = await import('@/app/reset-password/actions');
+const { INITIAL_RESET_PASSWORD_FORM } = await import('@/app/reset-password/form-state');
+const { FLASH_COOKIE } = await import('@/flash-cookie');
+const { renderToStaticMarkup } = await import('react-dom/server');
+const { captureOutput } = await import('./support/capture');
+const { startScripted } = await import('./support/servers');
+type Scripted = Awaited<ReturnType<typeof startScripted>>;
+
+const SESSION = 'sessionTokenBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
+const NEW_SESSION = 'newSessionTokenDDDDDDDDDDDDDDDDDDDDDDDDDDDD';
+const ATTEMPT = 'attemptTokenAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+const LINK_TOKEN = 'linkTokenFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF';
+/** Low-entropy phrases, so Gitleaks reads no secret. */
+const PHRASE = 'aaaa bbbb cccc';
+const NEW_PHRASE = 'aaaa bbbb gggg';
+const EMAIL = 'ana@example.test';
+const CREDENTIAL = 'configured-service-credential-0123456789';
+const SESSION_COOKIE = '__Host-gmshield-session';
+const BASE_GRANT = { sessionToken: NEW_SESSION, expiresInSeconds: 604800, renewAfterSeconds: 900 };
+const ACCOUNT = { username: 'mestre_ana', email: EMAIL, hasPassword: true, hasGoogle: false, tier: 'ordinary', language: null, theme: null };
+const PREFERENCE_OPTIONS = { secure: true, httpOnly: true, sameSite: 'lax', path: '/', maxAge: 31_536_000 };
+
+/** The URL a `redirect()` call threw, or null. */
+async function redirectOf(run: () => Promise<unknown>): Promise<string | null> {
+  try {
+    await run();
+    return null;
+  } catch (error) {
+    const digest = String((error as { digest?: unknown }).digest ?? '');
+    if (!digest.startsWith('NEXT_REDIRECT')) {
+      throw error;
+    }
+    return digest.split(';').slice(2, -2).join(';');
+  }
+}
+
+let backend: Scripted | undefined;
+async function withBackend(routes: Parameters<typeof startScripted>[0]): Promise<Scripted> {
+  await backend?.close();
+  backend = await startScripted(routes);
+  vi.stubEnv('GMSHIELD_MODE', '');
+  vi.stubEnv('GMSHIELD_BACKEND_URL', backend.url);
+  vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
+  return backend;
+}
+
+function problem(status: number, code: string, params: Record<string, number> = {}) {
+  return { status, body: { type: `urn:gmshield:problem:${code}`, title: 'x', status, category: code.split('.')[0], code, params, traceId: 't' } };
+}
+
+function form(values: Record<string, string>): FormData {
+  const data = new FormData();
+  for (const [name, value] of Object.entries(values)) {
+    data.set(name, value);
+  }
+  return data;
+}
+
+function signedIn(extra: Record<string, string> = {}): void {
+  cookieJar = { [SESSION_COOKIE]: `${SESSION}.1`, ...extra };
+}
+
+/** The preference cookies a call wrote, by name. */
+function preferenceWrites(): Record<string, string> {
+  return Object.fromEntries(setCalls.filter((call) => call.name === THEME_COOKIE || call.name === LANGUAGE_COOKIE).map((call) => [call.name, call.value]));
+}
+
+beforeEach(() => {
+  setCalls = [];
+  cookieJar = {};
+  revalidatePath.mockClear();
+});
+
+afterEach(async () => {
+  await backend?.close();
+  backend = undefined;
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe('the backend calls (Story 8.4)', () => {
+  it('send the session in X-Session-Token and the values in JSON bodies, logging no password or token', async () => {
+    const server = await withBackend({
+      'GET /api/v1/account': { status: 200, body: ACCOUNT },
+      'PATCH /api/v1/account/preferences': { status: 204 },
+      'POST /api/v1/account/password': { status: 200, body: BASE_GRANT },
+    });
+    const output = captureOutput();
+    expect(await accounts.accountDetails(SESSION)).toEqual({ ok: true, data: ACCOUNT });
+    expect(await accounts.storePreferences(SESSION, { theme: 'dark' })).toMatchObject({ ok: true });
+    expect(await accounts.changePassword(SESSION, { currentPassword: PHRASE, newPassword: NEW_PHRASE, language: 'en' })).toEqual({
+      ok: true,
+      data: BASE_GRANT,
+    });
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([
+      ['GET', '/api/v1/account'],
+      ['PATCH', '/api/v1/account/preferences'],
+      ['POST', '/api/v1/account/password'],
+    ]);
+    expect(JSON.parse(server.calls[1]!.body)).toEqual({ theme: 'dark' });
+    expect(JSON.parse(server.calls[2]!.body)).toEqual({ currentPassword: PHRASE, newPassword: NEW_PHRASE, language: 'en' });
+    for (const call of server.calls) {
+      expect(call.headers['x-session-token']).toBe(SESSION);
+      expect(call.headers.authorization).toBe(`Bearer ${CREDENTIAL}`);
+    }
+    const logged = JSON.stringify(output.lines());
+    for (const secret of [PHRASE, NEW_PHRASE, SESSION, NEW_SESSION, EMAIL]) {
+      expect(logged).not.toContain(secret);
+    }
+  });
+});
+
+describe('the preferences (Story 8.4)', () => {
+  it('signed in: the cookie is set at once and the one changed value is stored on the account', async () => {
+    signedIn();
+    const server = await withBackend({ 'PATCH /api/v1/account/preferences': { status: 204 } });
+    await savePreferences(form({ theme: 'dark' }));
+    expect(setCalls).toEqual([{ name: THEME_COOKIE, value: 'dark', options: PREFERENCE_OPTIONS }]);
+    expect(server.calls.map((call) => [call.method, call.url, JSON.parse(call.body)])).toEqual([
+      ['PATCH', '/api/v1/account/preferences', { theme: 'dark' }],
+    ]);
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    setCalls = [];
+    await savePreferences(form({ language: 'en' }));
+    expect(JSON.parse(server.calls[1]!.body)).toEqual({ language: 'en' });
+    expect(setCalls.map((call) => call.name)).toEqual([LANGUAGE_COOKIE]);
+  });
+
+  it('a store that fails keeps the cookie and says so in a toast, in the language just chosen', async () => {
+    signedIn();
+    await withBackend({ 'PATCH /api/v1/account/preferences': problem(503, 'server.unavailable') });
+    await savePreferences(form({ language: 'en' }));
+    expect(cookieJar[LANGUAGE_COOKIE]).toBe('en');
+    expect(setCalls.find((call) => call.name === FLASH_COOKIE)?.value).toBe(
+      'danger.The preference applies in this browser, but it was not saved to the account. Try again in a moment.',
+    );
+    setCalls = [];
+    await withBackend({ 'PATCH /api/v1/account/preferences': problem(503, 'server.unavailable') });
+    await savePreferences(form({ theme: 'light' }));
+    expect(cookieJar[THEME_COOKIE]).toBe('light');
+    // The language stays the cookie's.
+    expect(setCalls.find((call) => call.name === FLASH_COOKIE)?.value).toMatch(/^danger\.The preference applies/);
+  });
+
+  it('signed out, or with nothing on the allowlist, nothing reaches the backend', async () => {
+    const server = await withBackend({ 'PATCH /api/v1/account/preferences': { status: 204 } });
+    await savePreferences(form({ theme: 'dark' }));
+    expect(cookieJar[THEME_COOKIE]).toBe('dark');
+    signedIn();
+    await savePreferences(form({ theme: 'pink', language: 'fr' }));
+    expect(server.calls).toEqual([]);
+  });
+
+  it('a grant writes each stored value into its cookie; null, absent or off the allowlist leaves the cookie alone', () => {
+    const calls: [string, string][] = [];
+    const target = { set: (name: string, value: string) => calls.push([name, value]) };
+    setPreferenceCookies(target, { language: 'en', theme: 'dark' });
+    expect(calls).toEqual([
+      [THEME_COOKIE, 'dark'],
+      [LANGUAGE_COOKIE, 'en'],
+    ]);
+    calls.length = 0;
+    for (const grant of [{}, { language: null, theme: null }, { language: 'fr', theme: 'pink' }]) {
+      setPreferenceCookies(target, grant);
+    }
+    expect(calls).toEqual([]);
+    setPreferenceCookies(target, { theme: 'light' });
+    expect(calls).toEqual([[THEME_COOKIE, 'light']]);
+  });
+});
+
+describe('every sign-in replaces the preference cookies with the stored values (Story 8.4)', () => {
+  const STORED = { ...BASE_GRANT, language: 'en', theme: 'dark' };
+
+  it('password sign-in: stored values replace the cookies; a grant without them leaves the cookies', async () => {
+    cookieJar = { [THEME_COOKIE]: 'illustrated', [LANGUAGE_COOKIE]: 'pt-BR' };
+    await withBackend({ 'POST /api/v1/sign-in/password': { status: 200, body: { outcome: 'signed_in', session: STORED } } });
+    await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, form({ login: 'mestre_ana', password: PHRASE })));
+    expect(preferenceWrites()).toEqual({ [THEME_COOKIE]: 'dark', [LANGUAGE_COOKIE]: 'en' });
+    expect(cookieJar[THEME_COOKIE]).toBe('dark');
+
+    setCalls = [];
+    cookieJar = { [THEME_COOKIE]: 'illustrated' };
+    await withBackend({ 'POST /api/v1/sign-in/password': { status: 200, body: { outcome: 'signed_in', session: BASE_GRANT } } });
+    await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, form({ login: 'mestre_ana', password: PHRASE })));
+    expect(preferenceWrites()).toEqual({});
+    expect(cookieJar[THEME_COOKIE]).toBe('illustrated');
+  });
+
+  it('the username step, a confirmation and a recovery write them too', async () => {
+    cookieJar = { '__Host-gmshield-sign-in': ATTEMPT };
+    await withBackend({ 'POST /api/v1/sign-in/complete': { status: 200, body: { ...BASE_GRANT, theme: 'light' } } });
+    await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form({ username: 'mestre_ana', terms: 'accepted' })));
+    expect(preferenceWrites()).toEqual({ [THEME_COOKIE]: 'light' });
+
+    setCalls = [];
+    await withBackend({ 'POST /api/v1/sign-up/confirm': { status: 200, body: STORED } });
+    await redirectOf(() => confirmSignUpAction(INITIAL_CONFIRM_FORM, form({ token: LINK_TOKEN, password: PHRASE })));
+    expect(preferenceWrites()).toEqual({ [THEME_COOKIE]: 'dark', [LANGUAGE_COOKIE]: 'en' });
+
+    setCalls = [];
+    await withBackend({ 'POST /api/v1/password-recovery/reset': { status: 200, body: { ...BASE_GRANT, language: 'en', theme: null } } });
+    await redirectOf(() => resetPasswordAction(INITIAL_RESET_PASSWORD_FORM, form({ token: LINK_TOKEN, password: PHRASE })));
+    expect(preferenceWrites()).toEqual({ [LANGUAGE_COOKIE]: 'en' });
+  });
+
+  it('the Google callback sets them on its response; without them it sets neither', async () => {
+    await withBackend({ 'POST /api/v1/sign-in/google/callback': { status: 200, body: { outcome: 'signed_in', session: STORED } } });
+    const request = () =>
+      callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', { headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` } }));
+    let written = (await request()).headers.getSetCookie();
+    expect(written.find((line) => line.startsWith(`${THEME_COOKIE}=`))).toMatch(/^__Host-gmshield-theme=dark; Path=\/; .*Max-Age=31536000; Secure; HttpOnly; SameSite=lax$/i);
+    expect(written.find((line) => line.startsWith(`${LANGUAGE_COOKIE}=`))).toMatch(/^__Host-gmshield-lang=en;/);
+    await withBackend({ 'POST /api/v1/sign-in/google/callback': { status: 200, body: { outcome: 'signed_in', session: BASE_GRANT } } });
+    written = (await request()).headers.getSetCookie();
+    expect(written.some((line) => line.startsWith(`${THEME_COOKIE}=`) || line.startsWith(`${LANGUAGE_COOKIE}=`))).toBe(false);
+  });
+});
+
+describe('"Salvar senha" on /account (Story 8.4)', () => {
+  function passwords(current: string, next: string): FormData {
+    return form({ username: 'mestre_ana', currentPassword: current, newPassword: next });
+  }
+
+  it('accepted: the new session replaces the cookie, the stored preferences too, a toast, and back to /account', async () => {
+    signedIn({ [LANGUAGE_COOKIE]: 'pt-BR' });
+    const server = await withBackend({ 'POST /api/v1/account/password': { status: 200, body: { ...BASE_GRANT, theme: 'dark' } } });
+    const output = captureOutput();
+    expect(await redirectOf(() => changePasswordAction(INITIAL_CHANGE_PASSWORD_FORM, passwords(` ${PHRASE}`, NEW_PHRASE)))).toBe('/account');
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([['POST', '/api/v1/account/password']]);
+    // The passwords are sent as typed, with the interface's language; the username field is for password managers only.
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ currentPassword: ` ${PHRASE}`, newPassword: NEW_PHRASE, language: 'pt-BR' });
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    const session = setCalls.find((call) => call.name === SESSION_COOKIE);
+    expect(session?.value).toMatch(new RegExp(`^${NEW_SESSION}\\.\\d+$`));
+    expect(session?.options).toMatchObject({ secure: true, httpOnly: true, sameSite: 'lax', path: '/', maxAge: 604800 });
+    expect(preferenceWrites()).toEqual({ [THEME_COOKIE]: 'dark' });
+    expect(setCalls.find((call) => call.name === FLASH_COOKIE)?.value).toBe('success.Senha alterada.');
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+    const logged = JSON.stringify(output.lines());
+    for (const secret of [PHRASE, NEW_PHRASE, SESSION, NEW_SESSION]) {
+      expect(logged).not.toContain(secret);
+    }
+  });
+
+  it('a refusal comes back under its field, or above the form, with no cookie and no password in the state', async () => {
+    signedIn();
+    const cases: [ReturnType<typeof problem>, string, 'current' | 'new' | null][] = [
+      [problem(400, 'request.current_password_wrong'), 'A senha atual está incorreta.', 'current'],
+      [problem(400, 'request.password_too_short', { min: 12 }), 'A senha precisa ter pelo menos 12 caracteres.', 'new'],
+      [problem(400, 'request.password_too_long', { max: 128 }), 'A senha pode ter até 128 caracteres.', 'new'],
+      [problem(400, 'request.password_breached'), 'Esta senha aparece em vazamentos conhecidos. Escolha outra.', 'new'],
+      [problem(400, 'request.password_not_set'), 'Esta conta entra com Google e não tem senha.', null],
+      [problem(503, 'server.unavailable'), 'O serviço está indisponível agora. Tente de novo em instantes.', null],
+    ];
+    for (const [answer, text, field] of cases) {
+      await withBackend({ 'POST /api/v1/account/password': answer });
+      const state = await changePasswordAction(INITIAL_CHANGE_PASSWORD_FORM, passwords(PHRASE, 'curta'));
+      expect(state, answer.body.code).toEqual({ error: text, field });
+      expect(JSON.stringify(state)).not.toContain('curta');
+      expect(JSON.stringify(state)).not.toContain(PHRASE);
+    }
+    expect(setCalls).toEqual([]);
+  });
+
+  it('an ended session goes through /sign-in/ended, a risen seal version through /session/renew, both back to /account', async () => {
+    signedIn();
+    await withBackend({ 'POST /api/v1/account/password': problem(401, 'session.required') });
+    expect(await redirectOf(() => changePasswordAction(INITIAL_CHANGE_PASSWORD_FORM, passwords(PHRASE, NEW_PHRASE)))).toBe(
+      '/sign-in/ended?next=%2Faccount',
+    );
+    await withBackend({ 'POST /api/v1/account/password': problem(401, 'session.renewal_required') });
+    expect(await redirectOf(() => changePasswordAction(INITIAL_CHANGE_PASSWORD_FORM, passwords(PHRASE, NEW_PHRASE)))).toBe(
+      '/session/renew?next=%2Faccount',
+    );
+    cookieJar = {};
+    expect(await redirectOf(() => changePasswordAction(INITIAL_CHANGE_PASSWORD_FORM, passwords(PHRASE, NEW_PHRASE)))).toBe(
+      '/sign-in/ended?next=%2Faccount',
+    );
+  });
+});
+
+describe('/account (Story 8.4)', () => {
+  it('a password account: its facts, the password form with "Salvar senha" the one solid pill, the preferences and the links', async () => {
+    signedIn({ [THEME_COOKIE]: 'dark' });
+    const server = await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT } });
+    const html = renderToStaticMarkup(await AccountPage());
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([['GET', '/api/v1/account']]);
+    expect(html).toMatch(/<h1[^>]*>Conta<\/h1>/);
+    for (const text of ['mestre_ana', EMAIL, 'Formas de entrar', '>Senha<', 'Plano', 'Comum', 'Senha atual', 'Nova senha', 'De 12 a 128 caracteres.']) {
+      expect(html, text).toContain(text);
+    }
+    expect(html).toMatch(/autocomplete="current-password"/i);
+    expect(html).toMatch(/autocomplete="new-password"/i);
+    expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
+    expect(html).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Salvar senha</);
+    // The theme and language form, the current choice pressed.
+    expect(html).toMatch(/aria-pressed="true"[^>]*>(<[^>]+>)*Escuro/);
+    expect(html).toContain('href="/terms"');
+    expect(html).toContain('href="/privacy"');
+    expect(setCalls).toEqual([]);
+  });
+
+  it('a Google-only account says it signs in with Google and has no password form; in English too', async () => {
+    signedIn({ [LANGUAGE_COOKIE]: 'en' });
+    await withBackend({ 'GET /api/v1/account': { status: 200, body: { ...ACCOUNT, hasPassword: false, hasGoogle: true, tier: 'allowlisted' } } });
+    const html = renderToStaticMarkup(await AccountPage());
+    expect(html).toContain('This account signs in with Google. It has no password to change.');
+    expect(html).not.toContain('type="password"');
+    expect(html).not.toContain('data-variant="solid"');
+    expect(html).toContain('Ways to sign in');
+    // A tier the interface does not name is shown as the backend spells it.
+    expect(html).toContain('allowlisted');
+  });
+
+  it('an ended session goes through /sign-in/ended and a risen seal version through /session/renew', async () => {
+    signedIn();
+    await withBackend({ 'GET /api/v1/account': problem(401, 'session.required') });
+    expect(await redirectOf(() => AccountPage())).toBe('/sign-in/ended?next=%2Faccount');
+    await withBackend({ 'GET /api/v1/account': problem(401, 'session.renewal_required') });
+    expect(await redirectOf(() => AccountPage())).toBe('/session/renew?next=%2Faccount');
+  });
+
+  it('with the backend away it says why, and the preferences and links still show', async () => {
+    signedIn();
+    await withBackend({ 'GET /api/v1/account': problem(503, 'server.unavailable') });
+    const html = renderToStaticMarkup(await AccountPage());
+    expect(html).toContain('O serviço está indisponível agora.');
+    expect(html).not.toContain('type="password"');
+    expect(html).toContain('href="/privacy"');
+    expect(html).toContain('aria-pressed');
+  });
+});

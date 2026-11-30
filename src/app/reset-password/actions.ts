@@ -5,7 +5,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { errorText, problemFields } from '@/messages';
-import { currentPreferences } from '@/preferences';
+import { currentPreferences, setPreferenceCookies } from '@/preferences';
 import { endSession, resetPassword } from '@/server/accounts';
 import {
   EXPIRED_COOKIE_OPTIONS,
@@ -57,6 +57,8 @@ export async function resetPasswordAction(_previous: ResetPasswordFormState, for
     const jar = await cookies();
     const cookie = sessionCookieFor(result.data);
     jar.set(SESSION_COOKIE, cookie.value, cookie.options);
+    // The account's stored language and theme replace the cookies (Story 8.4); one never chosen leaves its cookie.
+    setPreferenceCookies(jar, result.data);
     jar.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     // An unconfirmed account is confirmed by the reset: nothing is left to send again.
     jar.set(PENDING_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
