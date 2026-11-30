@@ -378,6 +378,33 @@
         "other": "A verificação não terminou."
       }
     },
+    "balanceCheck": {
+      "title": "Equilíbrio",
+      "intro": "Compare este conteúdo com o conteúdo do mesmo nível em escopo nesta campanha.",
+      "start": "Verificar equilíbrio",
+      "again": "Verificar de novo",
+      "pending": "Comparando com o conteúdo do mesmo nível…",
+      "level": "Nível: {level}",
+      "values": "Valores comparados",
+      "verdict": {
+        "within": "dentro",
+        "above": "acima",
+        "below": "abaixo"
+      },
+      "compared": "Comparado com",
+      "tooFew": "Há menos de três registros do mesmo nível em escopo, então não há veredito.",
+      "noLevel": "As fontes em escopo não dão um nível ou patamar para este conteúdo.",
+      "noValues": "Nenhum valor deste conteúdo aparece nos registros comparados.",
+      "continues": "A verificação continua; o resultado aparece na página do artefato depois de salvar.",
+      "checkedVersion": "Verificado na versão {version}. O conteúdo mudou desde então.",
+      "notOffered": "A verificação de equilíbrio não é oferecida para este tipo de registro.",
+      "failed": {
+        "unavailable": "O serviço de IA está indisponível agora. Verifique de novo em instantes.",
+        "refused": "O provedor de IA recusou esta verificação.",
+        "truncated": "A verificação ficou longa demais e não terminou.",
+        "other": "A verificação não terminou."
+      }
+    },
     "relations": {
       "title": "Relacionados",
       "none": "Não está relacionado a nenhum registro.",
@@ -1178,6 +1205,7 @@
     "artifactOverrideSet": "Substituição salva.",
     "artifactOverrideRemoved": "Substituição removida.",
     "ruleCheckStarted": "Verificação de conflitos iniciada.",
+    "balanceCheckStarted": "Verificação de equilíbrio iniciada.",
     "artifactRelationSet": "Relação salva.",
     "artifactRelationRemoved": "Relação removida.",
     "artifactShared": "Compartilhamento salvo.",

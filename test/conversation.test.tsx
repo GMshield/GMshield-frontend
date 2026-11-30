@@ -33,6 +33,22 @@ vi.mock('@/client/ruleCheck', async (importOriginal) => ({
     read: (...args: Parameters<ReadRuleCheck>) => readRuleCheck(...args),
   },
 }));
+// Story 7.6 part B: a card of an offered type checks its balance; unless a test says otherwise the start is refused as
+// the relay's "unavailable" (as a fetch outside a browser is), so a save sends no check.
+type StartBalanceCheck = typeof import('@/client/balanceCheck').startBalanceCheck;
+const BALANCE_UNAVAILABLE = { ok: false, status: 503, problem: { status: 503, category: 'server', code: 'server.unavailable', params: {} } } as const;
+const startBalanceCheck = vi.fn<StartBalanceCheck>(async () => BALANCE_UNAVAILABLE);
+type ReadBalanceCheck = typeof import('@/client/balanceCheck').readBalanceCheck;
+const readBalanceCheck = vi.fn<ReadBalanceCheck>();
+vi.mock('@/client/balanceCheck', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/balanceCheck')>()),
+  startBalanceCheck,
+  readBalanceCheck,
+  BALANCE_CHECK_CALLS: {
+    start: (...args: Parameters<StartBalanceCheck>) => startBalanceCheck(...args),
+    read: (...args: Parameters<ReadBalanceCheck>) => readBalanceCheck(...args),
+  },
+}));
 vi.mock('@/client/conversation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/client/conversation')>()),
   postQuestion,
@@ -4158,6 +4174,234 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
       const rows = await screen.findByRole('list', { name: 'Conflicting rules' }, { timeout: 3000 });
       expect(within(rows).getByRole('button', { name: 'Save this rule anyway, despite the conflict with “Ataque de Oportunidade”' })).toBeTruthy();
       expect(within(rows).getByRole('button', { name: 'Mark this rule as overriding “Ataque de Oportunidade”' })).toBeTruthy();
+    });
+  });
+
+  describe('a draft of an offered type checked for balance before it is saved (Story 7.6 part B)', () => {
+    const CHECK = '0190a0b0-0000-7000-8000-000000000a02';
+    const RECORD = '0190a0b0-0000-7000-8000-000000000701';
+    const ITEM_PROPOSAL = { name: 'Espada Flamejante', recordType: 'creature' };
+    type Check = import('@/client/balanceCheck').BalanceCheck;
+    const RECORDS = [1, 2, 3].map((number) => ({
+      number,
+      recordId: `${RECORD.slice(0, -1)}${number}`,
+      recordType: 'creature',
+      name: `Lobo ${number}`,
+      reference: {
+        number,
+        kind: 'record',
+        recordId: `${RECORD.slice(0, -1)}${number}`,
+        recordType: 'creature',
+        name: `Lobo ${number}`,
+        fields: [],
+        materialName: 'Livro dos Monstros.pdf',
+        sectionPath: ['Bestas'],
+        page: 340 + number,
+        passageIds: [PASSAGE_A],
+        removed: false,
+        tier: 'system',
+      },
+    })) as Check['records'];
+    const VERDICT: Check = {
+      id: CHECK,
+      state: 'done',
+      version: null,
+      outcome: 'verdict',
+      level: 'ND 1',
+      records: RECORDS,
+      values: [
+        { name: 'Pontos de vida', verdict: 'above', explanation: 'As criaturas de ND 1 em escopo têm de 11 a 26; esta tem 60.' },
+        { name: 'Ataque', verdict: 'within', explanation: 'Entre +3 e +5, como as outras.' },
+      ],
+    };
+
+    /** A stored draft offered for saving, proposed as `proposal`. */
+    function offeredDraft(proposal: { name: string; recordType: string | null } = ITEM_PROPOSAL): Stored {
+      const draft = storedDraft();
+      return {
+        ...draft,
+        events: draft.events.map((event) =>
+          event.type === 'done' ? { ...event, data: { ...(event.data as Record<string, unknown>), proposal } } : event,
+        ) as Stored['events'],
+      };
+    }
+
+    function reads(check: Partial<Check>) {
+      readBalanceCheck.mockResolvedValue({ ok: true, check: { id: CHECK, state: 'pending', version: null, records: [], values: [], ...check } as Check });
+    }
+
+    function result() {
+      return within(card().getByRole('region', { name: 'Equilíbrio' }));
+    }
+
+    beforeEach(() => {
+      startBalanceCheck.mockReset();
+      startBalanceCheck.mockResolvedValue({ ok: true, id: CHECK });
+      readBalanceCheck.mockReset();
+      reads({});
+      startRuleCheck.mockReset();
+      readRuleCheck.mockReset();
+    });
+
+    it('checks an offered type as the card appears and shows its verdict without any action; "Salvar" sends the check', async () => {
+      screenOf({ stored: [offeredDraft()] });
+
+      await waitFor(() => expect(startBalanceCheck).toHaveBeenCalledWith(CAMPAIGN, { name: 'Espada Flamejante', recordType: 'creature', fields: [], content: DRAFT_TEXT }));
+      expect(result().getByRole('status').textContent).toBe('Comparando com o conteúdo do mesmo nível…');
+      expect(startRuleCheck).not.toHaveBeenCalled();
+      expect(card().queryByRole('region', { name: 'Conflitos' })).toBeNull();
+      reads(VERDICT);
+
+      const values = await result().findByRole('list', { name: 'Valores comparados' }, { timeout: 3000 });
+      expect(result().getByText('Nível: ND 1')).toBeTruthy();
+      expect(values.children).toHaveLength(2);
+      expect(values.children[0]!.textContent).toBe('acima Pontos de vida: As criaturas de ND 1 em escopo têm de 11 a 26; esta tem 60.');
+      expect(values.children[1]!.textContent).toContain('dentro');
+      expect(result().getByText('Comparado com')).toBeTruthy();
+      expect(result().getAllByText(/Livro dos Monstros\.pdf/)).toHaveLength(3);
+      // No row action: the card's own pills only.
+      expect(result().queryByRole('button')).toBeNull();
+
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Espada Flamejante' });
+      await userEvent.setup().click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Espada Flamejante', recordType: 'creature', balanceCheckId: CHECK });
+      expect(await screen.findByRole('link', { name: 'Salvo como artefato: «Espada Flamejante»' })).toBeTruthy();
+    });
+
+    it('a save while pending is not held, and one while the start is under way waits for its id only', async () => {
+      let answer: (value: { ok: true; id: string }) => void = () => undefined;
+      startBalanceCheck.mockReturnValueOnce(new Promise((resolve) => {
+        answer = resolve;
+      }));
+      screenOf({ stored: [offeredDraft()] });
+      await waitFor(() => expect(startBalanceCheck).toHaveBeenCalledTimes(1));
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Espada Flamejante' });
+
+      await userEvent.setup().click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).not.toHaveBeenCalled();
+      await act(async () => answer({ ok: true, id: CHECK }));
+
+      await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Espada Flamejante', recordType: 'creature', balanceCheckId: CHECK }));
+      expect(readBalanceCheck).not.toHaveBeenCalled();
+    });
+
+    it('the too-few, no-level and failed results show in the card', async () => {
+      reads({ state: 'done', outcome: 'too_few', level: 'ND 1', records: RECORDS.slice(0, 2) });
+      screenOf({ stored: [offeredDraft()] });
+      expect(await result().findByText('Há menos de três registros do mesmo nível em escopo, então não há veredito.', {}, { timeout: 3000 })).toBeTruthy();
+      expect(result().getAllByText(/Livro dos Monstros\.pdf/)).toHaveLength(2);
+      expect(result().queryByRole('list', { name: 'Valores comparados' })).toBeNull();
+      cleanup();
+
+      reads({ state: 'done', outcome: 'no_level' });
+      screenOf({ stored: [offeredDraft()] });
+      expect(await result().findByText('As fontes em escopo não dão um nível ou patamar para este conteúdo.', {}, { timeout: 3000 })).toBeTruthy();
+      cleanup();
+
+      reads({ state: 'failed', code: 'model.unavailable' });
+      screenOf({ stored: [offeredDraft()] });
+      expect(await result().findByText('O serviço de IA está indisponível agora. Verifique de novo em instantes.', {}, { timeout: 3000 })).toBeTruthy();
+      cleanup();
+
+      readBalanceCheck.mockReset();
+      readBalanceCheck.mockResolvedValue({ ok: false, status: 404, problem: { category: 'request', code: 'request.not_found', params: {} } });
+      screenOf({ stored: [offeredDraft()] });
+      expect(await result().findByText('A verificação não terminou.', {}, { timeout: 3000 })).toBeTruthy();
+      expect(readBalanceCheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks again when the type changes between offered types, shows nothing for a type not offered, and a rule shows its own check only', async () => {
+      screenOf({ stored: [storedDraft()] });
+      const user = userEvent.setup();
+      const type = () => card().getByRole('combobox', { name: 'Tipo de registro' });
+      // Matrix row "Not offered": an encounter checks nothing.
+      expect(startBalanceCheck).not.toHaveBeenCalled();
+      expect(card().queryByRole('region', { name: 'Equilíbrio' })).toBeNull();
+
+      await user.selectOptions(type(), 'creature');
+      expect(startBalanceCheck).toHaveBeenCalledTimes(1);
+      expect(result().getByRole('status')).toBeTruthy();
+      await user.selectOptions(type(), 'talento');
+      expect(startBalanceCheck).toHaveBeenCalledTimes(2);
+      expect(startBalanceCheck).toHaveBeenLastCalledWith(CAMPAIGN, { name: 'Emboscada na Cripta', recordType: 'talento', fields: [], content: DRAFT_TEXT });
+
+      // Matrix row "Type change": a rule's balance result goes, and its rule check runs as 7.5's.
+      startRuleCheck.mockResolvedValue({ ok: true, id: '0190a0b0-0000-7000-8000-000000000a01' });
+      readRuleCheck.mockResolvedValue({ ok: true, check: { id: '0190a0b0-0000-7000-8000-000000000a01', state: 'pending', version: null, conflicts: [] } });
+      await user.selectOptions(type(), 'rule');
+      expect(card().queryByRole('region', { name: 'Equilíbrio' })).toBeNull();
+      expect(card().getByRole('region', { name: 'Conflitos' })).toBeTruthy();
+      expect(startBalanceCheck).toHaveBeenCalledTimes(2);
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Emboscada na Cripta' });
+      await user.click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Emboscada na Cripta', recordType: 'rule', ruleCheckId: '0190a0b0-0000-7000-8000-000000000a01' });
+    });
+
+    it('checks again when the GM leaves "Editar conteúdo" with the content changed, and the save sends the new check', async () => {
+      screenOf({ stored: [offeredDraft()] });
+      const user = userEvent.setup();
+      await waitFor(() => expect(startBalanceCheck).toHaveBeenCalledTimes(1));
+      await user.click(card().getByRole('button', { name: 'Editar conteúdo' }));
+      const content = screen.getByRole('textbox', { name: 'Conteúdo do rascunho' });
+      await user.click(content);
+      await user.click(card().getByRole('textbox', { name: 'Nome' }));
+      expect(startBalanceCheck).toHaveBeenCalledTimes(1);
+
+      const NEWER = '0190a0b0-0000-7000-8000-000000000a03';
+      startBalanceCheck.mockResolvedValueOnce({ ok: true, id: NEWER });
+      await user.clear(content);
+      await user.type(content, 'Uma espada comum.');
+      await user.click(card().getByRole('textbox', { name: 'Nome' }));
+
+      expect(startBalanceCheck).toHaveBeenCalledTimes(2);
+      expect(startBalanceCheck).toHaveBeenLastCalledWith(CAMPAIGN, { name: 'Espada Flamejante', recordType: 'creature', fields: [], content: 'Uma espada comum.' });
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Espada Flamejante' });
+      await user.click(card().getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Espada Flamejante', recordType: 'creature', content: 'Uma espada comum.', balanceCheckId: NEWER }));
+    });
+
+    it('stops reading after 90 s and says the result shows on the artifact page once saved; "Salvar" still works', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        screenOf({ stored: [offeredDraft()] });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(91_000);
+        });
+        expect(result().getByRole('status').textContent).toBe('A verificação continua; o resultado aparece na página do artefato depois de salvar.');
+        const count = readBalanceCheck.mock.calls.length;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5_000);
+        });
+        expect(readBalanceCheck.mock.calls.length).toBe(count);
+        saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Espada Flamejante' });
+        fireEvent.click(card().getByRole('button', { name: 'Salvar' }));
+        await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Espada Flamejante', recordType: 'creature', balanceCheckId: CHECK }));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('says it in English too', async () => {
+      reads(VERDICT);
+      screenOf({ stored: [offeredDraft()], language: 'en' });
+      const region = within(card().getByRole('region', { name: 'Balance' }));
+      const values = await region.findByRole('list', { name: 'Compared values' }, { timeout: 3000 });
+      expect(values.children[0]!.textContent).toContain('above');
+      expect(region.getByText('Level: ND 1')).toBeTruthy();
+      cleanup();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        reads({});
+        screenOf({ stored: [offeredDraft()], language: 'en' });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(91_000);
+        });
+        expect(within(card().getByRole('region', { name: 'Balance' })).getByRole('status').textContent).toBe(
+          "The check is still running; its result appears on the artifact's page after saving.",
+        );
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

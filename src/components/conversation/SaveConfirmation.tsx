@@ -58,7 +58,10 @@ export type SaveConfirmationProps = {
   readonly language: Language;
   /** The name's field, where focus goes when the card is offered again. */
   readonly nameRef?: Ref<HTMLInputElement>;
-  /** Story 7.5 part B: the result of the checks that apply (a rule's conflicts), shown before the card's pills. */
+  /**
+   * Story 7.5 part B: the result of the checks that apply (a rule's conflicts; Story 7.6 part B: an offered type's
+   * balance), shown before the card's pills.
+   */
   readonly checks?: ReactNode;
   readonly onChange: (values: SaveValues) => void;
   readonly onEdit: () => void;

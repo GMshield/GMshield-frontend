@@ -26,6 +26,7 @@ const {
   restoreArtifactAction,
   setOverrideAction,
   shareAction,
+  startBalanceCheckAction,
   startRuleCheckAction,
   unrelateAction,
   updateArtifactAction,
@@ -807,6 +808,48 @@ describe("a rule check's Server Action (Story 7.5 part A)", () => {
     const server = await withBackend({});
     for (const fields of [{ ...IDS, artifactId: 'x' }, { ...IDS, campaignId: '../x' }, { campaignId: CAMPAIGN }, {}] as Record<string, string>[]) {
       expect((await startRuleCheckAction(START_CHECK, form(fields))).error).toBe('O pedido não é válido.');
+    }
+    expect(server.calls).toEqual([]);
+  });
+});
+
+describe("a balance check's Server Action (Story 7.6 part A)", () => {
+  const CHECKS = `${ARTIFACTS}/${ARTIFACT}/balance-checks`;
+  const START_CHECK = { serial: 0, done: false, error: null };
+  const IDS = { campaignId: CAMPAIGN, artifactId: ARTIFACT };
+
+  it('a start posts no body, then the toast that it started, the layout and the page', async () => {
+    const server = await withBackend({ [`POST ${CHECKS}`]: { status: 202, body: { id: '0190a0b0-0000-7000-8000-000000000a02' } } });
+
+    expect(await startBalanceCheckAction(START_CHECK, form(IDS))).toEqual({ serial: 1, done: true, error: null });
+
+    expect(calls(server)).toEqual([`POST ${CHECKS}`]);
+    expect(server.calls[0]!.body).toBe('');
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(steps).toEqual(['flash success Verificação de equilíbrio iniciada.', 'revalidate / layout', 'refresh']);
+  });
+
+  it('a type it is not offered for says so in words, in either language; another refusal reads as every refusal', async () => {
+    await withBackend({ [`POST ${CHECKS}`]: problemOf(400, 'balance_check.not_offered') });
+    expect(await startBalanceCheckAction(START_CHECK, form(IDS))).toEqual({
+      serial: 1,
+      done: false,
+      error: 'A verificação de equilíbrio não é oferecida para este tipo de registro.',
+    });
+    cookieJar['__Host-gmshield-lang'] = 'en';
+    expect((await startBalanceCheckAction(START_CHECK, form(IDS))).error).toBe('A balance check is not offered for this record type.');
+    await backend?.close();
+    await withBackend({ [`POST ${CHECKS}`]: problemOf(404, 'request.not_found') });
+    const refused = await startBalanceCheckAction(START_CHECK, form(IDS));
+    expect(refused.done).toBe(false);
+    expect(refused.error).not.toContain('request.not_found');
+    expect(steps).toEqual([]);
+  });
+
+  it('never reaches the backend with a malformed form', async () => {
+    const server = await withBackend({});
+    for (const fields of [{ ...IDS, artifactId: 'x' }, { ...IDS, campaignId: '../x' }, { campaignId: CAMPAIGN }, {}] as Record<string, string>[]) {
+      expect((await startBalanceCheckAction(START_CHECK, form(fields))).error).toBe('O pedido não é válido.');
     }
     expect(server.calls).toEqual([]);
   });

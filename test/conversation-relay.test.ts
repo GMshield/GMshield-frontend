@@ -711,6 +711,15 @@ describe('the draft save relays (Story 5.4 part A)', () => {
     expect(backend.calls).toHaveLength(1);
   });
 
+  it('passes a balance check on (Story 7.6 part B)', async () => {
+    const backend = await useBackend({ [`POST /api/v1/turns/${TURN}/artifact`]: { status: 201, body: ARTIFACT } });
+    const sent = { name: 'Espada', recordType: 'item', balanceCheckId: '0190a0b0-0000-7000-8000-000000000a02' };
+    expect((await save(JSON.stringify(sent), { origin: 'http://gm.test', cookie })).status).toBe(201);
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual(sent);
+    expect((await save('{"name":"E","recordType":"item","balanceCheckId":{}}', { origin: 'http://gm.test', cookie })).status).toBe(400);
+    expect(backend.calls).toHaveLength(1);
+  });
+
   it('refuses another origin, an id that is not one, no session and a malformed body without reaching the backend', async () => {
     const backend = await useBackend({});
     const body = JSON.stringify({ name: 'Cripta', recordType: 'encounter' });
@@ -1185,5 +1194,125 @@ describe('the rule check relays (Story 7.5 part B)', () => {
     expect(await readRuleCheck(CHECK)).toMatchObject({ ok: false, status: 503 });
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
     expect(await startRuleCheck(CAMPAIGN, { name: 'R', fields: [], content: 'x' })).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
+  });
+});
+
+describe('the balance check relays (Story 7.6 part B)', () => {
+  let scripted: Scripted | undefined;
+  afterEach(async () => {
+    await scripted?.close();
+    scripted = undefined;
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const CHECK = '0190a0b0-0000-7000-8000-000000000a02';
+  const cookie = `__Host-gmshield-session=${SESSION}.4102444800`;
+  const READ = { id: CHECK, state: 'done', version: null, outcome: 'no_level', records: [], values: [] };
+
+  function useBackend(routes: Parameters<typeof startScripted>[0]) {
+    return startScripted(routes).then((running) => {
+      scripted = running;
+      vi.stubEnv('GMSHIELD_MODE', '');
+      vi.stubEnv('GMSHIELD_BACKEND_URL', running.url);
+      vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
+      return running;
+    });
+  }
+
+  async function start(body: string, headers: Record<string, string>, id = CAMPAIGN): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/campaigns/[id]/balance-checks/route');
+    const request = new NextRequest(`http://gm.test/api/v1/campaigns/${id}/balance-checks`, {
+      method: 'POST',
+      body,
+      headers: { host: 'gm.test', 'content-type': 'application/json', ...headers },
+    });
+    return route.POST(request, { params: Promise.resolve({ id }) });
+  }
+
+  async function read(headers: Record<string, string>, id = CHECK): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/balance-checks/[id]/route');
+    const request = new NextRequest(`http://gm.test/api/v1/balance-checks/${id}`, { headers: { host: 'gm.test', ...headers } });
+    return route.GET(request, { params: Promise.resolve({ id }) });
+  }
+
+  it("starts a check of the draft's content and reads it through the typed client with the session, never cached", async () => {
+    const backend = await useBackend({
+      [`POST /api/v1/campaigns/${CAMPAIGN}/balance-checks`]: { status: 202, body: { id: CHECK } },
+      [`GET /api/v1/balance-checks/${CHECK}`]: { status: 200, body: READ },
+    });
+    const typed = { name: 'Espada', recordType: 'item', fields: [{ name: 'Bônus', value: '+3' }], content: 'Uma espada.' };
+    const started = await start(JSON.stringify(typed), { origin: 'http://gm.test', cookie });
+    expect(started.status).toBe(202);
+    expect(started.headers.get('cache-control')).toBe('no-store');
+    expect(await started.json()).toEqual({ id: CHECK });
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual(typed);
+    expect(backend.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    const answered = await read({ origin: 'http://gm.test', cookie });
+    expect(answered.status).toBe(200);
+    expect(answered.headers.get('cache-control')).toBe('no-store');
+    expect(await answered.json()).toEqual(READ);
+    expect(backend.calls[1]!.headers['x-session-token']).toBe(SESSION);
+  });
+
+  it("passes the backend's refusal on as it is", async () => {
+    const problem = { type: 'urn:gmshield:problem:balance_check.not_offered', title: 'x', status: 400, category: 'balance_check', code: 'balance_check.not_offered', params: {}, traceId: 't' };
+    await useBackend({ [`POST /api/v1/campaigns/${CAMPAIGN}/balance-checks`]: { status: 400, body: problem } });
+    const refused = await start(JSON.stringify({ name: 'Nota', recordType: 'note', fields: [] }), { origin: 'http://gm.test', cookie });
+    expect(refused.status).toBe(400);
+    expect(refused.headers.get('content-type')).toContain('application/problem+json');
+    expect(await refused.json()).toMatchObject({ code: 'balance_check.not_offered' });
+  });
+
+  it('refuses another origin, an id that is not one, no session and a malformed body without reaching the backend', async () => {
+    const backend = await useBackend({});
+    const body = JSON.stringify({ name: 'Espada', recordType: 'item', fields: [] });
+    expect((await start(body, { origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await start(body, { origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await start(body, { origin: 'http://gm.test' })).status).toBe(401);
+    for (const broken of ['nope', '[]', 'null', '{"name":"E","fields":[]}', '{"name":"E","recordType":5,"fields":[]}', '{"name":"E","recordType":"item"}', '{"name":"E","recordType":"item","fields":[{"value":"a"}]}', '{"name":"E","recordType":"item","fields":[],"content":7}']) {
+      const refused = await start(broken, { origin: 'http://gm.test', cookie });
+      expect(refused.status, broken).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: 'request.invalid' });
+    }
+    expect((await read({ origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await read({ origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await read({ origin: 'http://gm.test' })).status).toBe(401);
+    expect(backend.calls).toEqual([]);
+  });
+
+  it("the browser's calls go to the relays on this site: the id or the check, else the problem or the generic one", async () => {
+    const { readBalanceCheck, startBalanceCheck } = await import('@/client/balanceCheck');
+    const send = vi.fn(async () => new Response(JSON.stringify({ id: CHECK }), { status: 202 }));
+    vi.stubGlobal('fetch', send);
+    expect(await startBalanceCheck(CAMPAIGN, { name: 'E', recordType: 'item', fields: [], content: '' })).toEqual({ ok: true, id: CHECK });
+    expect(send).toHaveBeenLastCalledWith(`/api/v1/campaigns/${CAMPAIGN}/balance-checks`, expect.objectContaining({ method: 'POST', cache: 'no-store' }));
+    expect(JSON.parse((send.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ name: 'E', recordType: 'item', fields: [], content: null });
+    const verdict = {
+      id: CHECK,
+      state: 'done',
+      version: 1,
+      outcome: 'verdict',
+      level: 'incomum',
+      records: [{ number: 1, recordId: CHECK, recordType: 'item', name: 'Adaga', reference: {} }],
+      values: [{ name: 'Bônus', verdict: 'above', explanation: 'Acima.' }],
+    };
+    for (const check of [READ, verdict]) {
+      const reading = vi.fn(async () => new Response(JSON.stringify(check), { status: 200 }));
+      vi.stubGlobal('fetch', reading);
+      expect(await readBalanceCheck(CHECK)).toEqual({ ok: true, check });
+      expect(reading).toHaveBeenLastCalledWith(`/api/v1/balance-checks/${CHECK}`, expect.objectContaining({ cache: 'no-store' }));
+    }
+    for (const odd of [{ ...READ, state: 'odd' }, { ...READ, outcome: 'odd' }, { ...verdict, values: [{ name: 'B', verdict: 'high', explanation: 'x' }] }, { ...READ, records: 'x' }, { ...READ, level: 5 }]) {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(odd), { status: 200 })));
+      expect(await readBalanceCheck(CHECK)).toMatchObject({ ok: false, status: 503 });
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'request.not_found' }), { status: 404 })));
+    expect(await readBalanceCheck(CHECK)).toEqual({ ok: false, status: 404, problem: { code: 'request.not_found' } });
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+    expect(await startBalanceCheck(CAMPAIGN, { name: 'E', recordType: 'item', fields: [], content: 'x' })).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
+    expect(await readBalanceCheck(CHECK)).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
   });
 });

@@ -21,6 +21,7 @@ import {
   restoreArtifact,
   setOverride,
   share,
+  startBalanceCheck,
   startRuleCheck,
   unrelate,
   updateArtifact,
@@ -37,6 +38,7 @@ import type {
   ArtifactRelationState,
   ArtifactRestoreState,
   ArtifactSharingState,
+  BalanceCheckStartState,
   NoteMoveState,
   RuleCheckStartState,
 } from './form-state';
@@ -395,6 +397,39 @@ export async function startRuleCheckAction(previous: RuleCheckStartState, form: 
     return { serial, done: false, error: code === 'rule_check.not_rule' ? t('artifacts.ruleCheck.notRule') : errorText(result.problem, language) };
   }
   await flash('success', t('feedback.ruleCheckStarted'));
+  revalidatePath('/', 'layout');
+  refresh();
+  return { serial, done: true, error: null };
+}
+
+/**
+ * "Verificar equilíbrio" and "Verificar de novo" on the page of an artifact of an offered type (Story 7.6 part A): the
+ * campaign's and the artifact's ids. Once the backend has recorded the check, a toast says "Verificação de equilíbrio
+ * iniciada.", the layout is revalidated and the page is read again, which shows the check pending (and keeps reading
+ * itself while it is). A type the check is not offered for comes back as its own text; any other refusal as every
+ * refusal reads, never a code. A malformed form never reaches the backend. Nothing of the artifact changes.
+ */
+export async function startBalanceCheckAction(previous: BalanceCheckStartState, form: FormData): Promise<BalanceCheckStartState> {
+  const { language } = await currentPreferences();
+  const serial = previous.serial + 1;
+  const campaignId = form.get('campaignId');
+  const artifactId = form.get('artifactId');
+  if (typeof campaignId !== 'string' || !ID.test(campaignId) || typeof artifactId !== 'string' || !ID.test(artifactId)) {
+    return { serial, done: false, error: errorText({ category: 'request', code: 'request.invalid' }, language) };
+  }
+  // The signed-in layout has already sent a visitor without a session to the sign-in screen.
+  const token = (await currentSessionToken()) ?? '';
+  const result = await startBalanceCheck(token, campaignId, artifactId);
+  const t = translator(language);
+  if (!result.ok) {
+    const { code } = problemFields(result.problem);
+    return {
+      serial,
+      done: false,
+      error: code === 'balance_check.not_offered' ? t('artifacts.balanceCheck.notOffered') : errorText(result.problem, language),
+    };
+  }
+  await flash('success', t('feedback.balanceCheckStarted'));
   revalidatePath('/', 'layout');
   refresh();
   return { serial, done: true, error: null };

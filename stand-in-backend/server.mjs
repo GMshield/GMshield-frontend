@@ -74,7 +74,11 @@
 // system record, "Adaga", and the stand-in artifact "Espada de Kael". Story 7.5 part A (contract 1.64.0): no artifact has
 // a rule check (`ruleCheck: null`), and a check started (POST .../rule-checks) answers 202 with its id. Story 7.5 part B
 // (contract 1.65.0): a check of a rule not saved yet (POST /campaigns/{campaignId}/rule-checks) answers 202 with the same
-// id, and that check reads (GET /rule-checks/{checkId}) done with no conflict, of no version.
+// id, and that check reads (GET /rule-checks/{checkId}) done with no conflict, of no version. Story 7.6 part A (contract
+// 1.66.0): no artifact has a balance check (`balanceCheck: null`), and a check started (POST .../balance-checks) answers
+// 202 with its id. Story 7.6 part B (contract 1.67.0): a balance check of a draft not saved yet (POST
+// /campaigns/{campaignId}/balance-checks) answers 202 with the same id, and that check reads (GET
+// /balance-checks/{checkId}) done with no level, of no version.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -846,6 +850,8 @@ export const ARTIFACT = {
   shieldId: null,
   // Story 7.5 part A (contract 1.64.0): an item is never checked as a rule.
   ruleCheck: null,
+  // Story 7.6 part A (contract 1.66.0): no balance check yet.
+  balanceCheck: null,
 };
 /** Story 5.6 part B (contract 1.53.0): an item of "Mesa de quinta" shared into the starter campaign. */
 export const SHARED_INTO_ID = '0190a0b0-0000-7000-8000-000000000904';
@@ -879,6 +885,19 @@ EXAMPLES['POST /api/v1/campaigns/{campaignId}/artifacts/{artifactId}/rule-checks
 /** Story 7.5 part B (contract 1.65.0): a check of a rule not saved yet, and its read: done, no conflict, no version. */
 EXAMPLES['POST /api/v1/campaigns/{campaignId}/rule-checks'] = { id: RULE_CHECK_ID };
 EXAMPLES['GET /api/v1/rule-checks/{checkId}'] = { id: RULE_CHECK_ID, state: 'done', version: null, conflicts: [] };
+/** Story 7.6 part A (contract 1.66.0): a balance check started, by its id. */
+export const BALANCE_CHECK_ID = '0190a0b0-0000-7000-8000-000000000a02';
+EXAMPLES['POST /api/v1/campaigns/{campaignId}/artifacts/{artifactId}/balance-checks'] = { id: BALANCE_CHECK_ID };
+/** Story 7.6 part B (contract 1.67.0): a balance check of a draft not saved yet, and its read: done, no level, no version. */
+EXAMPLES['POST /api/v1/campaigns/{campaignId}/balance-checks'] = { id: BALANCE_CHECK_ID };
+EXAMPLES['GET /api/v1/balance-checks/{checkId}'] = {
+  id: BALANCE_CHECK_ID,
+  state: 'done',
+  version: null,
+  outcome: 'no_level',
+  records: [],
+  values: [],
+};
 
 /**
  * Story 5.2 part A (contract 1.44.0): an edit and a restore each answer the artifact's next version, 2; its versions
@@ -916,6 +935,8 @@ export const SAVED_DRAFT = {
   sharedFrom: null,
   shieldId: null,
   ruleCheck: null,
+  // Story 7.6 part A (contract 1.66.0): no balance check yet.
+  balanceCheck: null,
 };
 EXAMPLES['POST /api/v1/turns/{turnId}/artifact'] = SAVED_DRAFT;
 

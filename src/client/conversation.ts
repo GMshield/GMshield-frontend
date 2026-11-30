@@ -175,7 +175,8 @@ export function savingOf(stored: StoredTurn): Saving | null {
 
 /**
  * What a draft is saved as (Story 5.4 part A): its name, its record type's key, and its content when it was edited; from
- * Story 7.5 part B the newest check of the rule made before the save, and a record the new artifact overrides.
+ * Story 7.5 part B the newest check of the rule made before the save, and a record the new artifact overrides; from
+ * Story 7.6 part B the newest balance check of its content made before the save.
  */
 export type DraftSave = {
   readonly name: string;
@@ -183,6 +184,7 @@ export type DraftSave = {
   readonly content?: string;
   readonly ruleCheckId?: string;
   readonly overrides?: string;
+  readonly balanceCheckId?: string;
 };
 
 /** What a save gave (Story 5.4 part A): the artifact's id and name (201), or the problem the relay answered. */

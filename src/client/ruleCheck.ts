@@ -1,10 +1,11 @@
 import type { components } from '@/server/backend/generated/public';
 
+import { isCheckState, readCheck, startCheck, type CheckCalls, type CheckReadOf, type CheckStarted } from './unsavedCheck';
+
 /**
  * The browser's side of a rule check made before the rule is saved (Story 7.5 part B), towards this site only: a check
  * of the typed rule is started with `POST /api/v1/campaigns/{id}/rule-checks` and read with `GET /api/v1/rule-checks/{id}`
- * until it is done or failed. The relays reach the backend; the browser never does, and nothing of the check is kept in
- * the browser.
+ * until it is done or failed ({@link startCheck}, {@link readCheck}). Nothing of the check is kept in the browser.
  */
 
 /** A rule check as the relay answers it. */
@@ -18,30 +19,21 @@ export type TypedRule = {
   readonly content: string;
 };
 
-/** The problem used when the relay does not answer or answers something else: the generic "unavailable" text. */
-const UNAVAILABLE = { status: 503, category: 'server', code: 'server.unavailable', params: {} } as const;
+export type { CheckStarted };
 
-export type CheckStarted = { readonly ok: true; readonly id: string } | { readonly ok: false; readonly status: number; readonly problem: unknown };
-
-export type CheckRead = { readonly ok: true; readonly check: RuleCheck } | { readonly ok: false; readonly status: number; readonly problem: unknown };
+export type CheckRead = CheckReadOf<RuleCheck>;
 
 /** The calls a check makes, replaceable in tests. */
-export type RuleCheckCalls = {
-  readonly start: (campaignId: string, rule: TypedRule) => Promise<CheckStarted>;
-  readonly read: (checkId: string, signal?: AbortSignal) => Promise<CheckRead>;
-};
+export type RuleCheckCalls = CheckCalls<TypedRule, RuleCheck>;
 
 /** Whether the relay's answer is a rule check. */
 function isRuleCheck(value: unknown): value is RuleCheck {
-  if (typeof value !== 'object' || value === null) {
+  if (!isCheckState(value)) {
     return false;
   }
-  const check = value as Record<string, unknown>;
-  return typeof check.id === 'string' && (check.state === 'pending' || check.state === 'done' || check.state === 'failed')
-    && (check.code === undefined || typeof check.code === 'string')
-    && (check.version === null || check.version === undefined || Number.isInteger(check.version))
-    && Array.isArray(check.conflicts)
-    && check.conflicts.every((conflict: unknown) => typeof conflict === 'object' && conflict !== null
+  const { conflicts } = value as { conflicts?: unknown };
+  return Array.isArray(conflicts)
+    && conflicts.every((conflict: unknown) => typeof conflict === 'object' && conflict !== null
       && typeof (conflict as Record<string, unknown>).recordId === 'string'
       && typeof (conflict as Record<string, unknown>).name === 'string'
       && typeof (conflict as Record<string, unknown>).disagreement === 'string'
@@ -49,41 +41,14 @@ function isRuleCheck(value: unknown): value is RuleCheck {
 }
 
 /** Starts a check of the typed rule in the campaign; answers its id, or the problem the relay answered. */
-export async function startRuleCheck(campaignId: string, rule: TypedRule): Promise<CheckStarted> {
-  try {
-    const response = await fetch(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/rule-checks`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: rule.name, fields: rule.fields, content: rule.content === '' ? null : rule.content }),
-      credentials: 'same-origin',
-      cache: 'no-store',
-    });
-    const body: unknown = await response.json().catch(() => null);
-    if (response.status === 202 && typeof (body as { id?: unknown } | null)?.id === 'string') {
-      return { ok: true, id: (body as { id: string }).id };
-    }
-    return { ok: false, status: response.status, problem: body ?? UNAVAILABLE };
-  } catch {
-    return { ok: false, status: UNAVAILABLE.status, problem: UNAVAILABLE };
-  }
+export function startRuleCheck(campaignId: string, rule: TypedRule): Promise<CheckStarted> {
+  return startCheck(`campaigns/${encodeURIComponent(campaignId)}/rule-checks`,
+    { name: rule.name, fields: rule.fields, content: rule.content === '' ? null : rule.content });
 }
 
 /** Reads a check; the problem the relay answered (404 for one that is not the account's), or "unavailable". */
-export async function readRuleCheck(checkId: string, signal?: AbortSignal): Promise<CheckRead> {
-  try {
-    const response = await fetch(`/api/v1/rule-checks/${encodeURIComponent(checkId)}`, {
-      credentials: 'same-origin',
-      cache: 'no-store',
-      signal,
-    });
-    const body: unknown = await response.json().catch(() => null);
-    if (response.status === 200 && isRuleCheck(body)) {
-      return { ok: true, check: body };
-    }
-    return { ok: false, status: response.status === 200 ? UNAVAILABLE.status : response.status, problem: body ?? UNAVAILABLE };
-  } catch {
-    return { ok: false, status: UNAVAILABLE.status, problem: UNAVAILABLE };
-  }
+export function readRuleCheck(checkId: string, signal?: AbortSignal): Promise<CheckRead> {
+  return readCheck(`rule-checks/${encodeURIComponent(checkId)}`, isRuleCheck, signal);
 }
 
 export const RULE_CHECK_CALLS: RuleCheckCalls = { start: startRuleCheck, read: readRuleCheck };

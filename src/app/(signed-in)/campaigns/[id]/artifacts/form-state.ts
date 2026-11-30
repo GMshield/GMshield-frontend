@@ -63,6 +63,9 @@ export type ArtifactOverrideState = OverrideActionState;
 /** What a rule check's start left to say (Story 7.5 part A): whether it was recorded, else the refusal's text. */
 export type RuleCheckStartState = OverrideActionState;
 
+/** What a balance check's start left to say (Story 7.6 part A): whether it was recorded, else the refusal's text. */
+export type BalanceCheckStartState = OverrideActionState;
+
 /** How many records a page of the override picker holds (Story 5.5 part A). */
 export const OVERRIDE_PAGE_SIZE = 6;
 

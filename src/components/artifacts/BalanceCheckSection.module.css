@@ -1,0 +1,45 @@
+/*
+ * Story 7.6 part A: "Equilíbrio" on an artifact's page, laid out as "Conflitos" (RuleCheckSection.module.css): a
+ * label-type heading, its lines, then its pills. Each value is one line: its verdict word (above and below in the
+ * warning colour, within in the success colour, each also a word so the colour is never the only sign), its name and
+ * the model's line on the range.
+ */
+.values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.value {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.verdict {
+  font-weight: var(--font-label-weight);
+}
+
+.above,
+.below {
+  color: var(--color-warning);
+}
+
+.within {
+  color: var(--color-success);
+}
+
+.name {
+  font-weight: var(--font-label-weight);
+}
+
+.compared {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: 100%;
+  min-width: 0;
+}

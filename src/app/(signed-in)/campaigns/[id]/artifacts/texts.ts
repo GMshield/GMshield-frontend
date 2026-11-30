@@ -3,6 +3,7 @@ import type { ArtifactEditorTexts } from '@/components/ArtifactEditor';
 import type { ArtifactOverrideTexts } from '@/components/artifacts/ArtifactOverride';
 import type { ArtifactRelationsTexts } from '@/components/artifacts/ArtifactRelations';
 import type { ArtifactSharingTexts } from '@/components/artifacts/ArtifactSharing';
+import type { BalanceCheckTexts } from '@/components/artifacts/BalanceCheckSection';
 import type { RuleCheckTexts } from '@/components/artifacts/RuleCheckSection';
 import type { ArtifactFormTexts } from '@/components/ArtifactForm';
 import type { ArtifactVersionsTexts } from '@/components/ArtifactVersions';
@@ -124,6 +125,22 @@ export function ruleCheckTexts(t: Translate): RuleCheckTexts {
     conflict: t('artifacts.ruleCheck.conflict'),
     override: t('artifacts.ruleCheck.override'),
     edit: t('artifacts.ruleCheck.edit'),
+  };
+}
+
+/** Every text of an artifact's "Equilíbrio" (Story 7.6 part A), in the page's language. */
+export function balanceCheckTexts(t: Translate): BalanceCheckTexts {
+  return {
+    heading: t('artifacts.balanceCheck.title'),
+    intro: t('artifacts.balanceCheck.intro'),
+    start: t('artifacts.balanceCheck.start'),
+    again: t('artifacts.balanceCheck.again'),
+    pending: t('artifacts.balanceCheck.pending'),
+    values: t('artifacts.balanceCheck.values'),
+    compared: t('artifacts.balanceCheck.compared'),
+    tooFew: t('artifacts.balanceCheck.tooFew'),
+    noLevel: t('artifacts.balanceCheck.noLevel'),
+    noValues: t('artifacts.balanceCheck.noValues'),
   };
 }
 

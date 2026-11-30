@@ -1362,6 +1362,39 @@ they sit in `src/`.
     `request.invalid` lets the save itself say what is wrong. Other types save as before.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.65.0. The stand-in answers a check of an unsaved rule with the same id, and
     reads it done with no conflict and no version.
+- **Check an artifact's balance against content of the same level (Story 7.6 part A, public contract 1.66.0).** The
+  page of an artifact of its own campaign whose newest version is of an offered type (`balanceOffered` in
+  `record-types.ts`: the core item, spell and creature, and every approved type; never a rule, note, encounter, dungeon
+  or character sheet) has "Equilíbrio" (`BalanceCheckSection`) after "Conflitos", on every version shown: before any
+  check one sentence and "Verificar equilíbrio"; pending "Comparando com o conteúdo do mesmo nível…", the page read
+  again every 5 s (`useRefreshWhileMoving`), with no pill until the check has shown pending for 90 s (`STUCK_MS`), when
+  "Verificar de novo" comes back; done, its result (`BalanceCheckResult`, reusable by part B's save card): a verdict
+  reads "Nível: {level}", one line per value (the word "dentro", "acima" or "abaixo", the value's name and the model's
+  line on the range; with none, "Nenhum valor deste conteúdo aparece nos registros comparados."), then "Comparado com" and
+  the records as `References` draws them; `too_few` reads the level, "Há menos de três registros do mesmo nível em
+  escopo, então não há veredito." and the records found; `no_level` reads "As fontes em
+  escopo não dão um nível ou patamar para este conteúdo."; a failure one sentence by its code; a check of an older
+  version names it. `shownBalanceCheck` (`balanceCheckView.tsx`) prepares it. `startBalanceCheckAction`
+  (`startBalanceCheck`, `POST …/balance-checks`) toasts "Verificação de equilíbrio iniciada."; `balance_check.not_offered`
+  reads `artifacts.balanceCheck.notOffered` (`artifacts.balanceCheck.*`, `feedback.balanceCheckStarted`).
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.66.0. The stand-in's artifacts have `balanceCheck: null`, and a check
+    answers 202 with an id.
+- **Check a finished draft's balance on its save card (Story 7.6 part B, public contract 1.67.0).** While a draft's save
+  card has an offered type (`balanceOffered`; a type not chosen yet is not one), `DraftBalanceCheck` compares its name,
+  type and content (no fields) with the content of the same level in scope: when the card appears, when the type becomes
+  an offered one or changes to another offered one, and when the GM leaves "Editar conteúdo" with the content changed
+  since the last check. "Equilíbrio" shows in the card's result area (the `checks` slot, beside `DraftRuleCheck`; a rule
+  is never offered, so one of the two shows at most): pending "Comparando com o conteúdo do mesmo nível…", part A's
+  `BalanceCheckResult` once done, a failure's sentence, and after 90 s "A verificação continua; o resultado aparece na
+  página do artefato depois de salvar." (`artifacts.balanceCheck.continues`). No row action. `useBalanceCheck` polls
+  every second (a 404, 401 or 403 read ends it failed). "Salvar" never waits for it: each save of an offered type sends
+  the newest `balanceCheckId`, waiting only for a start under way to be answered. The browser calls
+  `startBalanceCheck`/`readBalanceCheck` (`client/balanceCheck.ts`) through the relays
+  `POST /api/v1/campaigns/{id}/balance-checks` and `GET /api/v1/balance-checks/{id}`; the draft-save relay passes
+  `balanceCheckId` on. The hand-written form does not check balance. The rule check's client, hook and relays now share
+  `client/unsavedCheck.ts`, `components/artifacts/useUnsavedCheck.ts` and `server/check-relay.ts` with it.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.67.0. The stand-in answers a check of a draft with the same id, and reads it
+    done with no level, of no version.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
