@@ -3,3 +3,5 @@
 f47d1f247c61b09873e23a863c38cb13a29fb3a7:stand-in-backend/server.mjs:generic-api-key:1043
 f47d1f247c61b09873e23a863c38cb13a29fb3a7:test/shields.test.ts:generic-api-key:634
 f47d1f247c61b09873e23a863c38cb13a29fb3a7:test/rolls-relay.test.ts:generic-api-key:16
+# Story 8.1: a fixed wrong password in the confirmation test, not a secret.
+61fa64197e639061a0f7b90aa4ba7660a87abea3:test/sign-up.test.ts:generic-api-key:260
