@@ -3284,7 +3284,7 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
     await user.click(within(mode()).getByRole('button', { name: 'Criar rascunho' }));
     expect(pressed('Criar rascunho')).toBe('true');
     expect(pressed('Perguntar')).toBe('false');
-    expect(composer().placeholder).toBe('Descreva o que o agente deve escrever');
+    expect(composer().placeholder).toBe('Descreva o que o agente deve escrever, ou uma ideia para expressar nas mecânicas do sistema');
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.type(composer(), 'Um encontro para a cripta');
     await user.keyboard('{Enter}');

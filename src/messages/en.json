@@ -1026,7 +1026,7 @@
     "composer": {
       "label": "Your question",
       "placeholder": "Ask about the campaign's rules",
-      "draftPlaceholder": "Describe what the agent should write",
+      "draftPlaceholder": "Describe what the agent should write, or an idea to express in the system's mechanics",
       "send": "Send"
     },
     "mode": {
