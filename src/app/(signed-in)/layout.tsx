@@ -11,13 +11,14 @@ import { requestAccount } from '@/server/accounts';
 import { currentConversation } from '@/server/conversations';
 import { currentCampaign, getCampaignScope, listAllCampaigns, listAllSystems } from '@/server/library';
 import { listMaterials, TRAY_STATES } from '@/server/materials';
-import { currentPath, currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
+import { currentPath, currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
 
 import { systemLabel } from './campaigns/rows';
 
 /**
  * Every signed-in page (Story 1.11): the shell around it, with the account and its current campaign. Signed out,
- * the sign-in screen at `/`. An ended session goes through `/sign-in/ended` and a seal version that rose through
+ * the sign-in screen at `/`, through `/sign-in/return`, which keeps the page to come back to after signing in
+ * (Story 8.4). An ended session goes through `/sign-in/ended` and a seal version that rose through
  * `/session/renew`, both coming back to this page, as `/` does. Any other failure of the account shows on the
  * sign-in screen; a current campaign that cannot be loaded shows a notice in the main column.
  *
@@ -68,7 +69,8 @@ const IN_MOTION: ReadonlySet<string> = new Set(['uploading', 'waiting', 'process
 export default async function SignedInLayout({ children }: { readonly children: ReactNode }) {
   const token = await currentSessionToken();
   if (token === null) {
-    redirect('/');
+    // Signed out: to the sign-in screen, coming back here after signing in (Story 8.4).
+    redirect(signedOutPath(await currentPath()));
   }
   const [preferences, sidebar, here] = await Promise.all([currentPreferences(), currentSidebar(), currentPath()]);
   const [account, [campaign, scope], materials, conversation, campaigns, systems] = await Promise.all([

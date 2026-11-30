@@ -1494,6 +1494,9 @@ they sit in `src/`.
   - At every sign-in (Google callback, username step, password sign-in, confirmation, recovery, password change)
     `setPreferenceCookies` writes the grant's `language` and `theme` into their cookies; an absent or null value, or one
     off the allowlist, leaves its cookie alone.
+  - Signed out (no session cookie), any signed-in page goes through `/sign-in/return?next=<page>` (`signedOutPath`),
+    which keeps a safe page in `__Host-gmshield-return` for an hour (clears it for `/` or an unsafe one) and answers 303
+    to `/` with no notice, so signing in lands back on that page.
   - "Documentos" links to `/terms` and `/privacy`. The email change (8.4 part B), usage meters, export (8.6) and deletion
     (8.7) come with their stories.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.72.0. The stand-in reads a password account with nothing chosen, answers a

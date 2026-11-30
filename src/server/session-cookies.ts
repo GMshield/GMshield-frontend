@@ -147,6 +147,14 @@ export function endedPath(next: string): string {
   return `/sign-in/ended?next=${encodeURIComponent(safeReturnPath(next))}`;
 }
 
+/**
+ * `/sign-in/return`, for a visitor with no session cookie at all (Story 8.4): it keeps `next` in the return cookie and
+ * goes to the sign-in screen without a notice, so signing in lands back on `next`.
+ */
+export function signedOutPath(next: string): string {
+  return `/sign-in/return?next=${encodeURIComponent(safeReturnPath(next))}`;
+}
+
 /** `/session/renew`, which renews the token and goes back to `next`. */
 export function renewPath(next: string): string {
   return `/session/renew?next=${encodeURIComponent(safeReturnPath(next))}`;

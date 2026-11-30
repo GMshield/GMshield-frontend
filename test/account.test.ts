@@ -25,6 +25,8 @@ const { changePasswordAction } = await import('@/app/(signed-in)/account/actions
 const { INITIAL_CHANGE_PASSWORD_FORM } = await import('@/app/(signed-in)/account/form-state');
 const { default: AccountPage } = await import('@/app/(signed-in)/account/page');
 const { GET: callback } = await import('@/app/auth/google/callback/route');
+const { GET: signedOutReturn } = await import('@/app/sign-in/return/route');
+const { signedOutPath } = await import('@/server/session-cookies');
 const { completeSignInAction, passwordSignInAction } = await import('@/app/sign-in/actions');
 const { INITIAL_PASSWORD_SIGN_IN_FORM, INITIAL_USERNAME_FORM } = await import('@/app/sign-in/form-state');
 const { confirmSignUpAction } = await import('@/app/confirm/actions');
@@ -308,6 +310,43 @@ describe('"Salvar senha" on /account (Story 8.4)', () => {
     expect(await redirectOf(() => changePasswordAction(INITIAL_CHANGE_PASSWORD_FORM, passwords(PHRASE, NEW_PHRASE)))).toBe(
       '/sign-in/ended?next=%2Faccount',
     );
+  });
+});
+
+describe('a signed-out visit to a signed-in page comes back to it after the sign-in (Story 8.4)', () => {
+  function visit(next: string | null) {
+    const query = next === null ? '' : `?next=${encodeURIComponent(next)}`;
+    return signedOutReturn(new NextRequest(`http://localhost:3000/sign-in/return${query}`));
+  }
+
+  it('/sign-in/return keeps a safe page in the return cookie and goes to / with no notice', () => {
+    expect(signedOutPath('/account')).toBe('/sign-in/return?next=%2Faccount');
+    const response = visit('/account');
+    expect(response.status).toBe(303);
+    expect(response.headers.get('location')).toBe('/');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const written = response.headers.getSetCookie();
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatch(/^__Host-gmshield-return=%2Faccount; Path=\/; (Expires=[^;]+; )?Max-Age=3600; Secure; HttpOnly; SameSite=lax$/i);
+  });
+
+  it('/, a missing next or an unsafe one clears the return cookie; the session cookie is never touched', () => {
+    for (const next of ['/', null, '//evil.example/x', 'https://evil.example', '/sign-in/ended', '/api/v1/me']) {
+      const response = visit(next);
+      expect(response.headers.get('location'), String(next)).toBe('/');
+      const written = response.headers.getSetCookie();
+      expect(written, String(next)).toHaveLength(1);
+      expect(written[0]).toMatch(/^__Host-gmshield-return=; Path=\/; (Expires=[^;]+; )?Max-Age=0;/i);
+    }
+  });
+
+  it('a password sign-in then lands on the kept page and clears the return cookie', async () => {
+    cookieJar = { '__Host-gmshield-return': '/account' };
+    await withBackend({ 'POST /api/v1/sign-in/password': { status: 200, body: { outcome: 'signed_in', session: BASE_GRANT } } });
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, form({ login: 'mestre_ana', password: PHRASE })))).toBe(
+      '/account',
+    );
+    expect(setCalls.find((call) => call.name === '__Host-gmshield-return')).toMatchObject({ value: '', options: { maxAge: 0 } });
   });
 });
 
