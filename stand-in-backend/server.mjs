@@ -79,9 +79,9 @@
 // 202 with its id. Story 7.6 part B (contract 1.67.0): a balance check of a draft not saved yet (POST
 // /campaigns/{campaignId}/balance-checks) answers 202 with the same id, and that check reads (GET
 // /balance-checks/{checkId}) done with no level, of no version. Story 8.1 part A (contract 1.68.0): password sign-up is
-// open (`GET /sign-up` answers `open: true`), a sign-up answers 202 with no body, as the contract declares, and a
-// confirmation (token and password) grants the example session, so "Confirmar" on `/confirm?token=<43 characters>`
-// lands signed in.
+// open (`GET /sign-up` answers `open: true`), and a confirmation (token and password) grants the example session, so
+// "Confirmar" on `/confirm?token=<43 characters>` lands signed in. Story 8.1 part B (contract 1.69.0): a sign-up answers 202 with a pending of 43 characters, so
+// `/sign-up/sent` shows "Enviar de novo", and a resend (POST /sign-up/resend) answers 202 with no body.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -289,6 +289,9 @@ export const SEARCH_DONE = {
   ],
 };
 
+/** Story 8.1 part B: the pending of every sign-up, 43 characters of Base64url like the backend's. */
+export const SIGN_UP_PENDING = 'stand-in-pending-AAAAAAAAAAAAAAAAAAAAAAAAAA';
+
 /** Story 3.10: the starter campaign's questions conversation, the one the stand-in's turns belong to. */
 export const CONVERSATION_ID = '0190a0b0-0000-7000-8000-000000000020';
 export const CONVERSATION = {
@@ -301,6 +304,7 @@ export const CONVERSATION = {
 
 /** Answers chosen here rather than built from the contract's schemas, by `METHOD template`. */
 export const EXAMPLES = {
+  'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },
   'GET /api/v1/campaigns/current': STARTER,
   'PUT /api/v1/campaigns/current': STARTER,
   'GET /api/v1/campaigns/{id}': STARTER,

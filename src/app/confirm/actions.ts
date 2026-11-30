@@ -10,6 +10,7 @@ import { currentPreferences } from '@/preferences';
 import { confirmSignUp, endSession } from '@/server/accounts';
 import {
   EXPIRED_COOKIE_OPTIONS,
+  PENDING_COOKIE,
   RETURN_COOKIE,
   SESSION_COOKIE,
   currentSessionToken,
@@ -26,7 +27,7 @@ const PASSWORD_LIMIT = 1024;
 /**
  * "Confirmar" on `/confirm` (Story 8.1): the link's token and the password chosen at sign-up go to the backend in a
  * JSON body. The right password makes the account active: any session this browser already had is ended first, the new
- * one's cookie is set, and the visitor lands on `/questions`. A wrong password comes back under the field and the link
+ * one's cookie is set, the pending sign-up's cookie is cleared, and the visitor lands on `/questions`. A wrong password comes back under the field and the link
  * stays usable. A malformed, unknown, expired or used link goes to the sign-in screen with
  * `request.confirmation_invalid`; a closed sign-up to `/sign-up`, which says so. The proxy and Next.js refuse a
  * cross-origin POST before this runs; nothing here logs the token or the password.
@@ -50,6 +51,8 @@ export async function confirmSignUpAction(_previous: ConfirmFormState, form: For
     const cookie = sessionCookieFor(result.data);
     jar.set(SESSION_COOKIE, cookie.value, cookie.options);
     jar.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
+    // The sign-up is done: nothing is left to send again (Story 8.1 part B).
+    jar.set(PENDING_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     // Another account may have been signed in here: the shell's layout is rendered again for this one.
     revalidatePath('/', 'layout');
     redirect(SIGNED_IN_HOME);

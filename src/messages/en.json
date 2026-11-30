@@ -665,6 +665,7 @@
         "password_breached": "This password appears in known breaches. Choose another one.",
         "confirmation_invalid": "This confirmation link is no longer valid. It expires after 24 hours and works once.",
         "sign_up_closed": "Sign-up is not open yet.",
+        "pending_invalid": "This request has expired. Sign up again.",
         "password_wrong": "This is not the password you chose when you signed up. If you do not remember it, sign up again with the same address: that sets a new password and sends a new link.",
         "account_unconfirmed": "Confirm your address with the link we sent."
       },
@@ -776,6 +777,10 @@
     "sentTitle": "Confirm your address",
     "sentLead": "Confirm your address with the link we sent.",
     "sentDetail": "The link lasts 24 hours and works once. If the email does not arrive, check the spam folder.",
+    "resend": "Send again",
+    "resent": "We sent the link again.",
+    "pendingExpired": "This request has expired.",
+    "signUpAgain": "Sign up again.",
     "back": "Back to sign-in"
   },
   "confirm": {

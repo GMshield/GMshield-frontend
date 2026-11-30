@@ -665,6 +665,7 @@
         "password_breached": "Esta senha aparece em vazamentos conhecidos. Escolha outra.",
         "confirmation_invalid": "Este link de confirmação não vale mais. Ele expira em 24 horas e funciona uma vez.",
         "sign_up_closed": "O cadastro ainda não está aberto.",
+        "pending_invalid": "Este pedido expirou. Cadastre-se de novo.",
         "password_wrong": "Esta não é a senha que você escolheu no cadastro. Se não lembrar dela, cadastre-se de novo com o mesmo endereço: isso define uma nova senha e envia um novo link.",
         "account_unconfirmed": "Confirme seu endereço pelo link que enviamos."
       },
@@ -776,6 +777,10 @@
     "sentTitle": "Confirme seu endereço",
     "sentLead": "Confirme seu endereço pelo link que enviamos.",
     "sentDetail": "O link vale por 24 horas e funciona uma vez. Se o e-mail não chegar, confira a caixa de spam.",
+    "resend": "Enviar de novo",
+    "resent": "Enviamos o link de novo.",
+    "pendingExpired": "Este pedido expirou.",
+    "signUpAgain": "Cadastre-se de novo.",
     "back": "Voltar para a entrada"
   },
   "confirm": {

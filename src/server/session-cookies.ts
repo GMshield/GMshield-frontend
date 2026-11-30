@@ -12,6 +12,9 @@ import { cookies, headers } from 'next/headers';
  *   the token before the request goes on. A value without the suffix (Story 1.9) is due at once.
  * - `__Host-gmshield-return`: where to go after signing in again when a session ended (a path of this
  *   site, checked by {@link safeReturnPath}), for an hour.
+ * - `__Host-gmshield-pending`: the backend's `pending` of an accepted password sign-up (Story 8.1 part B), for its
+ *   hour: while it is there, `/sign-up/sent` offers "Enviar de novo". Cleared when the backend no longer knows it and
+ *   when a confirmation succeeds.
  *
  * The frontend keeps no session state: it only carries the tokens to the backend, the attempt in the
  * JSON body and the session in `X-Session-Token`. A value that cannot be a token is treated as absent.
@@ -19,6 +22,7 @@ import { cookies, headers } from 'next/headers';
 export const SIGN_IN_COOKIE = '__Host-gmshield-sign-in';
 export const SESSION_COOKIE = '__Host-gmshield-session';
 export const RETURN_COOKIE = '__Host-gmshield-return';
+export const PENDING_COOKIE = '__Host-gmshield-pending';
 
 const BASE = { secure: true, httpOnly: true, sameSite: 'lax', path: '/' } as const;
 export const SIGN_IN_MAX_AGE = 600;
@@ -31,12 +35,22 @@ export const SESSION_MAX_AGE = 400 * 24 * 60 * 60;
 /** A grant without a usable lifetime: the backend's default absolute timeout. The backend still ends the session. */
 export const SESSION_FALLBACK_AGE = 7 * 24 * 60 * 60;
 export const RETURN_MAX_AGE = 60 * 60;
+/** The backend keeps a pending sign-up for an hour; the cookie does not outlive it. */
+export const PENDING_MAX_AGE = 60 * 60;
 export const SIGN_IN_COOKIE_OPTIONS = { ...BASE, maxAge: SIGN_IN_MAX_AGE } as const;
 export const RETURN_COOKIE_OPTIONS = { ...BASE, maxAge: RETURN_MAX_AGE } as const;
+export const PENDING_COOKIE_OPTIONS = { ...BASE, maxAge: PENDING_MAX_AGE } as const;
 /** Clears a cookie: the same attributes, expired. */
 export const EXPIRED_COOKIE_OPTIONS = { ...BASE, maxAge: 0 } as const;
 
 const TOKEN = /^[A-Za-z0-9_-]{16,128}$/;
+/** A pending sign-up: 32 random bytes in unpadded Base64url, as the backend makes it. */
+const PENDING = /^[A-Za-z0-9_-]{43}$/;
+
+/** A value that can be a pending sign-up, else null: anything else is never kept or sent. */
+export function pendingFrom(value: unknown): string | null {
+  return typeof value === 'string' && PENDING.test(value) ? value : null;
+}
 const RENEW_AFTER = /^\d{1,12}$/;
 
 /** A cookie value that can be a token, else null. */
@@ -156,4 +170,9 @@ export async function currentSessionToken(): Promise<string | null> {
 
 export async function currentSignInToken(): Promise<string | null> {
   return tokenFrom((await cookies()).get(SIGN_IN_COOKIE)?.value);
+}
+
+/** The pending sign-up this browser keeps (Story 8.1 part B), or null. */
+export async function currentPendingSignUp(): Promise<string | null> {
+  return pendingFrom((await cookies()).get(PENDING_COOKIE)?.value);
 }

@@ -26,7 +26,9 @@ const BACKEND_CODES = {
     'campaign_name_taken', 'stale_version', 'party_size_invalid', 'party_level_invalid',
     // Story 8.1: password sign-up and its confirmation link.
     'email_invalid', 'password_too_short', 'password_too_long', 'password_breached', 'confirmation_invalid', 'sign_up_closed',
-    'password_wrong', 'account_unconfirmed'],
+    'password_wrong', 'account_unconfirmed',
+    // Story 8.1 part B: "Enviar de novo" with a pending sign-up that expired.
+    'pending_invalid'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],

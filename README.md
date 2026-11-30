@@ -1395,7 +1395,7 @@ they sit in `src/`.
   `client/unsavedCheck.ts`, `components/artifacts/useUnsavedCheck.ts` and `server/check-relay.ts` with it.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.67.0. The stand-in answers a check of a draft with the same id, and reads it
     done with no level, of no version.
-- **Sign up with a password and confirm the address (Story 8.1 part A, public contract 1.68.0).** `/` asks the backend
+- **Sign up with a password and confirm the address (Story 8.1 parts A and B, public contracts 1.68.0 and 1.69.0).** `/` asks the backend
   whether password sign-up is open (`signUpOpen`, `GET /api/v1/sign-up`; false when closed, refused or unreachable) and,
   only then, links "Criar conta com e-mail e senha" to `/sign-up`. `/sign-up` shows `SignUpForm` (username, email,
   password with its rules as hints, the terms with both drafts linked, and "Criar conta", the screen's one solid pill),
@@ -1417,8 +1417,19 @@ they sit in `src/`.
   field and the link stays usable; a bad, expired or used link goes to `/?signIn=request.confirmation_invalid` (a known
   notice); a closed sign-up to `/sign-up`; anything else stays above the form. `/sign-up` and `/confirm` never renew
   (`NO_RENEWAL_PATHS`) and are never a return path (`safeReturnPath`). Nothing logs a password, a token or an address.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.68.0. The stand-in answers sign-up open, a sign-up with 202 and no body, and a
-    confirmation (token and password) with the example session.
+  - The stand-in answers sign-up open, a sign-up with 202 (with a pending, part B below), and a confirmation (token and
+    password) with the example session.
+  - "Enviar de novo" (part B, public contract 1.69.0): every 202 of the sign-up carries `pending` (43 characters of
+    Base64url), which `signUpAction` keeps in `__Host-gmshield-pending` (HttpOnly, Secure, SameSite=Lax, Path=/,
+    Max-Age 3600) before going to `/sign-up/sent`; an answer without a usable one clears an earlier cookie. While the
+    cookie holds a pending, `/sign-up/sent` shows `ResendSignUpForm`: "Enviar de novo", an outlined pill posting to
+    `resendSignUpAction` (same-origin), which sends `{pending, language}` to `POST /api/v1/sign-up/resend` and answers
+    with an inline `Notice` (signed-out pages have no toasts): "Enviamos o link de novo." on success;
+    `request.pending_invalid` (or no cookie) clears the cookie and says "Este pedido expirou." with the link "Cadastre-se
+    de novo." to `/sign-up` (the button goes); `sign_up_closed` goes to `/sign-up`; any other failure is said above the
+    button and the cookie stays. A successful confirmation clears the cookie. The pending never reaches the page, a URL
+    or a log line. `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.69.0; the stand-in answers a sign-up with a fixed pending and a
+    resend with 202 and no body.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
