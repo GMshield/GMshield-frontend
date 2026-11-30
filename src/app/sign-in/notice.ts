@@ -5,6 +5,8 @@
 export const SIGN_IN_NOTICES = [
   'request.sign_in_expired',
   'request.sign_in_refused',
+  // Story 8.1: a confirmation link that is malformed, unknown, expired or used already.
+  'request.confirmation_invalid',
   'session.required',
   'integrity.failed',
   'server.unavailable',

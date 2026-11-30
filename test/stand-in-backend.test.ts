@@ -96,6 +96,16 @@ describe('stand-in backend', () => {
     expect(answer(contract, 'DELETE', '/api/v1/session', 't')).toEqual({ status: 204, type: null, body: null });
   });
 
+  it('answers password sign-up (Story 8.1): open, a sign-up with 202 and no body, and a confirmation with a session', () => {
+    expect(answer(contract, 'GET', '/api/v1/sign-up', 't').body).toEqual({ open: true });
+    expect(answer(contract, 'POST', '/api/v1/sign-up', 't')).toEqual({ status: 202, type: null, body: null });
+    expect(answer(contract, 'POST', '/api/v1/sign-up/confirm', 't').body).toEqual({
+      sessionToken: 'example-session-token',
+      expiresInSeconds: 604800,
+      renewAfterSeconds: 900,
+    });
+  });
+
   it('answers the library paths (Story 1.11) with a starter system and campaign', () => {
     const system = { id: '0190a0b0-0000-7000-8000-000000000001', name: 'Sistema sem nome' };
     const campaign = { id: '0190a0b0-0000-7000-8000-000000000002', name: 'Primeira campanha', system };

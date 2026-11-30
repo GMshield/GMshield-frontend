@@ -420,6 +420,71 @@ describe('UsernameForm', () => {
   });
 });
 
+describe('SignUpForm (Story 8.1)', () => {
+  it('labels its fields, gives the rules as hints, links both drafts, and has one solid pill', async () => {
+    const { SignUpForm } = await import('@/components/SignUpForm');
+    const action = vi.fn(async () => ({ username: '', email: '', termsAccepted: false, error: null, field: null }));
+    const { container } = render(<SignUpForm language="pt-BR" action={action} />);
+    const username = screen.getByLabelText('Nome de usuário') as HTMLInputElement;
+    expect(username.name).toBe('username');
+    expect(username.getAttribute('autocomplete')).toBe('username');
+    expect(document.getElementById(username.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 3 a 24 caracteres');
+    const email = screen.getByLabelText('E-mail') as HTMLInputElement;
+    expect([email.name, email.type, email.getAttribute('autocomplete')]).toEqual(['email', 'email', 'email']);
+    const password = screen.getByLabelText('Senha') as HTMLInputElement;
+    expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
+    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(screen.getByRole('checkbox', { name: 'Li e aceito os termos de uso e o aviso de privacidade.' })).toHaveProperty('value', 'accepted');
+    expect(screen.getByRole('link', { name: 'Ler os termos de uso' }).getAttribute('href')).toBe('/terms');
+    expect(screen.getByRole('link', { name: 'Ler o aviso de privacidade' }).getAttribute('href')).toBe('/privacy');
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
+      'Criar conta',
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+  });
+
+  it('shows a refusal under its field, keeps the username, the address and the terms, and never the password', async () => {
+    const { SignUpForm } = await import('@/components/SignUpForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, error: 'Esta senha aparece em vazamentos conhecidos. Escolha outra.', field: 'password' })
+      .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, error: 'O servidor não respondeu.', field: null });
+    render(<SignUpForm language="pt-BR" action={action} />);
+    await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
+    await user.type(screen.getByLabelText('E-mail'), 'ana@example.test');
+    await user.type(screen.getByLabelText('Senha'), 'qwerty123456');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Esta senha aparece em vazamentos conhecidos. Escolha outra.');
+    const password = screen.getByLabelText('Senha') as HTMLInputElement;
+    expect(password.getAttribute('aria-invalid')).toBe('true');
+    expect(password.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(password.value).toBe('');
+    expect((screen.getByLabelText('Nome de usuário') as HTMLInputElement).value).toBe('Mestre');
+    expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('ana@example.test');
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    const submitted = action.mock.calls[0]?.[1] as FormData;
+    expect([submitted.get('username'), submitted.get('email'), submitted.get('password'), submitted.get('terms')]).toEqual([
+      'Mestre',
+      'ana@example.test',
+      'qwerty123456',
+      'accepted',
+    ]);
+
+    await user.type(screen.getByLabelText('Senha'), 'Lanterna-Azul-77');
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    await act(async () => {});
+    const general = await screen.findByRole('alert');
+    expect(general.textContent).toBe('O servidor não respondeu.');
+    for (const label of ['Nome de usuário', 'E-mail', 'Senha']) {
+      expect(screen.getByLabelText(label).getAttribute('aria-invalid'), label).toBe('false');
+    }
+  });
+});
+
 describe('PageView (Story 1.19)', () => {
   const MATERIAL = '0190a0b0-0000-7000-8000-000000000003';
   const picturePage = {

@@ -658,7 +658,15 @@
         "conversation_name_invalid": "The name needs {min} to {max} characters.",
         "note_type_fixed": "A note in a Shield stays a note: its type cannot change.",
         "party_size_invalid": "Enter a whole number from {min} to {max}.",
-        "party_level_invalid": "Enter a whole number from {min} to {max}."
+        "party_level_invalid": "Enter a whole number from {min} to {max}.",
+        "email_invalid": "Enter a valid email address.",
+        "password_too_short": "The password needs at least {min} characters.",
+        "password_too_long": "The password can have up to {max} characters.",
+        "password_breached": "This password appears in known breaches. Choose another one.",
+        "confirmation_invalid": "This confirmation link is no longer valid. It expires after 24 hours and works once.",
+        "sign_up_closed": "Sign-up is not open yet.",
+        "password_wrong": "This is not the password you chose when you signed up. If you do not remember it, sign up again with the same address: that sets a new password and sends a new link.",
+        "account_unconfirmed": "Confirm your address with the link we sent."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
@@ -736,7 +744,8 @@
     "google": "Continue with Google",
     "legal": "If you continue, you read the terms of use and the privacy notice before the account is created.",
     "terms": "Terms of use",
-    "privacy": "Privacy notice"
+    "privacy": "Privacy notice",
+    "signUp": "Create an account with email and password"
   },
   "username": {
     "title": "Choose a username",
@@ -746,6 +755,34 @@
     "readTerms": "Read the terms of use",
     "readPrivacy": "Read the privacy notice",
     "submit": "Create account"
+  },
+  "signUp": {
+    "title": "Create account",
+    "lead": "Create your account with a username, your email and a password. We send a link to confirm the address.",
+    "username": "Username",
+    "usernameHint": "3 to 24 characters: letters a to z, digits, \"_\", \".\" and \"-\".",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "12 to 128 characters. Passwords known from breaches are not accepted.",
+    "terms": "I have read and accept the terms of use and the privacy notice.",
+    "readTerms": "Read the terms of use",
+    "readPrivacy": "Read the privacy notice",
+    "submit": "Create account",
+    "or": "or",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in",
+    "closedTitle": "Sign-up is not open yet",
+    "closedLead": "For now, sign in with your Google account.",
+    "sentTitle": "Confirm your address",
+    "sentLead": "Confirm your address with the link we sent.",
+    "sentDetail": "The link lasts 24 hours and works once. If the email does not arrive, check the spam folder.",
+    "back": "Back to sign-in"
+  },
+  "confirm": {
+    "title": "Confirm your account",
+    "lead": "Type the password you chose when you signed up to activate the account.",
+    "password": "Password",
+    "submit": "Confirm"
   },
   "legal": {
     "draft": "Rascunho / Draft",

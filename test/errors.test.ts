@@ -23,7 +23,10 @@ const BACKEND_CODES = {
   request: ['invalid', 'not_found', 'method_not_allowed', 'not_acceptable', 'too_large', 'unsupported_media_type', 'rejected', 'cross_origin',
     'sign_in_expired', 'sign_in_refused', 'username_taken', 'username_invalid', 'terms_required',
     'system_name_invalid', 'system_edition_invalid', 'system_description_invalid', 'system_name_taken', 'campaign_name_invalid',
-    'campaign_name_taken', 'stale_version', 'party_size_invalid', 'party_level_invalid'],
+    'campaign_name_taken', 'stale_version', 'party_size_invalid', 'party_level_invalid',
+    // Story 8.1: password sign-up and its confirmation link.
+    'email_invalid', 'password_too_short', 'password_too_long', 'password_breached', 'confirmation_invalid', 'sign_up_closed',
+    'password_wrong', 'account_unconfirmed'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],

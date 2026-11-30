@@ -11,9 +11,9 @@ import { currentSettings } from './settings';
 import { outgoingTraceparent, traceFrom } from './trace';
 
 /**
- * Sign-in, the signed-in account, renewal and sign-out, through the backend (Stories 1.9 and 1.10). The backend alone talks
- * to Google; these calls only relay tokens and the visitor's choices. Nothing here logs a token, a code,
- * an email address or a username.
+ * Sign-in, the signed-in account, renewal and sign-out, through the backend (Stories 1.9 and 1.10), and password
+ * sign-up with its confirmation link (Story 8.1). The backend alone talks to Google and sends mail; these calls only
+ * relay tokens and the visitor's choices. Nothing here logs a token, a code, a password, an email address or a username.
  */
 const UNIT = 'server.accounts';
 
@@ -22,6 +22,7 @@ export type SignInStarted = Schemas['SignInStarted'];
 export type SignInOutcome = Schemas['SignInOutcome'];
 export type SessionGrant = Schemas['SessionGrant'];
 export type Me = Schemas['Me'];
+export type SignUpRequest = Schemas['SignUpRequest'];
 
 /** A backend answer: its data, or the problem detail it sent (or a stand-in problem when it did not answer). */
 export type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly status: number; readonly problem: unknown };
@@ -95,6 +96,32 @@ export function finishGoogleSignIn(body: Schemas['GoogleCallback'], options: Cal
 
 export function completeSignIn(body: Schemas['CompleteSignIn'], options: CallOptions = {}): Promise<Result<SessionGrant>> {
   return call('sign_in.complete', options, (client) => client.POST('/api/v1/sign-in/complete', { body }));
+}
+
+/**
+ * Whether password sign-up is open (Story 8.1): false when the backend says so, does not answer, or cannot be reached
+ * at all. It only decides whether the way to `/sign-up` is shown, so it never fails the page that asks.
+ */
+export async function signUpOpen(options: CallOptions = {}): Promise<boolean> {
+  try {
+    const result = await call('sign_up.availability', options, (client) => client.GET('/api/v1/sign-up'));
+    return result.ok && result.data.open === true;
+  } catch {
+    return false;
+  }
+}
+
+/** A password sign-up: the same 202 whatever the address, or a refusal under one of the form's fields. */
+export function signUp(body: SignUpRequest, options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('sign_up.submit', options, (client) => client.POST('/api/v1/sign-up', { body }));
+}
+
+/**
+ * Confirms an address with its link and the password chosen at sign-up: the account becomes active and its first
+ * session is granted. A wrong password is `request.password_wrong`, and the link stays usable.
+ */
+export function confirmSignUp(token: string, password: string, options: CallOptions = {}): Promise<Result<SessionGrant>> {
+  return call('sign_up.confirm', options, (client) => client.POST('/api/v1/sign-up/confirm', { body: { token, password } }));
 }
 
 export function currentAccount(sessionToken: string, options: CallOptions = {}): Promise<Result<Me>> {

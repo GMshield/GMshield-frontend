@@ -386,11 +386,13 @@ describe('the home page (/) and the username page', () => {
     expect(setCalls).toEqual([]);
   });
 
-  it('signed out: no backend call, the sign-in screen', async () => {
-    const server = await useBackend({});
+  it('signed out: the sign-in screen, which asks the backend only whether password sign-up is open (Story 8.1)', async () => {
+    const server = await useBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: false } } });
     const html = renderToStaticMarkup(await HomePage());
     expect(html).toContain('Continuar com Google');
-    expect(server.calls).toEqual([]);
+    expect(html).not.toContain('href="/sign-up"');
+    expect(server.calls.map((call) => `${call.method} ${call.url}`)).toEqual(['GET /api/v1/sign-up']);
+    expect(server.calls[0]?.headers['x-session-token']).toBeUndefined();
   });
 
   it('the username step needs the attempt cookie', async () => {
@@ -444,14 +446,14 @@ describe('sessions that rotate and end (Story 1.10)', () => {
     expect(cookiesModule.sessionCookieFor({ sessionToken: SESSION, expiresInSeconds: 34_560_001, renewAfterSeconds: 900 }, 0).options.maxAge).toBe(604800);
   });
 
-  it('returns only to a path of this site, never to sign-in, Google, the API or the renewal route', () => {
-    for (const good of ['/', '/campaigns/1?tab=notes', '/terms', '/sign-input']) {
+  it('returns only to a path of this site, never to sign-in, sign-up, a confirmation link, Google, the API or the renewal route', () => {
+    for (const good of ['/', '/campaigns/1?tab=notes', '/terms', '/sign-input', '/sign-upper', '/confirmed']) {
       expect(cookiesModule.safeReturnPath(good), good).toBe(good);
     }
     for (const bad of ['//evil.example/x', '/\\evil.example', '\\\\evil.example', 'https://evil.example/', 'javascript:alert(1)', 'campaigns',
       '/sign-in', '/sign-in/ended?next=/x', '/auth/google/callback', '/api/health', '/api', '/session/renew?next=/', '/a/../sign-in',
       '/%2e%2e/api/health', '/%73ign-in/ended', '/%53IGN-IN', '/%61uth/google/callback', '/%61pi/health',
-      '/session%2Frenew', '/%E0%A4%A', '/x\u0000y', '/x\ny', `/${'a'.repeat(2048)}`, 42, null, undefined]) {
+      '/session%2Frenew', '/sign-up', '/sign-up/sent', '/confirm?token=x', '/%73ign-up', '/%E0%A4%A', '/x\u0000y', '/x\ny', `/${'a'.repeat(2048)}`, 42, null, undefined]) {
       expect(cookiesModule.safeReturnPath(bad), String(bad)).toBe('/');
     }
   });

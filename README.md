@@ -1395,6 +1395,30 @@ they sit in `src/`.
   `client/unsavedCheck.ts`, `components/artifacts/useUnsavedCheck.ts` and `server/check-relay.ts` with it.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.67.0. The stand-in answers a check of a draft with the same id, and reads it
     done with no level, of no version.
+- **Sign up with a password and confirm the address (Story 8.1 part A, public contract 1.68.0).** `/` asks the backend
+  whether password sign-up is open (`signUpOpen`, `GET /api/v1/sign-up`; false when closed, refused or unreachable) and,
+  only then, links "Criar conta com e-mail e senha" to `/sign-up`. `/sign-up` shows `SignUpForm` (username, email,
+  password with its rules as hints, the terms with both drafts linked, and "Criar conta", the screen's one solid pill),
+  then "ou" and "Continuar com Google" (the same plain post to `/sign-in/google`, an outlined pill) and the way back to
+  `/`; while closed it says "O cadastro ainda não está aberto" with no form. `signUpAction` sends what was typed (the
+  username and the address trimmed, the password as typed) with the interface's language: the same 202 whatever the
+  address leads to `/sign-up/sent` ("Confirme seu endereço pelo link que enviamos.", naming no address); a refusal
+  comes back under its field (`username_taken`/`username_invalid`, `email_invalid`, `password_too_short`/`_too_long`/
+  `_breached`, `terms_required`; anything else above the form), with the username, the address and the terms kept and
+  the password typed again; `sign_up_closed` goes back to `/sign-up`. A signed-in visitor at `/sign-up` goes on to
+  `/questions`. The username and password fields have no `maxLength` (a cut would hide a pasted value); the backend
+  refuses with its code. The mail's link opens `/confirm?token=` (`src/app/confirm/page.tsx`), a page that changes
+  nothing, so a mail scanner uses nothing up: "Confirme sua conta", the password chosen at sign-up and "Confirmar" (the
+  one solid pill, `ConfirmSignUpForm`). A token that is not 43 characters of Base64url goes straight to
+  `/?signIn=request.confirmation_invalid` and never reaches the backend. `confirmSignUpAction` (same-origin) posts
+  `{token, password}` to `POST /api/v1/sign-up/confirm`: the right password grants the first session, any session the
+  browser already had is ended first (`endSession`), the new cookie is set, the return cookie cleared, the layout
+  revalidated, and the visitor lands on `/questions`. A wrong password (`request.password_wrong`) comes back under the
+  field and the link stays usable; a bad, expired or used link goes to `/?signIn=request.confirmation_invalid` (a known
+  notice); a closed sign-up to `/sign-up`; anything else stays above the form. `/sign-up` and `/confirm` never renew
+  (`NO_RENEWAL_PATHS`) and are never a return path (`safeReturnPath`). Nothing logs a password, a token or an address.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.68.0. The stand-in answers sign-up open, a sign-up with 202 and no body, and a
+    confirmation (token and password) with the example session.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
