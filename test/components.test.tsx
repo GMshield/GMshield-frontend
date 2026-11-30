@@ -567,6 +567,59 @@ describe('ResetPasswordForm (Story 8.3)', () => {
   });
 });
 
+describe('ChangePasswordForm (Story 8.4)', () => {
+  it('shows each refusal under its field, any other above the form, and never returns a password', async () => {
+    const { ChangePasswordForm } = await import('@/components/ChangePasswordForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ error: 'A senha atual está incorreta.', field: 'current' })
+      .mockResolvedValueOnce({ error: 'A senha precisa ter pelo menos 12 caracteres.', field: 'new' })
+      .mockResolvedValueOnce({ error: 'O servidor não respondeu.', field: null });
+    const { container } = render(<ChangePasswordForm language="pt-BR" username="mestre_ana" action={action} />);
+    const current = () => screen.getByLabelText('Senha atual') as HTMLInputElement;
+    const next = () => screen.getByLabelText('Nova senha') as HTMLInputElement;
+    expect([current().name, current().type, current().getAttribute('autocomplete')]).toEqual(['currentPassword', 'password', 'current-password']);
+    expect([next().name, next().type, next().getAttribute('autocomplete')]).toEqual(['newPassword', 'password', 'new-password']);
+    expect(document.getElementById(next().getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
+      'Salvar senha',
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+
+    await user.type(current(), 'aaaa bbbb hhhh');
+    await user.type(next(), 'aaaa bbbb gggg');
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    let alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A senha atual está incorreta.');
+    expect(current().getAttribute('aria-invalid')).toBe('true');
+    expect(current().getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(next().getAttribute('aria-invalid')).toBe('false');
+    expect([current().value, next().value]).toEqual(['', '']);
+    const submitted = action.mock.calls[0]?.[1] as FormData;
+    expect([submitted.get('currentPassword'), submitted.get('newPassword')]).toEqual(['aaaa bbbb hhhh', 'aaaa bbbb gggg']);
+
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    await act(async () => {});
+    alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A senha precisa ter pelo menos 12 caracteres.');
+    expect(next().getAttribute('aria-invalid')).toBe('true');
+    expect(next().getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(current().getAttribute('aria-invalid')).toBe('false');
+    expect(current().getAttribute('aria-describedby')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    await act(async () => {});
+    alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('O servidor não respondeu.');
+    for (const field of [current(), next()]) {
+      expect(field.getAttribute('aria-invalid')).toBe('false');
+      expect(field.getAttribute('aria-describedby')?.split(' ') ?? []).not.toContain(alert.id);
+    }
+  });
+});
+
 describe('PageView (Story 1.19)', () => {
   const MATERIAL = '0190a0b0-0000-7000-8000-000000000003';
   const picturePage = {

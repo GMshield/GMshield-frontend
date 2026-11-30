@@ -1,19 +1,21 @@
 'use server';
 
 import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
 
-import { translator } from '@/messages';
+import { problemFields, translator } from '@/messages';
 import { LANGUAGE_COOKIE, PREFERENCE_COOKIE_OPTIONS, THEME_COOKIE, currentPreferences, languageFrom, themeFrom } from '@/preferences';
 import { storePreferences } from '@/server/accounts';
 import { flash } from '@/server/flash';
-import { currentSessionToken } from '@/server/session-cookies';
+import { currentPath, currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
 
 /**
  * The Server Action behind PreferencesForm, in the account menu, on the Account page and on the signed-out screens. It
  * sets each cookie whose submitted value is on its allowlist and ignores anything else, so the choice applies at once;
  * Next.js then renders the page again with the new cookies. Signed in (Story 8.4), it also stores the choice on the
  * account, so the next sign-in elsewhere gets it; when that fails the cookie stays set and a toast says the choice is
- * kept only in this browser. The proxy (src/proxy.ts) and Next.js both refuse a cross-origin POST before it gets here.
+ * kept only in this browser; an ended session goes through `/sign-in/ended` and a risen seal version through
+ * `/session/renew`, both back to this page, with the cookie already set. The proxy (src/proxy.ts) and Next.js both refuse a cross-origin POST before it gets here.
  */
 export async function savePreferences(form: FormData): Promise<void> {
   const theme = themeFrom(form.get('theme'));
@@ -37,6 +39,13 @@ export async function savePreferences(form: FormData): Promise<void> {
     ...(language === null ? {} : { language }),
   });
   if (!stored.ok) {
+    const { code } = problemFields(stored.problem);
+    if (code === 'session.required') {
+      redirect(endedPath(await currentPath()));
+    }
+    if (code === 'session.renewal_required') {
+      redirect(renewPath(await currentPath()));
+    }
     // In the language just chosen, when it was the language that changed.
     const t = translator(language ?? (await currentPreferences()).language);
     await flash('danger', t('account.preferencesNotStored'));

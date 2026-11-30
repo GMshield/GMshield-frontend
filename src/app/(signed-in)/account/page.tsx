@@ -9,7 +9,7 @@ import { PreferencesForm } from '@/components/PreferencesForm';
 import { errorText, problemFields, translator } from '@/messages';
 import { currentPreferences } from '@/preferences';
 import { accountDetails, type AccountDetails } from '@/server/accounts';
-import { currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
+import { currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
 
 import styles from './account.module.css';
 import { changePasswordAction } from './actions';
@@ -48,8 +48,12 @@ function tierOf(tier: string, t: ReturnType<typeof translator>): string {
 export default async function AccountPage() {
   const [token, { theme, language }] = await Promise.all([currentSessionToken(), currentPreferences()]);
   const t = translator(language);
-  // The signed-in layout has already sent a visitor without a session to the sign-in screen.
-  const result = await accountDetails(token ?? '');
+  // Next renders the layout and this page in parallel: without a session cookie, go the layout's quiet way back to the
+  // sign-in screen before any backend call, so an ended-session redirect never wins over it.
+  if (token === null) {
+    redirect(signedOutPath(ACCOUNT_PATH));
+  }
+  const result = await accountDetails(token);
   if (!result.ok) {
     const { code } = problemFields(result.problem);
     if (code === 'session.required') {

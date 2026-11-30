@@ -382,9 +382,15 @@ describe('the signed-in shell (Story 1.11)', () => {
 
     expect(menu.hidden).toBe(true);
     expect(account.getAttribute('aria-expanded')).toBe('false');
-    // It opens again on the new page.
+    // Back on the page it was opened on, it stays closed.
+    pathname = '/questions';
+    view.rerender(shell());
+    expect(menu.hidden).toBe(true);
+    // It opens again with one press, and Esc still closes it.
     await user.click(account);
     expect(menu.hidden).toBe(false);
+    await user.keyboard('{Escape}');
+    expect(menu.hidden).toBe(true);
   });
 
   it('under 1280px, Esc in a menu open inside the sidebar closes that menu only; the next Esc closes the sidebar', async () => {

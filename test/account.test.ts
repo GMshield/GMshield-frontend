@@ -3,8 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 type SetCall = { name: string; value: string; options: Record<string, unknown> };
 let setCalls: SetCall[] = [];
 let cookieJar: Record<string, string> = {};
+let requestPath: string | null = null;
 vi.mock('next/headers', () => ({
-  headers: async () => new Headers({ traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01' }),
+  headers: async () =>
+    new Headers({
+      traceparent: '00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01',
+      ...(requestPath === null ? {} : { 'x-gmshield-path': requestPath }),
+    }),
   cookies: async () => ({
     get: (name: string) => (Object.hasOwn(cookieJar, name) ? { name, value: cookieJar[name] } : undefined),
     set: (name: string, value: string, options: Record<string, unknown>) => {
@@ -101,6 +106,7 @@ function preferenceWrites(): Record<string, string> {
 beforeEach(() => {
   setCalls = [];
   cookieJar = {};
+  requestPath = null;
   revalidatePath.mockClear();
 });
 
@@ -173,6 +179,24 @@ describe('the preferences (Story 8.4)', () => {
     expect(cookieJar[THEME_COOKIE]).toBe('light');
     // The language stays the cookie's.
     expect(setCalls.find((call) => call.name === FLASH_COOKIE)?.value).toMatch(/^danger\.The preference applies/);
+  });
+
+  it('an ended session goes through /sign-in/ended back to the page, the cookie kept', async () => {
+    signedIn();
+    requestPath = '/account';
+    await withBackend({ 'PATCH /api/v1/account/preferences': problem(401, 'session.required') });
+    expect(await redirectOf(() => savePreferences(form({ theme: 'dark' })))).toBe('/sign-in/ended?next=%2Faccount');
+    expect(cookieJar[THEME_COOKIE]).toBe('dark');
+    expect(setCalls.some((call) => call.name === FLASH_COOKIE)).toBe(false);
+  });
+
+  it('a risen seal version goes through /session/renew back to the page, the cookie kept', async () => {
+    signedIn();
+    requestPath = '/systems';
+    await withBackend({ 'PATCH /api/v1/account/preferences': problem(401, 'session.renewal_required') });
+    expect(await redirectOf(() => savePreferences(form({ language: 'en' })))).toBe('/session/renew?next=%2Fsystems');
+    expect(cookieJar[LANGUAGE_COOKIE]).toBe('en');
+    expect(setCalls.some((call) => call.name === FLASH_COOKIE)).toBe(false);
   });
 
   it('signed out, or with nothing on the allowlist, nothing reaches the backend', async () => {
@@ -274,6 +298,14 @@ describe('"Salvar senha" on /account (Story 8.4)', () => {
     for (const secret of [PHRASE, NEW_PHRASE, SESSION, NEW_SESSION]) {
       expect(logged).not.toContain(secret);
     }
+  });
+
+  it('the toast follows the language the grant brings, over the cookie', async () => {
+    signedIn({ [LANGUAGE_COOKIE]: 'pt-BR' });
+    await withBackend({ 'POST /api/v1/account/password': { status: 200, body: { ...BASE_GRANT, language: 'en' } } });
+    expect(await redirectOf(() => changePasswordAction(INITIAL_CHANGE_PASSWORD_FORM, passwords(PHRASE, NEW_PHRASE)))).toBe('/account');
+    expect(preferenceWrites()).toEqual({ [LANGUAGE_COOKIE]: 'en' });
+    expect(setCalls.find((call) => call.name === FLASH_COOKIE)?.value).toBe('success.Password changed.');
   });
 
   it('a refusal comes back under its field, or above the form, with no cookie and no password in the state', async () => {
@@ -381,6 +413,12 @@ describe('/account (Story 8.4)', () => {
     expect(html).toContain('Ways to sign in');
     // A tier the interface does not name is shown as the backend spells it.
     expect(html).toContain('allowlisted');
+  });
+
+  it('without a session cookie: the quiet way back to the sign-in screen, before any backend call', async () => {
+    const server = await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT } });
+    expect(await redirectOf(() => AccountPage())).toBe('/sign-in/return?next=%2Faccount');
+    expect(server.calls).toEqual([]);
   });
 
   it('an ended session goes through /sign-in/ended and a risen seal version through /session/renew', async () => {
