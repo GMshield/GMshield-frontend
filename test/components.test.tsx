@@ -485,6 +485,88 @@ describe('SignUpForm (Story 8.1)', () => {
   });
 });
 
+describe('ForgotPasswordForm (Story 8.3)', () => {
+  it('shows a refused address under the field, as typed, and any other refusal above the form', async () => {
+    const { ForgotPasswordForm } = await import('@/components/ForgotPasswordForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ email: 'a@b', error: 'Informe um endereço de e-mail válido.', field: 'email' })
+      .mockResolvedValueOnce({ email: 'ana@example.test', error: 'O servidor não respondeu.', field: null });
+    const { container } = render(<ForgotPasswordForm language="pt-BR" action={action} />);
+    const email = screen.getByLabelText('E-mail') as HTMLInputElement;
+    expect([email.name, email.type, email.getAttribute('autocomplete')]).toEqual(['email', 'email', 'email']);
+    expect(email.hasAttribute('maxlength')).toBe(false);
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
+      'Enviar link',
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+
+    await user.type(email, 'a@b');
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Informe um endereço de e-mail válido.');
+    const refused = screen.getByLabelText('E-mail') as HTMLInputElement;
+    expect(refused.getAttribute('aria-invalid')).toBe('true');
+    expect(refused.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(refused.value).toBe('a@b');
+    expect((action.mock.calls[0]?.[1] as FormData).get('email')).toBe('a@b');
+
+    await user.clear(refused);
+    await user.type(refused, 'ana@example.test');
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    await act(async () => {});
+    const general = await screen.findByRole('alert');
+    expect(general.textContent).toBe('O servidor não respondeu.');
+    const kept = screen.getByLabelText('E-mail') as HTMLInputElement;
+    expect(kept.getAttribute('aria-invalid')).toBe('false');
+    expect(kept.getAttribute('aria-describedby')).toBeNull();
+    expect(kept.value).toBe('ana@example.test');
+  });
+});
+
+describe('ResetPasswordForm (Story 8.3)', () => {
+  it('shows a refused password under the field, any other refusal above the form, and never returns the password', async () => {
+    const { ResetPasswordForm } = await import('@/components/ResetPasswordForm');
+    const user = userEvent.setup();
+    const token = 'recoveryTokenFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF';
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ error: 'A senha precisa ter pelo menos 12 caracteres.', field: 'password' })
+      .mockResolvedValueOnce({ error: 'O servidor não respondeu.', field: null });
+    const { container } = render(<ResetPasswordForm language="pt-BR" token={token} action={action} />);
+    const password = screen.getByLabelText('Nova senha') as HTMLInputElement;
+    expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
+    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
+      'Salvar senha',
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+
+    await user.type(password, 'curta');
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A senha precisa ter pelo menos 12 caracteres.');
+    const refused = screen.getByLabelText('Nova senha') as HTMLInputElement;
+    expect(refused.getAttribute('aria-invalid')).toBe('true');
+    expect(refused.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(refused.value).toBe('');
+    const submitted = action.mock.calls[0]?.[1] as FormData;
+    expect([submitted.get('token'), submitted.get('password')]).toEqual([token, 'curta']);
+
+    await user.type(refused, 'aaaa bbbb eeee');
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    await act(async () => {});
+    const general = await screen.findByRole('alert');
+    expect(general.textContent).toBe('O servidor não respondeu.');
+    const field = screen.getByLabelText('Nova senha');
+    expect(field.getAttribute('aria-invalid')).toBe('false');
+    expect(field.getAttribute('aria-describedby')?.split(' ')).not.toContain(general.id);
+  });
+});
+
 describe('PageView (Story 1.19)', () => {
   const MATERIAL = '0190a0b0-0000-7000-8000-000000000003';
   const picturePage = {

@@ -1448,6 +1448,32 @@ they sit in `src/`.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.70.0. The stand-in signs in any login with the example session; a login that
     holds "pendente" answers `unconfirmed` with the sign-up's pending, "bloqueada" 403 `request.account_blocked`, and
     "errada" 400 `request.credentials_wrong` (only that route's login is read from a body).
+- **Recover a forgotten password (Story 8.3, public contract 1.71.0).** While password sign-up is open, `/` shows
+  "Esqueci minha senha" under the password form, linking to `/forgot-password`; while closed, no link.
+  - `/forgot-password` (`ForgotPasswordForm`: "E-mail" and "Enviar link", the screen's one solid pill, then the way back
+    to `/`; a signed-in visitor goes on to `/questions`; while closed, "A recuperação de senha ainda não está aberta"
+    with no form). `requestRecoveryAction` (same-origin, works without JavaScript) sends `{email, language}` (the
+    address trimmed) to `POST /api/v1/password-recovery`: the same 202 whatever the address leads to
+    `/forgot-password/sent` ("Se houver uma conta com este endereço, enviamos um link. Ele vale por 30 minutos.",
+    naming no address); `request.email_invalid` comes back under the field with the address kept; `sign_up_closed`
+    back to `/forgot-password`; anything else above the form.
+  - The mail's link opens `/reset-password?token=`, which checks it without using it (`POST
+    /api/v1/password-recovery/check`). A usable link shows "Nova senha" (with sign-up's password rules as the hint) and
+    "Salvar senha", the one solid pill (`ResetPasswordForm`, the token in a hidden field). A token that is not 43
+    characters of Base64url (never sent), or one the backend calls `request.recovery_invalid`, shows "Este link não vale
+    mais" with "Pedir outro link" (solid, to `/forgot-password`); `sign_up_closed` says recovery is not open; any other
+    failure says the link could not be opened, with the reason. A signed-in visitor may use the page too.
+  - `resetPasswordAction` (same-origin) posts `{token, password}` (the password as typed) to `POST
+    /api/v1/password-recovery/reset`. Accepted (every session of the account ended by the backend): any session the
+    browser had is ended first (`endSession`), the new cookie is set, the return and pending sign-up cookies are
+    cleared, the layout revalidated, and the visitor lands on `/questions`, as after a confirmation. A password the
+    rules refuse (`password_too_short`, `_too_long`, `_breached`) comes back under the field and the link stays usable;
+    `recovery_invalid` goes to `/reset-password` without the token (the dead-link page), `sign_up_closed` to
+    `/forgot-password` (which says recovery is not open); anything else above the form.
+  - `/forgot-password` and `/reset-password` never renew (`NO_RENEWAL_PATHS`) and are never a return path
+    (`safeReturnPath`). Nothing logs an address, a token or a password.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.71.0. The stand-in answers a request with 202, every check with 204, and a
+    reset with the example session.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
