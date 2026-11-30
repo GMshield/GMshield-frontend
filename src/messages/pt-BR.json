@@ -395,6 +395,7 @@
       "tooFew": "Há menos de três registros do mesmo nível em escopo, então não há veredito.",
       "noLevel": "As fontes em escopo não dão um nível ou patamar para este conteúdo.",
       "noValues": "Nenhum valor deste conteúdo aparece nos registros comparados.",
+      "continues": "A verificação continua; o resultado aparece na página do artefato depois de salvar.",
       "checkedVersion": "Verificado na versão {version}. O conteúdo mudou desde então.",
       "notOffered": "A verificação de equilíbrio não é oferecida para este tipo de registro.",
       "failed": {

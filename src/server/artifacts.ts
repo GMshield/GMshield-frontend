@@ -46,6 +46,9 @@ import { listPage, type ListPage } from './list-page';
  * - Story 7.6 part A (contract 1.66.0): {@link startBalanceCheck} checks an artifact of an offered type (an item, a
  *   spell, a creature or an approved type) against the records of its type and level in scope (202, the check's id);
  *   every artifact carries `balanceCheck`, its newest check. Another type is `balance_check.not_offered`.
+ * - Story 7.6 part B (contract 1.67.0): {@link createUnsavedBalanceCheck} checks a finished draft's content of an
+ *   offered type before it is saved (202, the check's id), and {@link getBalanceCheck} reads that check (`version` null
+ *   until a save links it). A draft's save may name it (`balanceCheckId`).
  */
 type Schemas = components['schemas'];
 export type Artifact = Schemas['Artifact'];
@@ -73,6 +76,7 @@ export type RuleCheckStarted = Schemas['RuleCheckStarted'];
 export type NewRuleCheck = Schemas['NewRuleCheck'];
 export type BalanceCheck = Schemas['BalanceCheck'];
 export type BalanceCheckStarted = Schemas['BalanceCheckStarted'];
+export type NewBalanceCheck = Schemas['NewBalanceCheck'];
 export type CampaignItem = Schemas['CampaignItem'];
 export type CampaignItemPage = Schemas['CampaignItemPage'];
 
@@ -299,6 +303,31 @@ export function startBalanceCheck(
     client.POST('/api/v1/campaigns/{campaignId}/artifacts/{artifactId}/balance-checks', {
       params: { header: session(sessionToken), path: { campaignId, artifactId } },
     }),
+  );
+}
+
+/**
+ * A finished draft of one of the account's campaigns is checked for balance before it is saved (Story 7.6 part B; 202):
+ * the check's id. Nothing is saved; {@link getBalanceCheck} reads how it ends.
+ */
+export function createUnsavedBalanceCheck(
+  sessionToken: string,
+  campaignId: string,
+  body: NewBalanceCheck,
+  options: CallOptions = {},
+): Promise<Result<BalanceCheckStarted>> {
+  return call('artifacts.balanceCheckUnsaved', options, (client) =>
+    client.POST('/api/v1/campaigns/{campaignId}/balance-checks', {
+      params: { header: session(sessionToken), path: { campaignId } },
+      body,
+    }),
+  );
+}
+
+/** One balance check of the account (Story 7.6 part B); `request.not_found` for any other. */
+export function getBalanceCheck(sessionToken: string, checkId: string, options: CallOptions = {}): Promise<Result<BalanceCheck>> {
+  return call('artifacts.balanceCheckRead', options, (client) =>
+    client.GET('/api/v1/balance-checks/{checkId}', { params: { header: session(sessionToken), path: { checkId } } }),
   );
 }
 

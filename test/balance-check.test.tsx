@@ -97,7 +97,7 @@ describe('"Equilíbrio" (Story 7.6 part A)', () => {
     for (const key of ['item', 'spell', 'creature', 'talento']) {
       expect(balanceOffered(key)).toBe(true);
     }
-    for (const key of ['rule', 'note', 'encounter', 'dungeon', 'character_sheet']) {
+    for (const key of ['rule', 'note', 'encounter', 'dungeon', 'character_sheet', '', 'Não é chave']) {
       expect(balanceOffered(key)).toBe(false);
     }
   });
@@ -212,5 +212,101 @@ describe('"Equilíbrio" (Story 7.6 part A)', () => {
     expect(region.textContent).toContain('Compared with');
     expect(region.textContent).toContain('Checked on version 1. The content has changed since.');
     expect(screen.getByRole('button', { name: 'Check again' })).toBeTruthy();
+  });
+});
+
+const { DraftBalanceCheck } = await import('@/components/conversation/DraftBalanceCheck');
+
+describe("the balance check on a draft's save card (Story 7.6 part B)", () => {
+  type Calls = import('@/client/balanceCheck').BalanceCheckCalls;
+  type Handle = import('@/components/conversation/DraftRuleCheck').DraftCheckHandle;
+  const values = (recordType: string, content = 'Uma espada +3.') => ({ name: 'Espada', recordType, content });
+
+  function calls(read: BalanceCheck): Calls & { start: ReturnType<typeof vi.fn>; read: ReturnType<typeof vi.fn> } {
+    return {
+      start: vi.fn(async () => ({ ok: true as const, id: CHECK })),
+      read: vi.fn(async () => ({ ok: true as const, check: read })),
+    };
+  }
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('shows nothing and checks nothing for a type that is not offered', () => {
+    const fake = calls(VERDICT);
+    for (const type of ['rule', 'note', 'encounter', 'dungeon', 'character_sheet', '']) {
+      const { container } = render(<DraftBalanceCheck campaignId={CAMPAIGN} values={values(type)} t={t} recordTypes={[]} register={() => undefined} calls={fake} />);
+      expect(container.innerHTML).toBe('');
+      cleanup();
+    }
+    expect(fake.start).not.toHaveBeenCalled();
+  });
+
+  it('checks an offered type, shows part A\'s result, and hands over its id and its re-check', async () => {
+    const fake = calls(VERDICT);
+    let handle: Handle | null = null;
+    const register = (next: Handle | null) => {
+      handle = next;
+    };
+    const { rerender } = render(<DraftBalanceCheck campaignId={CAMPAIGN} values={values('item')} t={t} recordTypes={[]} register={register} calls={fake} />);
+    expect(fake.start).toHaveBeenCalledWith(CAMPAIGN, { name: 'Espada', recordType: 'item', fields: [], content: 'Uma espada +3.' });
+    expect(screen.getByRole('status').textContent).toBe('Comparando com o conteúdo do mesmo nível…');
+    expect(await screen.findByText('Nível: incomum', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Equilíbrio' })).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(await handle!.checkId()).toBe(CHECK);
+
+    // Leaving the editor unchanged checks nothing; changed, it checks again.
+    act(() => handle!.recheck());
+    expect(fake.start).toHaveBeenCalledTimes(1);
+    rerender(<DraftBalanceCheck campaignId={CAMPAIGN} values={values('item', 'Outra.')} t={t} recordTypes={[]} register={register} calls={fake} />);
+    act(() => handle!.recheck());
+    expect(fake.start).toHaveBeenCalledTimes(2);
+    // A name change alone checks nothing; a type change to another offered type does.
+    rerender(<DraftBalanceCheck campaignId={CAMPAIGN} values={{ ...values('item', 'Outra.'), name: 'Lâmina' }} t={t} recordTypes={[]} register={register} calls={fake} />);
+    expect(fake.start).toHaveBeenCalledTimes(2);
+    rerender(<DraftBalanceCheck campaignId={CAMPAIGN} values={values('spell', 'Outra.')} t={t} recordTypes={[]} register={register} calls={fake} />);
+    expect(fake.start).toHaveBeenCalledTimes(3);
+    // Not offered any more: nothing shown, and no id to send.
+    rerender(<DraftBalanceCheck campaignId={CAMPAIGN} values={values('rule', 'Outra.')} t={t} recordTypes={[]} register={register} calls={fake} />);
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Equilíbrio' })).toBeNull());
+    expect(await handle!.checkId()).toBeNull();
+    act(() => handle!.recheck());
+    expect(fake.start).toHaveBeenCalledTimes(3);
+  });
+
+  it('a refused start says the check did not finish; one refused as invalid shows nothing', async () => {
+    const fake = calls(VERDICT);
+    fake.start.mockResolvedValueOnce({ ok: false, status: 503, problem: { status: 503, category: 'server', code: 'server.unavailable', params: {} } });
+    render(<DraftBalanceCheck campaignId={CAMPAIGN} values={values('creature')} t={t} recordTypes={[]} register={() => undefined} calls={fake} />);
+    expect(await screen.findByText('A verificação não terminou.')).toBeTruthy();
+    cleanup();
+    fake.start.mockResolvedValueOnce({ ok: false, status: 400, problem: { status: 400, category: 'request', code: 'request.invalid', params: { field: 'name' } } });
+    const { container } = render(<DraftBalanceCheck campaignId={CAMPAIGN} values={values('creature')} t={t} recordTypes={[]} register={() => undefined} calls={fake} />);
+    await waitFor(() => expect(container.innerHTML).toBe(''));
+  });
+
+  it('a start that failed, or a check that ended failed, is tried again when the GM leaves the editor unchanged', async () => {
+    const fake = calls({ ...VERDICT, state: 'failed', code: 'model.unavailable', outcome: undefined, level: undefined, records: [], values: [] });
+    fake.start.mockResolvedValueOnce({ ok: false, status: 503, problem: { status: 503, category: 'server', code: 'server.unavailable', params: {} } });
+    let handle: Handle | null = null;
+    render(<DraftBalanceCheck campaignId={CAMPAIGN} values={values('item')} t={t} recordTypes={[]} register={(next) => { handle = next; }} calls={fake} />);
+    const region = screen.getByRole('region', { name: 'Equilíbrio' });
+    // The result area is a polite live region, so a failure or a result is announced as it arrives.
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(await screen.findByText('A verificação não terminou.')).toBeTruthy();
+    act(() => handle!.recheck());
+    expect(fake.start).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText('O serviço de IA está indisponível agora. Verifique de novo em instantes.', {}, { timeout: 3000 })).toBeTruthy();
+    act(() => handle!.recheck());
+    expect(fake.start).toHaveBeenCalledTimes(3);
+  });
+
+  it('reads in English too', async () => {
+    render(<DraftBalanceCheck campaignId={CAMPAIGN} values={values('item')} t={en} recordTypes={[]} register={() => undefined} calls={calls({ ...VERDICT, outcome: 'no_level', level: undefined, records: [], values: [] })} />);
+    expect(screen.getByRole('status').textContent).toBe('Comparing with content of the same level…');
+    expect(await screen.findByText('The sources in scope give no level or tier for this content.', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Balance' })).toBeTruthy();
   });
 });

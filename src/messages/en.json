@@ -395,6 +395,7 @@
       "tooFew": "There are fewer than three records of the same level in scope, so there is no verdict.",
       "noLevel": "The sources in scope give no level or tier for this content.",
       "noValues": "None of this content's values appear in the records compared.",
+      "continues": "The check is still running; its result appears on the artifact's page after saving.",
       "checkedVersion": "Checked on version {version}. The content has changed since.",
       "notOffered": "A balance check is not offered for this record type.",
       "failed": {

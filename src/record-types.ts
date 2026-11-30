@@ -43,12 +43,14 @@ export function coreTypeName(key: CoreRecordType, t: Translate): string {
 const BALANCED_CORE: readonly CoreRecordType[] = ['item', 'spell', 'creature'];
 
 /**
- * Whether a balance check is offered for the record type `key` (Story 7.6 part A, as the backend's
- * `Artifacts.balanceOffered`): the core item, spell and creature, and every type the GM approved (any key that is not
- * core). Never a rule, a note, an encounter, a dungeon or a character sheet.
+ * Whether a balance check is offered for the record type `key` (Story 7.6 part A): the core item, spell and creature,
+ * and every type the GM approved (any key that is not core), as the backend's `Artifacts.balanceOffered` decides for a
+ * well-formed key. Never a rule, a note, an encounter, a dungeon or a character sheet. Unlike the backend's (which offers
+ * a malformed key and then refuses it as `request.invalid`), never a text that is not a key (Story 7.6 part B), such as
+ * a save card's type not chosen yet.
  */
 export function balanceOffered(key: string): boolean {
-  return isCoreKey(key) ? BALANCED_CORE.includes(key) : true;
+  return isCoreKey(key) ? BALANCED_CORE.includes(key) : isRecordTypeKey(key);
 }
 
 /** What a record type key looks like (Story 4.4 part B, public contract 1.39.0): a core key or an approved type's. */
