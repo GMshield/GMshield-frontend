@@ -129,7 +129,8 @@ type Dismissal = 'shown' | 'undoable' | 'gone';
  * (shown under its actions). Story 5.3 part A: what it asked for, a question or a draft (labelled "Rascunho").
  * Story 5.4 part A: a finished draft's proposal, its save state (null unless it is offered for saving) and the saved
  * artifact's name when known, the card's unsaved values (null: the proposal and the draft as written), whether its
- * content is open for editing, whether "Salvar" is under way, and the last refusal of the card.
+ * content is open for editing, whether "Salvar" is under way, and the last refusal of the card. Story 7.3: whether the
+ * campaign's party was set when it was asked (a draft without it shows that loot and encounters were not fitted).
  */
 type ShownTurn = {
   readonly key: number;
@@ -160,6 +161,7 @@ type ShownTurn = {
   readonly contentEditing: boolean;
   readonly savePending: boolean;
   readonly saveProblem: unknown;
+  readonly partySet: boolean;
 };
 
 /**
@@ -296,6 +298,11 @@ export type ConversationProps = {
   readonly saveTypes?: readonly EditorTypeOption[];
   /** Story 5.4 part A: the names of the artifacts the stored drafts were saved as, by id, for their links. */
   readonly savedNames?: Readonly<Record<string, string>>;
+  /**
+   * Story 7.3: whether the campaign's party (its size or its level) is set, as the page read the campaign: a draft asked
+   * here without it says that loot and encounters are not fitted to the party. Absent, it counts as set (no notice).
+   */
+  readonly partySet?: boolean;
 };
 
 /**
@@ -422,8 +429,11 @@ function dataOf(event: Event): Record<string, unknown> | null {
   }
 }
 
-/** A new turn of `question` (Story 5.3 part A: of `kind`), waiting for its id. */
-function newTurn(key: number, question: string, kind: TurnKind = 'question'): ShownTurn {
+/**
+ * A new turn of `question` (Story 5.3 part A: of `kind`), waiting for its id; (Story 7.3) `partySet` says whether the
+ * campaign's party is set as it is asked.
+ */
+function newTurn(key: number, question: string, kind: TurnKind = 'question', partySet = true): ShownTurn {
   return {
     key,
     id: null,
@@ -453,6 +463,7 @@ function newTurn(key: number, question: string, kind: TurnKind = 'question'): Sh
     contentEditing: false,
     savePending: false,
     saveProblem: null,
+    partySet,
   };
 }
 
@@ -501,7 +512,8 @@ export function shownFromStored(
   const tiers: TierStart[] = [];
   let lastId: string | null = null;
   const base = {
-    ...newTurn(key, stored.question, kindOf(stored)),
+    // Story 7.3: the party as frozen with the turn; a turn that does not say so shows no notice.
+    ...newTurn(key, stored.question, kindOf(stored), stored.partySet !== false),
     id: stored.id,
     language: stored.language ?? null,
     bookmarked: stored.bookmarked === true,
@@ -701,6 +713,7 @@ export function Conversation({
   recordTypes = NO_RECORD_TYPES,
   saveTypes = NO_SAVE_TYPES,
   savedNames = NO_SAVED_NAMES,
+  partySet = true,
 }: ConversationProps) {
   const t = translator(language);
   const savedItems = useSavedItems();
@@ -1393,7 +1406,7 @@ export function Conversation({
       }
       counter.current += 1;
       const key = counter.current;
-      const added = newTurn(key, question, kind);
+      const added = newTurn(key, question, kind, partySet);
       setTurns((all) => (replacing === undefined ? [...all, added] : all.map((turn) => (turn.key === replacing ? added : turn))));
       const known = conversationRef.current;
       // Story 5.3 part A: a draft names its kind (asked in the questions area only); a question is the default.
@@ -1430,7 +1443,7 @@ export function Conversation({
         void sendStop(key, asked.turn.id);
       }
     },
-    [area, campaignId, change, drafts, follow, language, restore, say, sendStop, t],
+    [area, campaignId, change, drafts, follow, language, partySet, restore, say, sendStop, t],
   );
 
   const active = turns.find((turn) => RUNNING.has(turn.status));
@@ -1753,6 +1766,16 @@ export function Conversation({
                       />
                     </div>
                   )}
+                  {finished && !silent && turn.kind === 'draft' && !turn.partySet ? (
+                    // Story 7.3: a draft asked while the campaign's party was not set was not fitted to it; said in the
+                    // turn's language, as the silent sentence is. A silent draft fitted nothing, so it says nothing.
+                    <p className={styles.offer} data-testid="party-missing">
+                      <span>{translator(languageOf(turn.language, language))('conversation.partyMissing.text')}</span>
+                      <Link className={styles.offerLink} href={`/campaigns/${encodeURIComponent(campaignId)}?tab=overview`}>
+                        {translator(languageOf(turn.language, language))('conversation.partyMissing.link')}
+                      </Link>
+                    </p>
+                  ) : null}
                   {RUNNING.has(turn.status) && turn.connection !== 'open' ? (
                     <p className={styles.connection}>
                       <span>{t(turn.connection === 'lost' ? 'conversation.connectionLost' : 'conversation.reconnectFailed')}</span>

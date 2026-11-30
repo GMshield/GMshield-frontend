@@ -1047,6 +1047,10 @@
     "modelSource": "Do conhecimento do modelo, sem fonte.",
     "offer": "Ampliar as fontes ou ligar o conhecimento do modelo",
     "openScope": "Abrir o escopo",
+    "partyMissing": {
+      "text": "O grupo desta campanha não está definido, então saques e encontros não são ajustados a ele.",
+      "link": "Abrir visão geral"
+    },
     "references": "Fontes",
     "citation": "fonte",
     "sourceRemoved": "fonte removida",

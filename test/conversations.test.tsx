@@ -661,3 +661,36 @@ describe('delete a conversation (Story 3.10 part B)', () => {
     expect(await deleteConversationAction({ error: null }, ticked([ARTIFACT_A]))).toEqual({ error: 'O pedido não é válido.' });
   });
 });
+
+describe('the campaign\'s party on the conversation pages (Story 7.3)', () => {
+  const SYSTEM = '0190a0b0-0000-7000-8000-000000000001';
+
+  async function partySetOn(party: { partySize: number | null; partyLevel: number | null }) {
+    await backend?.close();
+    backend = undefined;
+    // The backend as `useBackend` starts it (a hook by name only, so called from here through `startScripted`).
+    backend = await startScripted({
+      'GET /api/v1/conversations/current': CURRENT,
+      [REVIEW]: NO_REVIEW,
+      [`GET /api/v1/conversations/${RULES_ID}`]: { status: 200, body: RULES },
+      [`GET /api/v1/conversations/${RULES_ID}/turns`]: { status: 200, body: { items: [STORED] } },
+      [`GET /api/v1/campaigns/${CAMPAIGN}`]: {
+        status: 200,
+        body: { id: CAMPAIGN, name: 'A Coroa Partida', system: { id: SYSTEM, name: 'D&D', edition: null, description: null, version: 0 }, archived: false, version: 0, ...party },
+      },
+      [`GET /api/v1/systems/${SYSTEM}/record-types?limit=50`]: { status: 200, body: { items: [], total: 0 } },
+    });
+    vi.stubEnv('GMSHIELD_MODE', '');
+    vi.stubEnv('GMSHIELD_BACKEND_URL', backend.url);
+    vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
+    const fresh = await NewQuestionsConversationPage();
+    const opened = await RulesConversationPage({ params: params(RULES_ID) });
+    return [fresh, opened].map((page) => (page as { props: { partySet?: unknown } }).props.partySet);
+  }
+
+  it('hands the new and the opened conversation whether the campaign has a size or a level', async () => {
+    expect(await partySetOn({ partySize: null, partyLevel: null })).toEqual([false, false]);
+    expect(await partySetOn({ partySize: 4, partyLevel: null })).toEqual([true, true]);
+    expect(await partySetOn({ partySize: null, partyLevel: 3 })).toEqual([true, true]);
+  });
+});

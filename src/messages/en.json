@@ -1047,6 +1047,10 @@
     "modelSource": "From model knowledge, no source.",
     "offer": "Widen the sources or turn on model knowledge",
     "openScope": "Open the scope",
+    "partyMissing": {
+      "text": "This campaign's party is not set, so loot and encounters are not fitted to it.",
+      "link": "Open the overview"
+    },
     "references": "Sources",
     "citation": "source",
     "sourceRemoved": "source removed",
