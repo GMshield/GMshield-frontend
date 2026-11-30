@@ -1026,7 +1026,7 @@
     "composer": {
       "label": "Sua pergunta",
       "placeholder": "Pergunte sobre as regras da campanha",
-      "draftPlaceholder": "Descreva o que o agente deve escrever",
+      "draftPlaceholder": "Descreva o que o agente deve escrever, ou uma ideia para expressar nas mecânicas do sistema",
       "send": "Enviar"
     },
     "mode": {
