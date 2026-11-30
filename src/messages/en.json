@@ -670,7 +670,7 @@
         "account_unconfirmed": "Confirm your address with the link we sent.",
         "credentials_wrong": "The username, email or password is wrong.",
         "account_blocked": "This account is blocked.",
-        "address_in_use": "An account already uses this address. Sign in with its password, or confirm the address with the link we sent."
+        "address_in_use": "An account already uses this address. Sign in with its password. If you do not remember it, or you did not create that account, sign up again with this address."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",

@@ -719,7 +719,7 @@ describe('password sign-in on / (Story 8.2)', () => {
     expect(response.headers.getSetCookie()[0]).toMatch(/^__Host-gmshield-sign-in=; Path=\/; (Expires=[^;]+; )?Max-Age=0; Secure/);
     expect(signInNoticeFrom('request.address_in_use')).toBe('request.address_in_use');
     const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.address_in_use' }) }));
-    expect(html).toContain('Já existe uma conta com este endereço. Entre com a senha dela, ou confirme o endereço pelo link que enviamos.');
+    expect(html).toContain('Já existe uma conta com este endereço. Entre com a senha dela. Se não lembrar dela, ou se não foi você que criou a conta, cadastre-se de novo com este endereço.');
     expect(html).not.toContain('mailto:');
   });
 
