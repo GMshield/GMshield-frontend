@@ -71,7 +71,8 @@
 // answers 204. Story 6.4 part B (contract 1.60.0): the account (GET /api/v1/me) carries the contract's example id.
 // Story 7.1 (contract 1.61.0): the starter campaign has no party set, and a party change (PUT .../party) answers it with 4
 // players at level 5, version 1. Story 7.2 (contract 1.62.0): a campaign's item encyclopedia (GET .../items) holds one
-// system record, "Adaga", and the stand-in artifact "Espada de Kael".
+// system record, "Adaga", and the stand-in artifact "Espada de Kael". Story 7.5 part A (contract 1.64.0): no artifact has
+// a rule check (`ruleCheck: null`), and a check started (POST .../rule-checks) answers 202 with its id.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -841,6 +842,8 @@ export const ARTIFACT = {
   sharedFrom: null,
   // Story 6.2 part A (contract 1.57.0): no Shield holds it.
   shieldId: null,
+  // Story 7.5 part A (contract 1.64.0): an item is never checked as a rule.
+  ruleCheck: null,
 };
 /** Story 5.6 part B (contract 1.53.0): an item of "Mesa de quinta" shared into the starter campaign. */
 export const SHARED_INTO_ID = '0190a0b0-0000-7000-8000-000000000904';
@@ -868,6 +871,9 @@ export const ARTIFACT_PAGE = {
 EXAMPLES['GET /api/v1/campaigns/{campaignId}/artifacts'] = ARTIFACT_PAGE;
 EXAMPLES['POST /api/v1/campaigns/{campaignId}/artifacts'] = ARTIFACT;
 EXAMPLES['GET /api/v1/campaigns/{campaignId}/artifacts/{artifactId}'] = ARTIFACT;
+/** Story 7.5 part A (contract 1.64.0): a rule check started, by its id. */
+export const RULE_CHECK_ID = '0190a0b0-0000-7000-8000-000000000a01';
+EXAMPLES['POST /api/v1/campaigns/{campaignId}/artifacts/{artifactId}/rule-checks'] = { id: RULE_CHECK_ID };
 
 /**
  * Story 5.2 part A (contract 1.44.0): an edit and a restore each answer the artifact's next version, 2; its versions
@@ -904,6 +910,7 @@ export const SAVED_DRAFT = {
   sharedWith: [],
   sharedFrom: null,
   shieldId: null,
+  ruleCheck: null,
 };
 EXAMPLES['POST /api/v1/turns/{turnId}/artifact'] = SAVED_DRAFT;
 

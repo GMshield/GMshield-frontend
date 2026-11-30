@@ -352,6 +352,28 @@
       "taken": "Another artifact of this campaign already overrides that record.",
       "target": "That record cannot be overridden: pick another from the list."
     },
+    "ruleCheck": {
+      "title": "Conflicts",
+      "intro": "Compare this rule with the rules in scope in this campaign.",
+      "start": "Check for conflicts",
+      "again": "Check again",
+      "pending": "Checking the rules in scope…",
+      "none": "No rule in scope contradicts this one.",
+      "list": "Conflicting rules",
+      "conflict": "conflict",
+      "override": "Mark as override",
+      "overrideOf": "Mark this rule as overriding “{name}”",
+      "edit": "Edit",
+      "editOf": "Edit this rule, in conflict with “{name}”",
+      "checkedVersion": "Checked on version {version}. The rule has changed since.",
+      "notRule": "Only a rule can be checked against the rules in scope.",
+      "failed": {
+        "unavailable": "The AI service is unavailable right now. Check again in a moment.",
+        "refused": "The AI provider declined this check.",
+        "truncated": "The check grew too long and did not finish.",
+        "other": "The check did not finish."
+      }
+    },
     "relations": {
       "title": "Related",
       "none": "Not related to any record.",
@@ -1151,6 +1173,7 @@
     "artifactDeleted": "Artifact «{name}» deleted.",
     "artifactOverrideSet": "Override saved.",
     "artifactOverrideRemoved": "Override removed.",
+    "ruleCheckStarted": "Conflict check started.",
     "artifactRelationSet": "Relation saved.",
     "artifactRelationRemoved": "Relation removed.",
     "artifactShared": "Sharing saved.",

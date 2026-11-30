@@ -10,6 +10,7 @@ import { ArtifactExport } from '@/components/artifacts/ArtifactExport';
 import { ArtifactOverride } from '@/components/artifacts/ArtifactOverride';
 import { ArtifactRelations, type ShownRelation } from '@/components/artifacts/ArtifactRelations';
 import { ArtifactSharing, type SharingCampaign } from '@/components/artifacts/ArtifactSharing';
+import { RuleCheckSection, type ShownRuleCheck } from '@/components/artifacts/RuleCheckSection';
 import { NoteMove } from '@/components/artifacts/NoteMove';
 import { ArtifactVersions, type ArtifactVersionRow } from '@/components/ArtifactVersions';
 import { AnswerMarkdown } from '@/components/conversation/AnswerMarkdown';
@@ -22,7 +23,7 @@ import { errorText, translator, type Language, type Translate } from '@/messages
 import { pageParam } from '@/paging';
 import { currentPreferences } from '@/preferences';
 import { typeLabel } from '@/record-types';
-import { artifactVersionsPage, getArtifact, type ArtifactVersionSummary } from '@/server/artifacts';
+import { artifactVersionsPage, getArtifact, type ArtifactVersionSummary, type RuleCheck } from '@/server/artifacts';
 import { parseReferences } from '@/client/conversation';
 import { everyCampaign, getCampaign, type RecordType } from '@/server/library';
 import { currentSessionToken } from '@/server/session-cookies';
@@ -38,6 +39,7 @@ import {
   restoreArtifactAction,
   setOverrideAction,
   shareAction,
+  startRuleCheckAction,
   unrelateAction,
   updateArtifactAction,
 } from '../actions';
@@ -52,6 +54,8 @@ import {
   artifactTypeOptions,
   artifactVersionsTexts,
   fromOf,
+  ruleCheckFailure,
+  ruleCheckTexts,
 } from '../texts';
 
 type Query = Readonly<Record<string, string | string[] | undefined>>;
@@ -96,6 +100,39 @@ function artifactHref(campaignId: string, artifactId: string, from: string | nul
 /** A version's row: "Versão 2 · Espada de Kael · 26 de nov. de 2026". */
 function versionLabel(version: ArtifactVersionSummary, t: Translate, language: Language): string {
   return t('artifacts.versions.row', { number: version.number, name: version.name, date: uploadDay(version.createdAt, language) });
+}
+
+/**
+ * A rule check as "Conflitos" shows it (Story 7.5 part A): its state, its failure's sentence, the line naming the version
+ * it read when that is older than the newest (`currentVersion`), and each conflict with its source reference drawn as
+ * an answer's ({@link References}, its number the conflict's) and its pills' labels. Null before any check.
+ */
+function shownRuleCheck(
+  check: RuleCheck | null,
+  currentVersion: number,
+  campaignId: string,
+  types: readonly RecordType[],
+  t: Translate,
+): ShownRuleCheck | null {
+  if (check === null) {
+    return null;
+  }
+  return {
+    state: check.state,
+    failure: check.state === 'failed' ? ruleCheckFailure(check.code, t) : null,
+    olderVersion: check.version < currentVersion ? t('artifacts.ruleCheck.checkedVersion', { version: check.version }) : null,
+    conflicts: check.conflicts.map((conflict) => ({
+      number: conflict.number,
+      recordId: conflict.recordId,
+      name: conflict.name,
+      disagreement: conflict.disagreement,
+      reference: <References references={parseReferences([conflict.reference])} campaignId={campaignId} t={t} recordTypes={types} />,
+      // Story 5.5 overrides only a live extracted record of the system tier.
+      canOverride: conflict.reference.kind === 'record' && conflict.reference.tier === 'system' && !conflict.reference.removed,
+      overrideLabel: t('artifacts.ruleCheck.overrideOf', { name: conflict.name }),
+      editLabel: t('artifacts.ruleCheck.editOf', { name: conflict.name }),
+    })),
+  };
 }
 
 /** The page's title: the artifact's name (of the version shown), else "Artefatos" when it cannot be read. */
@@ -177,6 +214,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
  * and its way back leads there too (the Shield read with the page; without it, the line is left out and the way back is
  * the artifacts tab's), and its editor shows the type as fixed
  * text ("Nota"), with no select. The editor keeps what was typed while the browser has no connection.
+ *
+ * Story 7.5 part A: a rule artifact of this campaign (its newest version a rule) has "Conflitos"
+ * ({@link RuleCheckSection}) after "Substituição", on every version shown (the check is the artifact's newest): its
+ * newest check against the rules in scope, started and run again from there; a conflict's "Editar" opens the editor,
+ * which only the newest version's page holds. An artifact shared into this campaign has none.
  */
 export default async function ArtifactPage({ params, searchParams }: Props) {
   const [{ id, artifactId }, query, { language }, token] = await Promise.all([
@@ -436,6 +478,17 @@ export default async function ArtifactPage({ params, searchParams }: Props) {
         removeAction={removeOverrideAction}
         load={overrideTargetsAction}
       />
+      {(newest?.ok ? newest.data : artifact.data).recordType === 'rule' ? (
+        <RuleCheckSection
+          campaignId={campaignId}
+          artifactId={artifact.data.id}
+          check={shownRuleCheck(artifact.data.ruleCheck ?? null, currentVersion, campaignId, types, t)}
+          canEdit={!older}
+          texts={ruleCheckTexts(t)}
+          startAction={startRuleCheckAction}
+          overrideAction={setOverrideAction}
+        />
+      ) : null}
       <ArtifactRelations
         campaignId={campaignId}
         artifactId={artifact.data.id}

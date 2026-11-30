@@ -3,6 +3,7 @@ import type { ArtifactEditorTexts } from '@/components/ArtifactEditor';
 import type { ArtifactOverrideTexts } from '@/components/artifacts/ArtifactOverride';
 import type { ArtifactRelationsTexts } from '@/components/artifacts/ArtifactRelations';
 import type { ArtifactSharingTexts } from '@/components/artifacts/ArtifactSharing';
+import type { RuleCheckTexts } from '@/components/artifacts/RuleCheckSection';
 import type { ArtifactFormTexts } from '@/components/ArtifactForm';
 import type { ArtifactVersionsTexts } from '@/components/ArtifactVersions';
 import type { EditorTypeOption } from '@/components/RecordFieldsEditor';
@@ -108,6 +109,40 @@ export function artifactOverrideTexts(t: Translate): ArtifactOverrideTexts {
     cancel: t('artifacts.override.cancel'),
     pick: t('artifacts.override.pick'),
   };
+}
+
+/** Every text of a rule artifact's "Conflitos" (Story 7.5 part A), in the page's language. */
+export function ruleCheckTexts(t: Translate): RuleCheckTexts {
+  return {
+    heading: t('artifacts.ruleCheck.title'),
+    intro: t('artifacts.ruleCheck.intro'),
+    start: t('artifacts.ruleCheck.start'),
+    again: t('artifacts.ruleCheck.again'),
+    pending: t('artifacts.ruleCheck.pending'),
+    none: t('artifacts.ruleCheck.none'),
+    list: t('artifacts.ruleCheck.list'),
+    conflict: t('artifacts.ruleCheck.conflict'),
+    override: t('artifacts.ruleCheck.override'),
+    edit: t('artifacts.ruleCheck.edit'),
+  };
+}
+
+/**
+ * A failed rule check's sentence (Story 7.5 part A), by its code: the AI service unavailable (the provider down, no
+ * worker holding its key, the search's services down), the provider's refusal, an answer too long, else that the check
+ * did not finish. Never the code itself.
+ */
+export function ruleCheckFailure(code: string | undefined, t: Translate): string {
+  if (code === 'model.unavailable' || code === 'job.provider_unavailable' || (code?.endsWith('_unavailable') ?? false)) {
+    return t('artifacts.ruleCheck.failed.unavailable');
+  }
+  if (code === 'model.refused' || code === 'model.question_flagged' || code === 'model.source_flagged') {
+    return t('artifacts.ruleCheck.failed.refused');
+  }
+  if (code === 'model.truncated') {
+    return t('artifacts.ruleCheck.failed.truncated');
+  }
+  return t('artifacts.ruleCheck.failed.other');
 }
 
 /** Every text of an artifact's "Relacionados" and its picker's related mode (Story 5.5 part B), in the page's language. */

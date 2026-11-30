@@ -37,6 +37,9 @@ import { listPage, type ListPage } from './list-page';
  *   its scope (each with its tier, material and page) and its item artifacts (own, and shared into it with
  *   `sharedFrom`; one that overrides a record names it in `overrides`, in that record's place), alphabetical, filtered by
  *   name (`q`); {@link itemsPage} cuts it into a screen's pages.
+ * - Story 7.5 part A (contract 1.64.0): {@link startRuleCheck} checks a rule artifact against the rule records of its
+ *   campaign's scope in the background (202, the check's id); every artifact carries `ruleCheck`, its newest check
+ *   (pending, done with its conflicts, or failed with a code). An artifact that is not a rule is `rule_check.not_rule`.
  */
 type Schemas = components['schemas'];
 export type Artifact = Schemas['Artifact'];
@@ -58,6 +61,9 @@ export type RelationTarget = Schemas['RelationTarget'];
 export type RelationTargetPage = Schemas['RelationTargetPage'];
 export type ArtifactSharedWith = Schemas['ArtifactSharedWith'];
 export type ArtifactSharedFrom = Schemas['ArtifactSharedFrom'];
+export type RuleCheck = Schemas['RuleCheck'];
+export type RuleCheckConflict = Schemas['RuleCheckConflict'];
+export type RuleCheckStarted = Schemas['RuleCheckStarted'];
 export type CampaignItem = Schemas['CampaignItem'];
 export type CampaignItemPage = Schemas['CampaignItemPage'];
 
@@ -223,6 +229,23 @@ export function setOverride(
     client.PUT('/api/v1/campaigns/{campaignId}/artifacts/{artifactId}/override', {
       params: { header: session(sessionToken), path: { campaignId, artifactId } },
       body: { recordId },
+    }),
+  );
+}
+
+/**
+ * The GM checks one of the account's campaigns' rule artifacts against the rules in play (Story 7.5 part A; 202): the
+ * check's id. It runs in the background; the artifact's `ruleCheck` says how it ends. Nothing of the artifact changes.
+ */
+export function startRuleCheck(
+  sessionToken: string,
+  campaignId: string,
+  artifactId: string,
+  options: CallOptions = {},
+): Promise<Result<RuleCheckStarted>> {
+  return call('artifacts.ruleCheck', options, (client) =>
+    client.POST('/api/v1/campaigns/{campaignId}/artifacts/{artifactId}/rule-checks', {
+      params: { header: session(sessionToken), path: { campaignId, artifactId } },
     }),
   );
 }

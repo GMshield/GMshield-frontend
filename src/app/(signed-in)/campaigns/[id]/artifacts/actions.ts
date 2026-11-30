@@ -21,6 +21,7 @@ import {
   restoreArtifact,
   setOverride,
   share,
+  startRuleCheck,
   unrelate,
   updateArtifact,
 } from '@/server/artifacts';
@@ -37,6 +38,7 @@ import type {
   ArtifactRestoreState,
   ArtifactSharingState,
   NoteMoveState,
+  RuleCheckStartState,
 } from './form-state';
 import { OVERRIDE_PAGE_SIZE, RELATION_PAGE_SIZE } from './form-state';
 import { artifactBack, fromOf } from './texts';
@@ -347,6 +349,35 @@ export async function removeOverrideAction(previous: ArtifactOverrideState, form
   }
   const t = translator(language);
   await flash('success', `${t('feedback.artifactOverrideRemoved')} ${t('artifacts.edit.saved')}`);
+  revalidatePath('/', 'layout');
+  refresh();
+  return { serial, done: true, error: null };
+}
+
+/**
+ * "Verificar conflitos" and "Verificar de novo" on a rule artifact's page (Story 7.5 part A): the campaign's and the
+ * artifact's ids. Once the backend has recorded the check, a toast says "Verificação de conflitos iniciada.", the
+ * layout is revalidated and the page is read again, which shows the check pending (and keeps reading itself while it
+ * is). An artifact that is not a rule comes back as its own text; any other refusal as every refusal reads, never a
+ * code. A malformed form never reaches the backend. Nothing of the artifact changes.
+ */
+export async function startRuleCheckAction(previous: RuleCheckStartState, form: FormData): Promise<RuleCheckStartState> {
+  const { language } = await currentPreferences();
+  const serial = previous.serial + 1;
+  const campaignId = form.get('campaignId');
+  const artifactId = form.get('artifactId');
+  if (typeof campaignId !== 'string' || !ID.test(campaignId) || typeof artifactId !== 'string' || !ID.test(artifactId)) {
+    return { serial, done: false, error: errorText({ category: 'request', code: 'request.invalid' }, language) };
+  }
+  // The signed-in layout has already sent a visitor without a session to the sign-in screen.
+  const token = (await currentSessionToken()) ?? '';
+  const result = await startRuleCheck(token, campaignId, artifactId);
+  const t = translator(language);
+  if (!result.ok) {
+    const { code } = problemFields(result.problem);
+    return { serial, done: false, error: code === 'rule_check.not_rule' ? t('artifacts.ruleCheck.notRule') : errorText(result.problem, language) };
+  }
+  await flash('success', t('feedback.ruleCheckStarted'));
   revalidatePath('/', 'layout');
   refresh();
   return { serial, done: true, error: null };

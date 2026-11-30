@@ -352,6 +352,28 @@
       "taken": "Outro artefato desta campanha já substitui esse registro.",
       "target": "Esse registro não pode ser substituído: escolha outro da lista."
     },
+    "ruleCheck": {
+      "title": "Conflitos",
+      "intro": "Compare esta regra com as regras em escopo nesta campanha.",
+      "start": "Verificar conflitos",
+      "again": "Verificar de novo",
+      "pending": "Verificando as regras em escopo…",
+      "none": "Nenhuma regra em escopo contradiz esta.",
+      "list": "Regras em conflito",
+      "conflict": "conflito",
+      "override": "Marcar como substituição",
+      "overrideOf": "Marcar esta regra como substituição de «{name}»",
+      "edit": "Editar",
+      "editOf": "Editar esta regra, em conflito com «{name}»",
+      "checkedVersion": "Verificada na versão {version}. A regra mudou desde então.",
+      "notRule": "Só uma regra pode ser verificada contra as regras em escopo.",
+      "failed": {
+        "unavailable": "O serviço de IA está indisponível agora. Verifique de novo em instantes.",
+        "refused": "O provedor de IA recusou esta verificação.",
+        "truncated": "A verificação ficou longa demais e não terminou.",
+        "other": "A verificação não terminou."
+      }
+    },
     "relations": {
       "title": "Relacionados",
       "none": "Não está relacionado a nenhum registro.",
@@ -1151,6 +1173,7 @@
     "artifactDeleted": "Artefato «{name}» excluído.",
     "artifactOverrideSet": "Substituição salva.",
     "artifactOverrideRemoved": "Substituição removida.",
+    "ruleCheckStarted": "Verificação de conflitos iniciada.",
     "artifactRelationSet": "Relação salva.",
     "artifactRelationRemoved": "Relação removida.",
     "artifactShared": "Compartilhamento salvo.",

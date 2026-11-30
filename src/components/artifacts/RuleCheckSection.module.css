@@ -1,0 +1,86 @@
+/*
+ * Story 7.5 part A: "Conflitos" on a rule artifact's page, laid out as "Substituição" (ArtifactOverride.module.css): a
+ * label-type heading, its lines, then its pills. Each conflict is a bordered row with the warning notice's bar and tint
+ * (Notice.module.css .warning, whose .word colours "conflito").
+ */
+.section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 72ch;
+  margin: 0;
+}
+
+.heading {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+}
+
+.text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  /* The warning bar, whatever order the notice's styles load in; its tint comes from .warning's background image. */
+  border-left: 4px solid var(--color-warning);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+
+.name {
+  font-weight: var(--font-label-weight);
+  overflow-wrap: anywhere;
+}
+
+.reference {
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.error {
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
+}

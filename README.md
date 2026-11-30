@@ -1324,6 +1324,19 @@ they sit in `src/`.
     version re-reads the campaign and keeps the form open on its current values with `campaigns.party.stale`.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.61.0. The stand-in's starter campaign has no party, and a party change
     answers 4 players at level 5; the demo backend keeps each campaign's party in memory, with a stale 409.
+- **Check a rule against the rules in play (Story 7.5 part A, public contract 1.64.0).** A rule artifact's page (its
+  newest version of type `rule`, in its own campaign) has "Conflitos" (`RuleCheckSection`) after "Substituição", on
+  every version shown: before any check one sentence and "Verificar conflitos"; pending "Verificando as regras em
+  escopo…", the page read again every 5 s (`useRefreshWhileMoving`); done with none "Nenhuma regra em escopo contradiz
+  esta."; each conflict a row with the warning-coloured "conflito", the record's name, the sentence, its reference (as
+  `References` draws one) and "Marcar como substituição" (`setOverrideAction`, only for a live record of the system
+  tier, its refusal shown in that row) and "Editar" (opens the page's
+  `ArtifactEditor` through `openArtifactEditor`; none on an earlier version's page); a failure one sentence by its code;
+  a check of an older version names it; "Verificar de novo", while pending too (a check no worker takes can be
+  started again). `startRuleCheckAction` (`startRuleCheck`,
+  `POST …/rule-checks`) toasts "Verificação de conflitos iniciada." (`artifacts.ruleCheck.*`, `feedback.ruleCheckStarted`).
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.64.0. The stand-in's artifacts have `ruleCheck: null`, and a check answers
+    202 with an id.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

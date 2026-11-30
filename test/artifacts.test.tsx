@@ -1176,3 +1176,187 @@ describe('"Personagens" (Story 5.1)', () => {
     expect(solids(html)).toEqual([]);
   });
 });
+
+describe("a rule artifact's conflicts (Story 7.5 part A)", () => {
+  const OPPORTUNITY = '0190a0b0-0000-7000-8000-000000000700';
+  const RULE = { ...ARTIFACT, recordType: 'rule', name: 'Sem ataques de oportunidade', fields: [], content: 'Não há ataques de oportunidade.', overrides: null, related: [] };
+  const SENTENCE = 'A regra elimina o ataque de oportunidade que o livro concede.';
+  const CONFLICT = {
+    number: 1,
+    recordId: OPPORTUNITY,
+    recordType: 'rule',
+    name: 'Ataque de Oportunidade',
+    disagreement: SENTENCE,
+    reference: {
+      number: 1,
+      kind: 'record',
+      recordId: OPPORTUNITY,
+      recordType: 'rule',
+      name: 'Ataque de Oportunidade',
+      fields: [{ name: 'Gatilho', value: 'Sair do alcance' }],
+      materialName: 'Livro do Jogador.pdf',
+      sectionPath: ['Combate'],
+      page: 195,
+      passageIds: ['0190a0b0-0000-7000-8000-000000000009'],
+      removed: false,
+      tier: 'system',
+    },
+  };
+  const CHECK = { id: '0190a0b0-0000-7000-8000-000000000a01', state: 'done', version: 1, conflicts: [CONFLICT] };
+  const heading = (html: string, text: string) => html.indexOf(`>${text}</h2>`);
+  /** The "Conflitos" section's markup: from its heading to the next section's. */
+  const section = (html: string, messages: typeof ptBR) => {
+    const start = heading(html, messages.artifacts.ruleCheck.title);
+    const end = heading(html, messages.artifacts.relations.title);
+    return start === -1 ? '' : html.slice(start, end);
+  };
+  const page = async (version?: string) =>
+    renderToStaticMarkup(
+      await ArtifactPage({ params: Promise.resolve({ id: CAMPAIGN, artifactId: SWORD }), searchParams: query(version === undefined ? {} : { version }) }),
+    );
+
+  it('"Conflitos" sits after "Substituição" and before "Relacionados": before any check, one sentence and "Verificar conflitos"', async () => {
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...RULE, ruleCheck: null } }, [VERSIONS_ROUTE]: ONE_VERSION });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = await page();
+
+      const at = heading(html, messages.artifacts.ruleCheck.title);
+      expect(at).toBeGreaterThan(heading(html, messages.artifacts.override.title));
+      expect(heading(html, messages.artifacts.relations.title)).toBeGreaterThan(at);
+      const block = section(html, messages);
+      expect(block).toContain(messages.artifacts.ruleCheck.intro);
+      expect(block).toMatch(new RegExp(`<button[^>]*>${messages.artifacts.ruleCheck.start}</button>`));
+      expect(block).not.toContain(messages.artifacts.ruleCheck.again);
+      expect(block).not.toMatch(/<[^>]+\sstyle=/);
+    }
+  });
+
+  it('pending says it is checking, with no pill; done with none says so, with "Verificar de novo"', async () => {
+    await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...RULE, ruleCheck: { ...CHECK, state: 'pending', conflicts: [] } } },
+      [VERSIONS_ROUTE]: ONE_VERSION,
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const pending = section(await page(), ptBR);
+    expect(pending).toMatch(new RegExp(`<p role="status"[^>]*>${ptBR.artifacts.ruleCheck.pending}</p>`));
+    // Still "Verificar de novo": a check no worker takes can be started again.
+    expect([...pending.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((match) => match[1])).toEqual([ptBR.artifacts.ruleCheck.again]);
+
+    await backend?.close();
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...RULE, ruleCheck: { ...CHECK, conflicts: [] } } }, [VERSIONS_ROUTE]: ONE_VERSION });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const none = section(await page(), messages);
+      expect(none).toContain(messages.artifacts.ruleCheck.none);
+      expect(none).toMatch(new RegExp(`<button[^>]*>${messages.artifacts.ruleCheck.again}</button>`));
+      expect(none).not.toContain(messages.artifacts.ruleCheck.conflict);
+    }
+  });
+
+  it('a conflict row: the warning-coloured "conflito", the name, the sentence, the reference and its two pills', async () => {
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...RULE, ruleCheck: CHECK } }, [VERSIONS_ROUTE]: ONE_VERSION });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const block = section(await page(), messages);
+
+      const rows = [...block.matchAll(/<li class="[^"]*_row_[^"]*"[^>]*>(.*?)<\/li><\/ul>/g)];
+      expect(rows).toHaveLength(1);
+      const row = rows[0]![1]!;
+      expect(row).toMatch(new RegExp(`<span class="[^"]*_word_[^"]*">${messages.artifacts.ruleCheck.conflict}</span>`));
+      expect(block).toMatch(/<li class="[^"]*_row_[^"]*_warning_[^"]*"/);
+      expect(row).toContain('>Ataque de Oportunidade</span>');
+      expect(row).toContain(SENTENCE);
+      // The reference as an answer's: its record's fields and its source line.
+      expect(row).toContain('Livro do Jogador.pdf');
+      expect(row).toContain('Sair do alcance');
+      expect(row.indexOf(SENTENCE)).toBeLessThan(row.indexOf('Livro do Jogador.pdf'));
+      const override = messages.artifacts.ruleCheck.overrideOf.replace('{name}', 'Ataque de Oportunidade');
+      const edit = messages.artifacts.ruleCheck.editOf.replace('{name}', 'Ataque de Oportunidade');
+      expect(row).toMatch(new RegExp(`<button[^>]*aria-label="${override}"[^>]*>${messages.artifacts.ruleCheck.override}</button>`));
+      expect(row).toMatch(new RegExp(`<button[^>]*aria-label="${edit}"[^>]*>${messages.artifacts.ruleCheck.edit}</button>`));
+      expect(block).toMatch(new RegExp(`<button[^>]*>${messages.artifacts.ruleCheck.again}</button>`));
+      // Checked on the newest version: no line naming it.
+      expect(block).not.toContain(messages.artifacts.ruleCheck.checkedVersion.replace('{version}', '1'));
+    }
+  });
+
+  it('"Marcar como substituição" only for a live record of the system tier: not an artifact\'s, a removed or another tier\'s', async () => {
+    const MAP = '0190a0b0-0000-7000-8000-000000000902';
+    const onArtifact = {
+      ...CONFLICT,
+      number: 2,
+      recordId: MAP,
+      name: 'Mapa',
+      reference: { number: 2, kind: 'artifact', artifactId: MAP, artifactVersion: 1, recordType: 'rule', name: 'Mapa', fields: [], removed: false, tier: 'campaign' },
+    };
+    const removed = { ...CONFLICT, number: 3, recordId: '0190a0b0-0000-7000-8000-000000000701', name: 'Lobo', reference: { ...CONFLICT.reference, number: 3, recordId: '0190a0b0-0000-7000-8000-000000000701', name: 'Lobo', removed: true } };
+    const campaignTier = { ...CONFLICT, number: 4, recordId: '0190a0b0-0000-7000-8000-000000000703', name: 'Notas', reference: { ...CONFLICT.reference, number: 4, recordId: '0190a0b0-0000-7000-8000-000000000703', name: 'Notas', tier: 'campaign' } };
+    await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...RULE, ruleCheck: { ...CHECK, conflicts: [CONFLICT, onArtifact, removed, campaignTier] } } },
+      [VERSIONS_ROUTE]: ONE_VERSION,
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const block = section(await page(), ptBR);
+    const rows = [...block.matchAll(/<li class="[^"]*_row_[^"]*"[^>]*>(.*?)<\/li>(?=<li class="[^"]*_row_|<\/ul>)/g)].map((match) => match[1]!);
+    expect(rows).toHaveLength(4);
+    expect(rows.map((row) => row.includes(`>${ptBR.artifacts.ruleCheck.override}</button>`))).toEqual([true, false, false, false]);
+    expect(rows.every((row) => row.includes(`>${ptBR.artifacts.ruleCheck.edit}</button>`))).toBe(true);
+  });
+
+  it('a check of an earlier version names it; on an earlier version\'s page there is no "Editar"', async () => {
+    const edited = { ...RULE, version: 2, currentVersion: 2, ruleCheck: CHECK };
+    await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: edited },
+      [`GET ${ARTIFACTS}/${SWORD}/versions/1`]: { status: 200, body: { ...edited, version: 1 } },
+      [VERSIONS_ROUTE]: ONE_VERSION,
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const newest = section(await page(), ptBR);
+    expect(newest).toContain(ptBR.artifacts.ruleCheck.checkedVersion.replace('{version}', '1'));
+    expect(newest).toContain(`>${ptBR.artifacts.ruleCheck.edit}</button>`);
+
+    const earlier = section(await page('1'), ptBR);
+    expect(earlier).toContain('Ataque de Oportunidade');
+    expect(earlier).toContain(`>${ptBR.artifacts.ruleCheck.override}</button>`);
+    expect(earlier).not.toContain(`>${ptBR.artifacts.ruleCheck.edit}</button>`);
+  });
+
+  it.each([
+    ['model.unavailable', ptBR.artifacts.ruleCheck.failed.unavailable],
+    ['retrieval.store_unavailable', ptBR.artifacts.ruleCheck.failed.unavailable],
+    ['model.refused', ptBR.artifacts.ruleCheck.failed.refused],
+    ['model.truncated', ptBR.artifacts.ruleCheck.failed.truncated],
+    ['job.lapsed', ptBR.artifacts.ruleCheck.failed.other],
+  ])('a check failed with %s says why in plain words, never the code, with "Verificar de novo"', async (code, text) => {
+    await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...RULE, ruleCheck: { ...CHECK, state: 'failed', code, conflicts: [] } } },
+      [VERSIONS_ROUTE]: ONE_VERSION,
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const block = section(await page(), ptBR);
+    expect(block).toContain(text);
+    expect(block).not.toContain(code);
+    expect(block).toContain(`>${ptBR.artifacts.ruleCheck.again}</button>`);
+  });
+
+  it('an artifact that is not a rule, and a rule shared into this campaign, have no "Conflitos"', async () => {
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...ARTIFACT, ruleCheck: null } }, [VERSIONS_ROUTE]: ONE_VERSION });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    expect(await page()).not.toContain(`>${ptBR.artifacts.ruleCheck.title}</h2>`);
+
+    await backend?.close();
+    await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}/${SWORD}`]: {
+        status: 200,
+        body: { ...RULE, ruleCheck: null, sharedWith: [], sharedFrom: { campaignId: '0190a0b0-0000-7000-8000-000000000040', name: 'Mesa de domingo' } },
+      },
+    });
+    expect(await page()).not.toContain(`>${ptBR.artifacts.ruleCheck.title}</h2>`);
+  });
+});

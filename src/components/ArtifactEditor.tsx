@@ -1,7 +1,7 @@
 'use client';
 
 import { unstable_rethrow, useRouter } from 'next/navigation';
-import { startTransition, useActionState, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { startTransition, useActionState, useCallback, useEffect, useEffectEvent, useId, useRef, useState, type ReactNode } from 'react';
 
 import {
   NO_ARTIFACT_EDIT,
@@ -50,6 +50,17 @@ export type ArtifactEditorProps = {
   readonly children?: ReactNode;
 };
 
+/**
+ * Story 7.5 part A: the window event that opens an artifact's editor from elsewhere on its page (a conflict's "Editar"
+ * in "Conflitos"); its `detail` is the artifact's id. An editor already open keeps what was typed and takes the focus.
+ */
+export const OPEN_ARTIFACT_EDITOR = 'gmshield:open-artifact-editor';
+
+/** Opens the editor of the artifact `artifactId` on this page, as its own "Editar" does ({@link OPEN_ARTIFACT_EDITOR}). */
+export function openArtifactEditor(artifactId: string): void {
+  window.dispatchEvent(new CustomEvent(OPEN_ARTIFACT_EDITOR, { detail: artifactId }));
+}
+
 function fill(text: string, params: Readonly<Record<string, string | number>>): string {
   return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : placeholder));
 }
@@ -70,6 +81,8 @@ function fill(text: string, params: Readonly<Record<string, string | number>>): 
  * state (nothing goes to browser storage); once the connection is back they save again. A save that fails on its way
  * (the connection dropped while the browser still said it had one, the server restarting) says "Sem conexão" under the
  * form instead of leaving the page, with the draft kept.
+ *
+ * Story 7.5 part A: {@link openArtifactEditor} opens it from elsewhere on the page, as "Editar" does.
  */
 export function ArtifactEditor({ campaignId, artifactId, version, values, types, texts, action, children }: ArtifactEditorProps) {
   const router = useRouter();
@@ -121,6 +134,23 @@ export function ArtifactEditor({ campaignId, artifactId, version, values, types,
     setBase(state.saved && state.currentVersion !== null ? Math.max(version, state.currentVersion) : version);
     setOpenedAt(state.serial);
   };
+  // Story 7.5 part A: opened from elsewhere on the page; an open form keeps its draft and takes the focus.
+  const openFromElsewhere = useEffectEvent(() => {
+    if (open) {
+      nameInput.current?.focus();
+    } else {
+      start();
+    }
+  });
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      if (event instanceof CustomEvent && event.detail === artifactId) {
+        openFromElsewhere();
+      }
+    };
+    window.addEventListener(OPEN_ARTIFACT_EDITOR, onOpen);
+    return () => window.removeEventListener(OPEN_ARTIFACT_EDITOR, onOpen);
+  }, [artifactId]);
   const send = (on: number) => {
     // Without a connection nothing is sent: the draft stays as typed until it is back.
     if (!online) {
