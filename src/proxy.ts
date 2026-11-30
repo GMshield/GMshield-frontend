@@ -89,10 +89,19 @@ function newNonce(): string {
 }
 
 /**
- * Where the proxy never renews: sign-in and Google's return, password sign-up and its confirmation link (Story 8.1), the
- * health check, and the renewal route itself.
+ * Where the proxy never renews: sign-in and Google's return, password sign-up and its confirmation link (Story 8.1),
+ * password recovery and its link (Story 8.3), the health check, and the renewal route itself.
  */
-export const NO_RENEWAL_PATHS: readonly string[] = ['/sign-in', '/sign-up', '/confirm', '/auth', '/api/health', '/session/renew'];
+export const NO_RENEWAL_PATHS: readonly string[] = [
+  '/sign-in',
+  '/sign-up',
+  '/confirm',
+  '/forgot-password',
+  '/reset-password',
+  '/auth',
+  '/api/health',
+  '/session/renew',
+];
 
 export function renewsOn(pathname: string): boolean {
   return !NO_RENEWAL_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));

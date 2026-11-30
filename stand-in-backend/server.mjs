@@ -85,7 +85,10 @@
 // (contract 1.70.0): a password sign-in (POST /sign-in/password) grants the example session, unless its login holds a word
 // that asks for another answer: "pendente" an unconfirmed account (the sign-up's pending), "bloqueada" a blocked account
 // (403 request.account_blocked), "errada" the one answer for every wrong case (400 request.credentials_wrong). Only the
-// login of that one route is read from a body, and never kept or logged.
+// login of that one route is read from a body, and never kept or logged. Story 8.3 (contract 1.71.0): a recovery request
+// (POST /password-recovery) answers 202 with no body, every link checks as usable (POST /password-recovery/check, 204),
+// and a reset (POST /password-recovery/reset) grants the example session, so "Salvar senha" on
+// `/reset-password?token=<43 characters>` lands signed in.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -349,6 +352,8 @@ export const EXAMPLES = {
   'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },
   // Story 8.2: any other login signs in with the example session.
   'POST /api/v1/sign-in/password': { outcome: 'signed_in', session: EXAMPLE_SESSION },
+  // Story 8.3: a new password signs in with the example session.
+  'POST /api/v1/password-recovery/reset': EXAMPLE_SESSION,
   'GET /api/v1/campaigns/current': STARTER,
   'PUT /api/v1/campaigns/current': STARTER,
   'GET /api/v1/campaigns/{id}': STARTER,

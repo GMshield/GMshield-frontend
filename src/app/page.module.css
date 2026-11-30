@@ -91,6 +91,19 @@
   border-top: 1px solid var(--color-border);
 }
 
+/* "Esqueci minha senha" under the password sign-in form (Story 8.3). */
+.forgot {
+  margin: var(--space-3) 0 0;
+  font-size: var(--font-label-size);
+  text-align: center;
+}
+
+/* The way back under a form of the entry pages (Story 8.3). */
+.back {
+  margin: var(--space-5) 0 0;
+  font-size: var(--font-label-size);
+}
+
 /* "ou" between the password sign-up form and "Continuar com Google" (Story 8.1). */
 .divider {
   margin: var(--space-5) 0;

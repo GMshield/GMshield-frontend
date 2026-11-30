@@ -32,7 +32,9 @@ const BACKEND_CODES = {
     // Story 8.2: password sign-in's one answer for every wrong case, and a blocked account.
     'credentials_wrong', 'account_blocked',
     // Story 8.2 part B: a Google sign-in at an address Google does not host, where a password account is.
-    'address_in_use'],
+    'address_in_use',
+    // Story 8.3: a recovery link that is malformed, unknown, expired, used or older than a reset.
+    'recovery_invalid'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],

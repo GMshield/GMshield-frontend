@@ -110,6 +110,16 @@ describe('stand-in backend', () => {
     });
   });
 
+  it('answers password recovery (Story 8.3): a request with 202, a usable link with 204, and a reset with the session', () => {
+    expect(answer(contract, 'POST', '/api/v1/password-recovery', 't')).toEqual({ status: 202, type: null, body: null });
+    expect(answer(contract, 'POST', '/api/v1/password-recovery/check', 't')).toEqual({ status: 204, type: null, body: null });
+    expect(answer(contract, 'POST', '/api/v1/password-recovery/reset', 't')).toEqual({
+      status: 200,
+      type: 'application/json',
+      body: { sessionToken: 'example-session-token', expiresInSeconds: 604800, renewAfterSeconds: 900 },
+    });
+  });
+
   it('answers password sign-in (Story 8.2): the example session, or by a word of the login unconfirmed, blocked or wrong', async () => {
     const signIn = (login: unknown) =>
       answer(contract, 'POST', PASSWORD_SIGN_IN_PATH, 't', '', Buffer.from(JSON.stringify({ login, password: 'aaaa bbbb cccc' })));

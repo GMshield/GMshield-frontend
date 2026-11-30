@@ -252,7 +252,18 @@ describe('proxy: session renewal (Story 1.10)', () => {
       expect(response.headers.getSetCookie(), path).toEqual([]);
     }
     expect(server.calls).toEqual([]);
-    expect(NO_RENEWAL_PATHS).toEqual(['/sign-in', '/sign-up', '/confirm', '/auth', '/api/health', '/session/renew']);
+    expect(NO_RENEWAL_PATHS).toEqual([
+      '/sign-in',
+      '/sign-up',
+      '/confirm',
+      '/forgot-password',
+      '/reset-password',
+      '/auth',
+      '/api/health',
+      '/session/renew',
+    ]);
+    expect(renewsOn('/forgot-password/sent')).toBe(false);
+    expect(renewsOn('/reset-password')).toBe(false);
     expect(renewsOn('/sign-upper')).toBe(true);
     expect(renewsOn('/sign-input')).toBe(true);
     expect(renewsOn('/campaigns/1')).toBe(true);

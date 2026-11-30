@@ -664,6 +664,7 @@
         "password_too_long": "The password can have up to {max} characters.",
         "password_breached": "This password appears in known breaches. Choose another one.",
         "confirmation_invalid": "This confirmation link is no longer valid. It expires after 24 hours and works once.",
+        "recovery_invalid": "This recovery link is no longer valid. It lasts 30 minutes and works once.",
         "sign_up_closed": "Sign-up is not open yet.",
         "pending_invalid": "This request has expired. Sign up again.",
         "password_wrong": "This is not the password you chose when you signed up. If you do not remember it, sign up again with the same address: that sets a new password and sends a new link.",
@@ -754,7 +755,8 @@
     "password": "Password",
     "submit": "Sign in",
     "or": "or",
-    "contact": "Contact us: {address}"
+    "contact": "Contact us: {address}",
+    "forgot": "I forgot my password"
   },
   "username": {
     "title": "Choose a username",
@@ -796,6 +798,25 @@
     "lead": "Type the password you chose when you signed up to activate the account.",
     "password": "Password",
     "submit": "Confirm"
+  },
+  "recovery": {
+    "forgotTitle": "I forgot my password",
+    "forgotLead": "Enter the email of your account. We send a link for you to set a new password.",
+    "email": "Email",
+    "send": "Send link",
+    "sentTitle": "Check your email",
+    "sentLead": "If there is an account with this address, we sent a link. It lasts 30 minutes.",
+    "sentDetail": "The link works once. If the email does not arrive, check the spam folder.",
+    "resetTitle": "New password",
+    "resetLead": "Choose a new password. Saving it ends every session of the account and signs you in with the new password.",
+    "password": "New password",
+    "submit": "Save password",
+    "invalidTitle": "This link is no longer valid",
+    "invalidLead": "A recovery link lasts 30 minutes and works once. Ask for another one to set a new password.",
+    "requestAgain": "Ask for another link",
+    "closedTitle": "Password recovery is not open yet",
+    "unavailableTitle": "This link could not be opened",
+    "back": "Back to sign-in"
   },
   "legal": {
     "draft": "Rascunho / Draft",

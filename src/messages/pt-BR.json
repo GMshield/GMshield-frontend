@@ -664,6 +664,7 @@
         "password_too_long": "A senha pode ter até {max} caracteres.",
         "password_breached": "Esta senha aparece em vazamentos conhecidos. Escolha outra.",
         "confirmation_invalid": "Este link de confirmação não vale mais. Ele expira em 24 horas e funciona uma vez.",
+        "recovery_invalid": "Este link de recuperação não vale mais. Ele vale por 30 minutos e funciona uma vez.",
         "sign_up_closed": "O cadastro ainda não está aberto.",
         "pending_invalid": "Este pedido expirou. Cadastre-se de novo.",
         "password_wrong": "Esta não é a senha que você escolheu no cadastro. Se não lembrar dela, cadastre-se de novo com o mesmo endereço: isso define uma nova senha e envia um novo link.",
@@ -754,7 +755,8 @@
     "password": "Senha",
     "submit": "Entrar",
     "or": "ou",
-    "contact": "Fale conosco: {address}"
+    "contact": "Fale conosco: {address}",
+    "forgot": "Esqueci minha senha"
   },
   "username": {
     "title": "Escolha um nome de usuário",
@@ -796,6 +798,25 @@
     "lead": "Digite a senha que você escolheu no cadastro para ativar a conta.",
     "password": "Senha",
     "submit": "Confirmar"
+  },
+  "recovery": {
+    "forgotTitle": "Esqueci minha senha",
+    "forgotLead": "Informe o e-mail da sua conta. Enviamos um link para você definir uma nova senha.",
+    "email": "E-mail",
+    "send": "Enviar link",
+    "sentTitle": "Confira seu e-mail",
+    "sentLead": "Se houver uma conta com este endereço, enviamos um link. Ele vale por 30 minutos.",
+    "sentDetail": "O link funciona uma vez. Se o e-mail não chegar, confira a caixa de spam.",
+    "resetTitle": "Nova senha",
+    "resetLead": "Escolha uma nova senha. Ao salvar, todas as sessões da conta terminam e você entra com a nova senha.",
+    "password": "Nova senha",
+    "submit": "Salvar senha",
+    "invalidTitle": "Este link não vale mais",
+    "invalidLead": "Um link de recuperação vale por 30 minutos e funciona uma vez. Peça outro para definir uma nova senha.",
+    "requestAgain": "Pedir outro link",
+    "closedTitle": "A recuperação de senha ainda não está aberta",
+    "unavailableTitle": "Não foi possível abrir este link",
+    "back": "Voltar para a entrada"
   },
   "legal": {
     "draft": "Rascunho / Draft",

@@ -26,7 +26,8 @@ const SIGNED_IN_HOME = '/questions';
 
 /**
  * `/`. Signed out, the sign-in screen: "Continuar com Google" and the preferences form; while password sign-up is open
- * (Story 8.1), also the password sign-in form above Google (Story 8.2) and the way to `/sign-up`. Signed in, the shell's
+ * (Story 8.1), also the password sign-in form above Google (Story 8.2) with "Esqueci minha senha" under it (Story 8.3),
+ * and the way to `/sign-up`. Signed in, the shell's
  * first page. A sign-in outcome that a redirect put in `?signIn=` is shown only when it is one of the known codes; a
  * blocked account's comes with the contact address.
  */
@@ -84,6 +85,11 @@ function SignInScreen({
             {signUp ? (
               <>
                 <PasswordSignInForm language={preferences.language} action={passwordSignInAction} />
+                <p className={styles.forgot}>
+                  <Link className={styles.inlineLink} href="/forgot-password">
+                    {t('signIn.forgot')}
+                  </Link>
+                </p>
                 <p className={styles.divider}>{t('signIn.or')}</p>
               </>
             ) : null}

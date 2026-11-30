@@ -12,7 +12,7 @@ import { outgoingTraceparent, traceFrom } from './trace';
 
 /**
  * Sign-in, the signed-in account, renewal and sign-out, through the backend (Stories 1.9 and 1.10), password
- * sign-up with its confirmation link (Story 8.1), and password sign-in (Story 8.2). The backend alone talks to Google and sends mail; these calls only
+ * sign-up with its confirmation link (Story 8.1), password sign-in (Story 8.2), and password recovery (Story 8.3). The backend alone talks to Google and sends mail; these calls only
  * relay tokens and the visitor's choices. Nothing here logs a token, a code, a password, an email address or a username.
  */
 const UNIT = 'server.accounts';
@@ -136,6 +136,31 @@ export function resendSignUp(pending: string, language: SignUpRequest['language'
  */
 export function confirmSignUp(token: string, password: string, options: CallOptions = {}): Promise<Result<SessionGrant>> {
   return call('sign_up.confirm', options, (client) => client.POST('/api/v1/sign-up/confirm', { body: { token, password } }));
+}
+
+/**
+ * Asks for a password-recovery link (Story 8.3): the same 202 whatever the address. Only an address the backend would
+ * refuse at sign-up is `request.email_invalid`.
+ */
+export function requestRecovery(email: string, language: SignUpRequest['language'], options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('recovery.request', options, (client) => client.POST('/api/v1/password-recovery', { body: { email, language } }));
+}
+
+/**
+ * Checks a recovery link without using it (Story 8.3): ok while it can be used, else `request.recovery_invalid`.
+ */
+export function checkRecovery(token: string, options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('recovery.check', options, (client) => client.POST('/api/v1/password-recovery/check', { body: { token } }));
+}
+
+/**
+ * Sets a new password with a recovery link (Story 8.3): every session of the account ends and a new one is granted. A
+ * password the rules refuse leaves the link usable; a link that cannot be used is `request.recovery_invalid`.
+ */
+export function resetPassword(token: string, password: string, options: CallOptions = {}): Promise<Result<SessionGrant>> {
+  return call('recovery.reset', options, (client) =>
+    client.POST('/api/v1/password-recovery/reset', { body: { token, password } }),
+  );
 }
 
 /**
