@@ -23,6 +23,8 @@ const { INITIAL_CONFIRM_FORM } = await import('@/app/confirm/form-state');
 const { default: ConfirmPage } = await import('@/app/confirm/page');
 const { signUpAction } = await import('@/app/sign-up/actions');
 const { INITIAL_SIGN_UP_FORM } = await import('@/app/sign-up/form-state');
+const { resendSignUpAction } = await import('@/app/sign-up/sent/actions');
+const { INITIAL_RESEND_FORM } = await import('@/app/sign-up/sent/form-state');
 const { signInNoticeFrom } = await import('@/app/sign-in/notice');
 const { default: HomePage } = await import('@/app/page');
 const { default: SignUpPage } = await import('@/app/sign-up/page');
@@ -37,6 +39,10 @@ const LINK_TOKEN = 'linkTokenDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD';
 const SESSION = 'sessionTokenBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
 const PASSWORD = 'Lanterna-Azul-77';
 const CREDENTIAL = 'configured-service-credential-0123456789';
+/** A sign-up's pending: 43 characters of Base64url. */
+const PENDING = 'pendingSignUpEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE';
+const PENDING_COOKIE = '__Host-gmshield-pending';
+const ACCEPTED = { status: 202, body: { pending: PENDING } };
 const GRANT = { status: 200, body: { sessionToken: SESSION, expiresInSeconds: 604800, renewAfterSeconds: 900 } };
 
 /** The URL a `redirect()` call threw, or null. */
@@ -108,19 +114,27 @@ describe('the backend calls (Story 8.1)', () => {
   });
 
   it('send the sign-up and the link in JSON bodies with the service credential, logging none of it', async () => {
-    const server = await withBackend({ 'POST /api/v1/sign-up': { status: 202 }, 'POST /api/v1/sign-up/confirm': GRANT });
+    const server = await withBackend({
+      'POST /api/v1/sign-up': ACCEPTED,
+      'POST /api/v1/sign-up/confirm': GRANT,
+      'POST /api/v1/sign-up/resend': { status: 202 },
+    });
     const output = captureOutput();
     const body = { username: 'Mestre_Ana', email: 'ana@example.test', password: PASSWORD, termsAccepted: true, language: 'en' as const };
-    expect(await accounts.signUp(body)).toMatchObject({ ok: true });
+    expect(await accounts.signUp(body)).toEqual({ ok: true, data: { pending: PENDING } });
     expect(await accounts.confirmSignUp(LINK_TOKEN, PASSWORD)).toEqual({ ok: true, data: GRANT.body });
+    expect(await accounts.resendSignUp(PENDING, 'pt-BR')).toMatchObject({ ok: true });
     expect(JSON.parse(server.calls[0]!.body)).toEqual(body);
     expect(JSON.parse(server.calls[1]!.body)).toEqual({ token: LINK_TOKEN, password: PASSWORD });
+    expect(server.calls[2]!.url).toBe('/api/v1/sign-up/resend');
+    expect(JSON.parse(server.calls[2]!.body)).toEqual({ pending: PENDING, language: 'pt-BR' });
     for (const call of server.calls) {
       expect(call.headers.authorization).toBe(`Bearer ${CREDENTIAL}`);
       expect(call.url).not.toContain(LINK_TOKEN);
+      expect(call.url).not.toContain(PENDING);
     }
     const logged = JSON.stringify(output.lines());
-    for (const secret of [PASSWORD, LINK_TOKEN, 'ana@example.test', 'Mestre_Ana', SESSION]) {
+    for (const secret of [PASSWORD, LINK_TOKEN, 'ana@example.test', 'Mestre_Ana', SESSION, PENDING]) {
       expect(logged).not.toContain(secret);
     }
   });
@@ -129,7 +143,7 @@ describe('the backend calls (Story 8.1)', () => {
 describe('the sign-up form (signUpAction)', () => {
   it('sends what was typed and the interface language, then goes to /sign-up/sent, whatever the address', async () => {
     cookieJar = { '__Host-gmshield-lang': 'en' };
-    const server = await withBackend({ 'POST /api/v1/sign-up': { status: 202 } });
+    const server = await withBackend({ 'POST /api/v1/sign-up': ACCEPTED });
     expect(await redirectOf(() => signUpAction(INITIAL_SIGN_UP_FORM, form({ username: '  Mestre_Ana ', email: ' ana@example.test ', password: ` ${PASSWORD} ` })))).toBe(
       '/sign-up/sent',
     );
@@ -141,6 +155,27 @@ describe('the sign-up form (signUpAction)', () => {
       termsAccepted: true,
       language: 'en',
     });
+    // The pending is kept for "Enviar de novo" before going on, for the backend's hour.
+    expect(setCalls).toEqual([
+      { name: PENDING_COOKIE, value: PENDING, options: { secure: true, httpOnly: true, sameSite: 'lax', path: '/', maxAge: 3600 } },
+    ]);
+  });
+
+  it('an answer without a usable pending clears an earlier one, so the button never mails another account', async () => {
+    for (const body of [{}, { pending: 'short' }, { pending: `${PENDING};x` }]) {
+      setCalls = [];
+      cookieJar = { [PENDING_COOKIE]: PENDING };
+      await withBackend({ 'POST /api/v1/sign-up': { status: 202, body } });
+      expect(await redirectOf(() => signUpAction(INITIAL_SIGN_UP_FORM, form({})))).toBe('/sign-up/sent');
+      expect(setCalls).toEqual([{ name: PENDING_COOKIE, value: '', options: expect.objectContaining({ maxAge: 0, path: '/' }) }]);
+    }
+  });
+
+  it('a refused sign-up keeps no pending', async () => {
+    for (const answer of [problem(409, 'request.username_taken'), problem(503, 'server.unavailable')]) {
+      await withBackend({ 'POST /api/v1/sign-up': answer });
+      await signUpAction(INITIAL_SIGN_UP_FORM, form({}));
+    }
     expect(setCalls).toEqual([]);
   });
 
@@ -241,6 +276,8 @@ describe('the confirmation link (/confirm and confirmSignUpAction)', () => {
     expect(session?.value).toMatch(new RegExp(`^${SESSION}\\.\\d+$`));
     expect(session?.options).toMatchObject({ secure: true, httpOnly: true, sameSite: 'lax', path: '/', maxAge: 604800 });
     expect(setCalls.find((call) => call.name === '__Host-gmshield-return')).toMatchObject({ value: '', options: { maxAge: 0 } });
+    // The sign-up is done: "Enviar de novo" has nothing left to send.
+    expect(setCalls.find((call) => call.name === PENDING_COOKIE)).toMatchObject({ value: '', options: { maxAge: 0, path: '/' } });
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
     const logged = JSON.stringify(output.lines());
     for (const secret of [LINK_TOKEN, PASSWORD, SESSION, OLD_SESSION]) {
@@ -363,5 +400,70 @@ describe('the sign-up screens', () => {
     html = renderToStaticMarkup(await SignUpSentPage());
     expect(html).toContain('Confirm your address with the link we sent.');
     expect(html).toContain('href="/"');
+  });
+
+  it('/sign-up/sent opened directly (no pending cookie, or a value that cannot be one): the message without "Enviar de novo"', async () => {
+    for (const jar of [{}, { [PENDING_COOKIE]: 'short' }, { [PENDING_COOKIE]: '' }] as Record<string, string>[]) {
+      cookieJar = jar;
+      const html = renderToStaticMarkup(await SignUpSentPage());
+      expect(html).toContain('Confirme seu endereço pelo link que enviamos.');
+      expect(html).not.toContain('Enviar de novo');
+      // The only form is the header's preferences.
+      expect(html.slice(html.indexOf('<main'))).not.toContain('<form');
+    }
+  });
+
+  it('/sign-up/sent with a pending sign-up: "Enviar de novo" an outlined pill in a form, never a solid one, in both languages', async () => {
+    for (const [language, label] of [['pt-BR', 'Enviar de novo'], ['en', 'Send again']] as const) {
+      cookieJar = { [PENDING_COOKIE]: PENDING, '__Host-gmshield-lang': language };
+      const html = renderToStaticMarkup(await SignUpSentPage());
+      expect(html).toMatch(new RegExp(`<button[^>]*type="submit"[^>]*data-variant="default"[^>]*>(<[^>]+>)*${label}<`));
+      expect(html).not.toContain('data-variant="solid"');
+      // The pending stays in its HttpOnly cookie: never in the page.
+      expect(html).not.toContain(PENDING);
+    }
+  });
+});
+
+describe('"Enviar de novo" (resendSignUpAction, Story 8.1 part B)', () => {
+  it('sends the kept pending and the interface language, and says the link went again; the cookie stays', async () => {
+    cookieJar = { [PENDING_COOKIE]: PENDING, '__Host-gmshield-lang': 'en' };
+    const server = await withBackend({ 'POST /api/v1/sign-up/resend': { status: 202 } });
+    const output = captureOutput();
+    expect(await resendSignUpAction(INITIAL_RESEND_FORM)).toEqual({ outcome: 'sent', error: null, serial: 1 });
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([['POST', '/api/v1/sign-up/resend']]);
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ pending: PENDING, language: 'en' });
+    expect(setCalls).toEqual([]);
+    expect(JSON.stringify(output.lines())).not.toContain(PENDING);
+  });
+
+  it('an expired or unknown pending clears the cookie and says the request expired', async () => {
+    cookieJar = { [PENDING_COOKIE]: PENDING };
+    await withBackend({ 'POST /api/v1/sign-up/resend': problem(400, 'request.pending_invalid') });
+    expect(await resendSignUpAction(INITIAL_RESEND_FORM)).toEqual({ outcome: 'expired', error: null, serial: 1 });
+    expect(setCalls).toEqual([{ name: PENDING_COOKIE, value: '', options: expect.objectContaining({ maxAge: 0, path: '/', httpOnly: true }) }]);
+  });
+
+  it('without a pending cookie the backend is not asked, and the request reads as expired', async () => {
+    const server = await withBackend({});
+    for (const jar of [{}, { [PENDING_COOKIE]: 'not-a-pending' }] as Record<string, string>[]) {
+      cookieJar = jar;
+      expect(await resendSignUpAction(INITIAL_RESEND_FORM)).toEqual({ outcome: 'expired', error: null, serial: 1 });
+    }
+    expect(server.calls).toEqual([]);
+  });
+
+  it('a closed sign-up goes to /sign-up; any other failure is said and the cookie stays for another try', async () => {
+    cookieJar = { [PENDING_COOKIE]: PENDING };
+    await withBackend({ 'POST /api/v1/sign-up/resend': problem(404, 'request.sign_up_closed') });
+    expect(await redirectOf(() => resendSignUpAction(INITIAL_RESEND_FORM))).toBe('/sign-up');
+    await withBackend({ 'POST /api/v1/sign-up/resend': problem(503, 'server.unavailable') });
+    const unavailable = await resendSignUpAction(INITIAL_RESEND_FORM);
+    expect(unavailable.outcome).toBe('failed');
+    expect(unavailable.error).toMatch(/indisponível/);
+    captureOutput();
+    vi.stubEnv('GMSHIELD_BACKEND_URL', await closedAddress());
+    expect((await resendSignUpAction(INITIAL_RESEND_FORM)).outcome).toBe('failed');
+    expect(setCalls).toEqual([]);
   });
 });

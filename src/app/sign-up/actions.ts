@@ -1,10 +1,12 @@
 'use server';
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { errorText, problemFields } from '@/messages';
 import { currentPreferences } from '@/preferences';
 import { signUp } from '@/server/accounts';
+import { EXPIRED_COOKIE_OPTIONS, PENDING_COOKIE, PENDING_COOKIE_OPTIONS, pendingFrom } from '@/server/session-cookies';
 
 import type { SignUpField, SignUpFormState } from './form-state';
 
@@ -34,7 +36,7 @@ function text(form: FormData, name: string, limit: number, trim: boolean): strin
 
 /**
  * Password sign-up (Story 8.1): the backend answers the same 202 whatever the address, and the visitor goes on to
- * `/sign-up/sent`. A refusal comes back to the form under its field, with the username, the address and the terms kept
+ * `/sign-up/sent`. The answer's `pending` is kept first in its `__Host-` cookie, for "Enviar de novo" (part B). A refusal comes back to the form under its field, with the username, the address and the terms kept
  * and the password left out. A closed sign-up goes back to `/sign-up`, which says so. The proxy and Next.js refuse a
  * cross-origin POST before this runs; nothing here logs what was typed.
  */
@@ -48,6 +50,14 @@ export async function signUpAction(_previous: SignUpFormState, form: FormData): 
   const { language } = await currentPreferences();
   const result = await signUp({ username, email, password, termsAccepted, language });
   if (result.ok) {
+    const pending = pendingFrom(result.data?.pending);
+    const jar = await cookies();
+    // A sign-up without a usable pending leaves none behind from an earlier one: the button would mail that account.
+    if (pending === null) {
+      jar.set(PENDING_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
+    } else {
+      jar.set(PENDING_COOKIE, pending, PENDING_COOKIE_OPTIONS);
+    }
     redirect('/sign-up/sent');
   }
   const { code } = problemFields(result.problem);

@@ -23,6 +23,7 @@ export type SignInOutcome = Schemas['SignInOutcome'];
 export type SessionGrant = Schemas['SessionGrant'];
 export type Me = Schemas['Me'];
 export type SignUpRequest = Schemas['SignUpRequest'];
+export type SignUpAccepted = Schemas['SignUpAccepted'];
 
 /** A backend answer: its data, or the problem detail it sent (or a stand-in problem when it did not answer). */
 export type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly status: number; readonly problem: unknown };
@@ -111,9 +112,20 @@ export async function signUpOpen(options: CallOptions = {}): Promise<boolean> {
   }
 }
 
-/** A password sign-up: the same 202 whatever the address, or a refusal under one of the form's fields. */
-export function signUp(body: SignUpRequest, options: CallOptions = {}): Promise<Result<undefined>> {
+/**
+ * A password sign-up: the same 202 whatever the address, with the `pending` that "Enviar de novo" sends back (Story 8.1
+ * part B), or a refusal under one of the form's fields.
+ */
+export function signUp(body: SignUpRequest, options: CallOptions = {}): Promise<Result<SignUpAccepted>> {
   return call('sign_up.submit', options, (client) => client.POST('/api/v1/sign-up', { body }));
+}
+
+/**
+ * Sends a pending sign-up's mail again (Story 8.1 part B): the same 202 whatever the account. An unknown or expired
+ * pending is `request.pending_invalid`.
+ */
+export function resendSignUp(pending: string, language: SignUpRequest['language'], options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('sign_up.resend', options, (client) => client.POST('/api/v1/sign-up/resend', { body: { pending, language } }));
 }
 
 /**

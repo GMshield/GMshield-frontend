@@ -153,6 +153,7 @@ export const SHARED_FROM_ARTIFACT: typeof ARTIFACT;
 export const SAVED_DRAFT: typeof ARTIFACT;
 /** Story 5.6 part B: the starter campaign's shared row ("Escudo de Lyra" of "Mesa de quinta") and its read there. */
 export const SHARED_INTO_ID: string;
+export const SIGN_UP_PENDING: string;
 export const SHARED_INTO_ARTIFACT: typeof ARTIFACT;
 export const ARTIFACT_PAGE: {
   items: {

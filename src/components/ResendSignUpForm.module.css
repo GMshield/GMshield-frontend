@@ -1,0 +1,16 @@
+/* "Enviar de novo" on /sign-up/sent (Story 8.1 part B): its notices above the outlined pill, inside the card. */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-4);
+  margin: 0 0 var(--space-6);
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin: 0;
+}
