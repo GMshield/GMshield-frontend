@@ -22,6 +22,8 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Story 7.6 part A: it checks an artifact's balance (`POST …/artifacts/{artifactId}/balance-checks`) and reads an
+    // artifact's `balanceCheck`, added in 1.66.0.
     // Story 7.5 part B: it checks a rule before it is saved (`POST …/campaigns/{campaignId}/rule-checks`), reads that
     // check (`GET /rule-checks/{checkId}`) and names it and a record to override in a save (`ruleCheckId`, `overrides`),
     // added in 1.65.0.
@@ -83,10 +85,11 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.65.0');
-    expect(meetsMinimum('1.65.0')).toBe(true);
-    expect(meetsMinimum('1.65.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.66.0');
     expect(meetsMinimum('1.66.0')).toBe(true);
+    expect(meetsMinimum('1.66.1')).toBe(true);
+    expect(meetsMinimum('1.67.0')).toBe(true);
+    expect(meetsMinimum('1.65.0')).toBe(false);
     expect(meetsMinimum('1.64.0')).toBe(false);
     expect(meetsMinimum('1.63.0')).toBe(false);
     expect(meetsMinimum('1.62.0')).toBe(false);

@@ -1360,6 +1360,23 @@ they sit in `src/`.
     `overrides` for that one post (`createArtifactAction` passes both). "Editar" focuses "Conteúdo"; any change of the
     name, type, a field or the content hides the result, so the next "Salvar" checks again. A check refused as
     `request.invalid` lets the save itself say what is wrong. Other types save as before.
+- **Check an artifact's balance against content of the same level (Story 7.6 part A, public contract 1.66.0).** The
+  page of an artifact of its own campaign whose newest version is of an offered type (`balanceOffered` in
+  `record-types.ts`: the core item, spell and creature, and every approved type; never a rule, note, encounter, dungeon
+  or character sheet) has "Equilíbrio" (`BalanceCheckSection`) after "Conflitos", on every version shown: before any
+  check one sentence and "Verificar equilíbrio"; pending "Comparando com o conteúdo do mesmo nível…", the page read
+  again every 5 s (`useRefreshWhileMoving`), with no pill until the check has shown pending for 90 s (`STUCK_MS`), when
+  "Verificar de novo" comes back; done, its result (`BalanceCheckResult`, reusable by part B's save card): a verdict
+  reads "Nível: {level}", one line per value (the word "dentro", "acima" or "abaixo", the value's name and the model's
+  line on the range; with none, "Nenhum valor deste conteúdo aparece nos registros comparados."), then "Comparado com" and
+  the records as `References` draws them; `too_few` reads the level, "Há menos de três registros do mesmo nível em
+  escopo, então não há veredito." and the records found; `no_level` reads "As fontes em
+  escopo não dão um nível ou patamar para este conteúdo."; a failure one sentence by its code; a check of an older
+  version names it. `shownBalanceCheck` (`balanceCheckView.tsx`) prepares it. `startBalanceCheckAction`
+  (`startBalanceCheck`, `POST …/balance-checks`) toasts "Verificação de equilíbrio iniciada."; `balance_check.not_offered`
+  reads `artifacts.balanceCheck.notOffered` (`artifacts.balanceCheck.*`, `feedback.balanceCheckStarted`).
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.66.0. The stand-in's artifacts have `balanceCheck: null`, and a check
+    answers 202 with an id.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.65.0. The stand-in answers a check of an unsaved rule with the same id, and
     reads it done with no conflict and no version.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set

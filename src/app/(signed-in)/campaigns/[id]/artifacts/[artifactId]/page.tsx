@@ -10,6 +10,8 @@ import { ArtifactExport } from '@/components/artifacts/ArtifactExport';
 import { ArtifactOverride } from '@/components/artifacts/ArtifactOverride';
 import { ArtifactRelations, type ShownRelation } from '@/components/artifacts/ArtifactRelations';
 import { ArtifactSharing, type SharingCampaign } from '@/components/artifacts/ArtifactSharing';
+import { BalanceCheckSection } from '@/components/artifacts/BalanceCheckSection';
+import { shownBalanceCheck } from '@/components/artifacts/balanceCheckView';
 import { RuleCheckSection, type ShownRuleCheck } from '@/components/artifacts/RuleCheckSection';
 import { shownConflicts } from '@/components/artifacts/ruleCheckView';
 import { NoteMove } from '@/components/artifacts/NoteMove';
@@ -23,7 +25,7 @@ import { uploadDay } from '@/dates';
 import { errorText, translator, type Language, type Translate } from '@/messages';
 import { pageParam } from '@/paging';
 import { currentPreferences } from '@/preferences';
-import { typeLabel } from '@/record-types';
+import { balanceOffered, typeLabel } from '@/record-types';
 import { artifactVersionsPage, getArtifact, type ArtifactVersionSummary, type RuleCheck } from '@/server/artifacts';
 import { parseReferences } from '@/client/conversation';
 import { everyCampaign, getCampaign, type RecordType } from '@/server/library';
@@ -40,6 +42,7 @@ import {
   restoreArtifactAction,
   setOverrideAction,
   shareAction,
+  startBalanceCheckAction,
   startRuleCheckAction,
   unrelateAction,
   updateArtifactAction,
@@ -54,6 +57,7 @@ import {
   artifactSharingTexts,
   artifactTypeOptions,
   artifactVersionsTexts,
+  balanceCheckTexts,
   fromOf,
   ruleCheckFailure,
   ruleCheckTexts,
@@ -214,6 +218,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
  * ({@link RuleCheckSection}) after "Substituição", on every version shown (the check is the artifact's newest): its
  * newest check against the rules in scope, started and run again from there; a conflict's "Editar" opens the editor,
  * which only the newest version's page holds. An artifact shared into this campaign has none.
+ *
+ * Story 7.6 part A: an artifact of this campaign whose newest version is of an offered type (an item, a spell, a
+ * creature or a type the GM approved: {@link balanceOffered}) has "Equilíbrio" ({@link BalanceCheckSection}) after
+ * "Conflitos", on every version shown: its newest check against the content of the same level in scope, started and run
+ * again from there. An artifact shared into this campaign has none.
  */
 export default async function ArtifactPage({ params, searchParams }: Props) {
   const [{ id, artifactId }, query, { language }, token] = await Promise.all([
@@ -482,6 +491,15 @@ export default async function ArtifactPage({ params, searchParams }: Props) {
           texts={ruleCheckTexts(t)}
           startAction={startRuleCheckAction}
           overrideAction={setOverrideAction}
+        />
+      ) : null}
+      {balanceOffered((newest?.ok ? newest.data : artifact.data).recordType) ? (
+        <BalanceCheckSection
+          campaignId={campaignId}
+          artifactId={artifact.data.id}
+          check={shownBalanceCheck(artifact.data.balanceCheck ?? null, currentVersion, campaignId, types, t)}
+          texts={balanceCheckTexts(t)}
+          startAction={startBalanceCheckAction}
         />
       ) : null}
       <ArtifactRelations

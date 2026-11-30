@@ -1360,3 +1360,129 @@ describe("a rule artifact's conflicts (Story 7.5 part A)", () => {
     expect(await page()).not.toContain(`>${ptBR.artifacts.ruleCheck.title}</h2>`);
   });
 });
+
+describe("an artifact's balance (Story 7.6 part A)", () => {
+  const LONGSWORD = '0190a0b0-0000-7000-8000-000000000700';
+  const RECORD = {
+    number: 1,
+    recordId: LONGSWORD,
+    recordType: 'item',
+    name: 'Espada Longa +1',
+    reference: {
+      number: 1,
+      kind: 'record',
+      recordId: LONGSWORD,
+      recordType: 'item',
+      name: 'Espada Longa +1',
+      fields: [{ name: 'Bônus', value: '+1' }],
+      materialName: 'Livro do Mestre.pdf',
+      sectionPath: ['Itens Mágicos'],
+      page: 151,
+      passageIds: ['0190a0b0-0000-7000-8000-000000000009'],
+      removed: false,
+      tier: 'system',
+    },
+  };
+  const CHECK = {
+    id: '0190a0b0-0000-7000-8000-000000000a02',
+    state: 'done',
+    version: 1,
+    outcome: 'verdict',
+    level: 'incomum',
+    records: [RECORD],
+    values: [{ name: 'Bônus de ataque', verdict: 'above', explanation: 'Os incomuns em escopo dão +1; esta dá +3.' }],
+  };
+  const heading = (html: string, text: string) => html.indexOf(`>${text}</h2>`);
+  /** The "Equilíbrio" section's markup: from its heading to the next section's. */
+  const section = (html: string, messages: typeof ptBR) => {
+    const start = heading(html, messages.artifacts.balanceCheck.title);
+    const end = heading(html, messages.artifacts.relations.title);
+    return start === -1 ? '' : html.slice(start, end);
+  };
+  const page = async () =>
+    renderToStaticMarkup(await ArtifactPage({ params: Promise.resolve({ id: CAMPAIGN, artifactId: SWORD }), searchParams: query({}) }));
+
+  it('"Equilíbrio" sits after "Substituição" and before "Relacionados": before any check, one sentence and "Verificar equilíbrio"', async () => {
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...ARTIFACT, balanceCheck: null } }, [VERSIONS_ROUTE]: ONE_VERSION });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = await page();
+
+      const at = heading(html, messages.artifacts.balanceCheck.title);
+      expect(at).toBeGreaterThan(heading(html, messages.artifacts.override.title));
+      expect(heading(html, messages.artifacts.relations.title)).toBeGreaterThan(at);
+      const block = section(html, messages);
+      expect(block).toContain(messages.artifacts.balanceCheck.intro);
+      expect(block).toMatch(new RegExp(`<button[^>]*>${messages.artifacts.balanceCheck.start}</button>`));
+      expect(block).not.toContain(messages.artifacts.balanceCheck.again);
+      expect(block).not.toMatch(/<[^>]+\sstyle=/);
+    }
+  });
+
+  it('pending says it is comparing, with no pill; a verdict names the level, each value in words and the records', async () => {
+    await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...ARTIFACT, balanceCheck: { ...CHECK, state: 'pending', outcome: undefined, level: undefined, records: [], values: [] } } },
+      [VERSIONS_ROUTE]: ONE_VERSION,
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const pending = section(await page(), ptBR);
+    expect(pending).toMatch(new RegExp(`<p role="status"[^>]*>${ptBR.artifacts.balanceCheck.pending}</p>`));
+    expect(pending).not.toContain('<button');
+
+    await backend?.close();
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...ARTIFACT, balanceCheck: CHECK } }, [VERSIONS_ROUTE]: ONE_VERSION });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const block = section(await page(), messages);
+      expect(block).toContain(messages.artifacts.balanceCheck.level.replace('{level}', 'incomum'));
+      expect(block).toMatch(new RegExp(`<span class="[^"]*_above_[^"]*">${messages.artifacts.balanceCheck.verdict.above}</span>`));
+      expect(block).toContain('Bônus de ataque');
+      expect(block).toContain('Os incomuns em escopo dão +1; esta dá +3.');
+      expect(block).toContain(messages.artifacts.balanceCheck.compared);
+      expect(block).toContain('Espada Longa +1');
+      expect(block).toContain('Livro do Mestre.pdf');
+      expect(block).toMatch(new RegExp(`<button[^>]*>${messages.artifacts.balanceCheck.again}</button>`));
+    }
+  });
+
+  it.each([
+    ['too few', { outcome: 'too_few', values: [] }, ptBR.artifacts.balanceCheck.tooFew],
+    ['no level', { outcome: 'no_level', level: undefined, records: [], values: [] }, ptBR.artifacts.balanceCheck.noLevel],
+    ['a failure', { state: 'failed', code: 'model.refused', outcome: undefined, level: undefined, records: [], values: [] }, ptBR.artifacts.balanceCheck.failed.refused],
+  ])('%s reads as one plain sentence', async (_name, change, text) => {
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...ARTIFACT, balanceCheck: { ...CHECK, ...change } } }, [VERSIONS_ROUTE]: ONE_VERSION });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const block = section(await page(), ptBR);
+    expect(block).toContain(text);
+    expect(block).not.toContain('model.refused');
+  });
+
+  it('a check of an older version says which version it read', async () => {
+    await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...ARTIFACT, version: 2, currentVersion: 2, balanceCheck: CHECK } },
+      [VERSIONS_ROUTE]: ONE_VERSION,
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    expect(section(await page(), ptBR)).toContain(ptBR.artifacts.balanceCheck.checkedVersion.replace('{version}', '1'));
+  });
+
+  it.each(['rule', 'note'])('a %s has no "Equilíbrio"', async (recordType) => {
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body: { ...ARTIFACT, recordType, balanceCheck: null } }, [VERSIONS_ROUTE]: ONE_VERSION });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    expect(await page()).not.toContain(`>${ptBR.artifacts.balanceCheck.title}</h2>`);
+  });
+
+  it('an item shared into this campaign has no "Equilíbrio"', async () => {
+    await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}/${SWORD}`]: {
+        status: 200,
+        body: { ...ARTIFACT, balanceCheck: null, sharedWith: [], sharedFrom: { campaignId: '0190a0b0-0000-7000-8000-000000000040', name: 'Mesa de domingo' } },
+      },
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    expect(await page()).not.toContain(`>${ptBR.artifacts.balanceCheck.title}</h2>`);
+  });
+});

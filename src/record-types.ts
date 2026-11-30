@@ -39,6 +39,18 @@ export function coreTypeName(key: CoreRecordType, t: Translate): string {
   return t(CORE_NAMES[key]);
 }
 
+/** The core keys a balance check is offered for (Story 7.6 part A, Q1 = A). */
+const BALANCED_CORE: readonly CoreRecordType[] = ['item', 'spell', 'creature'];
+
+/**
+ * Whether a balance check is offered for the record type `key` (Story 7.6 part A, as the backend's
+ * `Artifacts.balanceOffered`): the core item, spell and creature, and every type the GM approved (any key that is not
+ * core). Never a rule, a note, an encounter, a dungeon or a character sheet.
+ */
+export function balanceOffered(key: string): boolean {
+  return isCoreKey(key) ? BALANCED_CORE.includes(key) : true;
+}
+
 /** What a record type key looks like (Story 4.4 part B, public contract 1.39.0): a core key or an approved type's. */
 const RECORD_TYPE_KEY = /^[a-z][a-z0-9_]{0,31}$/;
 

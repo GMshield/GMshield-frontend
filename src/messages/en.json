@@ -378,6 +378,32 @@
         "other": "The check did not finish."
       }
     },
+    "balanceCheck": {
+      "title": "Balance",
+      "intro": "Compare this content with the content of the same level in scope in this campaign.",
+      "start": "Check balance",
+      "again": "Check again",
+      "pending": "Comparing with content of the same level…",
+      "level": "Level: {level}",
+      "values": "Compared values",
+      "verdict": {
+        "within": "within",
+        "above": "above",
+        "below": "below"
+      },
+      "compared": "Compared with",
+      "tooFew": "There are fewer than three records of the same level in scope, so there is no verdict.",
+      "noLevel": "The sources in scope give no level or tier for this content.",
+      "noValues": "None of this content's values appear in the records compared.",
+      "checkedVersion": "Checked on version {version}. The content has changed since.",
+      "notOffered": "A balance check is not offered for this record type.",
+      "failed": {
+        "unavailable": "The AI service is unavailable right now. Check again in a moment.",
+        "refused": "The AI provider declined this check.",
+        "truncated": "The check grew too long and did not finish.",
+        "other": "The check did not finish."
+      }
+    },
     "relations": {
       "title": "Related",
       "none": "Not related to any record.",
@@ -1178,6 +1204,7 @@
     "artifactOverrideSet": "Override saved.",
     "artifactOverrideRemoved": "Override removed.",
     "ruleCheckStarted": "Conflict check started.",
+    "balanceCheckStarted": "Balance check started.",
     "artifactRelationSet": "Relation saved.",
     "artifactRelationRemoved": "Relation removed.",
     "artifactShared": "Sharing saved.",
