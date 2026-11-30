@@ -7,7 +7,7 @@ import { SolidPillButton } from '@/components/PillButton';
 import { PreferencesForm } from '@/components/PreferencesForm';
 import { errorText, problemFields, translator, type Language } from '@/messages';
 import { currentPreferences, type Preferences } from '@/preferences';
-import { currentAccount } from '@/server/accounts';
+import { currentAccount, signUpOpen } from '@/server/accounts';
 import { currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
 
 import styles from './page.module.css';
@@ -22,8 +22,8 @@ const HOME = '/';
 const SIGNED_IN_HOME = '/questions';
 
 /**
- * `/`. Signed out, the sign-in screen: "Continuar com Google" and the preferences form. Signed in, the shell's
- * first page. A sign-in outcome that a redirect put in `?signIn=` is shown only when it is one of the known
+ * `/`. Signed out, the sign-in screen: "Continuar com Google", the preferences form and, while password sign-up is open
+ * (Story 8.1), the way to `/sign-up`. Signed in, the shell's first page. A sign-in outcome that a redirect put in `?signIn=` is shown only when it is one of the known
  * codes.
  */
 export default async function HomePage({ searchParams }: { readonly searchParams?: SearchParams } = {}) {
@@ -48,10 +48,18 @@ export default async function HomePage({ searchParams }: { readonly searchParams
     // Any other failure says what happened.
     notice = signInNoticeFor(code);
   }
-  return <SignInScreen preferences={preferences} notice={notice} />;
+  return <SignInScreen preferences={preferences} notice={notice} signUp={await signUpOpen()} />;
 }
 
-function SignInScreen({ preferences, notice }: { readonly preferences: Preferences; readonly notice: SignInNotice | null }) {
+function SignInScreen({
+  preferences,
+  notice,
+  signUp,
+}: {
+  readonly preferences: Preferences;
+  readonly notice: SignInNotice | null;
+  readonly signUp: boolean;
+}) {
   const t = translator(preferences.language);
   return (
     <>
@@ -80,6 +88,13 @@ function SignInScreen({ preferences, notice }: { readonly preferences: Preferenc
                 </Link>
               </p>
             </form>
+            {signUp ? (
+              <p className={styles.signUp}>
+                <Link className={styles.inlineLink} href="/sign-up">
+                  {t('signIn.signUp')}
+                </Link>
+              </p>
+            ) : null}
           </div>
         </div>
       </main>

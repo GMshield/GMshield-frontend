@@ -242,16 +242,18 @@ describe('proxy: session renewal (Story 1.10)', () => {
     expect(response.headers.getSetCookie()[0]).toMatch(new RegExp(`^__Host-gmshield-session=${NEW}\\.`));
   });
 
-  it('leaves a token alone before its renew-after time, and never renews on sign-in, Google, health or renewal paths', async () => {
+  it('leaves a token alone before its renew-after time, and never renews on sign-in, sign-up, Google, health or renewal paths', async () => {
     const server = await useBackend({ 'POST /api/v1/session/renewal': GRANT });
     const early = await proxy(withSession('/', `${OLD}.${now() + 60}`));
     expect(early.headers.getSetCookie()).toEqual([]);
-    for (const path of ['/sign-in/ended', '/sign-in/username', '/auth/google/callback', '/api/health', '/session/renew']) {
+    for (const path of ['/sign-in/ended', '/sign-in/username', '/sign-up', '/sign-up/sent', '/confirm', '/auth/google/callback',
+      '/api/health', '/session/renew']) {
       const response = await proxy(withSession(path, `${OLD}.${now() - 1}`));
       expect(response.headers.getSetCookie(), path).toEqual([]);
     }
     expect(server.calls).toEqual([]);
-    expect(NO_RENEWAL_PATHS).toEqual(['/sign-in', '/auth', '/api/health', '/session/renew']);
+    expect(NO_RENEWAL_PATHS).toEqual(['/sign-in', '/sign-up', '/confirm', '/auth', '/api/health', '/session/renew']);
+    expect(renewsOn('/sign-upper')).toBe(true);
     expect(renewsOn('/sign-input')).toBe(true);
     expect(renewsOn('/campaigns/1')).toBe(true);
   });

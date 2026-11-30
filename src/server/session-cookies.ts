@@ -120,7 +120,7 @@ export function safeReturnPath(value: unknown): string {
   } catch {
     return '/';
   }
-  for (const blocked of ['/sign-in', '/auth', '/api', '/session/renew']) {
+  for (const blocked of ['/sign-in', '/sign-up', '/confirm', '/auth', '/api', '/session/renew']) {
     if (path === blocked || path.startsWith(`${blocked}/`)) {
       return '/';
     }

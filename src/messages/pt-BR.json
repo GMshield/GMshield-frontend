@@ -658,7 +658,15 @@
         "conversation_name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
         "note_type_fixed": "Uma nota de um escudo continua sendo uma nota: o tipo não pode mudar.",
         "party_size_invalid": "Informe um número inteiro de {min} a {max}.",
-        "party_level_invalid": "Informe um número inteiro de {min} a {max}."
+        "party_level_invalid": "Informe um número inteiro de {min} a {max}.",
+        "email_invalid": "Informe um endereço de e-mail válido.",
+        "password_too_short": "A senha precisa ter pelo menos {min} caracteres.",
+        "password_too_long": "A senha pode ter até {max} caracteres.",
+        "password_breached": "Esta senha aparece em vazamentos conhecidos. Escolha outra.",
+        "confirmation_invalid": "Este link de confirmação não vale mais. Ele expira em 24 horas e funciona uma vez.",
+        "sign_up_closed": "O cadastro ainda não está aberto.",
+        "password_wrong": "Esta não é a senha que você escolheu no cadastro. Se não lembrar dela, cadastre-se de novo com o mesmo endereço: isso define uma nova senha e envia um novo link.",
+        "account_unconfirmed": "Confirme seu endereço pelo link que enviamos."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",
@@ -736,7 +744,8 @@
     "google": "Continuar com Google",
     "legal": "Ao continuar, você lê os termos de uso e o aviso de privacidade antes de criar a conta.",
     "terms": "Termos de uso",
-    "privacy": "Aviso de privacidade"
+    "privacy": "Aviso de privacidade",
+    "signUp": "Criar conta com e-mail e senha"
   },
   "username": {
     "title": "Escolha um nome de usuário",
@@ -746,6 +755,34 @@
     "readTerms": "Ler os termos de uso",
     "readPrivacy": "Ler o aviso de privacidade",
     "submit": "Criar conta"
+  },
+  "signUp": {
+    "title": "Criar conta",
+    "lead": "Crie sua conta com um nome de usuário, seu e-mail e uma senha. Enviamos um link para confirmar o endereço.",
+    "username": "Nome de usuário",
+    "usernameHint": "De 3 a 24 caracteres: letras de a a z, números, \"_\", \".\" e \"-\".",
+    "email": "E-mail",
+    "password": "Senha",
+    "passwordHint": "De 12 a 128 caracteres. Senhas conhecidas de vazamentos não são aceitas.",
+    "terms": "Li e aceito os termos de uso e o aviso de privacidade.",
+    "readTerms": "Ler os termos de uso",
+    "readPrivacy": "Ler o aviso de privacidade",
+    "submit": "Criar conta",
+    "or": "ou",
+    "haveAccount": "Já tem uma conta?",
+    "signIn": "Entrar",
+    "closedTitle": "O cadastro ainda não está aberto",
+    "closedLead": "Por enquanto, entre com sua conta Google.",
+    "sentTitle": "Confirme seu endereço",
+    "sentLead": "Confirme seu endereço pelo link que enviamos.",
+    "sentDetail": "O link vale por 24 horas e funciona uma vez. Se o e-mail não chegar, confira a caixa de spam.",
+    "back": "Voltar para a entrada"
+  },
+  "confirm": {
+    "title": "Confirme sua conta",
+    "lead": "Digite a senha que você escolheu no cadastro para ativar a conta.",
+    "password": "Senha",
+    "submit": "Confirmar"
   },
   "legal": {
     "draft": "Rascunho / Draft",
