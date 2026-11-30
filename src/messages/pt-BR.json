@@ -669,7 +669,8 @@
         "password_wrong": "Esta não é a senha que você escolheu no cadastro. Se não lembrar dela, cadastre-se de novo com o mesmo endereço: isso define uma nova senha e envia um novo link.",
         "account_unconfirmed": "Confirme seu endereço pelo link que enviamos.",
         "credentials_wrong": "Nome de usuário, e-mail ou senha incorretos.",
-        "account_blocked": "Esta conta está bloqueada."
+        "account_blocked": "Esta conta está bloqueada.",
+        "address_in_use": "Já existe uma conta com este endereço. Entre com a senha dela, ou confirme o endereço pelo link que enviamos."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",

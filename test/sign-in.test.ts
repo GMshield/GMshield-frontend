@@ -203,7 +203,24 @@ describe('Google redirect (GET /auth/google/callback)', () => {
     expect(session?.[1]).toBe(SESSION);
     expect(Math.abs(Number(session?.[2]) - (Math.floor(Date.now() / 1000) + 900))).toBeLessThanOrEqual(2);
     expect(cookies.find((c) => c.startsWith('__Host-gmshield-sign-in='))).toMatch(/^__Host-gmshield-sign-in=; Path=\/; (Expires=[^;]+; )?Max-Age=0; Secure; HttpOnly; SameSite=lax$/i);
-    expect(JSON.parse(server.calls[0]!.body)).toEqual({ attemptToken: ATTEMPT, state: 'the-state', code: 'the-code' });
+    // No language cookie and no Accept-Language: the default language goes along.
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ attemptToken: ATTEMPT, state: 'the-state', code: 'the-code', language: 'pt-BR' });
+  });
+
+  it("sends the visitor's preference language, for the notice of a linked password account (Story 8.2 part B)", async () => {
+    const outcome = { status: 200, body: { outcome: 'username_required' } };
+    const server = await useBackend({ 'POST /api/v1/sign-in/google/callback': outcome });
+    await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
+      headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}; __Host-gmshield-lang=en` },
+    }));
+    await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
+      headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}`, 'accept-language': 'en-US,en;q=0.9' },
+    }));
+    // The stored choice wins over the browser's language.
+    await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
+      headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}; __Host-gmshield-lang=pt-BR`, 'accept-language': 'en' },
+    }));
+    expect(server.calls.map((call) => JSON.parse(call.body).language)).toEqual(['en', 'en', 'pt-BR']);
   });
 
   it('a first sign-in: on to the username step, keeping the attempt', async () => {
@@ -228,7 +245,7 @@ describe('Google redirect (GET /auth/google/callback)', () => {
     const response = await relay('?state=s&error=access_denied');
     expect(response.headers.get('location')).toBe('/?signIn=request.sign_in_refused');
     expect(setCookies(response)[0]).toMatch(/^__Host-gmshield-sign-in=; Path=\/; (Expires=[^;]+; )?Max-Age=0; Secure/);
-    expect(JSON.parse(server.calls[0]!.body)).toEqual({ attemptToken: ATTEMPT, state: 's', error: 'access_denied' });
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ attemptToken: ATTEMPT, state: 's', error: 'access_denied', language: 'pt-BR' });
     await backend?.close();
     await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(400, 'request.sign_in_expired') });
     expect((await relay('?state=s&code=c')).headers.get('location')).toBe('/?signIn=request.sign_in_expired');
@@ -249,7 +266,7 @@ describe('the callback relay waits for the backend', () => {
       'POST /api/v1/sign-in/google/callback': { status: 200, body: { outcome: 'username_required' }, delayMs: 2500 },
       'GET /api/v1/me': { status: 200, body: { username: 'x' }, delayMs: 2500 },
     });
-    expect(await accounts.finishGoogleSignIn({ attemptToken: ATTEMPT, state: 's', code: 'c' })).toEqual({
+    expect(await accounts.finishGoogleSignIn({ attemptToken: ATTEMPT, state: 's', code: 'c', language: 'pt-BR' })).toEqual({
       ok: true,
       data: { outcome: 'username_required' },
     });
@@ -691,6 +708,19 @@ describe('password sign-in on / (Story 8.2)', () => {
       headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` },
     }));
     expect(response.headers.get('location')).toBe('/?signIn=request.account_blocked');
+  });
+
+  it('Google at an address a password account uses, which Google does not host: / says so (Story 8.2 part B)', async () => {
+    await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(409, 'request.address_in_use') });
+    const response = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
+      headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` },
+    }));
+    expect(response.headers.get('location')).toBe('/?signIn=request.address_in_use');
+    expect(response.headers.getSetCookie()[0]).toMatch(/^__Host-gmshield-sign-in=; Path=\/; (Expires=[^;]+; )?Max-Age=0; Secure/);
+    expect(signInNoticeFrom('request.address_in_use')).toBe('request.address_in_use');
+    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.address_in_use' }) }));
+    expect(html).toContain('Já existe uma conta com este endereço. Entre com a senha dela, ou confirme o endereço pelo link que enviamos.');
+    expect(html).not.toContain('mailto:');
   });
 
   it('a closed sign-up sends the form back to /, which then has none', async () => {
