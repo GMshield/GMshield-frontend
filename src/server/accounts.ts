@@ -11,8 +11,8 @@ import { currentSettings } from './settings';
 import { outgoingTraceparent, traceFrom } from './trace';
 
 /**
- * Sign-in, the signed-in account, renewal and sign-out, through the backend (Stories 1.9 and 1.10), and password
- * sign-up with its confirmation link (Story 8.1). The backend alone talks to Google and sends mail; these calls only
+ * Sign-in, the signed-in account, renewal and sign-out, through the backend (Stories 1.9 and 1.10), password
+ * sign-up with its confirmation link (Story 8.1), and password sign-in (Story 8.2). The backend alone talks to Google and sends mail; these calls only
  * relay tokens and the visitor's choices. Nothing here logs a token, a code, a password, an email address or a username.
  */
 const UNIT = 'server.accounts';
@@ -24,6 +24,8 @@ export type SessionGrant = Schemas['SessionGrant'];
 export type Me = Schemas['Me'];
 export type SignUpRequest = Schemas['SignUpRequest'];
 export type SignUpAccepted = Schemas['SignUpAccepted'];
+export type PasswordSignInRequest = Schemas['PasswordSignInRequest'];
+export type PasswordSignInOutcome = Schemas['PasswordSignInOutcome'];
 
 /** A backend answer: its data, or the problem detail it sent (or a stand-in problem when it did not answer). */
 export type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly status: number; readonly problem: unknown };
@@ -134,6 +136,15 @@ export function resendSignUp(pending: string, language: SignUpRequest['language'
  */
 export function confirmSignUp(token: string, password: string, options: CallOptions = {}): Promise<Result<SessionGrant>> {
   return call('sign_up.confirm', options, (client) => client.POST('/api/v1/sign-up/confirm', { body: { token, password } }));
+}
+
+/**
+ * Signs in with a username or an address and a password (Story 8.2): a session for an active account, or the pending
+ * of an unconfirmed one for "Enviar de novo". A wrong login or password is `request.credentials_wrong`, whatever was
+ * wrong; a blocked account (with the right password) is `request.account_blocked`.
+ */
+export function passwordSignIn(body: PasswordSignInRequest, options: CallOptions = {}): Promise<Result<PasswordSignInOutcome>> {
+  return call('sign_in.password', options, (client) => client.POST('/api/v1/sign-in/password', { body }));
 }
 
 export function currentAccount(sessionToken: string, options: CallOptions = {}): Promise<Result<Me>> {

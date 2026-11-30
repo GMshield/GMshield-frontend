@@ -667,7 +667,10 @@
         "sign_up_closed": "Sign-up is not open yet.",
         "pending_invalid": "This request has expired. Sign up again.",
         "password_wrong": "This is not the password you chose when you signed up. If you do not remember it, sign up again with the same address: that sets a new password and sends a new link.",
-        "account_unconfirmed": "Confirm your address with the link we sent."
+        "account_unconfirmed": "Confirm your address with the link we sent.",
+        "credentials_wrong": "The username, email or password is wrong.",
+        "account_blocked": "This account is blocked.",
+        "address_in_use": "An account already uses this address. Sign in with its password. If you do not remember it, or you did not create that account, sign up again with this address."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
@@ -746,7 +749,12 @@
     "legal": "If you continue, you read the terms of use and the privacy notice before the account is created.",
     "terms": "Terms of use",
     "privacy": "Privacy notice",
-    "signUp": "Create an account with email and password"
+    "signUp": "Create an account with email and password",
+    "login": "Username or email",
+    "password": "Password",
+    "submit": "Sign in",
+    "or": "or",
+    "contact": "Contact us: {address}"
   },
   "username": {
     "title": "Choose a username",

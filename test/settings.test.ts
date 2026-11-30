@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { SettingsRefused, TEST_MODE_BACKEND_URL, TEST_MODE_FRONTEND_CREDENTIAL, checkSettings } from '@/server/settings';
+import {
+  DEFAULT_CONTACT_EMAIL,
+  SettingsRefused,
+  TEST_MODE_BACKEND_URL,
+  TEST_MODE_FRONTEND_CREDENTIAL,
+  checkSettings,
+} from '@/server/settings';
 import { REFUSED_EXIT_STATUS, checkStartup } from '@/server/startup';
 
 import { captureOutput } from './support/capture';
@@ -31,7 +37,22 @@ describe('settings', () => {
       testMode: false,
       backendUrl: 'http://backend:8080',
       frontendCredential: CREDENTIAL,
+      contactEmail: DEFAULT_CONTACT_EMAIL,
     });
+  });
+
+  it('reads the contact address of a blocked account (Story 8.2), resenhasecretarpg@gmail.com by default', () => {
+    expect(DEFAULT_CONTACT_EMAIL).toBe('resenhasecretarpg@gmail.com');
+    expect(checkSettings({ ...PRODUCTION, GMSHIELD_CONTACT_EMAIL: ' ' }).contactEmail).toBe(DEFAULT_CONTACT_EMAIL);
+    expect(checkSettings({ ...PRODUCTION, GMSHIELD_CONTACT_EMAIL: ' suporte@gmshield.example ' }).contactEmail).toBe('suporte@gmshield.example');
+    expect(checkSettings({ GMSHIELD_MODE: 'test', GMSHIELD_CONTACT_EMAIL: 'a.b+c@x-y.example.org' }).contactEmail).toBe('a.b+c@x-y.example.org');
+    // Anything a mailto: link would read as more than one address, a header or a query is refused.
+    for (const value of ['suporte', 'a@b', 'a b@example.test', 'a@example.test,b@example.test', 'a@example.test?subject=x', 'a@example.test&cc=b',
+      '"a"@example.test', 'a@exa mple.test', 'ação@example.test']) {
+      const refused = refusal({ ...PRODUCTION, GMSHIELD_CONTACT_EMAIL: value });
+      expect(refused.reason, value).toBe('setting.invalid');
+      expect(refused.settings).toEqual(['GMSHIELD_CONTACT_EMAIL']);
+    }
   });
 
   it('refuses a start outside test mode without GMSHIELD_BACKEND_URL or GMSHIELD_FRONTEND_CREDENTIAL, naming them', () => {
@@ -87,6 +108,7 @@ describe('settings', () => {
       testMode: true,
       backendUrl: TEST_MODE_BACKEND_URL,
       frontendCredential: TEST_MODE_FRONTEND_CREDENTIAL,
+      contactEmail: DEFAULT_CONTACT_EMAIL,
     });
     expect(checkSettings({ GMSHIELD_MODE: 'test', GMSHIELD_BACKEND_URL: 'http://other:9000' }).backendUrl).toBe('http://other:9000');
   });

@@ -1430,6 +1430,24 @@ they sit in `src/`.
     button and the cookie stays. A successful confirmation clears the cookie. The pending never reaches the page, a URL
     or a log line. `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.69.0; the stand-in answers a sign-up with a fixed pending and a
     resend with 202 and no body.
+- **Sign in with a password (Story 8.2 part A, public contract 1.70.0).** While password sign-up is open, `/` shows
+  `PasswordSignInForm` first ("Nome de usuário ou e-mail", "Senha" and "Entrar", the screen's one solid pill; no
+  `maxLength`), then "ou" and "Continuar com Google" as an outlined pill, as on `/sign-up`; while closed, Google alone,
+  solid, as before. `passwordSignInAction` (same-origin, works without JavaScript) sends `{login, password, language}`
+  (the login trimmed, the password as typed) to `POST /api/v1/sign-in/password`:
+  - `signed_in`: any session the browser had is ended first (`endSession`), the new cookie is set, the pending
+    sign-up's cookie cleared, the layout revalidated, and the visitor goes to the return path (`__Host-gmshield-return`, then cleared) or `/questions`.
+  - `unconfirmed`: its `pending` goes into `__Host-gmshield-pending` (an unusable one clears the cookie) and the visitor
+    goes to `/sign-up/sent`, with "Enviar de novo".
+  - `request.account_blocked` (403): `/?signIn=request.account_blocked`, a known notice that says "Esta conta está
+    bloqueada." with a `mailto:` link "Fale conosco: <address>"; Google's relay leads to the same notice.
+  - `request.sign_up_closed`: back to `/`, which then has no form.
+  - `request.credentials_wrong` (the one answer for every wrong case) or any other failure: the message above the form,
+    the login kept and the password typed again.
+  - The contact address is the setting `GMSHIELD_CONTACT_EMAIL` (`resenhasecretarpg@gmail.com` by default).
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.70.0. The stand-in signs in any login with the example session; a login that
+    holds "pendente" answers `unconfirmed` with the sign-up's pending, "bloqueada" 403 `request.account_blocked`, and
+    "errada" 400 `request.credentials_wrong` (only that route's login is read from a body).
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
@@ -1661,6 +1679,7 @@ git-ignored `.env.local`).
 | `GMSHIELD_BACKEND_URL` | the backend's address, `http` or `https` (required outside test mode) |
 | `GMSHIELD_FRONTEND_CREDENTIAL` | the service credential sent as `Authorization: Bearer` on every backend call (required outside test mode, secret): 32 to 512 characters of `A-Z a-z 0-9 . _ ~ + / = -`, the same value as the backend's, written by GMshield-pipeline's `deploy/data-credentials.sh` into `frontend.env` |
 | `GMSHIELD_MODE` | unset, or `test` |
+| `GMSHIELD_CONTACT_EMAIL` | optional, any mode: the address a blocked account is told to write to (Story 8.2), one plain address (`A-Z a-z 0-9 . _ + -`, "@", a dotted domain); `resenhasecretarpg@gmail.com` when unset |
 
 `GMSHIELD_MODE=test` is set only by the pipeline, never in `.gmshield/pipeline.toml`. It needs no
 secret: the service credential is the fixed, public `gmshield-test-mode-frontend-credential-not-a-secret`,

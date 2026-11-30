@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { homeWithNotice, signInNoticeFor } from '@/app/sign-in/notice';
 import { problemFields } from '@/messages';
+import { LANGUAGE_COOKIE, preferencesFor } from '@/preferences';
 import { finishGoogleSignIn } from '@/server/accounts';
 import {
   EXPIRED_COOKIE_OPTIONS,
@@ -36,6 +37,9 @@ function parameter(request: NextRequest, name: string): string | undefined {
  *   session left off (`__Host-gmshield-return`, then cleared);
  * - a first sign-in: on to the username step, keeping the attempt cookie;
  * - anything else: back to the sign-in screen with its message, the attempt cookie cleared.
+ *
+ * The visitor's preference language goes along: when the sign-in reaches a password account at the same address, the
+ * backend mails its notice in it (Story 8.2 part B).
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const attemptToken = tokenFrom(request.cookies.get(SIGN_IN_COOKIE)?.value);
@@ -44,11 +48,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     response.cookies.set(SIGN_IN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     return response;
   }
+  const { language } = preferencesFor({ language: request.cookies.get(LANGUAGE_COOKIE)?.value }, request.headers.get('accept-language'));
   const result = await finishGoogleSignIn({
     attemptToken,
     state: parameter(request, 'state'),
     code: parameter(request, 'code'),
     error: parameter(request, 'error'),
+    language,
   });
   if (result.ok && result.data.outcome === 'username_required') {
     return seeOther('/sign-in/username');
