@@ -700,6 +700,17 @@ describe('the draft save relays (Story 5.4 part A)', () => {
     expect(JSON.parse(backend.calls[1]!.body)).toEqual({ name: 'Cripta', recordType: 'encounter' });
   });
 
+  it('passes a rule check and a record to override on (Story 7.5 part B)', async () => {
+    const backend = await useBackend({ [`POST /api/v1/turns/${TURN}/artifact`]: { status: 201, body: ARTIFACT } });
+    const sent = { name: 'Regra', recordType: 'rule', ruleCheckId: '0190a0b0-0000-7000-8000-000000000a01', overrides: '0190a0b0-0000-7000-8000-000000000700' };
+    expect((await save(JSON.stringify(sent), { origin: 'http://gm.test', cookie })).status).toBe(201);
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual(sent);
+    for (const broken of ['{"name":"R","recordType":"rule","ruleCheckId":5}', '{"name":"R","recordType":"rule","overrides":[]}']) {
+      expect((await save(broken, { origin: 'http://gm.test', cookie })).status, broken).toBe(400);
+    }
+    expect(backend.calls).toHaveLength(1);
+  });
+
   it('refuses another origin, an id that is not one, no session and a malformed body without reaching the backend', async () => {
     const backend = await useBackend({});
     const body = JSON.stringify({ name: 'Cripta', recordType: 'encounter' });
@@ -1071,5 +1082,108 @@ describe('the current conversation relay and the indexing fetcher (the indexing 
     }
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
     expect(await fetchIndexing()).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('the rule check relays (Story 7.5 part B)', () => {
+  let scripted: Scripted | undefined;
+  afterEach(async () => {
+    await scripted?.close();
+    scripted = undefined;
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const CHECK = '0190a0b0-0000-7000-8000-000000000a01';
+  const cookie = `__Host-gmshield-session=${SESSION}.4102444800`;
+  const READ = { id: CHECK, state: 'done', version: null, conflicts: [] };
+
+  function useBackend(routes: Parameters<typeof startScripted>[0]) {
+    return startScripted(routes).then((running) => {
+      scripted = running;
+      vi.stubEnv('GMSHIELD_MODE', '');
+      vi.stubEnv('GMSHIELD_BACKEND_URL', running.url);
+      vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
+      return running;
+    });
+  }
+
+  async function start(body: string, headers: Record<string, string>, id = CAMPAIGN): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/campaigns/[id]/rule-checks/route');
+    const request = new NextRequest(`http://gm.test/api/v1/campaigns/${id}/rule-checks`, {
+      method: 'POST',
+      body,
+      headers: { host: 'gm.test', 'content-type': 'application/json', ...headers },
+    });
+    return route.POST(request, { params: Promise.resolve({ id }) });
+  }
+
+  async function read(headers: Record<string, string>, id = CHECK): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/rule-checks/[id]/route');
+    const request = new NextRequest(`http://gm.test/api/v1/rule-checks/${id}`, { headers: { host: 'gm.test', ...headers } });
+    return route.GET(request, { params: Promise.resolve({ id }) });
+  }
+
+  it('starts a check of the typed rule and reads it through the typed client with the session, never cached', async () => {
+    const backend = await useBackend({
+      [`POST /api/v1/campaigns/${CAMPAIGN}/rule-checks`]: { status: 202, body: { id: CHECK } },
+      [`GET /api/v1/rule-checks/${CHECK}`]: { status: 200, body: READ },
+    });
+    const rule = { name: 'Sem ataques', fields: [{ name: 'Alcance', value: 'Corpo a corpo' }], content: 'Nunca.' };
+    const started = await start(JSON.stringify(rule), { origin: 'http://gm.test', cookie });
+    expect(started.status).toBe(202);
+    expect(started.headers.get('cache-control')).toBe('no-store');
+    expect(await started.json()).toEqual({ id: CHECK });
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual(rule);
+    expect(backend.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    const answered = await read({ origin: 'http://gm.test', cookie });
+    expect(answered.status).toBe(200);
+    expect(answered.headers.get('cache-control')).toBe('no-store');
+    expect(await answered.json()).toEqual(READ);
+    expect(backend.calls[1]!.headers['x-session-token']).toBe(SESSION);
+  });
+
+  it("passes the backend's refusal on as it is", async () => {
+    const problem = { type: 'urn:gmshield:problem:request.not_found', title: 'x', status: 404, category: 'request', code: 'request.not_found', params: {}, traceId: 't' };
+    await useBackend({ [`GET /api/v1/rule-checks/${CHECK}`]: { status: 404, body: problem } });
+    const refused = await read({ origin: 'http://gm.test', cookie });
+    expect(refused.status).toBe(404);
+    expect(await refused.json()).toMatchObject({ code: 'request.not_found' });
+  });
+
+  it('refuses another origin, an id that is not one, no session and a malformed body without reaching the backend', async () => {
+    const backend = await useBackend({});
+    const body = JSON.stringify({ name: 'Regra', fields: [] });
+    expect((await start(body, { origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await start(body, { origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await start(body, { origin: 'http://gm.test' })).status).toBe(401);
+    for (const broken of ['nope', '[]', 'null', '{"name":"R"}', '{"name":5,"fields":[]}', '{"name":"R","fields":[{"name":"a"}]}', '{"name":"R","fields":[5]}', '{"name":"R","fields":[],"content":7}']) {
+      const refused = await start(broken, { origin: 'http://gm.test', cookie });
+      expect(refused.status, broken).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: 'request.invalid' });
+    }
+    expect((await read({ origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await read({ origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await read({ origin: 'http://gm.test' })).status).toBe(401);
+    expect(backend.calls).toEqual([]);
+  });
+
+  it("the browser's calls go to the relays on this site: the id or the check, else the problem or the generic one", async () => {
+    const { readRuleCheck, startRuleCheck } = await import('@/client/ruleCheck');
+    const send = vi.fn(async () => new Response(JSON.stringify({ id: CHECK }), { status: 202 }));
+    vi.stubGlobal('fetch', send);
+    expect(await startRuleCheck(CAMPAIGN, { name: 'R', fields: [], content: '' })).toEqual({ ok: true, id: CHECK });
+    expect(send).toHaveBeenLastCalledWith(`/api/v1/campaigns/${CAMPAIGN}/rule-checks`, expect.objectContaining({ method: 'POST', cache: 'no-store' }));
+    expect(JSON.parse((send.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ name: 'R', fields: [], content: null });
+    const reading = vi.fn(async () => new Response(JSON.stringify(READ), { status: 200 }));
+    vi.stubGlobal('fetch', reading);
+    expect(await readRuleCheck(CHECK)).toEqual({ ok: true, check: READ });
+    expect(reading).toHaveBeenLastCalledWith(`/api/v1/rule-checks/${CHECK}`, expect.objectContaining({ cache: 'no-store' }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: CHECK, state: 'odd' }), { status: 200 })));
+    expect(await readRuleCheck(CHECK)).toMatchObject({ ok: false, status: 503 });
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+    expect(await startRuleCheck(CAMPAIGN, { name: 'R', fields: [], content: 'x' })).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
   });
 });

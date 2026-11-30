@@ -10,8 +10,8 @@ import { traceFrom } from '@/server/trace';
  * artifact of the conversation's campaign by the backend, through the typed client (`src/server/conversations.ts`), with
  * the visitor's session. A request from another origin is refused, an id that is not one answers "not found" without
  * reaching the backend, and no session is `session.required`. Anything but a JSON object whose name and record type are
- * strings, and whose content is a string, null or absent, is refused here; the backend decides the rest (the limits,
- * the record type, the turn). The backend's answer goes back as it is: the artifact (201), or its problem detail.
+ * strings, and whose content (and from Story 7.5 part B `ruleCheckId` and `overrides`) is a string, null or absent, is
+ * refused here; the backend decides the rest (the limits, the record type, the turn, the check, the record). The backend's answer goes back as it is: the artifact (201), or its problem detail.
  */
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,19 +20,31 @@ type Context = { readonly params: Promise<{ readonly id: string }> };
 
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
+/** Whether a value is a string, null or absent. */
+function optional(value: unknown): value is string | null | undefined {
+  return value === undefined || value === null || typeof value === 'string';
+}
+
 /** The body as the backend takes it, or null when it is not one. */
 function savedOf(body: unknown): SavedDraft | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return null;
   }
-  const { name, recordType, content } = body as Record<string, unknown>;
+  const { name, recordType, content, ruleCheckId, overrides } = body as Record<string, unknown>;
   if (typeof name !== 'string' || typeof recordType !== 'string') {
     return null;
   }
-  if (content !== undefined && content !== null && typeof content !== 'string') {
+  if (!optional(content) || !optional(ruleCheckId) || !optional(overrides)) {
     return null;
   }
-  return { name, recordType, ...(content === undefined ? {} : { content }) };
+  return {
+    name,
+    recordType,
+    ...(content === undefined ? {} : { content }),
+    // Story 7.5 part B: the check of the rule made before the save, and the record it overrides.
+    ...(ruleCheckId === undefined ? {} : { ruleCheckId }),
+    ...(overrides === undefined ? {} : { overrides }),
+  };
 }
 
 export async function POST(request: NextRequest, context: Context): Promise<Response> {

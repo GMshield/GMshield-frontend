@@ -11,6 +11,7 @@ import { ArtifactOverride } from '@/components/artifacts/ArtifactOverride';
 import { ArtifactRelations, type ShownRelation } from '@/components/artifacts/ArtifactRelations';
 import { ArtifactSharing, type SharingCampaign } from '@/components/artifacts/ArtifactSharing';
 import { RuleCheckSection, type ShownRuleCheck } from '@/components/artifacts/RuleCheckSection';
+import { shownConflicts } from '@/components/artifacts/ruleCheckView';
 import { NoteMove } from '@/components/artifacts/NoteMove';
 import { ArtifactVersions, type ArtifactVersionRow } from '@/components/ArtifactVersions';
 import { AnswerMarkdown } from '@/components/conversation/AnswerMarkdown';
@@ -120,18 +121,12 @@ function shownRuleCheck(
   return {
     state: check.state,
     failure: check.state === 'failed' ? ruleCheckFailure(check.code, t) : null,
-    olderVersion: check.version < currentVersion ? t('artifacts.ruleCheck.checkedVersion', { version: check.version }) : null,
-    conflicts: check.conflicts.map((conflict) => ({
-      number: conflict.number,
-      recordId: conflict.recordId,
-      name: conflict.name,
-      disagreement: conflict.disagreement,
-      reference: <References references={parseReferences([conflict.reference])} campaignId={campaignId} t={t} recordTypes={types} />,
-      // Story 5.5 overrides only a live extracted record of the system tier.
-      canOverride: conflict.reference.kind === 'record' && conflict.reference.tier === 'system' && !conflict.reference.removed,
-      overrideLabel: t('artifacts.ruleCheck.overrideOf', { name: conflict.name }),
-      editLabel: t('artifacts.ruleCheck.editOf', { name: conflict.name }),
-    })),
+    // Story 7.5 part B: a check linked by its save is of version 1; only one of no version has none.
+    olderVersion:
+      check.version !== null && check.version !== undefined && check.version < currentVersion
+        ? t('artifacts.ruleCheck.checkedVersion', { version: check.version })
+        : null,
+    conflicts: shownConflicts(check.conflicts, campaignId, types, t),
   };
 }
 

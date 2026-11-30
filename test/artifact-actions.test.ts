@@ -196,6 +196,45 @@ describe("a new artifact's Server Action (Story 5.1)", () => {
   });
 });
 
+describe("a new rule's Server Action with its check and its override (Story 7.5 part B)", () => {
+  const CHECK = '0190a0b0-0000-7000-8000-000000000a01';
+  const RECORD = '0190a0b0-0000-7000-8000-000000000700';
+  const RULE_POST = { ...POST, recordType: 'rule', content: 'Nunca.' };
+
+  it('sends the check the first "Salvar" made and the record to override; a malformed id is left out', async () => {
+    const server = await withBackend({ [`POST ${ARTIFACTS}`]: { status: 201, body: STORED } });
+
+    await thrownDigest(() => createArtifactAction(START, form({ ...RULE_POST, ruleCheckId: CHECK, overrides: RECORD })));
+    await thrownDigest(() => createArtifactAction(START, form({ ...RULE_POST, ruleCheckId: 'nope', overrides: 'x' })));
+
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({
+      recordType: 'rule',
+      name: ' Espada de Kael ',
+      fields: [],
+      content: 'Nunca.',
+      ruleCheckId: CHECK,
+      overrides: RECORD,
+    });
+    expect(JSON.parse(server.calls[1]!.body)).toEqual({ recordType: 'rule', name: ' Espada de Kael ', fields: [], content: 'Nunca.' });
+  });
+
+  it('a record it cannot override, or one overridden already, refuses the save with the override\'s own text', async () => {
+    for (const [code, text] of [
+      ['artifact.override_target', 'Esse registro não pode mais ser substituído.'],
+      ['artifact.override_taken', 'Outro artefato desta campanha já substitui esse registro.'],
+    ] as const) {
+      await withBackend({ [`POST ${ARTIFACTS}`]: problemOf(code === 'artifact.override_taken' ? 409 : 400, code) });
+      expect(await createArtifactAction(START, form({ ...RULE_POST, ruleCheckId: CHECK, overrides: RECORD }))).toMatchObject({
+        error: text,
+        field: null,
+      });
+      await backend?.close();
+      backend = undefined;
+    }
+    expect(flashed).not.toHaveBeenCalled();
+  });
+});
+
 describe("an artifact's edit and restore Server Actions (Story 5.2)", () => {
   const ONE = `${ARTIFACTS}/${ARTIFACT}`;
   const EDIT = { campaignId: CAMPAIGN, artifactId: ARTIFACT, version: '2', recordType: 'arma', name: ' Espada Rubra ', content: 'Reforjada\r\nno vulcão.' };

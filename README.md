@@ -1337,6 +1337,31 @@ they sit in `src/`.
   `POST …/rule-checks`) toasts "Verificação de conflitos iniciada." (`artifacts.ruleCheck.*`, `feedback.ruleCheckStarted`).
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.64.0. The stand-in's artifacts have `ruleCheck: null`, and a check answers
     202 with an id.
+- **Check a rule before it is saved (Story 7.5 part B, public contract 1.65.0).** The conflict rows are one component,
+  `RuleCheckRows`, used by the page's "Conflitos", a draft's save card and the hand-written form; `RuleCheckResult`
+  draws a check of a rule not saved yet with three pills per conflict ("Marcar como substituição", only on a live record
+  of the system tier; "Editar"; "Salvar assim"). `useRuleCheck` starts it (`client/ruleCheck.ts` → `POST
+  /api/v1/campaigns/{id}/rule-checks`, relayed by `createUnsavedRuleCheck`) and reads it every second (`GET
+  /api/v1/rule-checks/{id}`, relayed by `getRuleCheck`) until done or failed; after 90 s it stops and says "A
+  verificação continua; o resultado aparece na página do artefato depois de salvar." A 404, 401 or 403 read ends it
+  failed; an outage is read again. Nothing of the check is kept in the browser. On the card and the form
+  `artifact.override_target` reads `artifacts.ruleCheck.overrideTarget` (there is no list to pick from).
+  - Save card (`DraftRuleCheck`, type `rule` only): checked when the card appears, when the type becomes `rule` and
+    when the GM leaves the content editor (`SaveContentField` blur) with the content changed since the last check; the
+    editor itself still never closes (Story 5.4). Every save of a rule sends the newest `ruleCheckId`, waiting only
+    for a start under way to be answered (its 202, never the result); the pills keep the focus (no mousedown focus
+    change), so a click right after editing acts;
+    "Marcar como substituição" saves with `overrides`, "Editar" opens the content editor, "Salvar assim" saves. The
+    `/turns/{id}/artifact` relay passes `ruleCheckId` and `overrides` on; an override refusal reads as the override's
+    own text.
+  - Hand-written form (`ArtifactForm`, Q2 = A): for a rule the first "Salvar" only checks and shows the result in place,
+    with "Salvar assim" at once; it and "Salvar" then post the hidden `ruleCheckId` ("Salvar assim" and the override
+    wait for a start under way to be answered), and "Marcar como substituição" adds
+    `overrides` for that one post (`createArtifactAction` passes both). "Editar" focuses "Conteúdo"; any change of the
+    name, type, a field or the content hides the result, so the next "Salvar" checks again. A check refused as
+    `request.invalid` lets the save itself say what is wrong. Other types save as before.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.65.0. The stand-in answers a check of an unsaved rule with the same id, and
+    reads it done with no conflict and no version.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

@@ -40,6 +40,9 @@ import { listPage, type ListPage } from './list-page';
  * - Story 7.5 part A (contract 1.64.0): {@link startRuleCheck} checks a rule artifact against the rule records of its
  *   campaign's scope in the background (202, the check's id); every artifact carries `ruleCheck`, its newest check
  *   (pending, done with its conflicts, or failed with a code). An artifact that is not a rule is `rule_check.not_rule`.
+ * - Story 7.5 part B (contract 1.65.0): {@link createUnsavedRuleCheck} checks a rule before it is saved, from its typed
+ *   name, fields and content (202, the check's id), and {@link getRuleCheck} reads that check (`version` null until a
+ *   save links it). A new artifact's body may name it (`ruleCheckId`) and a record it overrides (`overrides`).
  */
 type Schemas = components['schemas'];
 export type Artifact = Schemas['Artifact'];
@@ -64,6 +67,7 @@ export type ArtifactSharedFrom = Schemas['ArtifactSharedFrom'];
 export type RuleCheck = Schemas['RuleCheck'];
 export type RuleCheckConflict = Schemas['RuleCheckConflict'];
 export type RuleCheckStarted = Schemas['RuleCheckStarted'];
+export type NewRuleCheck = Schemas['NewRuleCheck'];
 export type CampaignItem = Schemas['CampaignItem'];
 export type CampaignItemPage = Schemas['CampaignItemPage'];
 
@@ -230,6 +234,31 @@ export function setOverride(
       params: { header: session(sessionToken), path: { campaignId, artifactId } },
       body: { recordId },
     }),
+  );
+}
+
+/**
+ * The GM checks a rule of one of the account's campaigns before it is saved (Story 7.5 part B; 202): the check's id.
+ * Nothing is saved; {@link getRuleCheck} reads how it ends.
+ */
+export function createUnsavedRuleCheck(
+  sessionToken: string,
+  campaignId: string,
+  body: NewRuleCheck,
+  options: CallOptions = {},
+): Promise<Result<RuleCheckStarted>> {
+  return call('artifacts.ruleCheckUnsaved', options, (client) =>
+    client.POST('/api/v1/campaigns/{campaignId}/rule-checks', {
+      params: { header: session(sessionToken), path: { campaignId } },
+      body,
+    }),
+  );
+}
+
+/** One rule check of the account (Story 7.5 part B); `request.not_found` for any other. */
+export function getRuleCheck(sessionToken: string, checkId: string, options: CallOptions = {}): Promise<Result<RuleCheck>> {
+  return call('artifacts.ruleCheckRead', options, (client) =>
+    client.GET('/api/v1/rule-checks/{checkId}', { params: { header: session(sessionToken), path: { checkId } } }),
   );
 }
 

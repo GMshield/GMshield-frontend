@@ -365,6 +365,10 @@
       "overrideOf": "Marcar esta regra como substituição de «{name}»",
       "edit": "Editar",
       "editOf": "Editar esta regra, em conflito com «{name}»",
+      "saveAnyway": "Salvar assim",
+      "overrideTarget": "Esse registro não pode mais ser substituído.",
+      "saveAnywayOf": "Salvar esta regra assim, apesar do conflito com «{name}»",
+      "timeout": "A verificação continua; o resultado aparece na página do artefato depois de salvar.",
       "checkedVersion": "Verificada na versão {version}. A regra mudou desde então.",
       "notRule": "Só uma regra pode ser verificada contra as regras em escopo.",
       "failed": {

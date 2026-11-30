@@ -71,6 +71,14 @@ function refusalText(problem: unknown, language: Language): string {
   if (code === 'request.invalid' && field !== undefined) {
     return translator(language)(`artifacts.errors.${field}`, params);
   }
+  // Story 7.5 part B: a save that marks a record it cannot override, or one overridden already.
+  // The form has no list to pick another record from.
+  if (code === 'artifact.override_target') {
+    return translator(language)('artifacts.ruleCheck.overrideTarget');
+  }
+  if (code === 'artifact.override_taken') {
+    return overrideRefusal(problem, language);
+  }
   return errorText(problem, language);
 }
 
@@ -80,7 +88,10 @@ function refusalText(problem: unknown, language: Language): string {
  * says "Artefato salvo.", the whole signed-in layout is revalidated (the campaign's lists change), and the artifact's
  * page opens (with `from=characters` when the form was opened from "Personagens", or from Story 7.2 `from=items` from the item encyclopedia, so its way back leads there). A refusal comes back as its text under the part of the form it is about (the field's position from the
  * problem's `index`), with what was typed kept; a campaign that is gone (deleted meanwhile, another owner's) is said
- * under the form. A malformed form never reaches the backend. The proxy (src/proxy.ts) and Next.js refuse a
+ * under the form. A malformed form never reaches the backend. Story 7.5 part B: the form may name the check its first
+ * "Salvar" made of a rule (`ruleCheckId`) and a record the rule overrides (`overrides`), which the backend marks in the
+ * same save; a record it cannot override refuses the whole save, said as the override's own text. The proxy
+ * (src/proxy.ts) and Next.js refuse a
  * cross-origin post before this runs.
  */
 export async function createArtifactAction(previous: ArtifactFormState, form: FormData): Promise<ArtifactFormState> {
@@ -96,11 +107,17 @@ export async function createArtifactAction(previous: ArtifactFormState, form: Fo
   }
   // The signed-in layout has already sent a visitor without a session to the sign-in screen.
   const token = (await currentSessionToken()) ?? '';
+  // Story 7.5 part B: the check the form's first "Salvar" made, and the record "Marcar como substituição" names; an id
+  // that is not one is left out.
+  const ruleCheckId = form.get('ruleCheckId');
+  const overrides = form.get('overrides');
   const result = await createArtifact(token, campaignId, {
     recordType: record.recordType,
     name: record.name,
     fields: [...record.fields],
     content: content === '' ? null : content,
+    ...(typeof ruleCheckId === 'string' && ID.test(ruleCheckId) ? { ruleCheckId } : {}),
+    ...(typeof overrides === 'string' && ID.test(overrides) ? { overrides } : {}),
   });
   if (result.ok) {
     await flash('success', translator(language)('feedback.artifactSaved'));

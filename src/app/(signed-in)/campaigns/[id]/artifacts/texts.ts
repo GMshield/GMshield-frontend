@@ -127,23 +127,8 @@ export function ruleCheckTexts(t: Translate): RuleCheckTexts {
   };
 }
 
-/**
- * A failed rule check's sentence (Story 7.5 part A), by its code: the AI service unavailable (the provider down, no
- * worker holding its key, the search's services down), the provider's refusal, an answer too long, else that the check
- * did not finish. Never the code itself.
- */
-export function ruleCheckFailure(code: string | undefined, t: Translate): string {
-  if (code === 'model.unavailable' || code === 'job.provider_unavailable' || (code?.endsWith('_unavailable') ?? false)) {
-    return t('artifacts.ruleCheck.failed.unavailable');
-  }
-  if (code === 'model.refused' || code === 'model.question_flagged' || code === 'model.source_flagged') {
-    return t('artifacts.ruleCheck.failed.refused');
-  }
-  if (code === 'model.truncated') {
-    return t('artifacts.ruleCheck.failed.truncated');
-  }
-  return t('artifacts.ruleCheck.failed.other');
-}
+/** A failed rule check's sentence, by its code (Story 7.5 part A; shared from part B with the save card and the form). */
+export { ruleCheckFailure } from '@/components/artifacts/ruleCheckView';
 
 /** Every text of an artifact's "Relacionados" and its picker's related mode (Story 5.5 part B), in the page's language. */
 export function artifactRelationsTexts(t: Translate): ArtifactRelationsTexts {

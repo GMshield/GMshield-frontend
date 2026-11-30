@@ -20,6 +20,19 @@ type SaveDraft = typeof import('@/client/conversation').saveDraft;
 const saveDraft = vi.fn<SaveDraft>();
 type SetSaveDecline = typeof import('@/client/conversation').setSaveDecline;
 const setSaveDecline = vi.fn<SetSaveDecline>();
+type StartRuleCheck = typeof import('@/client/ruleCheck').startRuleCheck;
+const startRuleCheck = vi.fn<StartRuleCheck>();
+type ReadRuleCheck = typeof import('@/client/ruleCheck').readRuleCheck;
+const readRuleCheck = vi.fn<ReadRuleCheck>();
+vi.mock('@/client/ruleCheck', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/ruleCheck')>()),
+  startRuleCheck,
+  readRuleCheck,
+  RULE_CHECK_CALLS: {
+    start: (...args: Parameters<StartRuleCheck>) => startRuleCheck(...args),
+    read: (...args: Parameters<ReadRuleCheck>) => readRuleCheck(...args),
+  },
+}));
 vi.mock('@/client/conversation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/client/conversation')>()),
   postQuestion,
@@ -3922,5 +3935,229 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     expect(card().getByRole('button', { name: 'Edit content' })).toBeTruthy();
     expect(card().getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(card().getByRole('button', { name: 'Not now' })).toBeTruthy();
+  });
+
+  describe('a rule draft checked before it is saved (Story 7.5 part B)', () => {
+    const CHECK = '0190a0b0-0000-7000-8000-000000000a01';
+    const RECORD = '0190a0b0-0000-7000-8000-000000000700';
+    const RULE_PROPOSAL = { name: 'Sem ataques', recordType: 'rule' };
+    type Conflict = import('@/client/ruleCheck').RuleCheckConflict;
+    const CONFLICT = {
+      number: 1,
+      recordId: RECORD,
+      recordType: 'rule',
+      name: 'Ataque de Oportunidade',
+      disagreement: 'A regra remove o ataque de oportunidade.',
+      reference: {
+        number: 1,
+        kind: 'record',
+        recordId: RECORD,
+        recordType: 'rule',
+        name: 'Ataque de Oportunidade',
+        fields: [],
+        materialName: 'Livro do Jogador.pdf',
+        sectionPath: ['Combate'],
+        page: 195,
+        passageIds: [PASSAGE_A],
+        removed: false,
+        tier: 'system',
+      },
+    } as Conflict;
+
+    /** A stored draft offered for saving, proposed as `proposal`. */
+    function ruleDraft(proposal: { name: string; recordType: string | null } = RULE_PROPOSAL): Stored {
+      const draft = storedDraft();
+      return {
+        ...draft,
+        events: draft.events.map((event) =>
+          event.type === 'done' ? { ...event, data: { ...(event.data as Record<string, unknown>), proposal } } : event,
+        ) as Stored['events'],
+      };
+    }
+
+    function pending() {
+      readRuleCheck.mockResolvedValue({ ok: true, check: { id: CHECK, state: 'pending', version: null, conflicts: [] } });
+    }
+
+    function done(conflicts: Conflict[]) {
+      readRuleCheck.mockResolvedValue({ ok: true, check: { id: CHECK, state: 'done', version: null, conflicts } });
+    }
+
+    function result() {
+      return within(card().getByRole('region', { name: 'Conflitos' }));
+    }
+
+    beforeEach(() => {
+      startRuleCheck.mockReset();
+      startRuleCheck.mockResolvedValue({ ok: true, id: CHECK });
+      readRuleCheck.mockReset();
+      pending();
+    });
+
+    it('checks a rule as the card appears; "Salvar" does not wait for it and sends the check', async () => {
+      screenOf({ stored: [ruleDraft()] });
+
+      await waitFor(() => expect(startRuleCheck).toHaveBeenCalledWith(CAMPAIGN, { name: 'Sem ataques', fields: [], content: DRAFT_TEXT }));
+      expect(result().getByRole('status').textContent).toBe('Verificando as regras em escopo…');
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Sem ataques' });
+
+      await userEvent.setup().click(card().getByRole('button', { name: 'Salvar' }));
+
+      expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', ruleCheckId: CHECK });
+      expect(await screen.findByRole('link', { name: 'Salvo como artefato: «Sem ataques»' })).toBeTruthy();
+    });
+
+    it('shows each conflict with three pills: the override saves marking the record, "Editar" opens the content, "Salvar assim" saves', async () => {
+      done([CONFLICT]);
+      screenOf({ stored: [ruleDraft()] });
+      const user = userEvent.setup();
+      const rows = await screen.findByRole('list', { name: 'Regras em conflito' }, { timeout: 3000 });
+      const row = rows.children[0] as HTMLElement;
+      expect(row.textContent).toContain('conflito');
+      expect(row.textContent).toContain('A regra remove o ataque de oportunidade.');
+      expect(within(row).getByText(/Livro do Jogador\.pdf/)).toBeTruthy();
+
+      await user.click(within(row).getByRole('button', { name: 'Editar esta regra, em conflito com «Ataque de Oportunidade»' }));
+      const content = await screen.findByRole('textbox', { name: 'Conteúdo do rascunho' });
+      await waitFor(() => expect(document.activeElement).toBe(content));
+
+      saveDraft.mockResolvedValueOnce({ ok: false, problem: { category: 'artifact', code: 'artifact.override_target', params: {} } });
+      await user.click(within(row).getByRole('button', { name: 'Marcar esta regra como substituição de «Ataque de Oportunidade»' }));
+      expect(saveDraft).toHaveBeenLastCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', ruleCheckId: CHECK, overrides: RECORD });
+      expect(await card().findByTestId('save-problem')).toBeTruthy();
+      expect(card().getByTestId('save-problem').textContent).toBe('Esse registro não pode mais ser substituído.');
+
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Sem ataques' });
+      await user.click(within(row).getByRole('button', { name: 'Salvar esta regra assim, apesar do conflito com «Ataque de Oportunidade»' }));
+      expect(saveDraft).toHaveBeenLastCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', ruleCheckId: CHECK });
+      expect(await screen.findByRole('link', { name: 'Salvo como artefato: «Sem ataques»' })).toBeTruthy();
+    });
+
+    it('checks when the type becomes a rule, shows nothing for another type, and a save of another type sends no check', async () => {
+      done([]);
+      screenOf({ stored: [storedDraft()] });
+      const user = userEvent.setup();
+      expect(startRuleCheck).not.toHaveBeenCalled();
+      expect(card().queryByRole('region', { name: 'Conflitos' })).toBeNull();
+
+      await user.selectOptions(card().getByRole('combobox', { name: 'Tipo de registro' }), 'rule');
+
+      expect(startRuleCheck).toHaveBeenCalledTimes(1);
+      expect(await result().findByText('Nenhuma regra em escopo contradiz esta.', {}, { timeout: 3000 })).toBeTruthy();
+      await user.selectOptions(card().getByRole('combobox', { name: 'Tipo de registro' }), 'encounter');
+      expect(card().queryByRole('region', { name: 'Conflitos' })).toBeNull();
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Emboscada na Cripta' });
+      await user.click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Emboscada na Cripta', recordType: 'encounter' });
+    });
+
+    it('checks again when the GM leaves "Editar conteúdo" with the content changed, and not when it is unchanged', async () => {
+      screenOf({ stored: [ruleDraft()] });
+      const user = userEvent.setup();
+      await waitFor(() => expect(startRuleCheck).toHaveBeenCalledTimes(1));
+      await user.click(card().getByRole('button', { name: 'Editar conteúdo' }));
+      const content = screen.getByRole('textbox', { name: 'Conteúdo do rascunho' });
+      await user.click(content);
+      await user.click(card().getByRole('textbox', { name: 'Nome' }));
+      expect(startRuleCheck).toHaveBeenCalledTimes(1);
+
+      await user.clear(content);
+      await user.type(content, 'Nunca há ataques.');
+      await user.click(card().getByRole('textbox', { name: 'Nome' }));
+
+      expect(startRuleCheck).toHaveBeenCalledTimes(2);
+      expect(startRuleCheck).toHaveBeenLastCalledWith(CAMPAIGN, { name: 'Sem ataques', fields: [], content: 'Nunca há ataques.' });
+    });
+
+    it('stops reading after 90 s and says the result shows on the artifact page once saved', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        screenOf({ stored: [ruleDraft()] });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(91_000);
+        });
+        expect(result().getByRole('status').textContent).toBe('A verificação continua; o resultado aparece na página do artefato depois de salvar.');
+        const reads = readRuleCheck.mock.calls.length;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5_000);
+        });
+        expect(readRuleCheck.mock.calls.length).toBe(reads);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a save while the start is under way waits for its id (never for the check) and sends it', async () => {
+      let answer: (value: { ok: true; id: string }) => void = () => undefined;
+      startRuleCheck.mockReturnValueOnce(new Promise((resolve) => {
+        answer = resolve;
+      }));
+      screenOf({ stored: [ruleDraft()] });
+      await waitFor(() => expect(startRuleCheck).toHaveBeenCalledTimes(1));
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Sem ataques' });
+
+      await userEvent.setup().click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).not.toHaveBeenCalled();
+      await act(async () => answer({ ok: true, id: CHECK }));
+
+      await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', ruleCheckId: CHECK }));
+      expect(readRuleCheck).not.toHaveBeenCalled();
+    });
+
+    it('a pill pressed right after editing the content acts: the editor keeps the focus, so nothing checks again', async () => {
+      done([CONFLICT]);
+      screenOf({ stored: [ruleDraft()] });
+      const user = userEvent.setup();
+      const rows = await screen.findByRole('list', { name: 'Regras em conflito' }, { timeout: 3000 });
+      await user.click(card().getByRole('button', { name: 'Editar conteúdo' }));
+      const content = screen.getByRole('textbox', { name: 'Conteúdo do rascunho' });
+      await user.type(content, ' Nunca.');
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Sem ataques' });
+
+      await user.click(within(rows.children[0] as HTMLElement).getByRole('button', { name: 'Salvar esta regra assim, apesar do conflito com «Ataque de Oportunidade»' }));
+
+      expect(startRuleCheck).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', content: `${DRAFT_TEXT} Nunca.`, ruleCheckId: CHECK }));
+    });
+
+    it('a failed check says why and is read no more; a 404 or 401 read and a refused start end it too', async () => {
+      readRuleCheck.mockResolvedValue({ ok: true, check: { id: CHECK, state: 'failed', code: 'model.refused', version: null, conflicts: [] } });
+      screenOf({ stored: [ruleDraft()] });
+      expect(await result().findByText('O provedor de IA recusou esta verificação.', {}, { timeout: 3000 })).toBeTruthy();
+      const reads = readRuleCheck.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(readRuleCheck.mock.calls.length).toBe(reads);
+      cleanup();
+
+      for (const status of [404, 401]) {
+        readRuleCheck.mockReset();
+        readRuleCheck.mockResolvedValue({ ok: false, status, problem: { category: 'request', code: 'request.not_found', params: {} } });
+        screenOf({ stored: [ruleDraft()] });
+        expect(await result().findByText('A verificação não terminou.', {}, { timeout: 3000 })).toBeTruthy();
+        expect(readRuleCheck).toHaveBeenCalledTimes(1);
+        cleanup();
+      }
+
+      startRuleCheck.mockResolvedValueOnce({ ok: false, status: 503, problem: { status: 503, category: 'server', code: 'server.unavailable', params: {} } });
+      screenOf({ stored: [ruleDraft()] });
+      expect(await result().findByText('A verificação não terminou.')).toBeTruthy();
+    });
+
+    it('a save whose record another artifact overrides already says so', async () => {
+      done([CONFLICT]);
+      screenOf({ stored: [ruleDraft()] });
+      const rows = await screen.findByRole('list', { name: 'Regras em conflito' }, { timeout: 3000 });
+      saveDraft.mockResolvedValueOnce({ ok: false, problem: { category: 'artifact', code: 'artifact.override_taken', params: {} } });
+      await userEvent.setup().click(within(rows.children[0] as HTMLElement).getByRole('button', { name: 'Marcar esta regra como substituição de «Ataque de Oportunidade»' }));
+      expect((await card().findByTestId('save-problem')).textContent).toBe('Outro artefato desta campanha já substitui esse registro.');
+    });
+
+    it('says it in English too', async () => {
+      done([CONFLICT]);
+      screenOf({ stored: [ruleDraft()], language: 'en' });
+      const rows = await screen.findByRole('list', { name: 'Conflicting rules' }, { timeout: 3000 });
+      expect(within(rows).getByRole('button', { name: 'Save this rule anyway, despite the conflict with “Ataque de Oportunidade”' })).toBeTruthy();
+      expect(within(rows).getByRole('button', { name: 'Mark this rule as overriding “Ataque de Oportunidade”' })).toBeTruthy();
+    });
   });
 });

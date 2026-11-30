@@ -63,6 +63,7 @@ export default async function NewArtifactPage({
         from={from}
         cancelHref={back.href}
         action={createArtifactAction}
+        language={language}
       />
     </>
   );

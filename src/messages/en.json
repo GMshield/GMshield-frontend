@@ -365,6 +365,10 @@
       "overrideOf": "Mark this rule as overriding “{name}”",
       "edit": "Edit",
       "editOf": "Edit this rule, in conflict with “{name}”",
+      "saveAnyway": "Save anyway",
+      "overrideTarget": "That record can no longer be overridden.",
+      "saveAnywayOf": "Save this rule anyway, despite the conflict with “{name}”",
+      "timeout": "The check is still running; its result appears on the artifact's page after saving.",
       "checkedVersion": "Checked on version {version}. The rule has changed since.",
       "notRule": "Only a rule can be checked against the rules in scope.",
       "failed": {

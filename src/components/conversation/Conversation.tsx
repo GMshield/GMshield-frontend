@@ -52,6 +52,7 @@ import { PillLink } from '../PillLink';
 
 import styles from './Conversation.module.css';
 import { artifactLine, References, recordHeading, referenceLine } from './References';
+import { DraftRuleCheck, RULE, type DraftCheckHandle } from './DraftRuleCheck';
 import { SaveConfirmation, SaveContentField, SavedLink, saveFieldOf, saveRefusalText, type SaveValues } from './SaveConfirmation';
 
 /** The most lines the composer grows to; past them it scrolls. */
@@ -694,6 +695,11 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
  *   from another tab meanwhile shows its link and the page reads the turns again. "Agora não" hides the card and puts
  *   "Salvar como artefato" in the turn's actions, which takes focus and brings the card back. A reopened conversation
  *   shows each draft as the GM left it.
+ * - Story 7.5 part B: while a card's type is `rule`, its rule is checked against the campaign's rules in play
+ *   ({@link DraftRuleCheck}) when the card appears, when the type becomes `rule` and when the GM leaves the content
+ *   editor with the content changed; the result shows in the card, polled every second for up to 90 s. A conflict's
+ *   "Marcar como substituição" saves the rule marked as overriding that record, "Editar" opens the content editor and
+ *   "Salvar assim" saves. "Salvar" never waits for the check, and every save of a rule sends the newest check's id.
  */
 export function Conversation({
   language,
@@ -764,6 +770,8 @@ export function Conversation({
   const savedLinks = useRef(new Map<number, HTMLAnchorElement>());
   const saveAsButtons = useRef(new Map<number, HTMLButtonElement>());
   const saveNames = useRef(new Map<number, HTMLInputElement>());
+  // Story 7.5 part B: per turn, its card's rule check: "check again if the content changed" and the id a save sends.
+  const ruleChecks = useRef(new Map<number, DraftCheckHandle>());
   /** Story 5.4 part A: the turns as last rendered, which a save reads its values from. */
   const turnsNow = useRef<readonly ShownTurn[]>(turns);
   useEffect(() => {
@@ -1295,17 +1303,23 @@ export function Conversation({
    * again, for the artifact's id and name.
    */
   const save = useCallback(
-    async (key: number, turnId: string) => {
+    async (key: number, turnId: string, overrides?: string) => {
       const turn = turnsNow.current.find((item) => item.key === key);
       if (turn === undefined || turn.savePending) {
         return;
       }
       const values = saveValuesOf(turn);
       change(key, (shown) => ({ ...shown, savePending: true, saveProblem: null }));
+      // Story 7.5 part B: a rule sends its newest check (a start under way is waited for until it is answered, never
+      // the check itself), and the record it overrides.
+      const handle = values.recordType === RULE ? ruleChecks.current.get(key) : undefined;
+      const ruleCheckId = (await handle?.checkId()) ?? undefined;
       const result = await saveDraft(turnId, {
         name: values.name,
         recordType: values.recordType,
         ...(values.content === turn.text ? {} : { content: values.content }),
+        ...(ruleCheckId === undefined ? {} : { ruleCheckId }),
+        ...(overrides === undefined ? {} : { overrides }),
       });
       if (result.ok) {
         writeSave(turnId, null);
@@ -1752,6 +1766,7 @@ export function Conversation({
                       error={saveField === 'content' ? saveRefusalText(turn.saveProblem, t, language) : null}
                       t={t}
                       onChange={(content) => changeSave(turn.key, turnId, { ...saveValues, content })}
+                      onLeave={() => ruleChecks.current.get(turn.key)?.recheck()}
                     />
                   ) : null}
                   {silent || hidden || turn.text === '' || editingContent ? null : (
@@ -1878,6 +1893,29 @@ export function Conversation({
                           saveNames.current.set(turn.key, input);
                         }
                       }}
+                      checks={
+                        <DraftRuleCheck
+                          campaignId={campaignId}
+                          values={saveValues}
+                          t={t}
+                          recordTypes={recordTypes}
+                          saving={turn.savePending}
+                          register={(handle) => {
+                            if (handle === null) {
+                              ruleChecks.current.delete(turn.key);
+                            } else {
+                              ruleChecks.current.set(turn.key, handle);
+                            }
+                          }}
+                          onOverride={(recordId) => void save(turn.key, turnId, recordId)}
+                          onEdit={() => {
+                            change(turn.key, (shown) => (shown.contentEditing ? shown : { ...shown, contentEditing: true }));
+                            // The editor takes focus once it shows.
+                            globalThis.setTimeout(() => document.getElementById(`save-${turn.key}-content`)?.focus(), 0);
+                          }}
+                          onSaveAnyway={() => void save(turn.key, turnId)}
+                        />
+                      }
                       onChange={(values) => changeSave(turn.key, turnId, values)}
                       // Opens only: the editor stays until the draft is saved or declined, so the text "Salvar" sends is shown.
                       onEdit={() => change(turn.key, (shown) => (shown.contentEditing ? shown : { ...shown, contentEditing: true }))}

@@ -72,7 +72,9 @@
 // Story 7.1 (contract 1.61.0): the starter campaign has no party set, and a party change (PUT .../party) answers it with 4
 // players at level 5, version 1. Story 7.2 (contract 1.62.0): a campaign's item encyclopedia (GET .../items) holds one
 // system record, "Adaga", and the stand-in artifact "Espada de Kael". Story 7.5 part A (contract 1.64.0): no artifact has
-// a rule check (`ruleCheck: null`), and a check started (POST .../rule-checks) answers 202 with its id.
+// a rule check (`ruleCheck: null`), and a check started (POST .../rule-checks) answers 202 with its id. Story 7.5 part B
+// (contract 1.65.0): a check of a rule not saved yet (POST /campaigns/{campaignId}/rule-checks) answers 202 with the same
+// id, and that check reads (GET /rule-checks/{checkId}) done with no conflict, of no version.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -874,6 +876,9 @@ EXAMPLES['GET /api/v1/campaigns/{campaignId}/artifacts/{artifactId}'] = ARTIFACT
 /** Story 7.5 part A (contract 1.64.0): a rule check started, by its id. */
 export const RULE_CHECK_ID = '0190a0b0-0000-7000-8000-000000000a01';
 EXAMPLES['POST /api/v1/campaigns/{campaignId}/artifacts/{artifactId}/rule-checks'] = { id: RULE_CHECK_ID };
+/** Story 7.5 part B (contract 1.65.0): a check of a rule not saved yet, and its read: done, no conflict, no version. */
+EXAMPLES['POST /api/v1/campaigns/{campaignId}/rule-checks'] = { id: RULE_CHECK_ID };
+EXAMPLES['GET /api/v1/rule-checks/{checkId}'] = { id: RULE_CHECK_ID, state: 'done', version: null, conflicts: [] };
 
 /**
  * Story 5.2 part A (contract 1.44.0): an edit and a restore each answer the artifact's next version, 2; its versions

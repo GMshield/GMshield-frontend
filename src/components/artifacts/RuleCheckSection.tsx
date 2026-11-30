@@ -28,7 +28,43 @@ export type ShownConflict = {
   readonly canOverride: boolean;
   readonly overrideLabel: string;
   readonly editLabel: string;
+  /** Story 7.5 part B: the accessible name of the row's "Salvar assim" (the save card and the form only). */
+  readonly saveAnywayLabel?: string;
 };
+
+export type RuleCheckRowsProps = {
+  readonly conflicts: readonly ShownConflict[];
+  /** The list's accessible name ("Regras em conflito") and the warning-coloured word ("conflito"). */
+  readonly texts: { readonly list: string; readonly conflict: string };
+  /** The row's pills, in order. */
+  readonly actionsOf: (conflict: ShownConflict) => ReactNode;
+  /** What shows under a row's pills (a refusal of its action), or nothing. */
+  readonly afterOf?: (conflict: ShownConflict) => ReactNode;
+};
+
+/**
+ * The conflict rows of a rule check (Story 7.5; one component for the artifact page, a draft's save confirmation and
+ * the hand-written form, part B): each a bordered row with the warning notice's bar and tint, the warning-coloured word
+ * "conflito", the record's name, the model's sentence and its source reference, then the pills its screen offers.
+ */
+export function RuleCheckRows({ conflicts, texts, actionsOf, afterOf }: RuleCheckRowsProps) {
+  return (
+    <ul className={styles.rows} aria-label={texts.list}>
+      {conflicts.map((conflict) => (
+        <li key={conflict.number} className={`${styles.row} ${noticeStyles.warning}`}>
+          <p className={styles.title}>
+            <span className={noticeStyles.word}>{texts.conflict}</span>
+            <span className={styles.name}>{conflict.name}</span>
+          </p>
+          <p className={styles.text}>{conflict.disagreement}</p>
+          <div className={styles.reference}>{conflict.reference}</div>
+          <div className={styles.actions}>{actionsOf(conflict)}</div>
+          {afterOf?.(conflict) ?? null}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * The artifact's newest check as the page shows it: its state, the sentence of a failure (by its code, translated), the
@@ -117,45 +153,41 @@ export function RuleCheckSection({ campaignId, artifactId, check, canEdit, texts
       {check?.state === 'failed' ? <p className={styles.text}>{check.failure}</p> : null}
       {check?.state === 'done' && check.conflicts.length === 0 ? <p className={styles.text}>{texts.none}</p> : null}
       {check?.state === 'done' && check.conflicts.length > 0 ? (
-        <ul className={styles.rows} aria-label={texts.list}>
-          {check.conflicts.map((conflict) => (
-            <li key={conflict.number} className={`${styles.row} ${noticeStyles.warning}`}>
-              <p className={styles.title}>
-                <span className={noticeStyles.word}>{texts.conflict}</span>
-                <span className={styles.name}>{conflict.name}</span>
+        <RuleCheckRows
+          conflicts={check.conflicts}
+          texts={texts}
+          actionsOf={(conflict) => (
+            <>
+              {conflict.canOverride ? (
+                <PillButton
+                  aria-label={conflict.overrideLabel}
+                  aria-disabled={overriding || undefined}
+                  pending={overriding && overriddenId === conflict.recordId}
+                  onClick={() => {
+                    if (!overriding) {
+                      setOverriddenId(conflict.recordId);
+                      startTransition(() => overrideFormAction(form({ recordId: conflict.recordId })));
+                    }
+                  }}
+                >
+                  {texts.override}
+                </PillButton>
+              ) : null}
+              {canEdit ? (
+                <PillButton aria-label={conflict.editLabel} onClick={() => openArtifactEditor(artifactId)}>
+                  {texts.edit}
+                </PillButton>
+              ) : null}
+            </>
+          )}
+          afterOf={(conflict) =>
+            overridden.error === null || overridden.serial === 0 || overriddenId !== conflict.recordId ? null : (
+              <p role="alert" className={styles.error}>
+                {overridden.error}
               </p>
-              <p className={styles.text}>{conflict.disagreement}</p>
-              <div className={styles.reference}>{conflict.reference}</div>
-              <div className={styles.actions}>
-                {conflict.canOverride ? (
-                  <PillButton
-                    aria-label={conflict.overrideLabel}
-                    aria-disabled={overriding || undefined}
-                    pending={overriding && overriddenId === conflict.recordId}
-                    onClick={() => {
-                      if (!overriding) {
-                        setOverriddenId(conflict.recordId);
-                        startTransition(() => overrideFormAction(form({ recordId: conflict.recordId })));
-                      }
-                    }}
-                  >
-                    {texts.override}
-                  </PillButton>
-                ) : null}
-                {canEdit ? (
-                  <PillButton aria-label={conflict.editLabel} onClick={() => openArtifactEditor(artifactId)}>
-                    {texts.edit}
-                  </PillButton>
-                ) : null}
-              </div>
-              {overridden.error === null || overridden.serial === 0 || overriddenId !== conflict.recordId ? null : (
-                <p role="alert" className={styles.error}>
-                  {overridden.error}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
+            )
+          }
+        />
       ) : null}
       {check?.olderVersion ? <p className={styles.muted}>{check.olderVersion}</p> : null}
       <div className={styles.actions}>
