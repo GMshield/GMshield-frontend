@@ -9,6 +9,8 @@ import 'server-only';
  *   test mode also uses. A `GMSHIELD_FRONTEND_CREDENTIAL` beside test mode is refused.
  * - No mode: `GMSHIELD_BACKEND_URL` and `GMSHIELD_FRONTEND_CREDENTIAL` are required; the credential may not
  *   be the public test-mode value.
+ * - In any mode, `GMSHIELD_CONTACT_EMAIL` (optional): the address a blocked account is told to write to (Story 8.2),
+ *   {@link DEFAULT_CONTACT_EMAIL} when unset.
  *
  * A refusal names settings and never holds a value.
  */
@@ -22,6 +24,12 @@ export const TEST_MODE_BACKEND_URL = 'http://stand-in-backend:8080'; // NOSONAR:
 /** Test mode only: the backend's fixed test-mode credential (application-test-mode.yaml). Public, never a secret. */
 export const TEST_MODE_FRONTEND_CREDENTIAL = 'gmshield-test-mode-frontend-credential-not-a-secret'; // NOSONAR: public test value
 
+/** Where a blocked account can write (Story 8.2). Not a secret: it is shown to every blocked visitor. */
+export const CONTACT_EMAIL = 'GMSHIELD_CONTACT_EMAIL';
+export const DEFAULT_CONTACT_EMAIL = 'resenhasecretarpg@gmail.com';
+/** One plain address that a `mailto:` link carries as it is: no space, comma, query or other separator. */
+const ADDRESS = /^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+$/;
+
 /** 32 to 512 characters a header can carry; the pipeline writes 64 hex characters. */
 const CREDENTIAL = /^[A-Za-z0-9._~+/=-]{32,512}$/;
 
@@ -29,6 +37,7 @@ export type Settings = {
   readonly testMode: boolean;
   readonly backendUrl: string;
   readonly frontendCredential: string;
+  readonly contactEmail: string;
 };
 
 export type RefusalReason = 'mode.unknown' | 'setting.missing' | 'setting.invalid' | 'mode.test_with_production_secret';
@@ -94,10 +103,27 @@ export function checkSettings(environment: Environment): Settings {
   if (!CREDENTIAL.test(frontendCredential) || (!testMode && frontendCredential === TEST_MODE_FRONTEND_CREDENTIAL)) {
     throw new SettingsRefused('setting.invalid', [FRONTEND_CREDENTIAL]);
   }
-  return { testMode, backendUrl: withoutTrailingSlashes(backendUrl), frontendCredential };
+  const contact = environment[CONTACT_EMAIL];
+  const contactEmail = present(contact) ? contact.trim() : DEFAULT_CONTACT_EMAIL;
+  if (!ADDRESS.test(contactEmail)) {
+    throw new SettingsRefused('setting.invalid', [CONTACT_EMAIL]);
+  }
+  return { testMode, backendUrl: withoutTrailingSlashes(backendUrl), frontendCredential, contactEmail };
 }
 
 /** The settings of this process. The start-up check has already refused a start without them. */
 export function currentSettings(): Settings {
   return checkSettings(process.env);
+}
+
+/**
+ * The contact address a blocked account is shown (Story 8.2). The start-up check has refused a start with an invalid
+ * one; where the settings cannot be read at all (a page rendered alone in a test), the default.
+ */
+export function contactEmail(): string {
+  try {
+    return currentSettings().contactEmail;
+  } catch {
+    return DEFAULT_CONTACT_EMAIL;
+  }
 }

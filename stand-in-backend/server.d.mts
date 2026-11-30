@@ -82,7 +82,8 @@ export const BOOK_RULE: string;
 export function loadContract(path: string): Contract;
 export function exampleOf(contract: unknown, schema: unknown, depth?: number): unknown;
 /** Story 5.7 part A: `search` is the query (`?ids=…&format=…`), read by an export only. */
-export function answer(contract: unknown, method: string, pathname: string, traceId: string, search?: string): Answer;
+/** `requestBody` is read only for a password sign-in (Story 8.2), for its login. */
+export function answer(contract: unknown, method: string, pathname: string, traceId: string, search?: string, requestBody?: Buffer | null): Answer;
 /** Story 5.7 part A: an export's answer, by its query; an 8 x 8 JPEG, a one-page PDF and a stored zip of files. */
 export function exportAnswer(search: string, traceId: string): Answer;
 export const EXPORT_JPEG: Buffer;
@@ -154,6 +155,9 @@ export const SAVED_DRAFT: typeof ARTIFACT;
 /** Story 5.6 part B: the starter campaign's shared row ("Escudo de Lyra" of "Mesa de quinta") and its read there. */
 export const SHARED_INTO_ID: string;
 export const SIGN_UP_PENDING: string;
+/** Story 8.2: password sign-in, whose answer a word of the login chooses ("pendente", "bloqueada", "errada"). */
+export const PASSWORD_SIGN_IN_PATH: string;
+export function passwordSignInAnswer(login: unknown, traceId: string): Answer | null;
 export const SHARED_INTO_ARTIFACT: typeof ARTIFACT;
 export const ARTIFACT_PAGE: {
   items: {

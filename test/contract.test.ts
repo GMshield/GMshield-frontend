@@ -22,6 +22,7 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Story 8.2 part A: it signs in with a password (`POST /sign-in/password`), added in 1.70.0.
     // Story 8.1 part B: it reads a sign-up's `pending` and sends a pending sign-up again (`POST /sign-up/resend`), added
     // in 1.69.0.
     // Story 8.1 part A: it asks whether password sign-up is open (`GET /sign-up`), signs up (`POST /sign-up`) and opens a
@@ -92,12 +93,12 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.69.0');
-    expect(meetsMinimum('1.69.0')).toBe(true);
-    expect(meetsMinimum('1.69.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.70.0');
     expect(meetsMinimum('1.70.0')).toBe(true);
+    expect(meetsMinimum('1.70.1')).toBe(true);
+    expect(meetsMinimum('1.71.0')).toBe(true);
+    expect(meetsMinimum('1.69.0')).toBe(false);
     expect(meetsMinimum('1.68.0')).toBe(false);
-    expect(meetsMinimum('1.67.0')).toBe(false);
     expect(meetsMinimum('1.66.0')).toBe(false);
     expect(meetsMinimum('1.65.0')).toBe(false);
     expect(meetsMinimum('1.64.0')).toBe(false);

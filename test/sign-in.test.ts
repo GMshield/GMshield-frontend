@@ -14,15 +14,18 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
+const revalidatePath = vi.fn();
+vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => revalidatePath(...args) }));
+
 const { NextRequest } = await import('next/server');
 const accounts = await import('@/server/accounts');
 const cookiesModule = await import('@/server/session-cookies');
 const { GET: callback } = await import('@/app/auth/google/callback/route');
-const { completeSignInAction, signOutAction } = await import('@/app/sign-in/actions');
+const { completeSignInAction, passwordSignInAction, signOutAction } = await import('@/app/sign-in/actions');
 const { POST: start } = await import('@/app/sign-in/google/route');
 const { GET: ended } = await import('@/app/sign-in/ended/route');
 const { GET: renewRoute } = await import('@/app/session/renew/route');
-const { INITIAL_USERNAME_FORM } = await import('@/app/sign-in/form-state');
+const { INITIAL_PASSWORD_SIGN_IN_FORM, INITIAL_USERNAME_FORM } = await import('@/app/sign-in/form-state');
 const { signInNoticeFrom } = await import('@/app/sign-in/notice');
 const { default: HomePage } = await import('@/app/page');
 const { default: UsernamePage } = await import('@/app/sign-in/username/page');
@@ -70,6 +73,7 @@ function problem(status: number, code: string, params: Record<string, number> = 
 beforeEach(() => {
   setCalls = [];
   cookieJar = {};
+  revalidatePath.mockClear();
 });
 
 afterEach(async () => {
@@ -532,5 +536,166 @@ describe('sessions that rotate and end (Story 1.10)', () => {
       headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}; __Host-gmshield-return=${encodeURIComponent('https://evil.example/')}` },
     }));
     expect(back.headers.get('location')).toBe('/');
+  });
+});
+
+describe('password sign-in on / (Story 8.2)', () => {
+  /** A low-entropy phrase, so Gitleaks reads no secret. */
+  const PHRASE = ' aaaa bbbb cccc ';
+  const OLD_SESSION = 'oldSessionTokenCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
+  const PENDING = 'pendingSignUpEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE';
+  const SIGNED_IN = {
+    status: 200,
+    body: { outcome: 'signed_in', session: { sessionToken: SESSION, expiresInSeconds: 604800, renewAfterSeconds: 900 } },
+  };
+  const OPEN = { 'GET /api/v1/sign-up': { status: 200, body: { open: true } } };
+
+  function signInForm(login: string | null, password: string | null = PHRASE): FormData {
+    const data = new FormData();
+    if (login !== null) {
+      data.set('login', login);
+    }
+    if (password !== null) {
+      data.set('password', password);
+    }
+    return data;
+  }
+
+  it('while sign-up is open: the login, the password and "Entrar" the one solid pill, then Google outlined below', async () => {
+    await useBackend(OPEN);
+    for (const [language, submit, google] of [
+      ['pt-BR', 'Entrar', 'Continuar com Google'],
+      ['en', 'Sign in', 'Continue with Google'],
+    ] as const) {
+      cookieJar = { '__Host-gmshield-lang': language };
+      const html = renderToStaticMarkup(await HomePage());
+      expect(html).toContain('name="login"');
+      expect(html).toMatch(/<input[^>]*autoComplete="username"[^>]*name="login"/);
+      expect(html).toMatch(/<input[^>]*type="password"[^>]*autoComplete="current-password"[^>]*name="password"/);
+      expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
+      expect(html).toMatch(new RegExp(`data-variant="solid"[^>]*>(<[^>]+>)*${submit}<`));
+      expect(html).toMatch(new RegExp(`data-variant="default"[^>]*>(<[^>]+>)*${google}<`));
+      // The password form comes first, Google below it, and the way to /sign-up last.
+      expect(html.indexOf('name="login"')).toBeLessThan(html.indexOf('action="/sign-in/google"'));
+      expect(html.indexOf('action="/sign-in/google"')).toBeLessThan(html.indexOf('href="/sign-up"'));
+      // No field is cut by a maxLength.
+      expect(html).not.toContain('maxLength');
+      expect(html).not.toContain('maxlength');
+    }
+  });
+
+  it('while sign-up is closed: no password form, and Google is the one solid pill', async () => {
+    await useBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: false } } });
+    const html = renderToStaticMarkup(await HomePage());
+    expect(html).not.toContain('name="login"');
+    expect(html).not.toContain('name="password"');
+    expect(html).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Continuar com Google</);
+  });
+
+  it('signed in: the login trimmed, the password as typed; the earlier session ended, the cookie set, the layout revalidated, /questions', async () => {
+    const server = await useBackend({ 'POST /api/v1/sign-in/password': SIGNED_IN, 'DELETE /api/v1/session': { status: 204 } });
+    cookieJar = { '__Host-gmshield-session': `${OLD_SESSION}.1`, '__Host-gmshield-lang': 'en', '__Host-gmshield-pending': PENDING };
+    const output = captureOutput();
+
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('  MESTRE@Example.TEST  ')))).toBe('/questions');
+
+    const signIn = server.calls.find((call) => call.url === '/api/v1/sign-in/password');
+    expect(JSON.parse(signIn!.body)).toEqual({ login: 'MESTRE@Example.TEST', password: PHRASE, language: 'en' });
+    expect(signIn!.headers['content-type']).toContain('application/json');
+    const ended = server.calls.find((call) => call.method === 'DELETE');
+    expect(ended?.headers['x-session-token']).toBe(OLD_SESSION);
+    expect(server.calls.indexOf(signIn!)).toBeLessThan(server.calls.indexOf(ended!));
+    expect(setCalls.map((call) => call.name)).toEqual(['__Host-gmshield-session', '__Host-gmshield-pending']);
+    expect(setCalls[0]!.value).toMatch(SESSION_VALUE);
+    expect(setCalls[0]!.options).toEqual({ ...COOKIE, maxAge: 604800 });
+    // A pending sign-up's cookie goes, as after a confirmation.
+    expect(setCalls[1]).toEqual({ name: '__Host-gmshield-pending', value: '', options: EXPIRED });
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+    expect(output.raw()).not.toContain('MESTRE');
+    expect(output.raw()).not.toContain('aaaa');
+  });
+
+  it('a session that ended on /campaigns: signing in with a password returns there, and forgets it', async () => {
+    await useBackend({ 'POST /api/v1/sign-in/password': SIGNED_IN });
+    cookieJar = { '__Host-gmshield-return': '/campaigns' };
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/campaigns');
+    expect(setCalls.map((call) => [call.name, call.value === '' ? 'cleared' : 'set'])).toEqual([
+      ['__Host-gmshield-session', 'set'],
+      ['__Host-gmshield-return', 'cleared'],
+      ['__Host-gmshield-pending', 'cleared'],
+    ]);
+    // An unsafe return path lands on /questions.
+    setCalls = [];
+    cookieJar = { '__Host-gmshield-return': '//evil.example' };
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/questions');
+  });
+
+  it('a wrong login or password: the one message above the form, the login kept, no cookie', async () => {
+    await useBackend({ 'POST /api/v1/sign-in/password': problem(400, 'request.credentials_wrong') });
+    cookieJar = { '__Host-gmshield-session': `${OLD_SESSION}.1` };
+    const state = await passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm(' mestre_ana '));
+    expect(state).toEqual({ login: 'mestre_ana', error: 'Nome de usuário, e-mail ou senha incorretos.' });
+    expect(setCalls).toEqual([]);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    // Without fields, the same: nothing typed is sent as anything but empty text.
+    expect((await passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm(null, null))).login).toBe('');
+  });
+
+  it('the backend unavailable: its message above the form, the login kept', async () => {
+    vi.stubEnv('GMSHIELD_MODE', '');
+    vi.stubEnv('GMSHIELD_BACKEND_URL', await closedAddress());
+    vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
+    captureOutput();
+    const state = await passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana'));
+    expect(state.login).toBe('mestre_ana');
+    expect(state.error).toBe('O serviço está indisponível agora. Tente de novo em instantes.');
+  });
+
+  it('the right password of an unconfirmed account: its pending kept for "Enviar de novo", and /sign-up/sent', async () => {
+    await useBackend({ 'POST /api/v1/sign-in/password': { status: 200, body: { outcome: 'unconfirmed', pending: PENDING } } });
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/sign-up/sent');
+    expect(setCalls).toEqual([{ name: '__Host-gmshield-pending', value: PENDING, options: { ...COOKIE, maxAge: 3600 } }]);
+    // A pending that cannot be one clears any earlier one rather than keep it.
+    await backend?.close();
+    await useBackend({ 'POST /api/v1/sign-in/password': { status: 200, body: { outcome: 'unconfirmed', pending: 'x' } } });
+    setCalls = [];
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/sign-up/sent');
+    expect(setCalls).toEqual([{ name: '__Host-gmshield-pending', value: '', options: EXPIRED }]);
+  });
+
+  it('a blocked account, after a password or Google: / says so with a mailto link to the contact address', async () => {
+    await useBackend({ 'POST /api/v1/sign-in/password': problem(403, 'request.account_blocked'), ...OPEN });
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe(
+      '/?signIn=request.account_blocked',
+    );
+    expect(setCalls).toEqual([]);
+    expect(signInNoticeFrom('request.account_blocked')).toBe('request.account_blocked');
+    let html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked' }) }));
+    expect(html).toContain('Esta conta está bloqueada.');
+    expect(html).toContain('href="mailto:resenhasecretarpg@gmail.com"');
+    expect(html).toContain('Fale conosco: resenhasecretarpg@gmail.com');
+    // The address is a setting; in English as well.
+    vi.stubEnv('GMSHIELD_CONTACT_EMAIL', 'suporte@gmshield.example');
+    cookieJar = { '__Host-gmshield-lang': 'en' };
+    html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked' }) }));
+    expect(html).toContain('This account is blocked.');
+    expect(html).toContain('href="mailto:suporte@gmshield.example"');
+    // Another notice has no contact link.
+    html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired' }) }));
+    expect(html).not.toContain('mailto:');
+
+    // Google's relay sends a blocked account to the same notice.
+    await backend?.close();
+    await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(403, 'request.account_blocked') });
+    const response = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
+      headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` },
+    }));
+    expect(response.headers.get('location')).toBe('/?signIn=request.account_blocked');
+  });
+
+  it('a closed sign-up sends the form back to /, which then has none', async () => {
+    await useBackend({ 'POST /api/v1/sign-in/password': problem(404, 'request.sign_up_closed') });
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/');
+    expect(setCalls).toEqual([]);
   });
 });

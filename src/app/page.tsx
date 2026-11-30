@@ -3,14 +3,17 @@ import { redirect } from 'next/navigation';
 
 import { LogoMark } from '@/components/Logo';
 import { Notice } from '@/components/Notice';
-import { SolidPillButton } from '@/components/PillButton';
+import { PasswordSignInForm } from '@/components/PasswordSignInForm';
+import { PillButton, SolidPillButton } from '@/components/PillButton';
 import { PreferencesForm } from '@/components/PreferencesForm';
 import { errorText, problemFields, translator, type Language } from '@/messages';
 import { currentPreferences, type Preferences } from '@/preferences';
 import { currentAccount, signUpOpen } from '@/server/accounts';
 import { currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
+import { contactEmail } from '@/server/settings';
 
 import styles from './page.module.css';
+import { passwordSignInAction } from './sign-in/actions';
 import { signInNoticeFor, signInNoticeFrom, type SignInNotice } from './sign-in/notice';
 
 type SearchParams = Promise<Readonly<Record<string, string | string[] | undefined>>>;
@@ -22,9 +25,10 @@ const HOME = '/';
 const SIGNED_IN_HOME = '/questions';
 
 /**
- * `/`. Signed out, the sign-in screen: "Continuar com Google", the preferences form and, while password sign-up is open
- * (Story 8.1), the way to `/sign-up`. Signed in, the shell's first page. A sign-in outcome that a redirect put in `?signIn=` is shown only when it is one of the known
- * codes.
+ * `/`. Signed out, the sign-in screen: "Continuar com Google" and the preferences form; while password sign-up is open
+ * (Story 8.1), also the password sign-in form above Google (Story 8.2) and the way to `/sign-up`. Signed in, the shell's
+ * first page. A sign-in outcome that a redirect put in `?signIn=` is shown only when it is one of the known codes; a
+ * blocked account's comes with the contact address.
  */
 export default async function HomePage({ searchParams }: { readonly searchParams?: SearchParams } = {}) {
   const preferences = await currentPreferences();
@@ -48,17 +52,20 @@ export default async function HomePage({ searchParams }: { readonly searchParams
     // Any other failure says what happened.
     notice = signInNoticeFor(code);
   }
-  return <SignInScreen preferences={preferences} notice={notice} signUp={await signUpOpen()} />;
+  return <SignInScreen preferences={preferences} notice={notice} signUp={await signUpOpen()} contact={contactEmail()} />;
 }
 
 function SignInScreen({
   preferences,
   notice,
   signUp,
+  contact,
 }: {
   readonly preferences: Preferences;
   readonly notice: SignInNotice | null;
+  /** Whether password sign-up is open: then the password form, with "Entrar" as the one solid pill, comes first. */
   readonly signUp: boolean;
+  readonly contact: string;
 }) {
   const t = translator(preferences.language);
   return (
@@ -69,14 +76,25 @@ function SignInScreen({
       </header>
       <main className={styles.main}>
         <div className={styles.entry}>
-          {notice === null ? null : <SignInNoticeLine notice={notice} language={preferences.language} />}
+          {notice === null ? null : <SignInNoticeLine notice={notice} language={preferences.language} contact={contact} />}
           <div className={styles.card}>
             <LogoMark className={styles.mark} />
             <h1 className={styles.heading}>{t('home.heading')}</h1>
             <p className={styles.lead}>{t('home.lead')}</p>
-            {/* A plain post answered with a 303: the browser always navigates in full to Google. */}
-            <form method="post" action="/sign-in/google" className={styles.signIn} aria-label={t('signIn.title')}>
-              <SolidPillButton type="submit">{t('signIn.google')}</SolidPillButton>
+            {signUp ? (
+              <>
+                <PasswordSignInForm language={preferences.language} action={passwordSignInAction} />
+                <p className={styles.divider}>{t('signIn.or')}</p>
+              </>
+            ) : null}
+            {/* A plain post answered with a 303: the browser always navigates in full to Google. Beside the password
+                form it is outlined, as on /sign-up; alone it is the one way in. */}
+            <form method="post" action="/sign-in/google" className={styles.signIn} aria-label={t('signIn.google')}>
+              {signUp ? (
+                <PillButton type="submit">{t('signIn.google')}</PillButton>
+              ) : (
+                <SolidPillButton type="submit">{t('signIn.google')}</SolidPillButton>
+              )}
               <p className={styles.legal}>
                 {t('signIn.legal')}{' '}
                 <Link className={styles.inlineLink} href="/terms">
@@ -102,7 +120,21 @@ function SignInScreen({
   );
 }
 
-function SignInNoticeLine({ notice, language }: { readonly notice: SignInNotice; readonly language: Language }) {
+function SignInNoticeLine({
+  notice,
+  language,
+  contact,
+}: {
+  readonly notice: SignInNotice;
+  readonly language: Language;
+  readonly contact: string;
+}) {
   const [category] = notice.split('.');
-  return <Notice status="danger" language={language} message={errorText({ category, code: notice }, language)} />;
+  const message = errorText({ category, code: notice }, language);
+  // A blocked account is told where to write (Story 8.2).
+  const link =
+    notice === 'request.account_blocked'
+      ? { href: `mailto:${contact}`, label: translator(language)('signIn.contact', { address: contact }) }
+      : undefined;
+  return <Notice status="danger" language={language} message={message} link={link} />;
 }

@@ -81,7 +81,11 @@
 // /balance-checks/{checkId}) done with no level, of no version. Story 8.1 part A (contract 1.68.0): password sign-up is
 // open (`GET /sign-up` answers `open: true`), and a confirmation (token and password) grants the example session, so
 // "Confirmar" on `/confirm?token=<43 characters>` lands signed in. Story 8.1 part B (contract 1.69.0): a sign-up answers 202 with a pending of 43 characters, so
-// `/sign-up/sent` shows "Enviar de novo", and a resend (POST /sign-up/resend) answers 202 with no body.
+// `/sign-up/sent` shows "Enviar de novo", and a resend (POST /sign-up/resend) answers 202 with no body. Story 8.2 part A
+// (contract 1.70.0): a password sign-in (POST /sign-in/password) grants the example session, unless its login holds a word
+// that asks for another answer: "pendente" an unconfirmed account (the sign-up's pending), "bloqueada" a blocked account
+// (403 request.account_blocked), "errada" the one answer for every wrong case (400 request.credentials_wrong). Only the
+// login of that one route is read from a body, and never kept or logged.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -292,6 +296,44 @@ export const SEARCH_DONE = {
 /** Story 8.1 part B: the pending of every sign-up, 43 characters of Base64url like the backend's. */
 export const SIGN_UP_PENDING = 'stand-in-pending-AAAAAAAAAAAAAAAAAAAAAAAAAA';
 
+/** Story 8.2: the session every sign-in grants, as the contract's examples make it. */
+const EXAMPLE_SESSION = { sessionToken: 'example-session-token', expiresInSeconds: 604800, renewAfterSeconds: 900 };
+/** Story 8.2: password sign-in, the one route whose answer depends on its body (the login only). */
+export const PASSWORD_SIGN_IN_PATH = '/api/v1/sign-in/password';
+/** The most of that route's body that is read; a longer one gets the example answer. */
+const PASSWORD_SIGN_IN_BODY_LIMIT = 4096;
+
+/**
+ * The answer to a password sign-in whose login holds one of the stand-in's words: "pendente" (unconfirmed, with the
+ * sign-up's pending), "bloqueada" (blocked) or "errada" (wrong); null for any other login, which gets the example session.
+ */
+export function passwordSignInAnswer(login, traceId) {
+  const words = typeof login === 'string' ? login.toLowerCase() : '';
+  if (words.includes('pendente')) {
+    return { status: 200, type: 'application/json', body: { outcome: 'unconfirmed', pending: SIGN_UP_PENDING } };
+  }
+  if (words.includes('bloqueada')) {
+    return problem(403, 'account_blocked', 'Account blocked', traceId);
+  }
+  if (words.includes('errada')) {
+    return problem(400, 'credentials_wrong', 'Login or password wrong', traceId);
+  }
+  return null;
+}
+
+/** The login of a password sign-in's JSON body, or null; nothing else of the body is read. */
+function loginOf(body) {
+  if (body === null || body.length === 0 || body.length > PASSWORD_SIGN_IN_BODY_LIMIT) {
+    return null;
+  }
+  try {
+    const parsed = JSON.parse(body.toString('utf8'));
+    return typeof parsed?.login === 'string' ? parsed.login : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Story 3.10: the starter campaign's questions conversation, the one the stand-in's turns belong to. */
 export const CONVERSATION_ID = '0190a0b0-0000-7000-8000-000000000020';
 export const CONVERSATION = {
@@ -305,6 +347,8 @@ export const CONVERSATION = {
 /** Answers chosen here rather than built from the contract's schemas, by `METHOD template`. */
 export const EXAMPLES = {
   'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },
+  // Story 8.2: any other login signs in with the example session.
+  'POST /api/v1/sign-in/password': { outcome: 'signed_in', session: EXAMPLE_SESSION },
   'GET /api/v1/campaigns/current': STARTER,
   'PUT /api/v1/campaigns/current': STARTER,
   'GET /api/v1/campaigns/{id}': STARTER,
@@ -1217,10 +1261,19 @@ export function exportAnswer(search, traceId) {
 /** A 1 x 1 WebP: the body of every binary answer (Story 1.19: a page's picture). */
 export const PICTURE = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
 
-/** The answer to a request: status, content type and body. */
-export function answer(contract, method, pathname, traceId, search = '') {
+/**
+ * The answer to a request: status, content type and body. `requestBody` (a Buffer) is read only for a password
+ * sign-in, for its login.
+ */
+export function answer(contract, method, pathname, traceId, search = '', requestBody = null) {
   if (EXPORT_PATH.test(pathname) && method.toUpperCase() === 'GET') {
     return exportAnswer(search, traceId);
+  }
+  if (pathname === PASSWORD_SIGN_IN_PATH && method.toUpperCase() === 'POST') {
+    const chosen = passwordSignInAnswer(loginOf(requestBody), traceId);
+    if (chosen !== null) {
+      return chosen;
+    }
   }
   for (const [template, item] of Object.entries(contract.paths ?? {})) {
     if (!templateToPattern(template).test(pathname)) {
@@ -1325,13 +1378,20 @@ export function createStandInServer(contract, { quiet = false } = {}) {
     // A base only to parse the request's path; nothing connects to it.
     const url = new URL(request.url ?? '/', 'http://stand-in'); // NOSONAR: not a connection
     const pathname = url.pathname;
-    const result = answer(contract, request.method ?? 'GET', pathname, traceId, url.search);
-    // The request body is only counted, never kept: read to its end, the connection can be reused.
+    // The request body is only counted, never kept: read to its end, the connection can be reused. A password sign-in's
+    // first bytes are the one exception (Story 8.2), read for the login and then dropped.
+    const signIn = request.method === 'POST' && pathname === PASSWORD_SIGN_IN_PATH;
+    const kept = [];
     let received = 0;
     request.on('data', (chunk) => {
       received += chunk.length;
+      if (signIn && received <= PASSWORD_SIGN_IN_BODY_LIMIT) {
+        kept.push(chunk);
+      }
     });
     request.on('end', () => {
+      const body = signIn && received <= PASSWORD_SIGN_IN_BODY_LIMIT ? Buffer.concat(kept) : null;
+      const result = answer(contract, request.method ?? 'GET', pathname, traceId, url.search, body);
       response.statusCode = result.status;
       response.setHeader('Cache-Control', 'no-store');
       for (const [name, value] of Object.entries(result.headers ?? {})) {

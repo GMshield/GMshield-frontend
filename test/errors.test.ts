@@ -28,7 +28,9 @@ const BACKEND_CODES = {
     'email_invalid', 'password_too_short', 'password_too_long', 'password_breached', 'confirmation_invalid', 'sign_up_closed',
     'password_wrong', 'account_unconfirmed',
     // Story 8.1 part B: "Enviar de novo" with a pending sign-up that expired.
-    'pending_invalid'],
+    'pending_invalid',
+    // Story 8.2: password sign-in's one answer for every wrong case, and a blocked account.
+    'credentials_wrong', 'account_blocked'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],

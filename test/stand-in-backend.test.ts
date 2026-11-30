@@ -41,6 +41,7 @@ import {
   SHARED_INTO_ID,
   SIGN_UP_PENDING,
   STARTING_SCOPE,
+  PASSWORD_SIGN_IN_PATH,
   answer,
   exampleOf,
   loadContract,
@@ -107,6 +108,32 @@ describe('stand-in backend', () => {
       expiresInSeconds: 604800,
       renewAfterSeconds: 900,
     });
+  });
+
+  it('answers password sign-in (Story 8.2): the example session, or by a word of the login unconfirmed, blocked or wrong', async () => {
+    const signIn = (login: unknown) =>
+      answer(contract, 'POST', PASSWORD_SIGN_IN_PATH, 't', '', Buffer.from(JSON.stringify({ login, password: 'aaaa bbbb cccc' })));
+    const session = { sessionToken: 'example-session-token', expiresInSeconds: 604800, renewAfterSeconds: 900 };
+    expect(signIn('mestre_ana')).toEqual({ status: 200, type: 'application/json', body: { outcome: 'signed_in', session } });
+    expect(answer(contract, 'POST', PASSWORD_SIGN_IN_PATH, 't').body).toEqual({ outcome: 'signed_in', session });
+    expect(signIn(42).body).toEqual({ outcome: 'signed_in', session });
+    expect(signIn('Conta-Pendente@example.test')).toEqual({
+      status: 200,
+      type: 'application/json',
+      body: { outcome: 'unconfirmed', pending: SIGN_UP_PENDING },
+    });
+    expect(signIn('conta_bloqueada')).toMatchObject({ status: 403, body: { code: 'request.account_blocked', category: 'request' } });
+    expect(signIn('senha_errada')).toMatchObject({ status: 400, body: { code: 'request.credentials_wrong', category: 'request' } });
+
+    // Over HTTP, the body's login chooses the answer as well.
+    running = await startStandIn();
+    const response = await fetch(`${running.url}${PASSWORD_SIGN_IN_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ login: 'bloqueada', password: 'aaaa bbbb cccc' }),
+    });
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { code: string }).code).toBe('request.account_blocked');
   });
 
   it('answers the library paths (Story 1.11) with a starter system and campaign', () => {
