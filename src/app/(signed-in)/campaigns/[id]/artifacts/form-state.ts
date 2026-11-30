@@ -60,6 +60,9 @@ export const NO_ARTIFACT_RESTORE: ArtifactRestoreState = { serial: 0, number: nu
 /** What a mark's change left to say (Story 5.5 part A): whether it was stored, else the refusal's text. */
 export type ArtifactOverrideState = OverrideActionState;
 
+/** What a rule check's start left to say (Story 7.5 part A): whether it was recorded, else the refusal's text. */
+export type RuleCheckStartState = OverrideActionState;
+
 /** How many records a page of the override picker holds (Story 5.5 part A). */
 export const OVERRIDE_PAGE_SIZE = 6;
 

@@ -21,6 +21,7 @@ import {
   restoreArtifact,
   setOverride,
   share,
+  startRuleCheck,
   unrelate,
   updateArtifact,
 } from '@/server/artifacts';
@@ -37,6 +38,7 @@ import type {
   ArtifactRestoreState,
   ArtifactSharingState,
   NoteMoveState,
+  RuleCheckStartState,
 } from './form-state';
 import { OVERRIDE_PAGE_SIZE, RELATION_PAGE_SIZE } from './form-state';
 import { artifactBack, fromOf } from './texts';
@@ -69,6 +71,14 @@ function refusalText(problem: unknown, language: Language): string {
   if (code === 'request.invalid' && field !== undefined) {
     return translator(language)(`artifacts.errors.${field}`, params);
   }
+  // Story 7.5 part B: a save that marks a record it cannot override, or one overridden already.
+  // The form has no list to pick another record from.
+  if (code === 'artifact.override_target') {
+    return translator(language)('artifacts.ruleCheck.overrideTarget');
+  }
+  if (code === 'artifact.override_taken') {
+    return overrideRefusal(problem, language);
+  }
   return errorText(problem, language);
 }
 
@@ -78,7 +88,10 @@ function refusalText(problem: unknown, language: Language): string {
  * says "Artefato salvo.", the whole signed-in layout is revalidated (the campaign's lists change), and the artifact's
  * page opens (with `from=characters` when the form was opened from "Personagens", or from Story 7.2 `from=items` from the item encyclopedia, so its way back leads there). A refusal comes back as its text under the part of the form it is about (the field's position from the
  * problem's `index`), with what was typed kept; a campaign that is gone (deleted meanwhile, another owner's) is said
- * under the form. A malformed form never reaches the backend. The proxy (src/proxy.ts) and Next.js refuse a
+ * under the form. A malformed form never reaches the backend. Story 7.5 part B: the form may name the check its first
+ * "Salvar" made of a rule (`ruleCheckId`) and a record the rule overrides (`overrides`), which the backend marks in the
+ * same save; a record it cannot override refuses the whole save, said as the override's own text. The proxy
+ * (src/proxy.ts) and Next.js refuse a
  * cross-origin post before this runs.
  */
 export async function createArtifactAction(previous: ArtifactFormState, form: FormData): Promise<ArtifactFormState> {
@@ -94,11 +107,17 @@ export async function createArtifactAction(previous: ArtifactFormState, form: Fo
   }
   // The signed-in layout has already sent a visitor without a session to the sign-in screen.
   const token = (await currentSessionToken()) ?? '';
+  // Story 7.5 part B: the check the form's first "Salvar" made, and the record "Marcar como substituição" names; an id
+  // that is not one is left out.
+  const ruleCheckId = form.get('ruleCheckId');
+  const overrides = form.get('overrides');
   const result = await createArtifact(token, campaignId, {
     recordType: record.recordType,
     name: record.name,
     fields: [...record.fields],
     content: content === '' ? null : content,
+    ...(typeof ruleCheckId === 'string' && ID.test(ruleCheckId) ? { ruleCheckId } : {}),
+    ...(typeof overrides === 'string' && ID.test(overrides) ? { overrides } : {}),
   });
   if (result.ok) {
     await flash('success', translator(language)('feedback.artifactSaved'));
@@ -347,6 +366,35 @@ export async function removeOverrideAction(previous: ArtifactOverrideState, form
   }
   const t = translator(language);
   await flash('success', `${t('feedback.artifactOverrideRemoved')} ${t('artifacts.edit.saved')}`);
+  revalidatePath('/', 'layout');
+  refresh();
+  return { serial, done: true, error: null };
+}
+
+/**
+ * "Verificar conflitos" and "Verificar de novo" on a rule artifact's page (Story 7.5 part A): the campaign's and the
+ * artifact's ids. Once the backend has recorded the check, a toast says "Verificação de conflitos iniciada.", the
+ * layout is revalidated and the page is read again, which shows the check pending (and keeps reading itself while it
+ * is). An artifact that is not a rule comes back as its own text; any other refusal as every refusal reads, never a
+ * code. A malformed form never reaches the backend. Nothing of the artifact changes.
+ */
+export async function startRuleCheckAction(previous: RuleCheckStartState, form: FormData): Promise<RuleCheckStartState> {
+  const { language } = await currentPreferences();
+  const serial = previous.serial + 1;
+  const campaignId = form.get('campaignId');
+  const artifactId = form.get('artifactId');
+  if (typeof campaignId !== 'string' || !ID.test(campaignId) || typeof artifactId !== 'string' || !ID.test(artifactId)) {
+    return { serial, done: false, error: errorText({ category: 'request', code: 'request.invalid' }, language) };
+  }
+  // The signed-in layout has already sent a visitor without a session to the sign-in screen.
+  const token = (await currentSessionToken()) ?? '';
+  const result = await startRuleCheck(token, campaignId, artifactId);
+  const t = translator(language);
+  if (!result.ok) {
+    const { code } = problemFields(result.problem);
+    return { serial, done: false, error: code === 'rule_check.not_rule' ? t('artifacts.ruleCheck.notRule') : errorText(result.problem, language) };
+  }
+  await flash('success', t('feedback.ruleCheckStarted'));
   revalidatePath('/', 'layout');
   refresh();
   return { serial, done: true, error: null };

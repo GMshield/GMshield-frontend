@@ -26,6 +26,7 @@ const {
   restoreArtifactAction,
   setOverrideAction,
   shareAction,
+  startRuleCheckAction,
   unrelateAction,
   updateArtifactAction,
 } = await import('@/app/(signed-in)/campaigns/[id]/artifacts/actions');
@@ -192,6 +193,45 @@ describe("a new artifact's Server Action (Story 5.1)", () => {
       expect(await createArtifactAction(START, data)).toMatchObject({ error: 'O pedido não é válido.', field: null });
     }
     expect(server.calls).toEqual([]);
+  });
+});
+
+describe("a new rule's Server Action with its check and its override (Story 7.5 part B)", () => {
+  const CHECK = '0190a0b0-0000-7000-8000-000000000a01';
+  const RECORD = '0190a0b0-0000-7000-8000-000000000700';
+  const RULE_POST = { ...POST, recordType: 'rule', content: 'Nunca.' };
+
+  it('sends the check the first "Salvar" made and the record to override; a malformed id is left out', async () => {
+    const server = await withBackend({ [`POST ${ARTIFACTS}`]: { status: 201, body: STORED } });
+
+    await thrownDigest(() => createArtifactAction(START, form({ ...RULE_POST, ruleCheckId: CHECK, overrides: RECORD })));
+    await thrownDigest(() => createArtifactAction(START, form({ ...RULE_POST, ruleCheckId: 'nope', overrides: 'x' })));
+
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({
+      recordType: 'rule',
+      name: ' Espada de Kael ',
+      fields: [],
+      content: 'Nunca.',
+      ruleCheckId: CHECK,
+      overrides: RECORD,
+    });
+    expect(JSON.parse(server.calls[1]!.body)).toEqual({ recordType: 'rule', name: ' Espada de Kael ', fields: [], content: 'Nunca.' });
+  });
+
+  it('a record it cannot override, or one overridden already, refuses the save with the override\'s own text', async () => {
+    for (const [code, text] of [
+      ['artifact.override_target', 'Esse registro não pode mais ser substituído.'],
+      ['artifact.override_taken', 'Outro artefato desta campanha já substitui esse registro.'],
+    ] as const) {
+      await withBackend({ [`POST ${ARTIFACTS}`]: problemOf(code === 'artifact.override_taken' ? 409 : 400, code) });
+      expect(await createArtifactAction(START, form({ ...RULE_POST, ruleCheckId: CHECK, overrides: RECORD }))).toMatchObject({
+        error: text,
+        field: null,
+      });
+      await backend?.close();
+      backend = undefined;
+    }
+    expect(flashed).not.toHaveBeenCalled();
   });
 });
 
@@ -727,5 +767,47 @@ describe("a note's move Server Action (Story 6.2 part B)", () => {
     }
     expect(server.calls).toEqual([]);
     expect(steps).toEqual([]);
+  });
+});
+
+describe("a rule check's Server Action (Story 7.5 part A)", () => {
+  const CHECKS = `${ARTIFACTS}/${ARTIFACT}/rule-checks`;
+  const START_CHECK = { serial: 0, done: false, error: null };
+  const IDS = { campaignId: CAMPAIGN, artifactId: ARTIFACT };
+
+  it('a start posts no body, then the toast that it started, the layout and the page', async () => {
+    const server = await withBackend({ [`POST ${CHECKS}`]: { status: 202, body: { id: '0190a0b0-0000-7000-8000-000000000a01' } } });
+
+    expect(await startRuleCheckAction(START_CHECK, form(IDS))).toEqual({ serial: 1, done: true, error: null });
+
+    expect(calls(server)).toEqual([`POST ${CHECKS}`]);
+    expect(server.calls[0]!.body).toBe('');
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(steps).toEqual(['flash success Verificação de conflitos iniciada.', 'revalidate / layout', 'refresh']);
+  });
+
+  it('an artifact that is not a rule says so in words, in either language; another refusal reads as every refusal', async () => {
+    await withBackend({ [`POST ${CHECKS}`]: problemOf(400, 'rule_check.not_rule') });
+    expect(await startRuleCheckAction(START_CHECK, form(IDS))).toEqual({
+      serial: 1,
+      done: false,
+      error: 'Só uma regra pode ser verificada contra as regras em escopo.',
+    });
+    cookieJar['__Host-gmshield-lang'] = 'en';
+    expect((await startRuleCheckAction(START_CHECK, form(IDS))).error).toBe('Only a rule can be checked against the rules in scope.');
+    await backend?.close();
+    await withBackend({ [`POST ${CHECKS}`]: problemOf(404, 'request.not_found') });
+    const refused = await startRuleCheckAction(START_CHECK, form(IDS));
+    expect(refused.done).toBe(false);
+    expect(refused.error).not.toContain('request.not_found');
+    expect(steps).toEqual([]);
+  });
+
+  it('never reaches the backend with a malformed form', async () => {
+    const server = await withBackend({});
+    for (const fields of [{ ...IDS, artifactId: 'x' }, { ...IDS, campaignId: '../x' }, { campaignId: CAMPAIGN }, {}] as Record<string, string>[]) {
+      expect((await startRuleCheckAction(START_CHECK, form(fields))).error).toBe('O pedido não é válido.');
+    }
+    expect(server.calls).toEqual([]);
   });
 });

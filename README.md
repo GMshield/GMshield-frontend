@@ -1324,6 +1324,44 @@ they sit in `src/`.
     version re-reads the campaign and keeps the form open on its current values with `campaigns.party.stale`.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.61.0. The stand-in's starter campaign has no party, and a party change
     answers 4 players at level 5; the demo backend keeps each campaign's party in memory, with a stale 409.
+- **Check a rule against the rules in play (Story 7.5 part A, public contract 1.64.0).** A rule artifact's page (its
+  newest version of type `rule`, in its own campaign) has "Conflitos" (`RuleCheckSection`) after "Substituição", on
+  every version shown: before any check one sentence and "Verificar conflitos"; pending "Verificando as regras em
+  escopo…", the page read again every 5 s (`useRefreshWhileMoving`); done with none "Nenhuma regra em escopo contradiz
+  esta."; each conflict a row with the warning-coloured "conflito", the record's name, the sentence, its reference (as
+  `References` draws one) and "Marcar como substituição" (`setOverrideAction`, only for a live record of the system
+  tier, its refusal shown in that row) and "Editar" (opens the page's
+  `ArtifactEditor` through `openArtifactEditor`; none on an earlier version's page); a failure one sentence by its code;
+  a check of an older version names it; "Verificar de novo", while pending too (a check no worker takes can be
+  started again). `startRuleCheckAction` (`startRuleCheck`,
+  `POST …/rule-checks`) toasts "Verificação de conflitos iniciada." (`artifacts.ruleCheck.*`, `feedback.ruleCheckStarted`).
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.64.0. The stand-in's artifacts have `ruleCheck: null`, and a check answers
+    202 with an id.
+- **Check a rule before it is saved (Story 7.5 part B, public contract 1.65.0).** The conflict rows are one component,
+  `RuleCheckRows`, used by the page's "Conflitos", a draft's save card and the hand-written form; `RuleCheckResult`
+  draws a check of a rule not saved yet with three pills per conflict ("Marcar como substituição", only on a live record
+  of the system tier; "Editar"; "Salvar assim"). `useRuleCheck` starts it (`client/ruleCheck.ts` → `POST
+  /api/v1/campaigns/{id}/rule-checks`, relayed by `createUnsavedRuleCheck`) and reads it every second (`GET
+  /api/v1/rule-checks/{id}`, relayed by `getRuleCheck`) until done or failed; after 90 s it stops and says "A
+  verificação continua; o resultado aparece na página do artefato depois de salvar." A 404, 401 or 403 read ends it
+  failed; an outage is read again. Nothing of the check is kept in the browser. On the card and the form
+  `artifact.override_target` reads `artifacts.ruleCheck.overrideTarget` (there is no list to pick from).
+  - Save card (`DraftRuleCheck`, type `rule` only): checked when the card appears, when the type becomes `rule` and
+    when the GM leaves the content editor (`SaveContentField` blur) with the content changed since the last check; the
+    editor itself still never closes (Story 5.4). Every save of a rule sends the newest `ruleCheckId`, waiting only
+    for a start under way to be answered (its 202, never the result); the pills keep the focus (no mousedown focus
+    change), so a click right after editing acts;
+    "Marcar como substituição" saves with `overrides`, "Editar" opens the content editor, "Salvar assim" saves. The
+    `/turns/{id}/artifact` relay passes `ruleCheckId` and `overrides` on; an override refusal reads as the override's
+    own text.
+  - Hand-written form (`ArtifactForm`, Q2 = A): for a rule the first "Salvar" only checks and shows the result in place,
+    with "Salvar assim" at once; it and "Salvar" then post the hidden `ruleCheckId` ("Salvar assim" and the override
+    wait for a start under way to be answered), and "Marcar como substituição" adds
+    `overrides` for that one post (`createArtifactAction` passes both). "Editar" focuses "Conteúdo"; any change of the
+    name, type, a field or the content hides the result, so the next "Salvar" checks again. A check refused as
+    `request.invalid` lets the save itself say what is wrong. Other types save as before.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.65.0. The stand-in answers a check of an unsaved rule with the same id, and
+    reads it done with no conflict and no version.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

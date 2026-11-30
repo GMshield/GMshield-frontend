@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { Ref } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { errorText, problemFields, type Language, type Translate } from '@/messages';
 
@@ -26,11 +26,20 @@ export function saveFieldOf(problem: unknown): SaveField | null {
 
 /**
  * The text of a refusal, as a new artifact's form says it (`artifacts.errors`, with the field's limits) for a value
- * outside its limits, and as every other refusal reads otherwise; never a code.
+ * outside its limits, from Story 7.5 part B as the override's own texts for a record that cannot be overridden or is
+ * overridden already, and as every other refusal reads otherwise; never a code.
  */
 export function saveRefusalText(problem: unknown, t: Translate, language: Language): string {
   const field = saveFieldOf(problem);
-  return field === null ? errorText(problem, language) : t(`artifacts.errors.${field}`, problemFields(problem).params);
+  const { code, params } = problemFields(problem);
+  if (code === 'artifact.override_taken') {
+    return t('artifacts.override.taken');
+  }
+  if (code === 'artifact.override_target') {
+    // The card has no list to pick another from.
+    return t('artifacts.ruleCheck.overrideTarget');
+  }
+  return field === null ? errorText(problem, language) : t(`artifacts.errors.${field}`, params);
 }
 
 export type SaveConfirmationProps = {
@@ -49,6 +58,8 @@ export type SaveConfirmationProps = {
   readonly language: Language;
   /** The name's field, where focus goes when the card is offered again. */
   readonly nameRef?: Ref<HTMLInputElement>;
+  /** Story 7.5 part B: the result of the checks that apply (a rule's conflicts), shown before the card's pills. */
+  readonly checks?: ReactNode;
   readonly onChange: (values: SaveValues) => void;
   readonly onEdit: () => void;
   readonly onSave: () => void;
@@ -61,7 +72,8 @@ export type SaveConfirmationProps = {
  * fields (the type list is every core and approved type of the system, starting empty when the proposal has none),
  * then "Editar conteúdo" (opens the draft as a textarea in place, {@link SaveContentField}, which stays open, pressed,
  * until the draft is saved or declined, so what "Salvar" sends is always on screen), "Salvar" (the solid
- * pill, with its spinner while it is sent) and "Agora não". A refusal shows on its field (`aria-invalid`, its text tied
+ * pill, with its spinner while it is sent) and "Agora não". Story 7.5 part B: the results of the checks that apply (a
+ * rule's conflicts, `checks`) show between the fields and the pills. A refusal shows on its field (`aria-invalid`, its text tied
  * by `aria-describedby`), or under the buttons when it names none; what was typed stays. Every control is reached with
  * Tab; nothing here takes focus by itself.
  */
@@ -75,6 +87,7 @@ export function SaveConfirmation({
   t,
   language,
   nameRef,
+  checks = null,
   onChange,
   onEdit,
   onSave,
@@ -138,6 +151,7 @@ export function SaveConfirmation({
           ) : null}
         </div>
       </div>
+      {checks}
       <div className={styles.saveActions}>
         <PillButton aria-pressed={editing} onClick={onEdit}>
           {t('conversation.save.editContent')}
@@ -165,6 +179,8 @@ export type SaveContentFieldProps = {
   readonly error: string | null;
   readonly t: Translate;
   readonly onChange: (content: string) => void;
+  /** Story 7.5 part B: the GM left the editor (a rule's content is checked again when it changed). */
+  readonly onLeave?: () => void;
 };
 
 /**
@@ -172,7 +188,7 @@ export type SaveContentFieldProps = {
  * Markdown as written, which the artifact keeps (the turn itself keeps the agent's text). A refusal of the content
  * shows under it.
  */
-export function SaveContentField({ idPrefix, value, error, t, onChange }: SaveContentFieldProps) {
+export function SaveContentField({ idPrefix, value, error, t, onChange, onLeave }: SaveContentFieldProps) {
   const errorId = `${idPrefix}-content-error`;
   return (
     <div className={styles.saveContent}>
@@ -187,6 +203,7 @@ export function SaveContentField({ idPrefix, value, error, t, onChange }: SaveCo
         aria-invalid={error === null ? undefined : true}
         aria-describedby={error === null ? undefined : errorId}
         onChange={(event) => onChange(event.target.value)}
+        onBlur={onLeave}
       />
       {error === null ? null : (
         <p id={errorId} className={formStyles.error}>

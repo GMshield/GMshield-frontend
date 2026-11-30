@@ -3,6 +3,7 @@ import type { ArtifactEditorTexts } from '@/components/ArtifactEditor';
 import type { ArtifactOverrideTexts } from '@/components/artifacts/ArtifactOverride';
 import type { ArtifactRelationsTexts } from '@/components/artifacts/ArtifactRelations';
 import type { ArtifactSharingTexts } from '@/components/artifacts/ArtifactSharing';
+import type { RuleCheckTexts } from '@/components/artifacts/RuleCheckSection';
 import type { ArtifactFormTexts } from '@/components/ArtifactForm';
 import type { ArtifactVersionsTexts } from '@/components/ArtifactVersions';
 import type { EditorTypeOption } from '@/components/RecordFieldsEditor';
@@ -109,6 +110,25 @@ export function artifactOverrideTexts(t: Translate): ArtifactOverrideTexts {
     pick: t('artifacts.override.pick'),
   };
 }
+
+/** Every text of a rule artifact's "Conflitos" (Story 7.5 part A), in the page's language. */
+export function ruleCheckTexts(t: Translate): RuleCheckTexts {
+  return {
+    heading: t('artifacts.ruleCheck.title'),
+    intro: t('artifacts.ruleCheck.intro'),
+    start: t('artifacts.ruleCheck.start'),
+    again: t('artifacts.ruleCheck.again'),
+    pending: t('artifacts.ruleCheck.pending'),
+    none: t('artifacts.ruleCheck.none'),
+    list: t('artifacts.ruleCheck.list'),
+    conflict: t('artifacts.ruleCheck.conflict'),
+    override: t('artifacts.ruleCheck.override'),
+    edit: t('artifacts.ruleCheck.edit'),
+  };
+}
+
+/** A failed rule check's sentence, by its code (Story 7.5 part A; shared from part B with the save card and the form). */
+export { ruleCheckFailure } from '@/components/artifacts/ruleCheckView';
 
 /** Every text of an artifact's "Relacionados" and its picker's related mode (Story 5.5 part B), in the page's language. */
 export function artifactRelationsTexts(t: Translate): ArtifactRelationsTexts {
