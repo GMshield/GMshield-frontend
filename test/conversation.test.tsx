@@ -2003,6 +2003,7 @@ describe('conversations by area (Story 3.10)', () => {
     events: events.map(([type, data], index) => ({ sequence: index + 1, type, data })) as Stored['events'],
     bookmarked,
     kind,
+    partySet: true,
   });
 
   type DeleteAction = NonNullable<import('@/components/conversation/Conversation').ConversationProps['deleteAction']>;
@@ -3111,6 +3112,7 @@ describe('artifacts in answers (Story 5.1 part B)', () => {
       events: EVENTS.map(([type, data], index) => ({ sequence: index + 1, type, data })) as Stored['events'],
       bookmarked: false,
       kind: 'question',
+      partySet: true,
     };
     render(
       <UploadsProvider texts={uploadTexts('pt-BR')} belonging={NO_PLACES} urlStorage={memoryStorage()}>
@@ -3211,6 +3213,7 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
       events: events.map(([type, data], index) => ({ sequence: index + 1, type, data })) as Stored['events'],
       bookmarked: false,
       kind,
+      partySet: true,
     };
   }
 
@@ -3405,6 +3408,152 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
   });
 });
 
+describe('loot and encounters that fit the party (Story 7.3)', () => {
+  const CONVERSATION = '0190a0b0-0000-7000-8000-000000000020';
+  const DRAFT_TURN = '0190a0b0-0000-7000-8000-000000000022';
+  const OVERVIEW = `/campaigns/${CAMPAIGN}?tab=overview`;
+  type Stored = import('@/client/conversation').StoredTurn;
+  const DONE: [string, unknown] = ['done', { stopped: false, silent: false, modelKnowledge: false, references: [reference(1, [PASSAGE_A])] }];
+
+  function stored(id: string, kind: Stored['kind'], partySet: boolean, language: Stored['language'] = 'pt-BR', silent = false): Stored {
+    const done: [string, unknown] = silent ? ['done', { stopped: false, silent: true, modelKnowledge: false, references: [] }] : DONE;
+    return {
+      id,
+      question: kind === 'draft' ? 'Saque de um goblin' : 'Quanto dano causa Fire Bolt?',
+      language,
+      createdAt: '2026-11-30T12:00:00Z',
+      events: [['delta', { text: kind === 'draft' ? '## Saque do goblin\n\nUma bolsa.' : 'Um.' }], ['citation', { passageId: PASSAGE_A, offset: 3 }], done].map(([type, data], index) => ({
+        sequence: index + 1,
+        type,
+        data,
+      })) as Stored['events'],
+      bookmarked: false,
+      kind,
+      partySet,
+    };
+  }
+
+  function screenOf(props: { stored?: readonly Stored[]; partySet?: boolean; language?: 'pt-BR' | 'en' } = {}) {
+    return render(
+      <UploadsProvider texts={uploadTexts(props.language ?? 'pt-BR')} belonging={NO_PLACES} urlStorage={memoryStorage()}>
+        <Conversation
+          language={props.language ?? 'pt-BR'}
+          campaignId={CAMPAIGN}
+          hasSources
+          review={null}
+          conversationId={props.stored === undefined ? null : CONVERSATION}
+          stored={props.stored}
+          partySet={props.partySet}
+          openStream={(url) => {
+            const stream = new FakeStream(url);
+            streams.push(stream);
+            return stream as unknown as EventSource;
+          }}
+        />
+      </UploadsProvider>,
+    );
+  }
+
+  function notices() {
+    return turns().queryAllByTestId('party-missing');
+  }
+
+  beforeEach(() => {
+    streams = [];
+    postQuestion.mockReset();
+    stopTurn.mockReset();
+    stopTurn.mockResolvedValue(true);
+    localStorage.clear();
+    window.history.replaceState(null, '', '/questions/new');
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('shows the notice and its overview link under a stored draft asked without a party, never under a question', () => {
+    screenOf({ stored: [stored(TURN, 'question', false), stored(DRAFT_TURN, 'draft', false)] });
+
+    const [notice, ...more] = notices();
+    expect(more).toEqual([]);
+    expect(notice!.closest('li')?.id).toBe(`turn-${DRAFT_TURN}`);
+    expect(notice!.textContent).toBe(
+      'O grupo desta campanha não está definido, então saques e encontros não são ajustados a ele.Abrir visão geral',
+    );
+    const link = within(notice!).getByRole('link', { name: 'Abrir visão geral' });
+    expect(link.getAttribute('href')).toBe(OVERVIEW);
+    // Under the draft: after its text.
+    const drafted = within(notice!.closest('li')!);
+    expect(drafted.getByRole('heading', { name: /Saque do goblin/ }).compareDocumentPosition(notice!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no notice under a draft asked with the party set', () => {
+    screenOf({ stored: [stored(DRAFT_TURN, 'draft', true)] });
+    expect(notices()).toEqual([]);
+  });
+
+  it('says it in the draft\'s language, as the silent sentence is, with the same link', () => {
+    screenOf({ stored: [stored(DRAFT_TURN, 'draft', false, 'en')], language: 'pt-BR' });
+    const notice = notices()[0]!;
+    expect(notice.textContent).toBe("This campaign's party is not set, so loot and encounters are not fitted to it.Open the overview");
+    expect(within(notice).getByRole('link', { name: 'Open the overview' }).getAttribute('href')).toBe(OVERVIEW);
+    cleanup();
+
+    // A Portuguese draft keeps Portuguese under an English interface.
+    screenOf({ stored: [stored(DRAFT_TURN, 'draft', false)], language: 'en' });
+    expect(within(notices()[0]!).getByRole('link', { name: 'Abrir visão geral' }).getAttribute('href')).toBe(OVERVIEW);
+  });
+
+  it('shows no notice under a silent draft, only the silent offer', () => {
+    screenOf({ stored: [stored(DRAFT_TURN, 'draft', false, 'pt-BR', true)] });
+    expect(turns().getByTestId('silent-offer')).toBeTruthy();
+    expect(notices()).toEqual([]);
+  });
+
+  it('shows it under a new draft once done when the campaign has no party, and not under a new question', async () => {
+    screenOf({ partySet: false });
+    const user = userEvent.setup();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Quanto dano causa Fire Bolt?{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(1));
+    streams[0]!.emit('delta', { text: 'Um.' }, 1);
+    streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
+    streams[0]!.emit('done', doneWith(PASSAGE_A), 3);
+    expect(notices()).toEqual([]);
+
+    await user.click(within(screen.getByRole('group', { name: 'Modo' })).getByRole('button', { name: 'Criar rascunho' }));
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Saque de um goblin{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(2));
+    streams[1]!.emit('delta', { text: '## Saque do goblin\n\nUma bolsa.' }, 1);
+    // Not while it is written: under the finished draft only.
+    expect(notices()).toEqual([]);
+    streams[1]!.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
+    streams[1]!.emit('done', doneWith(PASSAGE_A), 3);
+    expect(notices()).toHaveLength(1);
+    expect(within(notices()[0]!).getByRole('link', { name: 'Abrir visão geral' }).getAttribute('href')).toBe(OVERVIEW);
+  });
+
+  it('shows none under a new draft when the campaign has a party, or when the page could not tell', async () => {
+    for (const partySet of [true, undefined]) {
+      screenOf({ partySet });
+      const user = userEvent.setup();
+      await user.click(within(screen.getByRole('group', { name: 'Modo' })).getByRole('button', { name: 'Criar rascunho' }));
+      postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+      await user.type(composer(), 'Saque de um goblin{Enter}');
+      await waitFor(() => expect(streams).toHaveLength(1));
+      streams[0]!.emit('delta', { text: '## Saque do goblin' }, 1);
+      streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
+      streams[0]!.emit('done', doneWith(PASSAGE_A), 3);
+      expect(turns().getByRole('heading', { name: /Saque do goblin/ })).toBeTruthy();
+      expect(notices()).toEqual([]);
+      cleanup();
+      streams = [];
+      localStorage.clear();
+      window.history.replaceState(null, '', '/questions/new');
+    }
+  });
+});
+
 describe('save a draft through the save confirmation (Story 5.4 part A)', () => {
   const CONVERSATION = '0190a0b0-0000-7000-8000-000000000020';
   const DRAFT_TURN = '0190a0b0-0000-7000-8000-000000000022';
@@ -3433,6 +3582,7 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
       ] as Stored['events'],
       bookmarked: false,
       kind: 'draft',
+      partySet: true,
       ...(saving === undefined ? {} : { saving }),
     };
   }

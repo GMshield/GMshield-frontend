@@ -134,25 +134,37 @@ async function reviewLink(token: string): Promise<{ readonly href: string; reado
   return newest === undefined ? null : { href: `/files/${encodeURIComponent(newest.id)}`, name: newest.name };
 }
 
+/** What the conversation reads of its campaign (`campaignRecordTypes`). */
+type CampaignReads = {
+  readonly named: NamedRecordType[];
+  readonly options: EditorTypeOption[];
+  readonly partySet: boolean;
+};
+
+/** Nothing read of the campaign: no type named or offered, and the party counted as set (no notice is shown). */
+const NO_CAMPAIGN_READS: CampaignReads = { named: [], options: [], partySet: true };
+
 /**
  * The record types of the campaign's system, read once: those the GM approved (Story 4.4 part B), which name a cited
  * record's key (a core key needs none: the interface translates it); and (Story 5.4 part A) every core and approved type,
  * named as here, which a draft's save card offers. None when the campaign or the list cannot be read: a key then shows
- * as it is, and the card offers no type.
+ * as it is, and the card offers no type. Story 7.3: whether the campaign's party is set (a size or a level), which a
+ * draft asked on the page shows the notice by.
  */
 async function campaignRecordTypes(
   token: string,
   campaignId: string,
   t: Translate,
-): Promise<{ readonly named: NamedRecordType[]; readonly options: EditorTypeOption[] }> {
+): Promise<CampaignReads> {
   const campaign = await getCampaign(token, campaignId);
   if (!campaign.ok) {
-    return { named: [], options: [] };
+    return NO_CAMPAIGN_READS;
   }
   const types = await systemRecordTypes(token, campaign.data.system.id);
   return {
     named: types.filter((type) => type.core === null).map((type) => ({ key: type.key, name: type.name })),
     options: artifactTypeOptions(types, t),
+    partySet: campaign.data.partySize != null || campaign.data.partyLevel != null,
   };
 }
 
@@ -186,7 +198,7 @@ export async function newConversationPage(area: Area) {
   const [current, review, recordTypes] = await Promise.all([
     reading,
     reviewLink(token ?? ''),
-    reading.then((found) => (found.ok ? campaignRecordTypes(token ?? '', found.data.campaignId, t) : { named: [], options: [] })),
+    reading.then((found) => (found.ok ? campaignRecordTypes(token ?? '', found.data.campaignId, t) : NO_CAMPAIGN_READS)),
   ]);
   if (!current.ok && problemFields(current.problem).code === 'request.not_found') {
     return <NoCampaignConversation language={language} area={area} />;
@@ -203,6 +215,7 @@ export async function newConversationPage(area: Area) {
       review={review}
       recordTypes={recordTypes.named}
       saveTypes={recordTypes.options}
+      partySet={recordTypes.partySet}
       area={area}
       deleteAction={deleteConversationAction}
     />
@@ -234,7 +247,7 @@ export async function openedConversationPage(area: Area, id: string, turn?: stri
     currentConversation(token ?? ''),
     reviewLink(token ?? ''),
     conversationDeletion(token ?? '', id),
-    opened.then((found) => (found.ok ? campaignRecordTypes(token ?? '', found.data.campaignId, t) : { named: [], options: [] })),
+    opened.then((found) => (found.ok ? campaignRecordTypes(token ?? '', found.data.campaignId, t) : NO_CAMPAIGN_READS)),
     // Story 5.4 part A: the saved drafts' artifacts, named for their links.
     Promise.all([opened, storedTurns]).then(([found, read]) =>
       found.ok && read.ok ? savedArtifactNames(token ?? '', found.data.campaignId, read.data.items) : {},
@@ -281,6 +294,7 @@ export async function openedConversationPage(area: Area, id: string, turn?: stri
       }
       recordTypes={recordTypes.named}
       saveTypes={recordTypes.options}
+      partySet={recordTypes.partySet}
       savedNames={savedNames}
     />
   );

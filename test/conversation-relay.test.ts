@@ -778,7 +778,7 @@ describe('the draft save relays (Story 5.4 part A)', () => {
     expect(toggle).toHaveBeenLastCalledWith(`/api/v1/turns/${TURN}/save-decline`, expect.objectContaining({ method: 'DELETE' }));
 
     // A stored turn's save state, and a done's proposal: only what they carry, well formed.
-    const turn: StoredTurn = { id: TURN, question: 'q', language: 'pt-BR', createdAt: '2026-11-26T12:00:00Z', events: [], bookmarked: false, kind: 'draft' };
+    const turn: StoredTurn = { id: TURN, question: 'q', language: 'pt-BR', createdAt: '2026-11-26T12:00:00Z', events: [], bookmarked: false, kind: 'draft', partySet: true };
     expect(savingOf({ ...turn, saving: { state: 'offered', artifactId: null } })).toEqual({ state: 'offered', artifactId: null });
     expect(savingOf({ ...turn, saving: { state: 'saved', artifactId: ARTIFACT.id } })).toEqual({ state: 'saved', artifactId: ARTIFACT.id });
     expect(savingOf({ ...turn, saving: { state: 'saved', artifactId: null } })).toBeNull();

@@ -1324,6 +1324,15 @@ they sit in `src/`.
     version re-reads the campaign and keeps the form open on its current values with `campaigns.party.stale`.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.61.0. The stand-in's starter campaign has no party, and a party change
     answers 4 players at level 5; the demo backend keeps each campaign's party in memory, with a stale 409.
+- **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
+  when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
+  false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
+  ajustados a ele." with the link "Abrir visão geral" to `/campaigns/{id}?tab=overview`
+  (`conversation.partyMissing.*`, the silent offer's layout). A question never shows it. A draft asked on the page takes
+  the campaign's party as the page read it (`partySet` prop, from `campaignRecordTypes`' campaign read; unread counts as
+  set, so no notice). The fit itself is the worker's: the draft ends with its "Base do ajuste" section.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.63.0. The stand-in's stored turns are asked without a party
+    (`partySet: false`).
 - **The item encyclopedia (Story 7.2, public contract 1.62.0).** A campaign's page gets a last tab, "Enciclopédia de
   itens" (`?tab=items`, `ItemsTab` in `campaigns/[id]/page.tsx`): one alphabetical, paged list (`itemsPage` over
   `listCampaignItems`, `GET /api/v1/campaigns/{id}/items`) of the item records of the campaign's scope and its item

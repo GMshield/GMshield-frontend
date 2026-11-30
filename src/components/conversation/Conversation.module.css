@@ -459,6 +459,17 @@
   cursor: pointer;
 }
 
+/* Story 7.3: the link of the party notice under a draft, worded and placed as the offer's action. */
+.offerLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--space-touch-target);
+  color: var(--color-text);
+  font-weight: var(--font-label-weight);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* The numbered references under a finished answer, above the closing rule, in label type. */
 .references {
   display: flex;

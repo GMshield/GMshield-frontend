@@ -617,6 +617,8 @@ export const STORED_TURN = {
   ].map(([type, data], index) => ({ sequence: index + 1, type, data })),
   bookmarked: false,
   kind: 'question',
+  // Story 7.3: asked while the starter campaign's party is not set, as every stand-in turn is.
+  partySet: false,
 };
 
 /**
@@ -639,6 +641,7 @@ export const STORED_DRAFT = {
   bookmarked: false,
   kind: 'draft',
   saving: { state: 'offered', artifactId: null },
+  partySet: false,
 };
 EXAMPLES['GET /api/v1/conversations/{conversationId}/turns'] = { items: [STORED_TURN, STORED_DRAFT] };
 
