@@ -1,0 +1,36 @@
+/* The "Excluir conta" card of the Account page (Story 8.7). Nothing in it is wider than the card at 390 px. */
+.body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.lead {
+  margin: 0;
+  max-width: 60ch;
+  color: var(--color-text-muted);
+}
+
+.form {
+  margin: var(--space-2) 0 0;
+}
+
+/* The dialog's refusal: the text in the danger colour, and "Entrar de novo" under it when the sign-in is too old. */
+.refusal {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.error {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: var(--font-label-weight);
+}
+
+.again {
+  margin: 0;
+}

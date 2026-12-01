@@ -24,3 +24,14 @@ export type ChangeEmailFormState = {
 };
 
 export const INITIAL_CHANGE_EMAIL_FORM: ChangeEmailFormState = { email: '', error: null, field: null, sent: false };
+
+/**
+ * What the confirmation of "Excluir conta" shows after a refused delete (Story 8.7): the text, and whether the refusal
+ * asks for a fresh sign-in (then "Entrar de novo" sits beside it). An accepted delete never comes back: it leaves.
+ */
+export type AccountDeleteState = {
+  readonly error: string | null;
+  readonly reauthenticate: boolean;
+};
+
+export const INITIAL_ACCOUNT_DELETE: AccountDeleteState = { error: null, reauthenticate: false };

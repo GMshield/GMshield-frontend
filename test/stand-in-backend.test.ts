@@ -965,6 +965,19 @@ describe('stand-in backend', () => {
     );
   });
 
+  it('Story 8.7 part B: a deletion of the account takes chosen counts (one at zero), and the delete answers 204 with no body', async () => {
+    expect(answer(contract, 'GET', '/api/v1/account/deletion', 't')).toMatchObject({
+      status: 200,
+      body: { systems: 1, campaigns: 2, materials: 0, artifacts: 1, conversations: 3, rolls: 5 },
+    });
+    expect(answer(contract, 'DELETE', '/api/v1/account', 't')).toMatchObject({ status: 204, type: null, body: null });
+
+    running = await startStandIn();
+    const response = await fetch(`${running.url}/api/v1/account`, { method: 'DELETE' });
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe('');
+  });
+
   it('matches path templates', () => {
     const templated = { info: { version: '1.0.0' }, paths: { '/api/v1/items/{itemId}': { get: { responses: { '204': { description: 'gone' } } } } } };
     expect(answer(templated, 'GET', '/api/v1/items/abc', 't').status).toBe(204);

@@ -102,6 +102,9 @@
 // Story 8.6 part B (contract 1.76.0): the account's data export is ready (GET /api/v1/account/export), asking for one
 // answers it preparing (POST), and GET /api/v1/account/exports/{id}/file answers a small ZIP (a README and four empty
 // lists) named "gmshield-export-2026-12-01.zip", as an attachment.
+// Story 8.7 part B (contract 1.77.0): a deletion of the account (GET /api/v1/account/deletion) takes 1 system, 2
+// campaigns, no material, 1 artifact, 3 conversations and 5 rolls, and the deletion itself (DELETE /api/v1/account)
+// answers 204 with no body, as declared, so "Excluir conta" in its confirmation lands signed out.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -416,6 +419,8 @@ export const EXAMPLES = {
     expiresAt: '2026-12-02T12:00:00Z',
     sizeBytes: null,
   },
+  // Story 8.7 part B: what a deletion of the account takes, one count at zero (the dialog leaves it out).
+  'GET /api/v1/account/deletion': { systems: 1, campaigns: 2, materials: 0, artifacts: 1, conversations: 3, rolls: 5 },
   'GET /api/v1/campaigns/current': STARTER,
   'PUT /api/v1/campaigns/current': STARTER,
   'GET /api/v1/campaigns/{id}': STARTER,

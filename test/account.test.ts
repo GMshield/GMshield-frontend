@@ -32,8 +32,11 @@ const { NextRequest } = await import('next/server');
 const accounts = await import('@/server/accounts');
 const { LANGUAGE_COOKIE, THEME_COOKIE, setPreferenceCookies } = await import('@/preferences');
 const { savePreferences } = await import('@/app/preferences-action');
-const { changePasswordAction, requestExportAction } = await import('@/app/(signed-in)/account/actions');
+const { changePasswordAction, deleteAccountAction, requestExportAction, startAccountDeletionAction } = await import(
+  '@/app/(signed-in)/account/actions'
+);
 const { INITIAL_CHANGE_PASSWORD_FORM } = await import('@/app/(signed-in)/account/form-state');
+const { default: HomePage } = await import('@/app/page');
 const { default: AccountPage } = await import('@/app/(signed-in)/account/page');
 const { GET: callback } = await import('@/app/auth/google/callback/route');
 const { GET: signedOutReturn } = await import('@/app/sign-in/return/route');
@@ -582,5 +585,213 @@ describe('"Preparar exportação" on /account (Story 8.6 part B)', () => {
     expect(await redirectOf(() => requestExportAction())).toBe('/session/renew?next=%2Faccount');
     cookieJar = {};
     expect(await redirectOf(() => requestExportAction())).toBe('/sign-in/ended?next=%2Faccount');
+  });
+});
+
+/** Story 8.7 part B: the counts of the matrix, one at zero. */
+const COUNTS = { systems: 1, campaigns: 2, materials: 0, artifacts: 1, conversations: 3, rolls: 5 };
+const RETURN = '__Host-gmshield-return';
+
+describe('the "Excluir conta" card on /account (Story 8.7 part B)', () => {
+  async function page(query: Record<string, string> = {}, counts: { status: number; body?: unknown } = { status: 200, body: COUNTS }) {
+    const server = await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT }, ...EXPORT_ROUTES, 'GET /api/v1/account/deletion': counts });
+    return { server, html: renderToStaticMarkup(await AccountPage({ searchParams: Promise.resolve(query) })) };
+  }
+
+  it('the last card before the documents: what goes, the sign-in first, an outlined danger pill in a form; no counts read', async () => {
+    signedIn();
+    const { server, html } = await page();
+    expect(html).toMatch(/<h2[^>]*id="account-delete"[^>]*>Excluir conta<\/h2>/);
+    expect(html.indexOf('id="account-delete"')).toBeGreaterThan(html.indexOf('id="account-preferences"'));
+    expect(html.indexOf('id="account-delete"')).toBeLessThan(html.indexOf('id="account-legal"'));
+    expect(html).toContain('são apagados para sempre, em até 24 horas');
+    expect(html).toContain('Não há como desfazer.');
+    expect(html).toContain('Antes, você entra de novo, com sua senha ou com o Google.');
+    expect(html).toContain('Para guardar uma cópia dos seus dados, prepare antes a exportação acima.');
+    expect(html).toMatch(/<form[^>]*>(<[^>]+>)*Excluir conta<\/button><\/form>/);
+    expect(html).toMatch(/type="submit"[^>]*data-variant="danger"[^>]*data-account-delete=""[^>]*>Excluir conta</);
+    // No dialog and no counts unless the page is the confirmation.
+    expect(html).not.toContain('<dialog');
+    expect(server.calls.map((call) => call.url)).not.toContain('/api/v1/account/deletion');
+    // Still one solid pill on the screen: the password's.
+    expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
+  });
+
+  it('in English too, and not at all when the account cannot be read', async () => {
+    signedIn({ [LANGUAGE_COOKIE]: 'en' });
+    const { html } = await page();
+    expect(html).toContain('>Delete account</h2>');
+    expect(html).toContain('The account and everything in it are erased for good, within 24 hours');
+    expect(html).toContain('First you sign in again, with your password or with Google.');
+    expect(html).toContain('To keep a copy of your data, prepare the export above first.');
+
+    signedIn();
+    await withBackend({ 'GET /api/v1/account': problem(503, 'server.unavailable') });
+    const failed = renderToStaticMarkup(await AccountPage({ searchParams: Promise.resolve({ delete: 'confirm' }) }));
+    expect(failed).not.toContain('account-delete');
+    expect(failed).not.toContain('<dialog');
+  });
+
+  it('?delete=confirm: the counts are read and the dialog names each non-zero one, materials left out', async () => {
+    signedIn();
+    const { server, html } = await page({ delete: 'confirm' });
+    const deletion = server.calls.find((call) => call.url === '/api/v1/account/deletion');
+    expect(deletion?.method).toBe('GET');
+    expect(deletion?.headers['x-session-token']).toBe(SESSION);
+    expect(html).toMatch(/<dialog[^>]*>(<[^>]+>)*Excluir conta\?</);
+    expect(html).toContain('Vão junto, para sempre: 1 sistema, 2 campanhas, 1 artefato, 3 conversas e 5 rolagens de dados.');
+    expect(html.slice(html.indexOf('<dialog'))).not.toMatch(/materia/);
+    expect(html).toContain('>Cancelar<');
+    expect(html).toMatch(/data-variant="danger"[^>]*>Excluir conta</);
+  });
+
+  it('?delete=confirm with counts that fail: the dialog without numbers', async () => {
+    signedIn();
+    const { html } = await page({ delete: 'confirm' }, problem(503, 'server.unavailable'));
+    expect(html).toContain('<dialog');
+    expect(html).toContain('Vão junto, para sempre, todos os seus sistemas, campanhas, materiais, artefatos, conversas e rolagens de dados.');
+  });
+
+  it('?delete=confirm signed out, ended or renewed comes back to the confirmation', async () => {
+    const server = await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT } });
+    const confirm = { searchParams: Promise.resolve({ delete: 'confirm' }) };
+    expect(await redirectOf(() => AccountPage(confirm))).toBe('/sign-in/return?next=%2Faccount%3Fdelete%3Dconfirm');
+    expect(server.calls).toEqual([]);
+    signedIn();
+    await withBackend({ 'GET /api/v1/account': problem(401, 'session.required') });
+    expect(await redirectOf(() => AccountPage({ searchParams: Promise.resolve({ delete: 'confirm' }) }))).toBe(
+      '/sign-in/ended?next=%2Faccount%3Fdelete%3Dconfirm',
+    );
+    await withBackend({ 'GET /api/v1/account': problem(401, 'session.renewal_required') });
+    expect(await redirectOf(() => AccountPage({ searchParams: Promise.resolve({ delete: 'confirm' }) }))).toBe(
+      '/session/renew?next=%2Faccount%3Fdelete%3Dconfirm',
+    );
+  });
+});
+
+describe('"Excluir conta" starts a fresh sign-in (Story 8.7 part B)', () => {
+  it('ends the backend session, expires the cookie, keeps the confirmation to return to, and says why on the sign-in screen', async () => {
+    signedIn();
+    const server = await withBackend({ 'DELETE /api/v1/session': { status: 204 } });
+    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/?signIn=session.reauthentication_required');
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([['DELETE', '/api/v1/session']]);
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(setCalls.find((call) => call.name === SESSION_COOKIE)).toMatchObject({ value: '', options: { maxAge: 0 } });
+    expect(setCalls.find((call) => call.name === RETURN)).toMatchObject({
+      value: '/account?delete=confirm',
+      // The backend's freshness window, not the usual hour: an abandoned re-sign-in does not outlive it.
+      options: { secure: true, httpOnly: true, sameSite: 'lax', path: '/', maxAge: 600 },
+    });
+  });
+
+  it('whatever the backend answers, and without a session too', async () => {
+    signedIn();
+    await withBackend({ 'DELETE /api/v1/session': problem(503, 'server.unavailable') });
+    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/?signIn=session.reauthentication_required');
+    expect(cookieJar[SESSION_COOKIE]).toBe('');
+    expect(cookieJar[RETURN]).toBe('/account?delete=confirm');
+
+    setCalls = [];
+    cookieJar = {};
+    const server = await withBackend({});
+    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/?signIn=session.reauthentication_required');
+    expect(server.calls).toEqual([]);
+    expect(cookieJar[RETURN]).toBe('/account?delete=confirm');
+  });
+
+  it('a password sign-in then lands on the confirmation', async () => {
+    cookieJar = { [RETURN]: '/account?delete=confirm' };
+    await withBackend({ 'POST /api/v1/sign-in/password': { status: 200, body: { outcome: 'signed_in', session: BASE_GRANT } } });
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, form({ login: 'mestre_ana', password: PHRASE })))).toBe(
+      '/account?delete=confirm',
+    );
+  });
+
+  it('a Google sign-in then lands on the confirmation', async () => {
+    await withBackend({ 'POST /api/v1/sign-in/google/callback': { status: 200, body: { outcome: 'signed_in', session: BASE_GRANT } } });
+    const response = await callback(
+      new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
+        headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}; ${RETURN}=${encodeURIComponent('/account?delete=confirm')}` },
+      }),
+    );
+    expect(response.headers.get('location')).toBe('/account?delete=confirm');
+  });
+
+  it('the sign-in screen says it as a note, not an error; in English too', async () => {
+    await withBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: true } } });
+    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'session.reauthentication_required' }) }));
+    expect(html).toMatch(/data-status="info"[^>]*>(<[^>]+>)*Aviso<\/span><span[^>]*>Entre de novo para excluir sua conta\.</);
+    expect(html).not.toContain('data-status="danger"');
+    expect(html).toContain('Continuar com Google');
+
+    cookieJar = { [LANGUAGE_COOKIE]: 'en' };
+    const english = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'session.reauthentication_required' }) }));
+    expect(english).toMatch(/data-status="info"[^>]*>(<[^>]+>)*Note<\/span><span[^>]*>Sign in again to delete your account\.</);
+  });
+});
+
+describe('"Excluir conta" in the confirmation (Story 8.7 part B)', () => {
+  it('204: the session and return cookies expire and the sign-in screen says "Conta excluída."', async () => {
+    signedIn({ [RETURN]: '/questions' });
+    const server = await withBackend({ 'DELETE /api/v1/account': { status: 204 } });
+    expect(await redirectOf(() => deleteAccountAction())).toBe('/?signIn=account.deleted');
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([['DELETE', '/api/v1/account']]);
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(setCalls.find((call) => call.name === SESSION_COOKIE)).toMatchObject({ value: '', options: { maxAge: 0 } });
+    expect(setCalls.find((call) => call.name === RETURN)).toMatchObject({ value: '', options: { maxAge: 0 } });
+    // No toast: a signed-out screen has none.
+    expect(setCalls.find((call) => call.name === FLASH_COOKIE)).toBeUndefined();
+
+    cookieJar = {};
+    await withBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: true } } });
+    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'account.deleted' }) }));
+    expect(html).toMatch(/data-status="success"[^>]*>(<[^>]+>)*Pronto<\/span><span[^>]*>Conta excluída\.</);
+    cookieJar = { [LANGUAGE_COOKIE]: 'en' };
+    const english = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'account.deleted' }) }));
+    expect(english).toContain('Account deleted.');
+  });
+
+  it('403 session.reauthentication_required: the alert that asks for a new sign-in, nothing else touched', async () => {
+    signedIn();
+    await withBackend({ 'DELETE /api/v1/account': problem(403, 'session.reauthentication_required') });
+    expect(await deleteAccountAction()).toEqual({
+      error: 'Faz mais de 10 minutos que você entrou. Entre de novo para excluir.',
+      reauthenticate: true,
+    });
+    expect(setCalls).toEqual([]);
+    signedIn({ [LANGUAGE_COOKIE]: 'en' });
+    expect(await deleteAccountAction()).toEqual({
+      error: 'You signed in more than 10 minutes ago. Sign in again to delete.',
+      reauthenticate: true,
+    });
+  });
+
+  it('a session problem goes through /sign-in/ended (or /session/renew); any other problem is its text', async () => {
+    signedIn();
+    await withBackend({ 'DELETE /api/v1/account': problem(401, 'session.required') });
+    expect(await redirectOf(() => deleteAccountAction())).toBe('/sign-in/ended?next=%2Faccount%3Fdelete%3Dconfirm');
+    await withBackend({ 'DELETE /api/v1/account': problem(401, 'session.renewal_required') });
+    expect(await redirectOf(() => deleteAccountAction())).toBe('/session/renew?next=%2Faccount%3Fdelete%3Dconfirm');
+    await withBackend({ 'DELETE /api/v1/account': problem(503, 'server.unavailable') });
+    expect(await deleteAccountAction()).toEqual({
+      error: 'O serviço está indisponível agora. Tente de novo em instantes.',
+      reauthenticate: false,
+    });
+    const server = await withBackend({});
+    cookieJar = {};
+    expect(await redirectOf(() => deleteAccountAction())).toBe('/sign-in/ended?next=%2Faccount%3Fdelete%3Dconfirm');
+    expect(server.calls).toEqual([]);
+  });
+
+  it('the backend calls log no token', async () => {
+    const server = await withBackend({ 'GET /api/v1/account/deletion': { status: 200, body: COUNTS }, 'DELETE /api/v1/account': { status: 204 } });
+    const output = captureOutput();
+    expect(await accounts.accountDeletionCounts(SESSION)).toEqual({ ok: true, data: COUNTS });
+    expect(await accounts.deleteAccount(SESSION)).toMatchObject({ ok: true });
+    for (const call of server.calls) {
+      expect(call.headers['x-session-token']).toBe(SESSION);
+      expect(call.headers.authorization).toBe(`Bearer ${CREDENTIAL}`);
+    }
+    expect(JSON.stringify(output.lines())).not.toContain(SESSION);
   });
 });

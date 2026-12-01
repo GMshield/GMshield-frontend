@@ -1575,10 +1575,34 @@ they sit in `src/`.
     `application/zip` (any other type as an octet stream) with its length, an ASCII attachment `Content-Disposition`,
     `no-store` and `nosniff`. One complete download removes the export in the backend: a second is "not found". Lines
     `export_file.relayed` (`backendStatus`) and `export_file.backend_unreachable` name no file.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.76.0. The stand-in's export is ready (`POST` answers it preparing) and its
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.76.0 (1.77.0 from Story 8.7 part B). The stand-in's export is ready (`POST` answers it preparing) and its
     file is a small ZIP named "gmshield-export-2026-12-01.zip". The demo backend (`docs/tools/frontend-demo-backend.mjs`)
     takes `DEMO_EXPORT=preparing|ready|failed`.
   - Deploy order: the backend (public contract 1.76.0) first, then the frontend.
+- **Delete my account (Story 8.7 part B, public contract 1.77.0).** `/account` ends with an "Excluir conta" card, the last
+  before the documents (`AccountDeleteCard`, shown only when the account was read). It says the account and everything
+  in it go for good within 24 hours, with no undo, and that the user signs in again first.
+  - Its outlined danger pill posts a plain form to `startAccountDeletionAction`: the backend session ends (`DELETE
+    /api/v1/session`, whatever it answers), the session cookie expires, the return cookie holds
+    `/account?delete=confirm` for 10 minutes (the backend's freshness window), and the sign-in screen opens with
+    `?signIn=session.reauthentication_required`, an informational notice ("Entre de novo para excluir sua conta.";
+    `Notice` gained the `info` status). Password and Google sign-in then land back on `/account?delete=confirm`. The
+    card also points to the export above, to keep a copy first.
+  - There, and only there, the page reads the counts (`GET /api/v1/account/deletion`, `accountDeletionCounts`) and
+    `AccountDeleteDialog` opens at once: "Excluir conta?", each non-zero count with its plural (`Intl.NumberFormat`, `Intl.ListFormat`),
+    "nothing yet" wording when all are zero, wording without numbers when the counts fail. "Cancelar" or Esc closes it
+    and replaces the address with `/account`. A signed-out, ended or renewed visit to `/account?delete=confirm` comes
+    back to it.
+  - Its filled danger "Excluir conta" runs `deleteAccountAction` (`DELETE /api/v1/account`). 204: the session and
+    return cookies expire and the sign-in screen says "Conta excluída." as a success notice
+    (`?signIn=account.deleted`; a signed-out screen has no toasts). 403 `session.reauthentication_required`: an alert
+    in the dialog with "Entrar de novo" (the same re-sign-in action), the confirmation no longer pressable.
+    `session.required` goes to `/sign-in/ended` and `session.renewal_required` to `/session/renew`, both back to
+    the confirmation; any other refusal is an alert from `errorText`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.77.0. The stand-in's deletion counts are 1 system, 2 campaigns, no material,
+    1 artifact, 3 conversations and 5 rolls, and `DELETE /api/v1/account` answers 204. The demo backend takes
+    `DEMO_DELETE=fresh|stale` (204 or 403).
+  - Deploy order: worker, then the backend (public contract 1.77.0), then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

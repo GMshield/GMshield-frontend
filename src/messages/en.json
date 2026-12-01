@@ -603,7 +603,8 @@
     "status": {
       "danger": "Error",
       "warning": "Warning",
-      "success": "Done"
+      "success": "Done",
+      "info": "Note"
     },
     "dismiss": "Dismiss notice",
     "indexing": "Preparing your sources for search: {remaining} passages left",
@@ -692,7 +693,8 @@
       "session": {
         "required": "Your session has ended.",
         "renewal_required": "Your session needs to be renewed. Try again.",
-        "already_renewed": "Your session was just renewed. Try again."
+        "already_renewed": "Your session was just renewed. Try again.",
+        "reauthentication_required": "You signed in more than 10 minutes ago. Sign in again to continue."
       },
       "service": {
         "unauthenticated": "GMshield did not recognise this call to the server. Try again in a moment."
@@ -765,7 +767,11 @@
     "submit": "Sign in",
     "or": "or",
     "contact": "Contact us: {address}",
-    "forgot": "I forgot my password"
+    "forgot": "I forgot my password",
+    "notices": {
+      "reauthenticate": "Sign in again to delete your account.",
+      "deleted": "Account deleted."
+    }
   },
   "username": {
     "title": "Choose a username",
@@ -876,6 +882,32 @@
       "originalsEmpty": "No material has an original to download.",
       "originalsList": "Materials with an original",
       "originalLabel": "Download the original of {name}"
+    },
+    "delete": {
+      "heading": "Delete account",
+      "lead": "The account and everything in it are erased for good, within 24 hours: systems, campaigns, materials, artifacts, conversations and dice rolls. There is no undo.",
+      "exportFirst": "To keep a copy of your data, prepare the export above first.",
+      "reauthenticateLead": "First you sign in again, with your password or with Google.",
+      "start": "Delete account",
+      "title": "Delete account?",
+      "consequence": "Going with it, for good: {items}. Everything is erased within 24 hours and there is no undo.",
+      "unknown": "Going with it, for good: all your systems, campaigns, materials, artifacts, conversations and dice rolls. Everything is erased within 24 hours and there is no undo.",
+      "empty": "The account holds nothing yet. It is erased within 24 hours and there is no undo.",
+      "systemsOne": "1 system",
+      "systemsOther": "{count} systems",
+      "campaignsOne": "1 campaign",
+      "campaignsOther": "{count} campaigns",
+      "materialsOne": "1 material",
+      "materialsOther": "{count} materials",
+      "artifactsOne": "1 artifact",
+      "artifactsOther": "{count} artifacts",
+      "conversationsOne": "1 conversation",
+      "conversationsOther": "{count} conversations",
+      "rollsOne": "1 dice roll",
+      "rollsOther": "{count} dice rolls",
+      "confirm": "Delete account",
+      "stale": "You signed in more than 10 minutes ago. Sign in again to delete.",
+      "signInAgain": "Sign in again"
     }
   },
   "confirmEmail": {
