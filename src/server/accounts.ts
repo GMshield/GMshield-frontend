@@ -12,7 +12,7 @@ import { outgoingTraceparent, traceFrom } from './trace';
 
 /**
  * Sign-in, the signed-in account, renewal and sign-out, through the backend (Stories 1.9 and 1.10), password
- * sign-up with its confirmation link (Story 8.1), password sign-in (Story 8.2), password recovery (Story 8.3), and the account page with its email change (Story 8.4). The backend alone talks to Google and sends mail; these calls only
+ * sign-up with its confirmation link (Story 8.1), password sign-in (Story 8.2), password recovery (Story 8.3), the account page with its email change (Story 8.4), and the account's deletion (Story 8.7). The backend alone talks to Google and sends mail; these calls only
  * relay tokens and the visitor's choices. Nothing here logs a token, a code, a password, an email address or a username.
  */
 const UNIT = 'server.accounts';
@@ -28,6 +28,7 @@ export type PasswordSignInRequest = Schemas['PasswordSignInRequest'];
 export type PasswordSignInOutcome = Schemas['PasswordSignInOutcome'];
 export type AccountDetails = Schemas['AccountDetails'];
 export type AccountPreferences = Schemas['AccountPreferences'];
+export type AccountDeletionCounts = Schemas['AccountDeletionCounts'];
 
 /** A backend answer: its data, or the problem detail it sent (or a stand-in problem when it did not answer). */
 export type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly status: number; readonly problem: unknown };
@@ -213,6 +214,27 @@ export function endSession(sessionToken: string, options: CallOptions = {}): Pro
 export function accountDetails(sessionToken: string, options: CallOptions = {}): Promise<Result<AccountDetails>> {
   return call('account.read', options, (client) =>
     client.GET('/api/v1/account', { params: { header: { 'X-Session-Token': sessionToken } } }),
+  );
+}
+
+/**
+ * What deleting the signed-in account takes (Story 8.7): how many systems, campaigns (archived ones included),
+ * materials, artifacts, conversations and stored dice rolls it owns, for its confirmation dialog only.
+ */
+export function accountDeletionCounts(sessionToken: string, options: CallOptions = {}): Promise<Result<AccountDeletionCounts>> {
+  return call('account.deletion_counts', options, (client) =>
+    client.GET('/api/v1/account/deletion', { params: { header: { 'X-Session-Token': sessionToken } } }),
+  );
+}
+
+/**
+ * Deletes the signed-in account and everything it holds (Story 8.7), with no undo: 204, after which every session of it
+ * has ended. A sign-in older than the backend's window (10 minutes) is `session.reauthentication_required` (403) and
+ * changes nothing.
+ */
+export function deleteAccount(sessionToken: string, options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('account.delete', options, (client) =>
+    client.DELETE('/api/v1/account', { params: { header: { 'X-Session-Token': sessionToken } } }),
   );
 }
 

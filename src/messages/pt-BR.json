@@ -603,7 +603,8 @@
     "status": {
       "danger": "Erro",
       "warning": "Atenção",
-      "success": "Pronto"
+      "success": "Pronto",
+      "info": "Aviso"
     },
     "dismiss": "Dispensar aviso",
     "indexing": "Preparando as fontes para busca: faltam {remaining} trechos",
@@ -692,7 +693,8 @@
       "session": {
         "required": "Sua sessão terminou.",
         "renewal_required": "Sua sessão precisa ser renovada. Tente de novo.",
-        "already_renewed": "Sua sessão acabou de ser renovada. Tente de novo."
+        "already_renewed": "Sua sessão acabou de ser renovada. Tente de novo.",
+        "reauthentication_required": "Faz mais de 10 minutos que você entrou. Entre de novo para continuar."
       },
       "service": {
         "unauthenticated": "O GMshield não reconheceu este acesso ao servidor. Tente de novo em instantes."
@@ -765,7 +767,11 @@
     "submit": "Entrar",
     "or": "ou",
     "contact": "Fale conosco: {address}",
-    "forgot": "Esqueci minha senha"
+    "forgot": "Esqueci minha senha",
+    "notices": {
+      "reauthenticate": "Entre de novo para excluir sua conta.",
+      "deleted": "Conta excluída."
+    }
   },
   "username": {
     "title": "Escolha um nome de usuário",
@@ -879,6 +885,32 @@
       "originalsEmpty": "Nenhum material tem um original para baixar.",
       "originalsList": "Materiais com original",
       "originalLabel": "Baixar original de {name}"
+    },
+    "delete": {
+      "heading": "Excluir conta",
+      "lead": "A conta e tudo o que há nela são apagados para sempre, em até 24 horas: sistemas, campanhas, materiais, artefatos, conversas e rolagens de dados. Não há como desfazer.",
+      "exportFirst": "Para guardar uma cópia dos seus dados, prepare antes a exportação acima.",
+      "reauthenticateLead": "Antes, você entra de novo, com sua senha ou com o Google.",
+      "start": "Excluir conta",
+      "title": "Excluir conta?",
+      "consequence": "Vão junto, para sempre: {items}. Tudo é apagado em até 24 horas e não há como desfazer.",
+      "unknown": "Vão junto, para sempre, todos os seus sistemas, campanhas, materiais, artefatos, conversas e rolagens de dados. Tudo é apagado em até 24 horas e não há como desfazer.",
+      "empty": "A conta ainda não guarda nada. Ela é apagada em até 24 horas e não há como desfazer.",
+      "systemsOne": "1 sistema",
+      "systemsOther": "{count} sistemas",
+      "campaignsOne": "1 campanha",
+      "campaignsOther": "{count} campanhas",
+      "materialsOne": "1 material",
+      "materialsOther": "{count} materiais",
+      "artifactsOne": "1 artefato",
+      "artifactsOther": "{count} artefatos",
+      "conversationsOne": "1 conversa",
+      "conversationsOther": "{count} conversas",
+      "rollsOne": "1 rolagem de dados",
+      "rollsOther": "{count} rolagens de dados",
+      "confirm": "Excluir conta",
+      "stale": "Faz mais de 10 minutos que você entrou. Entre de novo para excluir.",
+      "signInAgain": "Entrar de novo"
     }
   },
   "confirmEmail": {

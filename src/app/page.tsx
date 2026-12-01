@@ -14,7 +14,7 @@ import { contactEmail } from '@/server/settings';
 
 import styles from './page.module.css';
 import { passwordSignInAction } from './sign-in/actions';
-import { signInNoticeFor, signInNoticeFrom, type SignInNotice } from './sign-in/notice';
+import { SIGN_IN_INFO_NOTICES, signInNoticeFor, signInNoticeFrom, type SignInNotice } from './sign-in/notice';
 
 type SearchParams = Promise<Readonly<Record<string, string | string[] | undefined>>>;
 
@@ -36,6 +36,8 @@ const SIGNED_IN_HOME = '/questions';
  * and the way to `/sign-up`. Signed in, the shell's
  * first page. A sign-in outcome that a redirect put in `?signIn=` is shown only when it is one of the known codes; a
  * blocked account's comes with the contact address. `?notice=email_changed` says an email change was confirmed here.
+ * Story 8.7: `?signIn=session.reauthentication_required` asks to sign in again to delete the account (a note, not an
+ * error), and `?signIn=account.deleted` says the account was deleted, in place of the toast a signed-in page would show.
  */
 export default async function HomePage({ searchParams }: { readonly searchParams?: SearchParams } = {}) {
   const preferences = await currentPreferences();
@@ -153,6 +155,11 @@ function SignInNoticeLine({
   readonly language: Language;
   readonly contact: string;
 }) {
+  // Story 8.7: the way back to delete an account and the deleted account are not errors.
+  if (Object.hasOwn(SIGN_IN_INFO_NOTICES, notice)) {
+    const { status, message } = SIGN_IN_INFO_NOTICES[notice as keyof typeof SIGN_IN_INFO_NOTICES];
+    return <Notice status={status} language={language} message={translator(language)(message)} />;
+  }
   const [category] = notice.split('.');
   const message = errorText({ category, code: notice }, language);
   // A blocked account is told where to write (Story 8.2).

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { AccountDeleteCard } from '@/components/AccountDeleteCard';
 import { ChangeEmailForm } from '@/components/ChangeEmailForm';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { DataExportCard, type DataExportCardProps } from '@/components/DataExportCard';
@@ -11,14 +12,20 @@ import { PreferencesForm } from '@/components/PreferencesForm';
 import { errorText, problemFields, translator } from '@/messages';
 import { DEFAULT_PAGE_SIZE, pageParam } from '@/paging';
 import { currentPreferences } from '@/preferences';
-import { accountDetails, type AccountDetails } from '@/server/accounts';
+import { accountDeletionCounts, accountDetails, type AccountDetails } from '@/server/accounts';
 import { dataExport, exportFileHref } from '@/server/data-export';
 import { listPage } from '@/server/list-page';
 import { listMaterials, type MaterialState } from '@/server/materials';
 import { currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
 
 import styles from './account.module.css';
-import { changeEmailAction, changePasswordAction, requestExportAction } from './actions';
+import {
+  changeEmailAction,
+  changePasswordAction,
+  deleteAccountAction,
+  requestExportAction,
+  startAccountDeletionAction,
+} from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +39,9 @@ const TIERS = ['ordinary'] as const;
 const WITH_ORIGINAL: readonly MaterialState[] = ['ready', 'needs_review'];
 /** The query field that pages the card's list of originals, apart from any other list. */
 const ORIGINALS_FIELD = 'originals';
+/** Story 8.7: `?delete=confirm`, where the fresh sign-in of "Excluir conta" comes back to, opens its confirmation. */
+const DELETE_FIELD = 'delete';
+const DELETE_CONFIRM = 'confirm';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translator((await currentPreferences()).language)('account.title') };
@@ -47,6 +57,12 @@ function methodsOf(account: AccountDetails, t: ReturnType<typeof translator>): s
 
 function tierOf(tier: string, t: ReturnType<typeof translator>): string {
   return TIERS.find((known) => known === tier) === undefined ? tier : t(`account.tiers.${tier as (typeof TIERS)[number]}`);
+}
+
+/** The counts of the deletion's confirmation (Story 8.7), or null when they could not be read: it then names no numbers. */
+async function deletionCounts(token: string) {
+  const counts = await accountDeletionCounts(token);
+  return counts.ok ? counts.data : null;
 }
 
 /**
@@ -86,7 +102,9 @@ async function exportCard(token: string, page: number): Promise<Pick<DataExportC
  * `/sign-in/ended` and a risen seal version through `/session/renew`, both back here; any other failure to read the
  * account says why, and the preferences and links still show. Story 8.6 part B adds the "Exportar dados" card between
  * the password and the preferences ({@link DataExportCard}), its list of originals paged on `?originals=`. Usage and
- * deletion come with their stories (the limits, 8.7).
+ * Story 8.7 adds the "Excluir conta" card after the preferences ({@link AccountDeleteCard}); opened as
+ * `?delete=confirm` (back from its fresh sign-in), its confirmation opens at once with the counts, read only then. Usage
+ * comes with its story (the limits).
  */
 export default async function AccountPage({
   searchParams,
@@ -99,23 +117,30 @@ export default async function AccountPage({
     searchParams ?? Promise.resolve<Readonly<Record<string, string | string[] | undefined>>>({}),
   ]);
   const t = translator(language);
+  // Story 8.7: a visit to the deletion's confirmation comes back to it after any sign-in on the way.
+  const deleting = query[DELETE_FIELD] === DELETE_CONFIRM;
+  const here = deleting ? `${ACCOUNT_PATH}?${DELETE_FIELD}=${DELETE_CONFIRM}` : ACCOUNT_PATH;
   // Next renders the layout and this page in parallel: without a session cookie, go the layout's quiet way back to the
   // sign-in screen before any backend call, so an ended-session redirect never wins over it.
   if (token === null) {
-    redirect(signedOutPath(ACCOUNT_PATH));
+    redirect(signedOutPath(here));
   }
   const result = await accountDetails(token);
   if (!result.ok) {
     const { code } = problemFields(result.problem);
     if (code === 'session.required') {
-      redirect(endedPath(ACCOUNT_PATH));
+      redirect(endedPath(here));
     }
     if (code === 'session.renewal_required') {
-      redirect(renewPath(ACCOUNT_PATH));
+      redirect(renewPath(here));
     }
   }
   const account = result.ok ? result.data : null;
-  const card = account === null ? null : await exportCard(token, pageParam(query[ORIGINALS_FIELD]));
+  const confirming = account !== null && deleting;
+  const [card, counts] =
+    account === null
+      ? [null, null]
+      : await Promise.all([exportCard(token, pageParam(query[ORIGINALS_FIELD])), confirming ? deletionCounts(token) : null]);
   return (
     <>
       <PageHeader title={t('account.title')}>
@@ -172,6 +197,14 @@ export default async function AccountPage({
           <PreferencesForm theme={theme} language={language} />
         </div>
       </Card>
+      {account === null ? null : (
+        <AccountDeleteCard
+          confirm={confirming ? { counts } : undefined}
+          startAction={startAccountDeletionAction}
+          deleteAction={deleteAccountAction}
+          language={language}
+        />
+      )}
       <Card heading={t('account.legal')} headingId="account-legal">
         <ul className={styles.links}>
           <li>

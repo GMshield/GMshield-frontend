@@ -44,12 +44,22 @@
   background-image: linear-gradient(var(--color-success-soft), var(--color-success-soft));
 }
 
+.info {
+  border-left-color: var(--color-accent);
+  /* No soft accent token exists: the same mix the other statuses' soft tokens use. */
+  background-image: linear-gradient(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 14%, transparent));
+}
+
 .danger .word {
   color: var(--color-danger);
 }
 
 .warning .word {
   color: var(--color-warning);
+}
+
+.info .word {
+  color: var(--color-accent);
 }
 
 .success .word {
