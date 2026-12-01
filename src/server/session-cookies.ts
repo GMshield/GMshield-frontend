@@ -134,7 +134,7 @@ export function safeReturnPath(value: unknown): string {
   } catch {
     return '/';
   }
-  for (const blocked of ['/sign-in', '/sign-up', '/confirm', '/forgot-password', '/reset-password', '/auth', '/api', '/session/renew']) {
+  for (const blocked of ['/sign-in', '/sign-up', '/confirm', '/forgot-password', '/reset-password', '/confirm-email', '/auth', '/api', '/session/renew']) {
     if (path === blocked || path.startsWith(`${blocked}/`)) {
       return '/';
     }

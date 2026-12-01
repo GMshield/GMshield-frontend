@@ -35,6 +35,12 @@
   max-width: 60ch;
 }
 
+/* What the email form does, above it (Story 8.4 part B). */
+.lead {
+  margin: 0 0 var(--space-5);
+  color: var(--color-text-muted);
+}
+
 .links {
   display: flex;
   flex-wrap: wrap;

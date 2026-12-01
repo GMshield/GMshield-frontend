@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { ChangeEmailForm } from '@/components/ChangeEmailForm';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { Notice } from '@/components/Notice';
 import { Card, PageHeader, PageSubtitle } from '@/components/PageHeader';
@@ -12,7 +13,7 @@ import { accountDetails, type AccountDetails } from '@/server/accounts';
 import { currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
 
 import styles from './account.module.css';
-import { changePasswordAction } from './actions';
+import { changeEmailAction, changePasswordAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,10 +41,12 @@ function tierOf(tier: string, t: ReturnType<typeof translator>): string {
  * `/account` (Story 8.4 part A), opened from "Conta" in the account menu: the username, the address, how the account
  * signs in and its tier; the password change ("Esta conta entra com Google" instead for an account without a password);
  * the theme and the language, the account menu's own form, which applies a choice at once and stores it on the account;
- * and the links to the terms and the privacy notice. It works without JavaScript. An ended session goes through
+ * and the links to the terms and the privacy notice. The email change (part B): a password-only account gets "Novo
+ * e-mail" with its current password, which mails a link to the new address and changes nothing until it is confirmed;
+ * an account linked to Google shows its address as managed by Google, with no form. It works without JavaScript. An ended session goes through
  * `/sign-in/ended` and a risen seal version through `/session/renew`, both back here; any other failure to read the
- * account says why, and the preferences and links still show. The email change, usage, export and deletion come with
- * their stories (8.4 part B, the limits, 8.6, 8.7).
+ * account says why, and the preferences and links still show. Usage, export and deletion come with their stories (the
+ * limits, 8.6, 8.7).
  */
 export default async function AccountPage() {
   const [token, { theme, language }] = await Promise.all([currentSessionToken(), currentPreferences()]);
@@ -84,6 +87,16 @@ export default async function AccountPage() {
               <dt>{t('account.tier')}</dt>
               <dd>{tierOf(account.tier, t)}</dd>
             </dl>
+          </Card>
+          <Card heading={t('account.emailHeading')} headingId="account-email">
+            {account.hasGoogle ? (
+              <p className={styles.text}>{t('account.emailGoogle')}</p>
+            ) : (
+              <div className={styles.narrow}>
+                <p className={styles.lead}>{t('account.emailLead')}</p>
+                <ChangeEmailForm language={language} action={changeEmailAction} />
+              </div>
+            )}
           </Card>
           <Card heading={t('account.password')} headingId="account-password">
             {account.hasPassword ? (

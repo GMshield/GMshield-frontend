@@ -21,6 +21,12 @@ type SearchParams = Promise<Readonly<Record<string, string | string[] | undefine
 /** This page's path, where an ended or renewed session comes back to. */
 const HOME = '/';
 
+/**
+ * `?notice=` after a confirmed email change in a browser signed out (Story 8.4 part B): the screen says the address
+ * changed. Only this value is ever shown, so the URL cannot put text on the page.
+ */
+const EMAIL_CHANGED = 'email_changed';
+
 /** Where a signed-in visitor goes from `/`: the first entry of the shell (Story 1.11). */
 const SIGNED_IN_HOME = '/questions';
 
@@ -29,7 +35,7 @@ const SIGNED_IN_HOME = '/questions';
  * (Story 8.1), also the password sign-in form above Google (Story 8.2) with "Esqueci minha senha" under it (Story 8.3),
  * and the way to `/sign-up`. Signed in, the shell's
  * first page. A sign-in outcome that a redirect put in `?signIn=` is shown only when it is one of the known codes; a
- * blocked account's comes with the contact address.
+ * blocked account's comes with the contact address. `?notice=email_changed` says an email change was confirmed here.
  */
 export default async function HomePage({ searchParams }: { readonly searchParams?: SearchParams } = {}) {
   const preferences = await currentPreferences();
@@ -53,17 +59,28 @@ export default async function HomePage({ searchParams }: { readonly searchParams
     // Any other failure says what happened.
     notice = signInNoticeFor(code);
   }
-  return <SignInScreen preferences={preferences} notice={notice} signUp={await signUpOpen()} contact={contactEmail()} />;
+  return (
+    <SignInScreen
+      preferences={preferences}
+      notice={notice}
+      emailChanged={query.notice === EMAIL_CHANGED}
+      signUp={await signUpOpen()}
+      contact={contactEmail()}
+    />
+  );
 }
 
 function SignInScreen({
   preferences,
   notice,
+  emailChanged,
   signUp,
   contact,
 }: {
   readonly preferences: Preferences;
   readonly notice: SignInNotice | null;
+  /** Whether an email change was just confirmed in this browser, signed out: then it says so above the card. */
+  readonly emailChanged: boolean;
   /** Whether password sign-up is open: then the password form, with "Entrar" as the one solid pill, comes first. */
   readonly signUp: boolean;
   readonly contact: string;
@@ -78,6 +95,7 @@ function SignInScreen({
       <main className={styles.main}>
         <div className={styles.entry}>
           {notice === null ? null : <SignInNoticeLine notice={notice} language={preferences.language} contact={contact} />}
+          {emailChanged ? <Notice status="success" language={preferences.language} message={t('confirmEmail.changedSignedOut')} /> : null}
           <div className={styles.card}>
             <LogoMark className={styles.mark} />
             <h1 className={styles.heading}>{t('home.heading')}</h1>

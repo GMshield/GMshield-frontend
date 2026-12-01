@@ -1497,11 +1497,32 @@ they sit in `src/`.
   - Signed out (no session cookie), any signed-in page goes through `/sign-in/return?next=<page>` (`signedOutPath`),
     which keeps a safe page in `__Host-gmshield-return` for an hour (clears it for `/` or an unsafe one) and answers 303
     to `/` with no notice, so signing in lands back on that page.
-  - "Documentos" links to `/terms` and `/privacy`. The email change (8.4 part B), usage meters, export (8.6) and deletion
-    (8.7) come with their stories.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.72.0. The stand-in reads a password account with nothing chosen, answers a
-    preference change with 204 and a password change with the example session; every stand-in grant carries no stored
-    preference.
+  - "Documentos" links to `/terms` and `/privacy`. Usage meters, export (8.6) and deletion (8.7) come with their
+    stories.
+  - The stand-in reads a password account with nothing chosen, answers a preference change with 204 and a password
+    change with the example session; every stand-in grant carries no stored preference.
+- **Change the email address (Story 8.4 part B, public contract 1.73.0).** The change takes effect only once a link
+  mailed to the new address is confirmed:
+  - On `/account`, the "E-mail" card (`ChangeEmailForm`): "Novo e-mail" (`email`), "Senha atual" (`current-password`)
+    and "Enviar link", an outlined pill ("Salvar senha" stays the page's one solid pill). `changeEmailAction` posts
+    `{email (trimmed), currentPassword (as typed), language}` to `POST /api/v1/account/email` (`requestEmailChange`).
+    The 202 shows "Enviamos um link para o novo endereço. Ele vale por 24 horas." above the emptied form; the details
+    card keeps the current address. `email_invalid` and `email_unchanged` come back under "Novo e-mail" as typed,
+    `current_password_wrong` under "Senha atual", anything else above the form; `session.required` and
+    `session.renewal_required` go the usual ways back to `/account`. An account linked to Google shows "Este endereço
+    vem da sua conta Google e só muda por lá." and no form (the backend answers `email_managed_by_google`).
+  - `/confirm-email?token=` checks the link without using it (`POST /api/v1/account/email/check`, `checkEmailChange`;
+    mail scanners open links) and shows "Confirmar novo e-mail", the one solid pill (`ConfirmEmailForm`), which posts
+    the token and the interface's language to `POST /api/v1/account/email/confirm` (`confirmEmailChange`), no session
+    needed. Confirmed in a browser signed in: the toast "E-mail alterado.", the layout revalidated, `/account` (which
+    renews the session under the new seal version). Signed out: `/?notice=email_changed`, where the sign-in screen says
+    "E-mail alterado. Entre com o novo endereço." (only that value is ever shown). A malformed, unknown, expired, used
+    or replaced link, or an address taken meanwhile (`email_change_invalid`), shows "Este link não vale mais" with
+    "Voltar para a conta"; a backend away says why above the button (the backend may already have used the link up,
+    so the user may need to ask for a new one).
+  - `/confirm-email` is public, in `NO_RENEWAL_PATHS` (`/confirm` does not cover it) and refused by `safeReturnPath`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.73.0. The stand-in answers a request with 202, a check and a confirmation
+    with 204.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

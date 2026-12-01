@@ -675,7 +675,10 @@
         "address_in_use": "An account already uses this address. Sign in with its password. If you do not remember it, or you did not create that account, sign up again with this address.",
         "current_password_wrong": "The current password is wrong.",
         "password_not_set": "This account signs in with Google and has no password.",
-        "preference_invalid": "This preference does not exist."
+        "preference_invalid": "This preference does not exist.",
+        "email_unchanged": "This is already the account's email.",
+        "email_change_invalid": "This email change link is no longer valid. It lasts 24 hours and works once.",
+        "email_managed_by_google": "This account uses the address of your Google account, which changes only there."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
@@ -846,7 +849,25 @@
     "googleOnly": "This account signs in with Google. It has no password to change.",
     "preferences": "Preferences",
     "preferencesNotStored": "The preference applies in this browser, but it was not saved to the account. Try again in a moment.",
-    "legal": "Documents"
+    "legal": "Documents",
+    "emailHeading": "Email",
+    "emailLead": "The new address takes effect only once you open the link we send to it.",
+    "newEmail": "New email",
+    "sendEmailLink": "Send link",
+    "emailLinkSent": "We sent a link to the new address. It is valid for 24 hours.",
+    "emailLinkSentDetail": "Until you open the link, the account keeps its current address. If the email does not arrive, check the spam folder.",
+    "emailGoogle": "This address comes from your Google account and changes only there.",
+    "emailChanged": "Email changed."
+  },
+  "confirmEmail": {
+    "title": "Confirm the new email",
+    "lead": "Once confirmed, the account uses this address to sign in, recover the password and receive notices. The previous address gets a notice.",
+    "submit": "Confirm new email",
+    "invalidTitle": "This link is no longer valid",
+    "invalidLead": "An email change link lasts 24 hours and works once. It stops working when you ask for another or change the account. Ask for another on your account.",
+    "unavailableTitle": "This link could not be opened",
+    "back": "Back to the account",
+    "changedSignedOut": "Email changed. Sign in with the new address."
   },
   "legal": {
     "draft": "Rascunho / Draft",

@@ -12,7 +12,7 @@ import { outgoingTraceparent, traceFrom } from './trace';
 
 /**
  * Sign-in, the signed-in account, renewal and sign-out, through the backend (Stories 1.9 and 1.10), password
- * sign-up with its confirmation link (Story 8.1), password sign-in (Story 8.2), password recovery (Story 8.3), and the account page (Story 8.4). The backend alone talks to Google and sends mail; these calls only
+ * sign-up with its confirmation link (Story 8.1), password sign-in (Story 8.2), password recovery (Story 8.3), and the account page with its email change (Story 8.4). The backend alone talks to Google and sends mail; these calls only
  * relay tokens and the visitor's choices. Nothing here logs a token, a code, a password, an email address or a username.
  */
 const UNIT = 'server.accounts';
@@ -234,6 +234,41 @@ export function changePassword(
 ): Promise<Result<SessionGrant>> {
   return call('account.password', options, (client) =>
     client.POST('/api/v1/account/password', { params: { header: { 'X-Session-Token': sessionToken } }, body }),
+  );
+}
+
+/**
+ * Asks to move the signed-in account to a new address (Story 8.4 part B): 202 with no body whatever the address. An
+ * account linked to Google is `request.email_managed_by_google`; then `request.email_invalid`, `request.email_unchanged`
+ * and `request.current_password_wrong`, each changing nothing.
+ */
+export function requestEmailChange(
+  sessionToken: string,
+  body: Schemas['EmailChangeRequest'],
+  options: CallOptions = {},
+): Promise<Result<undefined>> {
+  return call('account.email', options, (client) =>
+    client.POST('/api/v1/account/email', { params: { header: { 'X-Session-Token': sessionToken } }, body }),
+  );
+}
+
+/** Checks an email-change link without using it (Story 8.4 part B): ok while it can be used, else `request.email_change_invalid`. */
+export function checkEmailChange(token: string, options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('account.email_check', options, (client) => client.POST('/api/v1/account/email/check', { body: { token } }));
+}
+
+/**
+ * Confirms an email-change link (Story 8.4 part B), no session needed: the account moves to the new address and its
+ * sessions renew. A link that cannot be used, or an address another account took meanwhile, is
+ * `request.email_change_invalid`.
+ */
+export function confirmEmailChange(
+  token: string,
+  language: Schemas['EmailChangeConfirm']['language'],
+  options: CallOptions = {},
+): Promise<Result<undefined>> {
+  return call('account.email_confirm', options, (client) =>
+    client.POST('/api/v1/account/email/confirm', { body: { token, language } }),
   );
 }
 

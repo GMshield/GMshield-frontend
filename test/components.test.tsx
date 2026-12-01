@@ -620,6 +620,55 @@ describe('ChangePasswordForm (Story 8.4)', () => {
   });
 });
 
+describe('ChangeEmailForm (Story 8.4 part B)', () => {
+  it('says a link went to the new address once sent, shows each refusal under its field, and never returns a password', async () => {
+    const { ChangeEmailForm } = await import('@/components/ChangeEmailForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ email: 'a@b', error: 'Informe um endereço de e-mail válido.', field: 'email', sent: false })
+      .mockResolvedValueOnce({ email: 'ana.nova@example.test', error: 'A senha atual está incorreta.', field: 'current', sent: false })
+      .mockResolvedValueOnce({ email: '', error: null, field: null, sent: true });
+    const { container } = render(<ChangeEmailForm language="pt-BR" action={action} />);
+    const email = () => screen.getByLabelText('Novo e-mail') as HTMLInputElement;
+    const current = () => screen.getByLabelText('Senha atual') as HTMLInputElement;
+    expect([email().name, email().type, email().getAttribute('autocomplete')]).toEqual(['email', 'email', 'email']);
+    expect([current().name, current().type, current().getAttribute('autocomplete')]).toEqual(['currentPassword', 'password', 'current-password']);
+    // An outlined pill: "Salvar senha" stays the page's one solid pill.
+    expect(screen.getByRole('button', { name: 'Enviar link' }).dataset.variant).toBe('default');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expectNoStyleAttribute(container);
+
+    await user.type(email(), 'a@b');
+    await user.type(current(), 'aaaa bbbb cccc');
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    let alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Informe um endereço de e-mail válido.');
+    expect(email().getAttribute('aria-invalid')).toBe('true');
+    expect(email().getAttribute('aria-describedby')).toBe(alert.id);
+    expect(email().value).toBe('a@b');
+    expect(current().value).toBe('');
+    const submitted = action.mock.calls[0]?.[1] as FormData;
+    expect([submitted.get('email'), submitted.get('currentPassword')]).toEqual(['a@b', 'aaaa bbbb cccc']);
+
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    await act(async () => {});
+    alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A senha atual está incorreta.');
+    expect(current().getAttribute('aria-invalid')).toBe('true');
+    expect(current().getAttribute('aria-describedby')).toBe(alert.id);
+    expect(email().getAttribute('aria-invalid')).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    await act(async () => {});
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain('Enviamos um link para o novo endereço. Ele vale por 24 horas.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(email().value).toBe('');
+  });
+});
+
 describe('PageView (Story 1.19)', () => {
   const MATERIAL = '0190a0b0-0000-7000-8000-000000000003';
   const picturePage = {

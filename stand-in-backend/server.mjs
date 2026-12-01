@@ -92,6 +92,9 @@
 // a password account with nothing chosen yet (GET /account), a preference change answers 204, and a password change
 // (POST /account/password) grants the example session, so "Salvar senha" on `/account` stays signed in. Every session
 // grant is the example session without a stored language or theme, so a sign-in leaves the preference cookies alone.
+// Story 8.4 part B (contract 1.73.0): an email change (POST /account/email) answers 202 with no body, every email-change link
+// checks as usable (POST /account/email/check, 204) and a confirmation (POST /account/email/confirm) answers 204, so
+// "Confirmar novo e-mail" on `/confirm-email?token=<43 characters>` lands on `/account` (signed in) or `/`.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';

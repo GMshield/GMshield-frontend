@@ -36,7 +36,9 @@ const BACKEND_CODES = {
     // Story 8.3: a recovery link that is malformed, unknown, expired, used or older than a reset.
     'recovery_invalid',
     // Story 8.4: a wrong current password, a Google-only account's password change, and a preference not offered.
-    'current_password_wrong', 'password_not_set', 'preference_invalid'],
+    'current_password_wrong', 'password_not_set', 'preference_invalid',
+    // Story 8.4 part B: the same address again, a link that cannot be used, and an address Google manages.
+    'email_unchanged', 'email_change_invalid', 'email_managed_by_google'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],
