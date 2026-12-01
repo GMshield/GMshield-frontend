@@ -1538,6 +1538,22 @@ they sit in `src/`.
     from the request's headers; a call outside a request (the proxy) sends none. Unset, no address is sent.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.74.0. The stand-in answers a password sign-in whose login holds "muitas"
     with 429 `request.too_many_attempts`, `retryAfterSeconds` 120 and `Retry-After: 120`.
+- **Download the original of a material (Story 8.6 part A, public contract 1.75.0).** A material's page shows
+  "Baixar original" in its header, before "Excluir", when the material has an original (`Material.original`,
+  `{format, sizeBytes}`, read with the material; null in a list row and before the first version's clean step). It is
+  a plain link with `download` to `GET /api/v1/materials/{id}/original` (`MaterialOriginalLink`), so the browser saves
+  the stream to disk under the backend's name; its accessible name adds the format and the size ("Baixar original
+  (PDF, 134,2 MB)", `material.original.*`).
+  - The relay (`server/backend/original-relay.ts`, route `app/api/v1/materials/[id]/original/route.ts`) is built like
+    the export relay: a malformed id is `request.not_found` without reaching the backend; only the service credential,
+    the session as `X-Session-Token` and a `traceparent` go out; the body streams back unbuffered with only its type
+    (`application/pdf`, `text/plain;charset=utf-8`, `text/markdown;charset=utf-8`, else an octet stream), its length,
+    an ASCII attachment `Content-Disposition`, `no-store` and `nosniff`. No `Range`. Lines `original.relayed`
+    (`backendStatus`) and `original.backend_unreachable` name no file.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.75.0. The stand-in's book has a PDF original, and `.../original` answers a
+    one-page PDF named "Livro do Jogador.pdf".
+  - Deploy order: the backend (public contract 1.75.0) first, then the frontend: its minimum contract is 1.75.0, so its
+    health check reports unhealthy against a 1.74.0 backend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

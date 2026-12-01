@@ -977,6 +977,15 @@
       "pagesOther": "{count} páginas lidas",
       "confirm": "Excluir arquivo"
     },
+    "original": {
+      "action": "Baixar original",
+      "label": "Baixar original ({format}, {size})",
+      "format": {
+        "pdf": "PDF",
+        "txt": "texto",
+        "markdown": "Markdown"
+      }
+    },
     "superseded": {
       "label": "Versões anteriores",
       "row": "Enviada em {date}",

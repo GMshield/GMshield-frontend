@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFoundFor } from '@/app/not-found';
 import { MaterialActions } from '@/components/MaterialActions';
 import { MaterialDeleteAction } from '@/components/MaterialDeleteAction';
+import { MaterialOriginalLink } from '@/components/MaterialOriginalLink';
 import { MaterialPlace } from '@/components/MaterialPlace';
 import { MaterialRefresher } from '@/components/MaterialRefresher';
 import { PageHeader, PageSubtitle } from '@/components/PageHeader';
@@ -67,6 +68,9 @@ import styles from './page.module.css';
  * that wait for the GM ({@link ProposalList}, paged on `?proposals=`), with the same decisions as the system's
  * "Ontologia" tab; on a material in several systems each names the system it was proposed to, since each system decides
  * on its own. Nothing shows while none is pending.
+ *
+ * Story 8.6 part A: "Baixar original" sits in the header before "Excluir" ({@link MaterialOriginalLink}), a plain link to
+ * the relay route that streams the cleaned original, shown only when the material has one (`original` is not null).
  */
 /** The query field that carries the page of the material's proposals (Story 4.4). */
 const PROPOSALS_FIELD = 'proposals';
@@ -178,14 +182,19 @@ export default async function MaterialPage({
         title={material.data.name}
         back={{ href: '/files', label: t('shell.entries.files') }}
         actions={
-          <MaterialDeleteAction
-            key={`delete-${material.data.id}`}
-            id={material.data.id}
-            name={material.data.name}
-            counts={deletion.ok ? deletion.data : null}
-            language={language}
-            action={deleteMaterialAction}
-          />
+          <>
+            {material.data.original ? (
+              <MaterialOriginalLink materialId={material.data.id} original={material.data.original} language={language} />
+            ) : null}
+            <MaterialDeleteAction
+              key={`delete-${material.data.id}`}
+              id={material.data.id}
+              name={material.data.name}
+              counts={deletion.ok ? deletion.data : null}
+              language={language}
+              action={deleteMaterialAction}
+            />
+          </>
         }
       >
         <PageSubtitle>

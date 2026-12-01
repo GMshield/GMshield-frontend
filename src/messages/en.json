@@ -977,6 +977,15 @@
       "pagesOther": "{count} pages read",
       "confirm": "Delete file"
     },
+    "original": {
+      "action": "Download original",
+      "label": "Download original ({format}, {size})",
+      "format": {
+        "pdf": "PDF",
+        "txt": "text",
+        "markdown": "Markdown"
+      }
+    },
     "superseded": {
       "label": "Previous versions",
       "row": "Uploaded on {date}",

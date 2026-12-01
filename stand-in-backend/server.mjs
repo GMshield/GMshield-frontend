@@ -97,6 +97,8 @@
 // "Confirmar novo e-mail" on `/confirm-email?token=<43 characters>` lands on `/account` (signed in) or `/`.
 // Story 8.5 (contract 1.74.0): a password sign-in whose login holds "muitas" answers 429 request.too_many_attempts with
 // `params.retryAfterSeconds` 120 and `Retry-After: 120`, so the form shows "Tente de novo em 2 minutos".
+// Story 8.6 part A (contract 1.75.0): a material has its cleaned original (`original`, a PDF), and GET
+// /api/v1/materials/{id}/original answers a one-page PDF named "Livro do Jogador.pdf", as an attachment.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -464,6 +466,8 @@ export const EXAMPLES = {
     serving: null,
     // Story 3.4 part B: and none was superseded.
     superseded: [],
+    // Story 8.6 part A: its cleaned original (GET .../original).
+    original: { format: 'pdf', sizeBytes: 134217728 },
   },
   // Story 3.4 part B: what the material's deletion takes.
   'GET /api/v1/materials/{id}/deletion': { versions: 1, pages: 444 },
@@ -502,6 +506,8 @@ export const EXAMPLES = {
     belonging: IN_STARTER_CAMPAIGN,
     serving: null,
     superseded: [],
+    // Story 8.6 part A: its cleaned original (GET .../original).
+    original: { format: 'pdf', sizeBytes: 134217728 },
   },
   // Story 3.4: the book reprocessed from its stored original: a new version waits, and the accepted one keeps serving.
   'POST /api/v1/materials/{id}/reprocess': {
@@ -516,6 +522,8 @@ export const EXAMPLES = {
     belonging: IN_STARTER_CAMPAIGN,
     serving: { pages: 444, size: 134217728 },
     superseded: [],
+    // Story 8.6 part A: its cleaned original (GET .../original).
+    original: { format: 'pdf', sizeBytes: 134217728 },
   },
   // Story 3.3: the book moved to the starter system.
   'PATCH /api/v1/materials/{id}': {
@@ -530,6 +538,8 @@ export const EXAMPLES = {
     belonging: IN_STARTER_SYSTEM,
     serving: null,
     superseded: [],
+    // Story 8.6 part A: its cleaned original (GET .../original).
+    original: { format: 'pdf', sizeBytes: 134217728 },
   },
   // Story 1.21: a set of two images, created with its order; the set once its failed image is left out.
   'POST /api/v1/image-sets': {
@@ -1300,6 +1310,19 @@ export function exportAnswer(search, traceId) {
   };
 }
 
+/** Story 8.6 part A: a material's cleaned original. */
+const ORIGINAL_PATH = /^\/api\/v1\/materials\/[^/]+\/original$/;
+
+/** Story 8.6 part A: the original of the stand-in's book, a one-page PDF, as an attachment. */
+export function originalAnswer() {
+  return {
+    status: 200,
+    type: 'application/pdf',
+    body: tinyPdf('Livro do Jogador'),
+    headers: { 'Content-Disposition': attachment('Livro do Jogador.pdf'), 'X-Content-Type-Options': 'nosniff' },
+  };
+}
+
 /** A 1 x 1 WebP: the body of every binary answer (Story 1.19: a page's picture). */
 export const PICTURE = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
 
@@ -1310,6 +1333,9 @@ export const PICTURE = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4H
 export function answer(contract, method, pathname, traceId, search = '', requestBody = null) {
   if (EXPORT_PATH.test(pathname) && method.toUpperCase() === 'GET') {
     return exportAnswer(search, traceId);
+  }
+  if (ORIGINAL_PATH.test(pathname) && method.toUpperCase() === 'GET') {
+    return originalAnswer();
   }
   if (pathname === PASSWORD_SIGN_IN_PATH && method.toUpperCase() === 'POST') {
     const chosen = passwordSignInAnswer(loginOf(requestBody), traceId);

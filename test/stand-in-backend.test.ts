@@ -12,6 +12,7 @@ import {
   DRAFT_PROPOSAL,
   DRAFT_TEXT,
   EDITED_ARTIFACT,
+  EXAMPLES,
   EXPORT_JPEG,
   SAVED_DRAFT,
   STORED_DRAFT,
@@ -928,6 +929,21 @@ describe('stand-in backend', () => {
     expect(response.headers.get('content-type')).toBe('image/jpeg');
     expect(response.headers.get('content-disposition')).toContain('Espada%20de%20Kael.jpg');
     expect(Buffer.from(await response.arrayBuffer())).toEqual(EXPORT_JPEG);
+  });
+
+  it('Story 8.6 part A: a material has its original, and GET .../original answers a one-page PDF as an attachment', async () => {
+    expect(EXAMPLES['GET /api/v1/materials/{id}']).toMatchObject({ original: { format: 'pdf', sizeBytes: 134217728 } });
+    const path = '/api/v1/materials/0190a0b0-0000-7000-8000-000000000003/original';
+    const pdf = answer(contract, 'GET', path, 't');
+    expect(pdf).toMatchObject({ status: 200, type: 'application/pdf' });
+    expect((pdf.body as Buffer).subarray(0, 8).toString('latin1')).toBe('%PDF-1.4');
+
+    running = await startStandIn();
+    const response = await fetch(`${running.url}${path}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/pdf');
+    expect(response.headers.get('content-disposition')).toBe(`attachment; filename="Livro do Jogador.pdf"; filename*=UTF-8''Livro%20do%20Jogador.pdf`);
+    expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
   it('matches path templates', () => {
