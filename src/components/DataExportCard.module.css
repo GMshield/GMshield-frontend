@@ -71,3 +71,27 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+
+/* Story 8.6 part C: the download's status is in the page before the click, empty and out of sight, so a screen reader
+   reads it when it fills. */
+.statusIdle {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* "O download falhou? Baixar de novo": a small text link under the status, not a second pill. */
+.again {
+  color: var(--color-text);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
+  overflow-wrap: anywhere;
+}
+
+/* A status in the card's column takes the column's width, not its text's shortest fit. */
+.ready > .status {
+  align-self: stretch;
+}
