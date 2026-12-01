@@ -12,7 +12,7 @@ import { outgoingTraceparent, traceFrom } from './trace';
 
 /**
  * Sign-in, the signed-in account, renewal and sign-out, through the backend (Stories 1.9 and 1.10), password
- * sign-up with its confirmation link (Story 8.1), password sign-in (Story 8.2), and password recovery (Story 8.3). The backend alone talks to Google and sends mail; these calls only
+ * sign-up with its confirmation link (Story 8.1), password sign-in (Story 8.2), password recovery (Story 8.3), and the account page with its email change (Story 8.4). The backend alone talks to Google and sends mail; these calls only
  * relay tokens and the visitor's choices. Nothing here logs a token, a code, a password, an email address or a username.
  */
 const UNIT = 'server.accounts';
@@ -26,6 +26,8 @@ export type SignUpRequest = Schemas['SignUpRequest'];
 export type SignUpAccepted = Schemas['SignUpAccepted'];
 export type PasswordSignInRequest = Schemas['PasswordSignInRequest'];
 export type PasswordSignInOutcome = Schemas['PasswordSignInOutcome'];
+export type AccountDetails = Schemas['AccountDetails'];
+export type AccountPreferences = Schemas['AccountPreferences'];
 
 /** A backend answer: its data, or the problem detail it sent (or a stand-in problem when it did not answer). */
 export type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly status: number; readonly problem: unknown };
@@ -197,6 +199,76 @@ export function renewSession(sessionToken: string, options: CallOptions = {}): P
 export function endSession(sessionToken: string, options: CallOptions = {}): Promise<Result<undefined>> {
   return call('session.end', options, (client) =>
     client.DELETE('/api/v1/session', { params: { header: { 'X-Session-Token': sessionToken } } }),
+  );
+}
+
+/**
+ * The signed-in account's page (Story 8.4): username, address, sign-in methods, tier, and the stored language and theme
+ * (null until chosen).
+ */
+export function accountDetails(sessionToken: string, options: CallOptions = {}): Promise<Result<AccountDetails>> {
+  return call('account.read', options, (client) =>
+    client.GET('/api/v1/account', { params: { header: { 'X-Session-Token': sessionToken } } }),
+  );
+}
+
+/**
+ * Stores the language and/or theme the account chose (Story 8.4), so the next sign-in elsewhere gets them. A value not
+ * offered, or neither, is `request.preference_invalid`.
+ */
+export function storePreferences(sessionToken: string, body: AccountPreferences, options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('account.preferences', options, (client) =>
+    client.PATCH('/api/v1/account/preferences', { params: { header: { 'X-Session-Token': sessionToken } }, body }),
+  );
+}
+
+/**
+ * Changes the password while signed in (Story 8.4): every session of the account ends and a new one is granted. A Google
+ * only account is `request.password_not_set`; a new password the rules refuse, or a wrong current one
+ * (`request.current_password_wrong`), changes nothing.
+ */
+export function changePassword(
+  sessionToken: string,
+  body: Schemas['PasswordChange'],
+  options: CallOptions = {},
+): Promise<Result<SessionGrant>> {
+  return call('account.password', options, (client) =>
+    client.POST('/api/v1/account/password', { params: { header: { 'X-Session-Token': sessionToken } }, body }),
+  );
+}
+
+/**
+ * Asks to move the signed-in account to a new address (Story 8.4 part B): 202 with no body whatever the address. An
+ * account linked to Google is `request.email_managed_by_google`; then `request.email_invalid`, `request.email_unchanged`
+ * and `request.current_password_wrong`, each changing nothing.
+ */
+export function requestEmailChange(
+  sessionToken: string,
+  body: Schemas['EmailChangeRequest'],
+  options: CallOptions = {},
+): Promise<Result<undefined>> {
+  return call('account.email', options, (client) =>
+    client.POST('/api/v1/account/email', { params: { header: { 'X-Session-Token': sessionToken } }, body }),
+  );
+}
+
+/** Checks an email-change link without using it (Story 8.4 part B): ok while it can be used, else `request.email_change_invalid`. */
+export function checkEmailChange(token: string, options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('account.email_check', options, (client) => client.POST('/api/v1/account/email/check', { body: { token } }));
+}
+
+/**
+ * Confirms an email-change link (Story 8.4 part B), no session needed: the account moves to the new address and its
+ * sessions renew. A link that cannot be used, or an address another account took meanwhile, is
+ * `request.email_change_invalid`.
+ */
+export function confirmEmailChange(
+  token: string,
+  language: Schemas['EmailChangeConfirm']['language'],
+  options: CallOptions = {},
+): Promise<Result<undefined>> {
+  return call('account.email_confirm', options, (client) =>
+    client.POST('/api/v1/account/email/confirm', { body: { token, language } }),
   );
 }
 

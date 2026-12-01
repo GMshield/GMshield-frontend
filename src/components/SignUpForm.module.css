@@ -79,6 +79,12 @@
   color: var(--color-text);
 }
 
+/* The email change's sent state (Story 8.4 part B): what happened, in the text colour, above the form. */
+.sent {
+  margin: 0 0 var(--space-1);
+  font-weight: var(--font-label-weight);
+}
+
 .error {
   margin: 0;
   color: var(--color-danger);

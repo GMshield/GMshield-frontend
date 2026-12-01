@@ -15,6 +15,7 @@ import { NamedIcon } from './Icons';
 import { NotificationCenter } from './notifications/NotificationCenter';
 import { NotificationsProvider, type NotificationInput } from './notifications/NotificationsProvider';
 import { PillButton } from './PillButton';
+import { PillLink } from './PillLink';
 import { PreferencesForm } from './PreferencesForm';
 import { SavedItemsButton, SavedItemsProvider } from './saved/SavedItems';
 import { SavedItemsPanel } from './saved/SavedItemsPanel';
@@ -180,6 +181,12 @@ export function Shell({
                       <p className={accountStyles.account}>
                         <span className={accountStyles.accountLabel}>{t('shell.signedInLabel')}</span>
                         <span className={accountStyles.accountName}>{username}</span>
+                      </p>
+                      <p className={accountStyles.accountLink}>
+                        <PillLink href="/account">
+                          <NamedIcon name="characters" size={18} />
+                          {t('shell.accountPage')}
+                        </PillLink>
                       </p>
                       <PreferencesForm theme={preferences.theme} language={preferences.language} />
                       <form action={signOutAction} className={accountStyles.signOut}>

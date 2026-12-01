@@ -6,9 +6,10 @@ import { SIDEBAR_COOKIE, sidebarFrom, type SidebarState } from './sidebar-cookie
 import { VIEW_COOKIE, viewsFrom, type ListViews } from './view-cookie';
 
 /**
- * Theme and language before sign-in: two cookies, read by the server on every request, so the
- * page is rendered in the right theme and never flashes another one. Nothing here is stored in the
- * backend (that comes with Epic 8). Only values on the allowlists below are ever used.
+ * Theme and language: two cookies, read by the server on every request, so the page is rendered in the right theme and
+ * never flashes another one. Only values on the allowlists below are ever used. Story 8.4: a signed-in choice is also
+ * stored on the account (see `src/app/preferences-action.ts`), and every sign-in writes the account's stored values into
+ * these cookies ({@link setPreferenceCookies}); a value the account never chose leaves its cookie alone.
  */
 export const THEMES = ['illustrated', 'dark', 'light'] as const;
 export type Theme = (typeof THEMES)[number];
@@ -34,6 +35,30 @@ export function themeFrom(value: unknown): Theme | null {
 
 export function languageFrom(value: unknown): Language | null {
   return LANGUAGES.find((language) => language === value) ?? null;
+}
+
+/** Anything that sets a cookie: the request's cookie jar in a Server Action, or a route's response cookies. */
+export type CookieSetter = {
+  set(name: string, value: string, options: typeof PREFERENCE_COOKIE_OPTIONS): unknown;
+};
+
+/**
+ * At sign-in (Story 8.4): writes the account's stored language and theme, from the backend's grant, into their cookies.
+ * A value that is absent, null or not on the allowlist leaves its cookie as it is, so the first sign-in after the release
+ * keeps what the visitor chose before.
+ */
+export function setPreferenceCookies(
+  target: CookieSetter,
+  grant: { readonly language?: unknown; readonly theme?: unknown },
+): void {
+  const theme = themeFrom(grant.theme);
+  const language = languageFrom(grant.language);
+  if (theme !== null) {
+    target.set(THEME_COOKIE, theme, PREFERENCE_COOKIE_OPTIONS);
+  }
+  if (language !== null) {
+    target.set(LANGUAGE_COOKIE, language, PREFERENCE_COOKIE_OPTIONS);
+  }
 }
 
 /** The stored choice where it is valid; else the default theme and the browser's language. */

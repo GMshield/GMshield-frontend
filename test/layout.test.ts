@@ -157,10 +157,15 @@ describe('the signed-in layout (Story 1.11)', () => {
     expect(renderToStaticMarkup(createElement(PendingRollsSync, { accountId: ACCOUNT_ID }))).toBe('');
   });
 
-  it('signed out: the sign-in screen at /, with no backend call', async () => {
+  // Story 8.4: through /sign-in/return, which keeps the page for after the sign-in and shows no notice.
+  it('signed out: the sign-in screen through /sign-in/return, coming back to the same page, with no backend call', async () => {
     const server = await useBackend({});
     cookieJar = {};
-    expect(await redirectOf(() => layoutHtml())).toBe('/');
+    expect(await redirectOf(() => layoutHtml())).toBe('/sign-in/return?next=%2Fsystems');
+    requestHeaders = { 'x-gmshield-path': '/account' };
+    expect(await redirectOf(() => layoutHtml())).toBe('/sign-in/return?next=%2Faccount');
+    requestHeaders = { 'x-gmshield-path': '//evil.example/x' };
+    expect(await redirectOf(() => layoutHtml())).toBe('/sign-in/return?next=%2F');
     expect(server.calls).toEqual([]);
   });
 

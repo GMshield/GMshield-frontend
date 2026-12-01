@@ -91,6 +91,15 @@
 }
 
 /* The way out, under a rule, across the panel's width. */
+.accountLink {
+  display: flex;
+  margin: 0;
+}
+
+.accountLink > a {
+  flex: 1;
+}
+
 .signOut {
   display: flex;
   margin: 0;

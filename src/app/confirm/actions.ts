@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 
 import { homeWithNotice } from '@/app/sign-in/notice';
 import { errorText, problemFields } from '@/messages';
-import { currentPreferences } from '@/preferences';
+import { currentPreferences, setPreferenceCookies } from '@/preferences';
 import { confirmSignUp, endSession } from '@/server/accounts';
 import {
   EXPIRED_COOKIE_OPTIONS,
@@ -50,6 +50,8 @@ export async function confirmSignUpAction(_previous: ConfirmFormState, form: For
     const jar = await cookies();
     const cookie = sessionCookieFor(result.data);
     jar.set(SESSION_COOKIE, cookie.value, cookie.options);
+    // The account's stored language and theme replace the cookies (Story 8.4); one never chosen leaves its cookie.
+    setPreferenceCookies(jar, result.data);
     jar.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     // The sign-up is done: nothing is left to send again (Story 8.1 part B).
     jar.set(PENDING_COOKIE, '', EXPIRED_COOKIE_OPTIONS);

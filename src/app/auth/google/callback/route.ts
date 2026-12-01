@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { homeWithNotice, signInNoticeFor } from '@/app/sign-in/notice';
 import { problemFields } from '@/messages';
-import { LANGUAGE_COOKIE, preferencesFor } from '@/preferences';
+import { LANGUAGE_COOKIE, preferencesFor, setPreferenceCookies } from '@/preferences';
 import { finishGoogleSignIn } from '@/server/accounts';
 import {
   EXPIRED_COOKIE_OPTIONS,
@@ -38,7 +38,7 @@ function parameter(request: NextRequest, name: string): string | undefined {
  * - a first sign-in: on to the username step, keeping the attempt cookie;
  * - anything else: back to the sign-in screen with its message, the attempt cookie cleared.
  *
- * The visitor's preference language goes along: when the sign-in reaches a password account at the same address, the
+ * Signed in, the account's stored language and theme replace the cookies (Story 8.4). The visitor's preference language goes along: when the sign-in reaches a password account at the same address, the
  * backend mails its notice in it (Story 8.2 part B).
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -64,6 +64,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     response = seeOther(safeReturnPath(request.cookies.get(RETURN_COOKIE)?.value));
     const cookie = sessionCookieFor(result.data.session);
     response.cookies.set(SESSION_COOKIE, cookie.value, cookie.options);
+    // The account's stored language and theme replace the cookies (Story 8.4); one never chosen leaves its cookie.
+    setPreferenceCookies(response.cookies, result.data.session);
     response.cookies.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
   } else {
     response = seeOther(homeWithNotice(signInNoticeFor(result.ok ? null : problemFields(result.problem).code)));

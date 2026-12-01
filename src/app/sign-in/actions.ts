@@ -5,7 +5,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { errorText, problemFields } from '@/messages';
-import { currentPreferences } from '@/preferences';
+import { currentPreferences, setPreferenceCookies } from '@/preferences';
 import { completeSignIn, endSession, passwordSignIn } from '@/server/accounts';
 import {
   EXPIRED_COOKIE_OPTIONS,
@@ -52,6 +52,8 @@ export async function completeSignInAction(_previous: UsernameFormState, form: F
     const cookie = sessionCookieFor(result.data);
     const destination = safeReturnPath(jar.get(RETURN_COOKIE)?.value);
     jar.set(SESSION_COOKIE, cookie.value, cookie.options);
+    // A new account has chosen nothing yet: its grant carries no preference, and the cookies stay (Story 8.4).
+    setPreferenceCookies(jar, result.data);
     jar.set(SIGN_IN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     jar.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     redirect(destination);
@@ -111,6 +113,8 @@ export async function passwordSignInAction(_previous: PasswordSignInFormState, f
     const back = safeReturnPath(jar.get(RETURN_COOKIE)?.value);
     const cookie = sessionCookieFor(result.data.session);
     jar.set(SESSION_COOKIE, cookie.value, cookie.options);
+    // The account's stored language and theme replace the cookies (Story 8.4); one never chosen leaves its cookie.
+    setPreferenceCookies(jar, result.data.session);
     if (jar.get(RETURN_COOKIE) !== undefined) {
       jar.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     }

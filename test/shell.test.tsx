@@ -351,8 +351,9 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(within(group).getByRole('button', { name: ptBR.preferences.themes.dark }).getAttribute('aria-pressed')).toBe('true');
     expect(within(group).getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('false');
     expect(group.textContent).toContain('Conectado comoMestre_Ana');
-    // No Account or Administration entry yet.
-    expect(within(group).queryByRole('link')).toBeNull();
+    // Story 8.4: "Conta" opens the Account page; it is the menu's one link (no Administration entry yet).
+    expect(within(group).getAllByRole('link')).toHaveLength(1);
+    expect(within(group).getByRole('link', { name: ptBR.shell.accountPage }).getAttribute('href')).toBe('/account');
 
     await user.keyboard('{Escape}');
     expect(menu.hidden).toBe(true);
@@ -364,6 +365,31 @@ describe('the signed-in shell (Story 1.11)', () => {
     await user.click(account);
     expect(menu.hidden).toBe(false);
     await user.click(screen.getByRole('heading', { name: 'Página' }));
+    expect(menu.hidden).toBe(true);
+  });
+
+  // Story 8.4: the shell stays across pages, so moving to another one ("Conta" among them) closes the account menu.
+  it('moving to another page closes the account menu', async () => {
+    const user = userEvent.setup();
+    const view = render(shell());
+    const account = screen.getByRole('button', { name: 'Conta de Mestre_Ana' });
+    const menu = document.getElementById(account.getAttribute('aria-controls')!)!;
+    await user.click(account);
+    expect(menu.hidden).toBe(false);
+
+    pathname = '/account';
+    view.rerender(shell());
+
+    expect(menu.hidden).toBe(true);
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    // Back on the page it was opened on, it stays closed.
+    pathname = '/questions';
+    view.rerender(shell());
+    expect(menu.hidden).toBe(true);
+    // It opens again with one press, and Esc still closes it.
+    await user.click(account);
+    expect(menu.hidden).toBe(false);
+    await user.keyboard('{Escape}');
     expect(menu.hidden).toBe(true);
   });
 

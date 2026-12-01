@@ -134,7 +134,7 @@ export function safeReturnPath(value: unknown): string {
   } catch {
     return '/';
   }
-  for (const blocked of ['/sign-in', '/sign-up', '/confirm', '/forgot-password', '/reset-password', '/auth', '/api', '/session/renew']) {
+  for (const blocked of ['/sign-in', '/sign-up', '/confirm', '/forgot-password', '/reset-password', '/confirm-email', '/auth', '/api', '/session/renew']) {
     if (path === blocked || path.startsWith(`${blocked}/`)) {
       return '/';
     }
@@ -145,6 +145,14 @@ export function safeReturnPath(value: unknown): string {
 /** `/sign-in/ended`, which clears the session cookie and says "Sua sessão terminou.", returning to `next` later. */
 export function endedPath(next: string): string {
   return `/sign-in/ended?next=${encodeURIComponent(safeReturnPath(next))}`;
+}
+
+/**
+ * `/sign-in/return`, for a visitor with no session cookie at all (Story 8.4): it keeps `next` in the return cookie and
+ * goes to the sign-in screen without a notice, so signing in lands back on `next`.
+ */
+export function signedOutPath(next: string): string {
+  return `/sign-in/return?next=${encodeURIComponent(safeReturnPath(next))}`;
 }
 
 /** `/session/renew`, which renews the token and goes back to `next`. */

@@ -258,12 +258,15 @@ describe('proxy: session renewal (Story 1.10)', () => {
       '/confirm',
       '/forgot-password',
       '/reset-password',
+      '/confirm-email',
       '/auth',
       '/api/health',
       '/session/renew',
     ]);
     expect(renewsOn('/forgot-password/sent')).toBe(false);
     expect(renewsOn('/reset-password')).toBe(false);
+    expect(renewsOn('/confirm-email')).toBe(false);
+    expect(renewsOn('/confirm-emails')).toBe(true);
     expect(renewsOn('/sign-upper')).toBe(true);
     expect(renewsOn('/sign-input')).toBe(true);
     expect(renewsOn('/campaigns/1')).toBe(true);
