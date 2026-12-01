@@ -1523,6 +1523,21 @@ they sit in `src/`.
   - `/confirm-email` is public, in `NO_RENEWAL_PATHS` (`/confirm` does not cover it) and refused by `safeReturnPath`.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.73.0. The stand-in answers a request with 202, a check and a confirmation
     with 204.
+- **Slow down guessing and message abuse (Story 8.5, public contract 1.74.0).** The backend refuses too many failed
+  sign-ins or current passwords, sign-ups or recovery requests with 429 `request.too_many_attempts`, and the requests
+  that mail at its day total with 429 `request.mail_limit`, both with `params.retryAfterSeconds`:
+  - Sign-in, sign-up, "Enviar de novo", recovery and the password and email forms on `/account` show it above the form,
+    with what was typed kept and no field marked, as any other refusal (`errorText`): "Muitas tentativas. Tente de novo
+    em 2 minutos." or "Não conseguimos enviar e-mails agora. Tente de novo em 3 horas." (`errors.codes.request.*`).
+    `errorText` fills `{wait}` from `retryAfterSeconds` (`waitText`): whole minutes rounded up, at least one, and whole
+    hours rounded up above 90 minutes, in the interface's language (`Intl.NumberFormat` units). A 429 without a usable
+    wait shows the request category's text.
+  - The visitor's address: `backend/client.ts` never forwards `x-client-address` (it is not on `FORWARDED_HEADERS`) and
+    sets it itself, after the list, from the incoming header the setting `GMSHIELD_CLIENT_ADDRESS_HEADER` names, when
+    that holds one literal IPv4 or IPv6 address (`clientAddressFrom`, Node's `isIP`). `server/accounts.ts` reads it
+    from the request's headers; a call outside a request (the proxy) sends none. Unset, no address is sent.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.74.0. The stand-in answers a password sign-in whose login holds "muitas"
+    with 429 `request.too_many_attempts`, `retryAfterSeconds` 120 and `Retry-After: 120`.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
@@ -1755,6 +1770,7 @@ git-ignored `.env.local`).
 | `GMSHIELD_FRONTEND_CREDENTIAL` | the service credential sent as `Authorization: Bearer` on every backend call (required outside test mode, secret): 32 to 512 characters of `A-Z a-z 0-9 . _ ~ + / = -`, the same value as the backend's, written by GMshield-pipeline's `deploy/data-credentials.sh` into `frontend.env` |
 | `GMSHIELD_MODE` | unset, or `test` |
 | `GMSHIELD_CONTACT_EMAIL` | optional, any mode: the address a blocked account is told to write to (Story 8.2), one plain address (`A-Z a-z 0-9 . _ + -`, "@", a dotted domain); `resenhasecretarpg@gmail.com` when unset |
+| `GMSHIELD_CLIENT_ADDRESS_HEADER` | optional, any mode (Story 8.5): the name of the incoming header that holds the visitor's IP address as a trusted proxy in front of the frontend sets it, such as `cf-connecting-ip` once the Cloudflare tunnel ships; read in lower case, letters, digits and "-", never a header the frontend forwards or sets (`x-client-address`, `authorization`, `cookie`, `host`...). A literal IP in it goes to the backend as `x-client-address`. Unset (the default) sends no address, and the backend's per-address limits stay off; only set it where every request passes that proxy, or a browser could choose its own address |
 
 `GMSHIELD_MODE=test` is set only by the pipeline, never in `.gmshield/pipeline.toml`. It needs no
 secret: the service credential is the fixed, public `gmshield-test-mode-frontend-credential-not-a-secret`,

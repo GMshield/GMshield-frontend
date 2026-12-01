@@ -3,7 +3,7 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { cache } from 'react';
 
-import { createBackendClient } from './backend/client';
+import { clientAddressFrom, createBackendClient } from './backend/client';
 import type { components } from './backend/generated/public';
 import { errorType } from './health';
 import { logEvent } from './log';
@@ -53,14 +53,18 @@ export const GOOGLE_CALLBACK_TIMEOUT_MS = 16_000;
 export const UNAVAILABLE = { status: 503, category: 'server', code: 'server.unavailable', params: {} } as const;
 
 async function backend(options: CallOptions, timeoutMs?: number) {
-  const incoming = options.traceparent === undefined ? (await headers()).get('traceparent') : options.traceparent;
-  const trace = traceFrom(incoming);
+  // Outside a page, route or action (the proxy) `next/headers` is not there: no incoming headers, so no address.
+  const incoming = options.traceparent === undefined ? await headers() : null;
+  const trace = traceFrom(incoming === null ? options.traceparent : incoming.get('traceparent'));
+  const settings = currentSettings();
   return {
     trace,
     client: createBackendClient({
-      baseUrl: options.baseUrl ?? currentSettings().backendUrl,
+      baseUrl: options.baseUrl ?? settings.backendUrl,
       traceparent: outgoingTraceparent(trace),
       timeoutMs,
+      // The visitor's address for the backend's guard (Story 8.5), from the header the setting names, if any.
+      clientAddress: clientAddressFrom(incoming, settings.clientAddressHeader),
     }),
   };
 }

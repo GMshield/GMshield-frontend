@@ -131,14 +131,41 @@ export function problemFields(body: unknown): ProblemFields {
   };
 }
 
+/** Above this many minutes a wait is said in hours. */
+const WAIT_MINUTES_MAX = 90;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
+/**
+ * How long to wait, in words (Story 8.5): whole minutes rounded up, at least one ("1 minuto", "2 minutos"), or whole
+ * hours rounded up above 90 minutes ("3 horas").
+ */
+export function waitText(seconds: number, language: Language): string {
+  const minutes = Math.max(1, Math.ceil(seconds / SECONDS_PER_MINUTE));
+  const [value, unit] = minutes > WAIT_MINUTES_MAX ? [Math.ceil(minutes / MINUTES_PER_HOUR), 'hour'] : [minutes, 'minute'];
+  return new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+}
+
+/** The params of a problem, with `wait` in words when it says how long to wait (`retryAfterSeconds`, Story 8.5). */
+function withWait(params: MessageParams, language: Language): MessageParams {
+  const seconds = params.retryAfterSeconds;
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
+    return params;
+  }
+  return { ...params, wait: waitText(seconds, language) };
+}
+
 /**
  * The text for a backend problem detail (`category`, `code`, `params`): the code's own text, else
- * its category's text, else the generic `server` text. A code or category is never shown.
+ * its category's text, else the generic `server` text. A code or category is never shown. A problem that says how long
+ * to wait (`params.retryAfterSeconds`, Story 8.5) fills `{wait}` with it in words.
  */
 export function errorText(body: unknown, language: Language): string {
   const errors = messagesFor(language).errors;
   const generic = errors.categories.server;
-  const { category, code, params } = problemFields(body);
+  const fields = problemFields(body);
+  const { category, code } = fields;
+  const params = withWait(fields.params, language);
   if (category === null || !Object.hasOwn(errors.categories, category)) {
     return generic;
   }

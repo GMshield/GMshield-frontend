@@ -678,7 +678,9 @@
         "preference_invalid": "This preference does not exist.",
         "email_unchanged": "This is already the account's email.",
         "email_change_invalid": "This email change link is no longer valid. It lasts 24 hours and works once.",
-        "email_managed_by_google": "This account uses the address of your Google account, which changes only there."
+        "email_managed_by_google": "This account uses the address of your Google account, which changes only there.",
+        "too_many_attempts": "Too many attempts. Try again in {wait}.",
+        "mail_limit": "We cannot send emails right now. Try again in {wait}."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
