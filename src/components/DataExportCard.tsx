@@ -4,6 +4,7 @@ import { errorText, translator, type Language } from '@/messages';
 import type { Paging } from '@/paging';
 
 import styles from './DataExportCard.module.css';
+import { ExportDownload, ExportDownloaded } from './ExportDownload';
 import { ExportRefresher } from './ExportRefresher';
 import { ExportSubmit } from './ExportSubmit';
 import { LocalTime } from './LocalTime';
@@ -42,7 +43,11 @@ export type DataExportCardProps = {
  * The "Exportar dados" card of `/account` (Story 8.6 part B). With no export it offers "Preparar exportação"; while one
  * is prepared it says so and the page refreshes itself ({@link ExportRefresher}) until it is ready or has failed; ready,
  * it offers "Baixar exportação" (a plain link with `download` to the relay route; its accessible name adds "ZIP" and the
- * size) and until when it is kept; failed, it says so and offers "Tentar de novo". Under it, the materials that have an
+ * size) and until when it is kept; from part C a click on it turns it into the status of the download, with "O download
+ * falhou? Baixar de novo", and the page refreshes itself until the export is gone (for at most 30 minutes after a
+ * click), when "A exportação foi removida do servidor. Se o download não terminou, prepare outra." shows above
+ * "Preparar exportação" ({@link ExportDownload}, {@link ExportDownloaded}); failed, it says so and offers "Tentar de
+ * novo". Under it, the materials that have an
  * original, each with "Baixar original" (part A's route), paged on their own query field: the originals are not in the
  * archive. Every action is a form posted to a Server Action, so it works without JavaScript; only the refresh needs it.
  */
@@ -106,9 +111,12 @@ function ExportState({
   const t = translator(language);
   if (exported === null) {
     return (
-      <form action={action} className={styles.actions}>
-        <ExportSubmit>{t('account.export.prepare')}</ExportSubmit>
-      </form>
+      <div className={styles.ready} data-export-state="none">
+        <ExportDownloaded text={t('account.export.removed')} />
+        <form action={action} className={styles.actions}>
+          <ExportSubmit>{t('account.export.prepare')}</ExportSubmit>
+        </form>
+      </div>
     );
   }
   switch (exported.state) {
@@ -123,15 +131,15 @@ function ExportState({
       const size = formatSize(exported.sizeBytes ?? 0, language);
       return (
         <div className={styles.ready} data-export-state="ready">
-          <a
-            className={pill.pill}
-            data-variant="default"
+          <ExportDownload
+            key={exported.id}
+            exportId={exported.id}
             href={fileHref(exported.id)}
-            download
-            aria-label={t('account.export.downloadLabel', { size })}
-          >
-            {t('account.export.download')}
-          </a>
+            label={t('account.export.download')}
+            ariaLabel={t('account.export.downloadLabel', { size })}
+            downloading={t('account.export.downloading')}
+            again={t('account.export.downloadAgain')}
+          />
           <p className={styles.note}>
             {fill(t('account.export.until'), <LocalTime iso={exported.expiresAt} language={language} />)}
           </p>

@@ -551,6 +551,21 @@ describe('the "Exportar dados" card on /account (Story 8.6 part B)', () => {
     expect(failed).toContain('Preparar exportação');
   });
 
+  it('Story 8.6 part C: the page renders the download status and the "removida" line empty; the browser fills them', async () => {
+    signedIn();
+    const ready = await page({ status: 200, body: exportOf('ready') });
+    // An empty status region before the link, so a screen reader reads the download's status when a click fills it.
+    expect(ready).toMatch(/<p class="[^"]*" role="status" data-export-download=""><\/p><a [^>]*href="\/api\/v1\/account\/exports\/[^"]+\/file" download=""/);
+    expect(ready).not.toContain('Baixando a exportação');
+    expect(ready).not.toContain('Baixar de novo');
+
+    const none = await page(problem(404, 'request.not_found'));
+    expect(none).toContain('data-export-state="none"');
+    // The "removida" status is in the page empty: the browser fills it after a download this tab started.
+    expect(none).toMatch(/role="status" data-export-downloaded=""><\/p>/);
+    expect(none).not.toContain('A exportação foi removida');
+  });
+
   it('an export that cannot be read says why, and the originals still show', async () => {
     signedIn();
     const html = await page(problem(503, 'server.unavailable'));
