@@ -50,7 +50,7 @@ const CAMPAIGN = {
 const MATERIALS = 'GET /api/v1/materials?state=uploading&state=waiting&state=processing&state=needs_review&state=failed&limit=50';
 const MATERIAL_ID = '0190a0b0-0000-7000-8000-000000000003';
 /** Story 3.3: a material's version and place, which every material of the contract carries (here: none). */
-const PLACE = { version: 0, belonging: { campaign: null, systems: [] }, serving: null, superseded: [] };
+const PLACE = { version: 0, belonging: { campaign: null, systems: [] }, serving: null, superseded: [], original: null };
 
 let backend: Scripted | undefined;
 async function useBackend(routes: Parameters<typeof startScripted>[0]): Promise<Scripted> {
@@ -419,6 +419,42 @@ describe('the upload tray and the material page (Story 1.14)', () => {
     html = renderToStaticMarkup(await MaterialPage({ params: Promise.resolve({ id: MATERIAL_ID }) }));
     expect(html).toContain('waiting');
     expect(html).toContain('State');
+  });
+
+  it('"Baixar original" sits in the header before "Excluir" only when the material has an original, in both languages (Story 8.6)', async () => {
+    const key = `GET /api/v1/materials/${MATERIAL_ID}`;
+    const routes: Record<string, { status: number; body: unknown }> = {};
+    await useBackend(routes);
+    const page = async (language?: 'en') => {
+      if (language === undefined) {
+        delete cookieJar['__Host-gmshield-lang'];
+      } else {
+        cookieJar['__Host-gmshield-lang'] = language;
+      }
+      return renderToStaticMarkup(await MaterialPage({ params: Promise.resolve({ id: MATERIAL_ID }) }));
+    };
+    routes[key] = { status: 200, body: { id: MATERIAL_ID, name: 'Livro do Jogador.pdf', ...PLACE, state: 'ready', original: { format: 'pdf', sizeBytes: 134217728 } } };
+    let html = await page();
+    const link = /<a[^>]*data-original=""[^>]*>([^<]*)<\/a>/.exec(html);
+    expect(link?.[1]).toBe('Baixar original');
+    expect(link?.[0]).toContain(`href="/api/v1/materials/${MATERIAL_ID}/original"`);
+    expect(link?.[0]).toContain('download=""');
+    expect(link?.[0]).toContain('aria-label="Baixar original (PDF, 134,2 MB)"');
+    // In the header's actions, before "Excluir".
+    expect(html.indexOf('data-original=""')).toBeLessThan(html.indexOf('>Excluir<'));
+    html = await page('en');
+    expect(html).toMatch(/<a[^>]*aria-label="Download original \(PDF, 134.2 MB\)"[^>]*>Download original<\/a>/);
+
+    routes[key] = { status: 200, body: { id: MATERIAL_ID, name: 'notas.md', ...PLACE, state: 'ready', original: { format: 'markdown', sizeBytes: 2048 } } };
+    expect(await page()).toContain('aria-label="Baixar original (Markdown, 2 KB)"');
+    routes[key] = { status: 200, body: { id: MATERIAL_ID, name: 'diario.txt', ...PLACE, state: 'ready', original: { format: 'txt', sizeBytes: 900 } } };
+    expect(await page('en')).toContain('aria-label="Download original (text, 900 B)"');
+
+    // No original (its first version not cleaned yet): no link.
+    routes[key] = { status: 200, body: { id: MATERIAL_ID, name: 'Livro do Jogador.pdf', ...PLACE, state: 'processing' } };
+    html = await page();
+    expect(html).not.toContain('data-original');
+    expect(html).not.toContain('Baixar original');
   });
 
   it('a processing material shows its pages in the pill, and a failed one says why, never with a code (Story 1.15)', async () => {

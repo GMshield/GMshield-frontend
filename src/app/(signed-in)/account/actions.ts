@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import { errorText, problemFields, translator } from '@/messages';
 import { currentPreferences, languageFrom, setPreferenceCookies } from '@/preferences';
 import { changePassword, requestEmailChange } from '@/server/accounts';
+import { requestDataExport } from '@/server/data-export';
 import { flash } from '@/server/flash';
 import { SESSION_COOKIE, currentSessionToken, endedPath, renewPath, sessionCookieFor } from '@/server/session-cookies';
 
@@ -113,4 +114,34 @@ export async function changeEmailAction(_previous: ChangeEmailFormState, form: F
     field = 'email';
   }
   return { email, error: errorText(result.problem, language), field, sent: false };
+}
+
+/**
+ * "Preparar exportação" and "Tentar de novo" on `/account` (Story 8.6 part B): asks the backend for an export of the
+ * account's data, in the interface's language (its README's). Accepted (202: a new export preparing, or the one already
+ * preparing), the page is rendered again, a toast says "Exportação em preparo." and the visitor stays on `/account`,
+ * where the card refreshes itself until the export is ready. Any refusal is a toast saying why. An ended session goes
+ * through `/sign-in/ended`, a risen seal version through `/session/renew`, both back to `/account`. A plain form posts
+ * here, so it works without JavaScript; the proxy and Next.js refuse a cross-origin POST before this runs.
+ */
+export async function requestExportAction(): Promise<void> {
+  const token = await currentSessionToken();
+  if (token === null) {
+    redirect(endedPath(ACCOUNT_PATH));
+  }
+  const { language } = await currentPreferences();
+  const t = translator(language);
+  const result = await requestDataExport(token, language);
+  if (!result.ok) {
+    const { code } = problemFields(result.problem);
+    if (code === 'session.required') {
+      redirect(endedPath(ACCOUNT_PATH));
+    }
+    if (code === 'session.renewal_required') {
+      redirect(renewPath(ACCOUNT_PATH));
+    }
+  }
+  revalidatePath(ACCOUNT_PATH);
+  await flash(result.ok ? 'success' : 'danger', result.ok ? t('account.export.requested') : errorText(result.problem, language));
+  redirect(ACCOUNT_PATH);
 }

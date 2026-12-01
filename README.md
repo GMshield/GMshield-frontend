@@ -1538,6 +1538,47 @@ they sit in `src/`.
     from the request's headers; a call outside a request (the proxy) sends none. Unset, no address is sent.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.74.0. The stand-in answers a password sign-in whose login holds "muitas"
     with 429 `request.too_many_attempts`, `retryAfterSeconds` 120 and `Retry-After: 120`.
+- **Download the original of a material (Story 8.6 part A, public contract 1.75.0).** A material's page shows
+  "Baixar original" in its header, before "Excluir", when the material has an original (`Material.original`,
+  `{format, sizeBytes}`, read with the material; null in a list row and before the first version's clean step). It is
+  a plain link with `download` to `GET /api/v1/materials/{id}/original` (`MaterialOriginalLink`), so the browser saves
+  the stream to disk under the backend's name; its accessible name adds the format and the size ("Baixar original
+  (PDF, 134,2 MB)", `material.original.*`).
+  - The relay (`server/backend/original-relay.ts`, route `app/api/v1/materials/[id]/original/route.ts`) is built like
+    the export relay: a malformed id is `request.not_found` without reaching the backend; only the service credential,
+    the session as `X-Session-Token` and a `traceparent` go out; the body streams back unbuffered with only its type
+    (`application/pdf`, `text/plain;charset=utf-8`, `text/markdown;charset=utf-8`, else an octet stream), its length,
+    an ASCII attachment `Content-Disposition`, `no-store` and `nosniff`. No `Range`. Lines `original.relayed`
+    (`backendStatus`) and `original.backend_unreachable` name no file.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.75.0 (1.76.0 from part B). The stand-in's book has a PDF original, and `.../original` answers a
+    one-page PDF named "Livro do Jogador.pdf".
+  - Deploy order: the backend (public contract 1.75.0) first, then the frontend: its minimum contract is 1.75.0, so its
+    health check reports unhealthy against a 1.74.0 backend.
+- **Export my data (Story 8.6 part B, public contract 1.76.0).** `/account` has an "Exportar dados" card between the
+  password and the preferences (`DataExportCard`), reading `GET /api/v1/account/export` (`server/data-export.ts`; a 404
+  is "no export").
+  - With no export it offers "Preparar exportação"; while one is `preparing` it says so and the page refreshes itself
+    every 5 s (`ExportRefresher`, as `MaterialRefresher`) until it is ready or has failed; `ready`, it offers "Baixar
+    exportação" (a plain link with `download` to the relay route; its accessible name adds "ZIP" and the size) and until
+    when it is kept (`LocalTime`: UTC from the server, the reader's own time once the page runs); `failed`, it says so
+    and offers "Tentar de novo". "Preparar exportação" and "Tentar de novo" post a plain form to
+    `requestExportAction` (`POST /api/v1/account/export` with the interface's language, then `revalidatePath`, a
+    toast, and back to `/account`), so they work without JavaScript; only the self-refresh needs it. An ended session
+    goes through `/sign-in/ended`, a risen seal version through `/session/renew`.
+  - Under it, "Originais dos materiais" lists the materials in states `ready` and `needs_review` (`GET
+    /api/v1/materials`, paged with `listPage` on its own `?originals=` field): a list row carries no `original`, but
+    ingestion stores the cleaned original before review, so they always have one. Each row links "Baixar original" to
+    part A's route with `download`. The originals are never in the archive.
+  - The relay (`server/backend/data-export-relay.ts`, route `app/api/v1/account/exports/[id]/file/route.ts`) is built
+    like part A's: a malformed id is `request.not_found` without reaching the backend; only the service credential,
+    the session as `X-Session-Token` and a `traceparent` go out; the archive streams back unbuffered as
+    `application/zip` (any other type as an octet stream) with its length, an ASCII attachment `Content-Disposition`,
+    `no-store` and `nosniff`. One complete download removes the export in the backend: a second is "not found". Lines
+    `export_file.relayed` (`backendStatus`) and `export_file.backend_unreachable` name no file.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.76.0. The stand-in's export is ready (`POST` answers it preparing) and its
+    file is a small ZIP named "gmshield-export-2026-12-01.zip". The demo backend (`docs/tools/frontend-demo-backend.mjs`)
+    takes `DEMO_EXPORT=preparing|ready|failed`.
+  - Deploy order: the backend (public contract 1.76.0) first, then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

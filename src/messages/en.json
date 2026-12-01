@@ -859,7 +859,24 @@
     "emailLinkSent": "We sent a link to the new address. It is valid for 24 hours.",
     "emailLinkSentDetail": "Until you open the link, the account keeps its current address. If the email does not arrive, check the spam folder.",
     "emailGoogle": "This address comes from your Google account and changes only there.",
-    "emailChanged": "Email changed."
+    "emailChanged": "Email changed.",
+    "export": {
+      "heading": "Export data",
+      "lead": "A copy of everything you keep here: the artifacts with every version, the conversations, the list of materials and the dice rolls, in one ZIP file.",
+      "prepare": "Prepare export",
+      "preparing": "Preparing the export. This page updates itself when it is ready.",
+      "download": "Download export",
+      "downloadLabel": "Download export (ZIP, {size})",
+      "until": "Available until {time}. It is deleted after its first complete download.",
+      "failed": "The export could not be prepared.",
+      "retry": "Try again",
+      "requested": "Export being prepared.",
+      "originals": "Originals of your materials",
+      "originalsLead": "The original files are not in the ZIP. Download each one here or from its material's page.",
+      "originalsEmpty": "No material has an original to download.",
+      "originalsList": "Materials with an original",
+      "originalLabel": "Download the original of {name}"
+    }
   },
   "confirmEmail": {
     "title": "Confirm the new email",
@@ -976,6 +993,15 @@
       "pagesOne": "1 page read",
       "pagesOther": "{count} pages read",
       "confirm": "Delete file"
+    },
+    "original": {
+      "action": "Download original",
+      "label": "Download original ({format}, {size})",
+      "format": {
+        "pdf": "PDF",
+        "txt": "text",
+        "markdown": "Markdown"
+      }
     },
     "superseded": {
       "label": "Previous versions",
