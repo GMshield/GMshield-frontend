@@ -19,6 +19,12 @@ vi.mock('next/headers', () => ({
   }),
 }));
 
+// The export card's refresher (Story 8.6 part B) asks for the router; the page's redirects stay Next's own.
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ refresh: () => undefined, push: () => undefined, replace: () => undefined, prefetch: () => undefined }),
+}));
+
 const revalidatePath = vi.fn();
 vi.mock('next/cache', () => ({ revalidatePath: (...args: unknown[]) => revalidatePath(...args) }));
 
@@ -26,7 +32,7 @@ const { NextRequest } = await import('next/server');
 const accounts = await import('@/server/accounts');
 const { LANGUAGE_COOKIE, THEME_COOKIE, setPreferenceCookies } = await import('@/preferences');
 const { savePreferences } = await import('@/app/preferences-action');
-const { changePasswordAction } = await import('@/app/(signed-in)/account/actions');
+const { changePasswordAction, requestExportAction } = await import('@/app/(signed-in)/account/actions');
 const { INITIAL_CHANGE_PASSWORD_FORM } = await import('@/app/(signed-in)/account/form-state');
 const { default: AccountPage } = await import('@/app/(signed-in)/account/page');
 const { GET: callback } = await import('@/app/auth/google/callback/route');
@@ -57,6 +63,21 @@ const SESSION_COOKIE = '__Host-gmshield-session';
 const BASE_GRANT = { sessionToken: NEW_SESSION, expiresInSeconds: 604800, renewAfterSeconds: 900 };
 const ACCOUNT = { username: 'mestre_ana', email: EMAIL, hasPassword: true, hasGoogle: false, tier: 'ordinary', language: null, theme: null };
 const PREFERENCE_OPTIONS = { secure: true, httpOnly: true, sameSite: 'lax', path: '/', maxAge: 31_536_000 };
+/** Story 8.6 part B: the export card's list of originals, as the page asks for its first page. */
+const ORIGINALS_URL = '/api/v1/materials?state=ready&state=needs_review&limit=10';
+const EXPORT_ID = '0190a0b0-0000-7000-8000-0000000000e1';
+const BOOK = '0190a0b0-0000-7000-8000-000000000003';
+const NOTES = '0190a0b0-0000-7000-8000-000000000004';
+const material = (id: string, name: string, state: string) => ({ id, name, state, kind: 'rulebook', actions: [], version: 0, belonging: { campaign: null, systems: [] }, serving: null, superseded: [], original: null });
+const ORIGINALS = { items: [material(BOOK, 'Livro do Jogador.pdf', 'ready'), material(NOTES, 'Notas <da> sessão.md', 'needs_review')], total: 2 };
+const exportOf = (state: 'preparing' | 'ready' | 'failed') => ({
+  id: EXPORT_ID,
+  state,
+  requestedAt: '2026-12-01T12:00:00Z',
+  readyAt: state === 'ready' ? '2026-12-01T12:00:05Z' : null,
+  expiresAt: '2026-12-02T12:00:00Z',
+  sizeBytes: state === 'ready' ? 1_234_567 : null,
+});
 
 /** The URL a `redirect()` call threw, or null. */
 async function redirectOf(run: () => Promise<unknown>): Promise<string | null> {
@@ -85,6 +106,12 @@ async function withBackend(routes: Parameters<typeof startScripted>[0]): Promise
 function problem(status: number, code: string, params: Record<string, number> = {}) {
   return { status, body: { type: `urn:gmshield:problem:${code}`, title: 'x', status, category: code.split('.')[0], code, params, traceId: 't' } };
 }
+
+/** The export card's reads: no export yet, and two materials with an original. */
+const EXPORT_ROUTES = {
+  'GET /api/v1/account/export': problem(404, 'request.not_found'),
+  [`GET ${ORIGINALS_URL}`]: { status: 200, body: ORIGINALS },
+};
 
 function form(values: Record<string, string>): FormData {
   const data = new FormData();
@@ -385,9 +412,14 @@ describe('a signed-out visit to a signed-in page comes back to it after the sign
 describe('/account (Story 8.4)', () => {
   it('a password account: its facts, the password form with "Salvar senha" the one solid pill, the preferences and the links', async () => {
     signedIn({ [THEME_COOKIE]: 'dark' });
-    const server = await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT } });
+    const server = await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT }, ...EXPORT_ROUTES });
     const html = renderToStaticMarkup(await AccountPage());
-    expect(server.calls.map((call) => [call.method, call.url])).toEqual([['GET', '/api/v1/account']]);
+    // The account first; then, side by side, the export card's two reads (Story 8.6 part B).
+    expect(server.calls.map((call) => [call.method, call.url])[0]).toEqual(['GET', '/api/v1/account']);
+    expect(server.calls.map((call) => [call.method, call.url]).slice(1)).toEqual(
+      expect.arrayContaining([['GET', '/api/v1/account/export'], ['GET', ORIGINALS_URL]]),
+    );
+    expect(server.calls).toHaveLength(3);
     expect(html).toMatch(/<h1[^>]*>Conta<\/h1>/);
     for (const text of ['mestre_ana', EMAIL, 'Formas de entrar', '>Senha<', 'Plano', 'Comum', 'Senha atual', 'Nova senha', 'De 12 a 128 caracteres.']) {
       expect(html, text).toContain(text);
@@ -437,5 +469,118 @@ describe('/account (Story 8.4)', () => {
     expect(html).not.toContain('type="password"');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('aria-pressed');
+  });
+});
+
+describe('the "Exportar dados" card on /account (Story 8.6 part B)', () => {
+  async function page(exported: unknown, originals: unknown = { status: 200, body: ORIGINALS }, url = ORIGINALS_URL, query: Record<string, string> = {}) {
+    await withBackend({
+      'GET /api/v1/account': { status: 200, body: ACCOUNT },
+      'GET /api/v1/account/export': exported as { status: number; body: unknown },
+      [`GET ${url}`]: originals as { status: number; body: unknown },
+    });
+    return renderToStaticMarkup(await AccountPage({ searchParams: Promise.resolve(query) }));
+  }
+
+  it('with no export: "Preparar exportação" in a form, between the password and the preferences, and the originals', async () => {
+    signedIn();
+    const html = await page(problem(404, 'request.not_found'));
+    expect(html).toMatch(/<h2[^>]*id="account-export"[^>]*>Exportar dados<\/h2>/);
+    expect(html.indexOf('Exportar dados')).toBeGreaterThan(html.indexOf('Salvar senha'));
+    expect(html.indexOf('Exportar dados')).toBeLessThan(html.indexOf('Preferências'));
+    expect(html).toMatch(/<form[^>]*>(<[^>]+>)*Preparar exportação</);
+    expect(html).toMatch(/data-export-submit=""[^>]*>Preparar exportação</);
+    // Still one solid pill on the screen: the password's.
+    expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
+    expect(html).toContain('Originais dos materiais');
+    expect(html).toContain('Os arquivos originais não vão no ZIP.');
+    for (const [id, name] of [[BOOK, 'Livro do Jogador.pdf'], [NOTES, 'Notas &lt;da&gt; sessão.md']]) {
+      expect(html).toContain(`href="/api/v1/materials/${id}/original" download="" aria-label="Baixar original de ${name}"`);
+      expect(html).toContain(`>${name}</span>`);
+    }
+  });
+
+  it('preparing: it says so, with no action', async () => {
+    signedIn();
+    const html = await page({ status: 200, body: exportOf('preparing') });
+    expect(html).toMatch(/role="status"[^>]*data-export-state="preparing"[^>]*>Preparando a exportação\. Esta página se atualiza sozinha/);
+    expect(html).not.toContain('Preparar exportação');
+    expect(html).not.toContain('Baixar exportação');
+  });
+
+  it('ready: "Baixar exportação" (ZIP, its size) to the relay route and until when; in English too', async () => {
+    signedIn();
+    const html = await page({ status: 200, body: exportOf('ready') });
+    expect(html).toContain(`href="/api/v1/account/exports/${EXPORT_ID}/file" download="" aria-label="Baixar exportação (ZIP, 1,2 MB)">Baixar exportação</a>`);
+    expect(html).toMatch(/Disponível até <time datetime="2026-12-02T12:00:00Z">[^<]*12:00[^<]*UTC<\/time>\. Ela é apagada depois do primeiro download completo\./i);
+    expect(html).not.toContain('Preparar exportação');
+
+    signedIn({ [LANGUAGE_COOKIE]: 'en' });
+    const english = await page({ status: 200, body: exportOf('ready') });
+    expect(english).toContain('>Export data</h2>');
+    expect(english).toContain('aria-label="Download export (ZIP, 1.2 MB)">Download export</a>');
+    expect(english).toMatch(/Available until <time datetime="2026-12-02T12:00:00Z">[^<]*UTC<\/time>\. It is deleted after its first complete download\./i);
+    expect(english).toContain('Originals of your materials');
+    expect(english).toContain(`aria-label="Download the original of Livro do Jogador.pdf">Download original</a>`);
+  });
+
+  it('failed: it says so and offers "Tentar de novo"', async () => {
+    signedIn();
+    const html = await page({ status: 200, body: exportOf('failed') });
+    expect(html).toContain('Não foi possível preparar a exportação.');
+    expect(html).toMatch(/<form[^>]*>(<[^>]+>)*Tentar de novo</);
+    expect(html).not.toContain('Baixar exportação');
+  });
+
+  it('pages the originals on their own query field, and says so when none has one or the list fails', async () => {
+    signedIn();
+    const many = { items: ORIGINALS.items, total: 25 };
+    const second = '/api/v1/materials?state=ready&state=needs_review&limit=10&offset=10';
+    const html = await page(problem(404, 'request.not_found'), { status: 200, body: many }, second, { originals: '2' });
+    expect(html).toContain('href="/account?originals=3"');
+    expect(html).toContain('rel="prev" href="/account"');
+
+    const none = await page(problem(404, 'request.not_found'), { status: 200, body: { items: [], total: 0 } });
+    expect(none).toContain('Nenhum material tem um original para baixar.');
+
+    const failed = await page(problem(404, 'request.not_found'), problem(503, 'server.unavailable'));
+    expect(failed).toContain('O serviço está indisponível agora.');
+    expect(failed).toContain('Preparar exportação');
+  });
+
+  it('an export that cannot be read says why, and the originals still show', async () => {
+    signedIn();
+    const html = await page(problem(503, 'server.unavailable'));
+    expect(html).toContain('O serviço está indisponível agora.');
+    expect(html).not.toContain('Preparar exportação');
+    expect(html).toContain('Livro do Jogador.pdf');
+  });
+});
+
+describe('"Preparar exportação" on /account (Story 8.6 part B)', () => {
+  it('accepted: the language goes in the body, the page is rendered again, a toast, and back to /account', async () => {
+    signedIn({ [LANGUAGE_COOKIE]: 'en' });
+    const server = await withBackend({ 'POST /api/v1/account/export': { status: 202, body: exportOf('preparing') } });
+    expect(await redirectOf(() => requestExportAction())).toBe('/account');
+    expect(server.calls.map((call) => [call.method, call.url])).toEqual([['POST', '/api/v1/account/export']]);
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ language: 'en' });
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(revalidatePath).toHaveBeenCalledWith('/account');
+    expect(setCalls.find((call) => call.name === FLASH_COOKIE)?.value).toBe('success.Export being prepared.');
+  });
+
+  it('a refusal is a toast saying why; an ended session goes through /sign-in/ended, a risen seal version through /session/renew', async () => {
+    signedIn();
+    await withBackend({ 'POST /api/v1/account/export': problem(503, 'server.unavailable') });
+    expect(await redirectOf(() => requestExportAction())).toBe('/account');
+    expect(setCalls.find((call) => call.name === FLASH_COOKIE)?.value).toBe(
+      'danger.O serviço está indisponível agora. Tente de novo em instantes.',
+    );
+    await withBackend({ 'POST /api/v1/account/export': problem(401, 'session.required') });
+    expect(await redirectOf(() => requestExportAction())).toBe('/sign-in/ended?next=%2Faccount');
+    await withBackend({ 'POST /api/v1/account/export': problem(401, 'session.renewal_required') });
+    expect(await redirectOf(() => requestExportAction())).toBe('/session/renew?next=%2Faccount');
+    cookieJar = {};
+    expect(await redirectOf(() => requestExportAction())).toBe('/sign-in/ended?next=%2Faccount');
   });
 });

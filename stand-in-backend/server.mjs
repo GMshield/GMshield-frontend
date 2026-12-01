@@ -99,6 +99,9 @@
 // `params.retryAfterSeconds` 120 and `Retry-After: 120`, so the form shows "Tente de novo em 2 minutos".
 // Story 8.6 part A (contract 1.75.0): a material has its cleaned original (`original`, a PDF), and GET
 // /api/v1/materials/{id}/original answers a one-page PDF named "Livro do Jogador.pdf", as an attachment.
+// Story 8.6 part B (contract 1.76.0): the account's data export is ready (GET /api/v1/account/export), asking for one
+// answers it preparing (POST), and GET /api/v1/account/exports/{id}/file answers a small ZIP (a README and four empty
+// lists) named "gmshield-export-2026-12-01.zip", as an attachment.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -369,6 +372,9 @@ export const CONVERSATION = {
   version: 0,
 };
 
+/** Story 8.6 part B: the stand-in's data export. */
+const DATA_EXPORT_ID = '0190a0b0-0000-7000-8000-0000000000e1';
+
 /** Answers chosen here rather than built from the contract's schemas, by `METHOD template`. */
 export const EXAMPLES = {
   'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },
@@ -393,6 +399,23 @@ export const EXAMPLES = {
     theme: null,
   },
   'POST /api/v1/account/password': EXAMPLE_SESSION,
+  // Story 8.6 part B: the account's data export, ready to download; asked for again, it is preparing.
+  'GET /api/v1/account/export': {
+    id: DATA_EXPORT_ID,
+    state: 'ready',
+    requestedAt: '2026-12-01T12:00:00Z',
+    readyAt: '2026-12-01T12:00:05Z',
+    expiresAt: '2026-12-02T12:00:00Z',
+    sizeBytes: dataExportZip().length,
+  },
+  'POST /api/v1/account/export': {
+    id: DATA_EXPORT_ID,
+    state: 'preparing',
+    requestedAt: '2026-12-01T12:00:00Z',
+    readyAt: null,
+    expiresAt: '2026-12-02T12:00:00Z',
+    sizeBytes: null,
+  },
   'GET /api/v1/campaigns/current': STARTER,
   'PUT /api/v1/campaigns/current': STARTER,
   'GET /api/v1/campaigns/{id}': STARTER,
@@ -1323,6 +1346,31 @@ export function originalAnswer() {
   };
 }
 
+/** Story 8.6 part B: an export's archive. */
+const DATA_EXPORT_FILE_PATH = /^\/api\/v1\/account\/exports\/[^/]+\/file$/;
+
+/** Story 8.6 part B: the stand-in's archive: its README and the four lists, empty. */
+export function dataExportZip() {
+  const list = Buffer.from('[]\n', 'utf8');
+  return storedZip([
+    { name: 'LEIA-ME.md', bytes: Buffer.from('# Seus dados do GMshield\n', 'utf8') },
+    { name: 'artifacts.json', bytes: list },
+    { name: 'conversations.json', bytes: list },
+    { name: 'materials.json', bytes: list },
+    { name: 'rolls.json', bytes: list },
+  ]);
+}
+
+/** Story 8.6 part B: the stand-in's archive, as an attachment. */
+export function dataExportFileAnswer() {
+  return {
+    status: 200,
+    type: 'application/zip',
+    body: dataExportZip(),
+    headers: { 'Content-Disposition': attachment('gmshield-export-2026-12-01.zip'), 'X-Content-Type-Options': 'nosniff' },
+  };
+}
+
 /** A 1 x 1 WebP: the body of every binary answer (Story 1.19: a page's picture). */
 export const PICTURE = Buffer.from('UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==', 'base64');
 
@@ -1336,6 +1384,9 @@ export function answer(contract, method, pathname, traceId, search = '', request
   }
   if (ORIGINAL_PATH.test(pathname) && method.toUpperCase() === 'GET') {
     return originalAnswer();
+  }
+  if (DATA_EXPORT_FILE_PATH.test(pathname) && method.toUpperCase() === 'GET') {
+    return dataExportFileAnswer();
   }
   if (pathname === PASSWORD_SIGN_IN_PATH && method.toUpperCase() === 'POST') {
     const chosen = passwordSignInAnswer(loginOf(requestBody), traceId);

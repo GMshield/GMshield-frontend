@@ -22,6 +22,8 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Story 8.6 part B: it reads and asks for the account's data export (`GET`/`POST /account/export`) and downloads
+    // its archive (`GET /account/exports/{id}/file`), added in 1.76.0.
     // Story 8.6 part A: it reads a material's `original` and downloads it (`GET /materials/{id}/original`), added in
     // 1.75.0.
     // Story 8.5: it shows the wait of a 429 (`request.too_many_attempts`, `request.mail_limit`, `params.retryAfterSeconds`)
@@ -104,10 +106,11 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.75.0');
-    expect(meetsMinimum('1.75.0')).toBe(true);
-    expect(meetsMinimum('1.75.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.76.0');
     expect(meetsMinimum('1.76.0')).toBe(true);
+    expect(meetsMinimum('1.76.1')).toBe(true);
+    expect(meetsMinimum('1.77.0')).toBe(true);
+    expect(meetsMinimum('1.75.0')).toBe(false);
     expect(meetsMinimum('1.74.0')).toBe(false);
     expect(meetsMinimum('1.73.0')).toBe(false);
     expect(meetsMinimum('1.72.0')).toBe(false);

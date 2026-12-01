@@ -946,6 +946,25 @@ describe('stand-in backend', () => {
     expect(response.headers.get('cache-control')).toBe('no-store');
   });
 
+  it('Story 8.6 part B: the export is ready, asking answers it preparing, and its file is a small ZIP as an attachment', async () => {
+    expect(EXAMPLES['GET /api/v1/account/export']).toMatchObject({ state: 'ready', expiresAt: '2026-12-02T12:00:00Z' });
+    expect(answer(contract, 'POST', '/api/v1/account/export', 't')).toMatchObject({ status: 202, body: { state: 'preparing', sizeBytes: null } });
+    const ready = answer(contract, 'GET', '/api/v1/account/export', 't');
+    const path = `/api/v1/account/exports/${(ready.body as { id: string }).id}/file`;
+    const zip = answer(contract, 'GET', path, 't');
+    expect(zip).toMatchObject({ status: 200, type: 'application/zip' });
+    expect((zip.body as Buffer).subarray(0, 4).toString('latin1')).toBe('PK\u0003\u0004');
+    expect((zip.body as Buffer).length).toBe((ready.body as { sizeBytes: number }).sizeBytes);
+
+    running = await startStandIn();
+    const response = await fetch(`${running.url}${path}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toBe('application/zip');
+    expect(response.headers.get('content-disposition')).toBe(
+      `attachment; filename="gmshield-export-2026-12-01.zip"; filename*=UTF-8''gmshield-export-2026-12-01.zip`,
+    );
+  });
+
   it('matches path templates', () => {
     const templated = { info: { version: '1.0.0' }, paths: { '/api/v1/items/{itemId}': { get: { responses: { '204': { description: 'gone' } } } } } };
     expect(answer(templated, 'GET', '/api/v1/items/abc', 't').status).toBe(204);

@@ -859,7 +859,24 @@
     "emailLinkSent": "Enviamos um link para o novo endereço. Ele vale por 24 horas.",
     "emailLinkSentDetail": "Até você abrir o link, a conta continua com o endereço atual. Se o e-mail não chegar, confira a caixa de spam.",
     "emailGoogle": "Este endereço vem da sua conta Google e só muda por lá.",
-    "emailChanged": "E-mail alterado."
+    "emailChanged": "E-mail alterado.",
+    "export": {
+      "heading": "Exportar dados",
+      "lead": "Uma cópia de tudo o que você guardou aqui: os artefatos com todas as versões, as conversas, a lista de materiais e as rolagens de dados, em um arquivo ZIP.",
+      "prepare": "Preparar exportação",
+      "preparing": "Preparando a exportação. Esta página se atualiza sozinha quando ela ficar pronta.",
+      "download": "Baixar exportação",
+      "downloadLabel": "Baixar exportação (ZIP, {size})",
+      "until": "Disponível até {time}. Ela é apagada depois do primeiro download completo.",
+      "failed": "Não foi possível preparar a exportação.",
+      "retry": "Tentar de novo",
+      "requested": "Exportação em preparo.",
+      "originals": "Originais dos materiais",
+      "originalsLead": "Os arquivos originais não vão no ZIP. Baixe cada um aqui ou na página do material.",
+      "originalsEmpty": "Nenhum material tem um original para baixar.",
+      "originalsList": "Materiais com original",
+      "originalLabel": "Baixar original de {name}"
+    }
   },
   "confirmEmail": {
     "title": "Confirmar novo e-mail",

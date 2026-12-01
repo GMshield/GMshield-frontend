@@ -4,22 +4,34 @@ import { redirect } from 'next/navigation';
 
 import { ChangeEmailForm } from '@/components/ChangeEmailForm';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
+import { DataExportCard, type DataExportCardProps } from '@/components/DataExportCard';
 import { Notice } from '@/components/Notice';
 import { Card, PageHeader, PageSubtitle } from '@/components/PageHeader';
 import { PreferencesForm } from '@/components/PreferencesForm';
 import { errorText, problemFields, translator } from '@/messages';
+import { DEFAULT_PAGE_SIZE, pageParam } from '@/paging';
 import { currentPreferences } from '@/preferences';
 import { accountDetails, type AccountDetails } from '@/server/accounts';
+import { dataExport, exportFileHref } from '@/server/data-export';
+import { listPage } from '@/server/list-page';
+import { listMaterials, type MaterialState } from '@/server/materials';
 import { currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
 
 import styles from './account.module.css';
-import { changeEmailAction, changePasswordAction } from './actions';
+import { changeEmailAction, changePasswordAction, requestExportAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
 const ACCOUNT_PATH = '/account';
 /** The tiers the interface names; any other is shown as the backend spells it. */
 const TIERS = ['ordinary'] as const;
+/**
+ * The materials whose original the "Exportar dados" card offers (Story 8.6 part B): a list row carries no `original`,
+ * but ingestion stores the cleaned original before review, so a material to review or ready always has one.
+ */
+const WITH_ORIGINAL: readonly MaterialState[] = ['ready', 'needs_review'];
+/** The query field that pages the card's list of originals, apart from any other list. */
+const ORIGINALS_FIELD = 'originals';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: translator((await currentPreferences()).language)('account.title') };
@@ -38,6 +50,33 @@ function tierOf(tier: string, t: ReturnType<typeof translator>): string {
 }
 
 /**
+ * The "Exportar dados" card's reads (Story 8.6 part B), side by side: the account's export (none is a 404) and one page
+ * of the materials that have an original.
+ */
+async function exportCard(token: string, page: number): Promise<Pick<DataExportCardProps, 'exported' | 'originals'>> {
+  const [exported, originals] = await Promise.all([
+    dataExport(token),
+    listPage((ask) => listMaterials(token, WITH_ORIGINAL, ask), page, DEFAULT_PAGE_SIZE),
+  ]);
+  return {
+    exported: exported.ok
+      ? { ok: true, data: exported.data }
+      : problemFields(exported.problem).code === 'request.not_found'
+        ? { ok: true, data: null }
+        : { ok: false, problem: exported.problem },
+    originals: originals.ok
+      ? {
+          ok: true,
+          rows: originals.data.rows.map((material) => ({ id: material.id, name: material.name })),
+          paging: originals.data.paging,
+          path: ACCOUNT_PATH,
+          field: ORIGINALS_FIELD,
+        }
+      : { ok: false, problem: originals.problem },
+  };
+}
+
+/**
  * `/account` (Story 8.4 part A), opened from "Conta" in the account menu: the username, the address, how the account
  * signs in and its tier; the password change ("Esta conta entra com Google" instead for an account without a password);
  * the theme and the language, the account menu's own form, which applies a choice at once and stores it on the account;
@@ -45,11 +84,20 @@ function tierOf(tier: string, t: ReturnType<typeof translator>): string {
  * e-mail" with its current password, which mails a link to the new address and changes nothing until it is confirmed;
  * an account linked to Google shows its address as managed by Google, with no form. It works without JavaScript. An ended session goes through
  * `/sign-in/ended` and a risen seal version through `/session/renew`, both back here; any other failure to read the
- * account says why, and the preferences and links still show. Usage, export and deletion come with their stories (the
- * limits, 8.6, 8.7).
+ * account says why, and the preferences and links still show. Story 8.6 part B adds the "Exportar dados" card between
+ * the password and the preferences ({@link DataExportCard}), its list of originals paged on `?originals=`. Usage and
+ * deletion come with their stories (the limits, 8.7).
  */
-export default async function AccountPage() {
-  const [token, { theme, language }] = await Promise.all([currentSessionToken(), currentPreferences()]);
+export default async function AccountPage({
+  searchParams,
+}: {
+  readonly searchParams?: Promise<Readonly<Record<string, string | string[] | undefined>>>;
+} = {}) {
+  const [token, { theme, language }, query] = await Promise.all([
+    currentSessionToken(),
+    currentPreferences(),
+    searchParams ?? Promise.resolve<Readonly<Record<string, string | string[] | undefined>>>({}),
+  ]);
   const t = translator(language);
   // Next renders the layout and this page in parallel: without a session cookie, go the layout's quiet way back to the
   // sign-in screen before any backend call, so an ended-session redirect never wins over it.
@@ -67,6 +115,7 @@ export default async function AccountPage() {
     }
   }
   const account = result.ok ? result.data : null;
+  const card = account === null ? null : await exportCard(token, pageParam(query[ORIGINALS_FIELD]));
   return (
     <>
       <PageHeader title={t('account.title')}>
@@ -107,6 +156,15 @@ export default async function AccountPage() {
               <p className={styles.text}>{t('account.googleOnly')}</p>
             )}
           </Card>
+          {card === null ? null : (
+            <DataExportCard
+              exported={card.exported}
+              originals={card.originals}
+              action={requestExportAction}
+              fileHref={exportFileHref}
+              language={language}
+            />
+          )}
         </>
       )}
       <Card heading={t('account.preferences')} headingId="account-preferences">
