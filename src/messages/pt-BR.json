@@ -678,7 +678,9 @@
         "preference_invalid": "Esta preferência não existe.",
         "email_unchanged": "Este já é o e-mail da conta.",
         "email_change_invalid": "Este link de troca de e-mail não vale mais. Ele vale por 24 horas e funciona uma vez.",
-        "email_managed_by_google": "Esta conta usa o endereço da sua conta Google, que só muda por lá."
+        "email_managed_by_google": "Esta conta usa o endereço da sua conta Google, que só muda por lá.",
+        "too_many_attempts": "Muitas tentativas. Tente de novo em {wait}.",
+        "mail_limit": "Não conseguimos enviar e-mails agora. Tente de novo em {wait}."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",

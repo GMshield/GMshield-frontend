@@ -95,6 +95,8 @@
 // Story 8.4 part B (contract 1.73.0): an email change (POST /account/email) answers 202 with no body, every email-change link
 // checks as usable (POST /account/email/check, 204) and a confirmation (POST /account/email/confirm) answers 204, so
 // "Confirmar novo e-mail" on `/confirm-email?token=<43 characters>` lands on `/account` (signed in) or `/`.
+// Story 8.5 (contract 1.74.0): a password sign-in whose login holds "muitas" answers 429 request.too_many_attempts with
+// `params.retryAfterSeconds` 120 and `Retry-After: 120`, so the form shows "Tente de novo em 2 minutos".
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -312,9 +314,13 @@ export const PASSWORD_SIGN_IN_PATH = '/api/v1/sign-in/password';
 /** The most of that route's body that is read; a longer one gets the example answer. */
 const PASSWORD_SIGN_IN_BODY_LIMIT = 4096;
 
+/** Story 8.5: the wait of the stand-in's 429, in seconds. */
+export const STAND_IN_WAIT_SECONDS = 120;
+
 /**
  * The answer to a password sign-in whose login holds one of the stand-in's words: "pendente" (unconfirmed, with the
- * sign-up's pending), "bloqueada" (blocked) or "errada" (wrong); null for any other login, which gets the example session.
+ * sign-up's pending), "bloqueada" (blocked), "errada" (wrong) or "muitas" (too many attempts, Story 8.5); null for any
+ * other login, which gets the example session.
  */
 export function passwordSignInAnswer(login, traceId) {
   const words = typeof login === 'string' ? login.toLowerCase() : '';
@@ -326,6 +332,14 @@ export function passwordSignInAnswer(login, traceId) {
   }
   if (words.includes('errada')) {
     return problem(400, 'credentials_wrong', 'Login or password wrong', traceId);
+  }
+  if (words.includes('muitas')) {
+    const refused = problem(429, 'too_many_attempts', 'Too many attempts', traceId);
+    return {
+      ...refused,
+      headers: { 'Retry-After': String(STAND_IN_WAIT_SECONDS) },
+      body: { ...refused.body, params: { retryAfterSeconds: STAND_IN_WAIT_SECONDS } },
+    };
   }
   return null;
 }

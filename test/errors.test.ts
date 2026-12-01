@@ -5,7 +5,7 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 
-const { LANGUAGES, errorText, failureText, interpolate, messagesFor, problemFields, translator } = await import('@/messages');
+const { LANGUAGES, errorText, failureText, interpolate, messagesFor, problemFields, translator, waitText } = await import('@/messages');
 const { notFoundFor } = await import('@/app/not-found');
 const en = (await import('@/messages/en.json')).default;
 const ptBR = (await import('@/messages/pt-BR.json')).default;
@@ -38,7 +38,10 @@ const BACKEND_CODES = {
     // Story 8.4: a wrong current password, a Google-only account's password change, and a preference not offered.
     'current_password_wrong', 'password_not_set', 'preference_invalid',
     // Story 8.4 part B: the same address again, a link that cannot be used, and an address Google manages.
-    'email_unchanged', 'email_change_invalid', 'email_managed_by_google'],
+    'email_unchanged', 'email_change_invalid', 'email_managed_by_google',
+    // Story 8.5: too many failures or requests (sign-in, the current password, sign-up, recovery), and the day total of
+    // mails; both with params.retryAfterSeconds.
+    'too_many_attempts', 'mail_limit'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],
@@ -58,6 +61,25 @@ function leaves(value: unknown): string[] {
 }
 
 describe('error texts', () => {
+  it('says how long to wait in minutes, and in hours above 90 minutes (Story 8.5)', () => {
+    const tooMany = (seconds: unknown, language: 'pt-BR' | 'en', code = 'request.too_many_attempts') =>
+      errorText({ status: 429, category: 'request', code, params: { retryAfterSeconds: seconds } }, language);
+    expect(tooMany(1, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 1 minuto.');
+    expect(tooMany(60, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 1 minuto.');
+    expect(tooMany(61, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 2 minutos.');
+    expect(tooMany(120, 'en')).toBe('Too many attempts. Try again in 2 minutes.');
+    expect(tooMany(90 * 60, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 90 minutos.');
+    expect(tooMany(90 * 60 + 1, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 2 horas.');
+    expect(tooMany(3 * 3600, 'pt-BR', 'request.mail_limit')).toBe('Não conseguimos enviar e-mails agora. Tente de novo em 3 horas.');
+    expect(tooMany(2.5 * 3600, 'en', 'request.mail_limit')).toBe('We cannot send emails right now. Try again in 3 hours.');
+    expect(tooMany(24 * 3600, 'en')).toBe('Too many attempts. Try again in 24 hours.');
+    expect(waitText(3600, 'en')).toBe('60 minutes');
+    // Without a usable wait, the request category's text: never an unfilled placeholder.
+    for (const seconds of [undefined, 0, -5, 'soon', Number.NaN]) {
+      expect(tooMany(seconds, 'pt-BR')).toBe(ptBR.errors.categories.request);
+    }
+  });
+
   it('known code: the text for that code', () => {
     expect(errorText({ category: 'integrity', code: 'integrity.failed' }, 'en')).toBe(en.errors.codes.integrity.failed);
     expect(errorText({ category: 'integrity', code: 'integrity.failed' }, 'pt-BR')).toBe(ptBR.errors.codes.integrity.failed);
@@ -70,8 +92,11 @@ describe('error texts', () => {
       for (const [category, reasons] of Object.entries(BACKEND_CODES)) {
         for (const reason of reasons) {
           expect(codes[category]?.[reason], `${language} ${category}.${reason}`).toBeTruthy();
-          const params = { min: 3, max: 24 };
-          const expected = (codes[category]?.[reason] ?? '').replace('{min}', '3').replace('{max}', '24');
+          const params = { min: 3, max: 24, retryAfterSeconds: 120 };
+          const expected = (codes[category]?.[reason] ?? '')
+            .replace('{min}', '3')
+            .replace('{max}', '24')
+            .replace('{wait}', waitText(120, language));
           expect(errorText({ category, code: `${category}.${reason}`, params }, language)).toBe(expected);
         }
       }

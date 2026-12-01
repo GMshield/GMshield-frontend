@@ -11,6 +11,11 @@ import 'server-only';
  *   be the public test-mode value.
  * - In any mode, `GMSHIELD_CONTACT_EMAIL` (optional): the address a blocked account is told to write to (Story 8.2),
  *   {@link DEFAULT_CONTACT_EMAIL} when unset.
+ * - In any mode, `GMSHIELD_CLIENT_ADDRESS_HEADER` (optional, Story 8.5): the name of the incoming request header that
+ *   holds the visitor's IP address as a trusted proxy in front of the frontend sets it, such as `cf-connecting-ip` once
+ *   the Cloudflare tunnel ships. The frontend copies a literal IP from it into `x-client-address` for the backend's
+ *   guard. Unset (the default) sends no address, and the backend's per-address counters stay off. It may not name a
+ *   header the frontend forwards or sets itself ({@link RESERVED_HEADERS}).
  *
  * A refusal names settings and never holds a value.
  */
@@ -30,6 +35,30 @@ export const DEFAULT_CONTACT_EMAIL = 'resenhasecretarpg@gmail.com';
 /** One plain address that a `mailto:` link carries as it is: no space, comma, query or other separator. */
 const ADDRESS = /^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+$/;
 
+/** The header that names where the visitor's IP address comes from (Story 8.5); see the list at the top. */
+export const CLIENT_ADDRESS_HEADER = 'GMSHIELD_CLIENT_ADDRESS_HEADER';
+/**
+ * Headers the visitor's address may never be read from: the fixed list the frontend forwards to the backend
+ * (`FORWARDED_HEADERS` in `backend/client.ts`), the ones it sets itself, and ones a browser always controls.
+ */
+export const RESERVED_HEADERS: readonly string[] = [
+  'accept',
+  'accept-language',
+  'content-type',
+  'traceparent',
+  'x-session-token',
+  'authorization',
+  'x-client-address',
+  'cookie',
+  'host',
+  'origin',
+  'referer',
+  'user-agent',
+];
+/** A header name in lower case: letters, digits and "-", as proxies name theirs. */
+const HEADER_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const HEADER_NAME_MAX_LENGTH = 64;
+
 /** 32 to 512 characters a header can carry; the pipeline writes 64 hex characters. */
 const CREDENTIAL = /^[A-Za-z0-9._~+/=-]{32,512}$/;
 
@@ -38,6 +67,8 @@ export type Settings = {
   readonly backendUrl: string;
   readonly frontendCredential: string;
   readonly contactEmail: string;
+  /** The incoming header that holds the visitor's IP address (Story 8.5), lower case; null sends no address. */
+  readonly clientAddressHeader: string | null;
 };
 
 export type RefusalReason = 'mode.unknown' | 'setting.missing' | 'setting.invalid' | 'mode.test_with_production_secret';
@@ -108,7 +139,15 @@ export function checkSettings(environment: Environment): Settings {
   if (!ADDRESS.test(contactEmail)) {
     throw new SettingsRefused('setting.invalid', [CONTACT_EMAIL]);
   }
-  return { testMode, backendUrl: withoutTrailingSlashes(backendUrl), frontendCredential, contactEmail };
+  const addressHeader = environment[CLIENT_ADDRESS_HEADER];
+  const clientAddressHeader = present(addressHeader) ? addressHeader.trim().toLowerCase() : null;
+  if (
+    clientAddressHeader !== null &&
+    (clientAddressHeader.length > HEADER_NAME_MAX_LENGTH || !HEADER_NAME.test(clientAddressHeader) || RESERVED_HEADERS.includes(clientAddressHeader))
+  ) {
+    throw new SettingsRefused('setting.invalid', [CLIENT_ADDRESS_HEADER]);
+  }
+  return { testMode, backendUrl: withoutTrailingSlashes(backendUrl), frontendCredential, contactEmail, clientAddressHeader };
 }
 
 /** The settings of this process. The start-up check has already refused a start without them. */

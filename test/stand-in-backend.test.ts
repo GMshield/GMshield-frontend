@@ -146,6 +146,26 @@ describe('stand-in backend', () => {
     expect(((await response.json()) as { code: string }).code).toBe('request.account_blocked');
   });
 
+  it('answers a password sign-in whose login holds "muitas" with a 429 and its wait (Story 8.5)', async () => {
+    const signIn = (login: unknown) =>
+      answer(contract, 'POST', PASSWORD_SIGN_IN_PATH, 't', '', Buffer.from(JSON.stringify({ login, password: 'aaaa bbbb cccc' })));
+    expect(signIn('Muitas_Tentativas')).toMatchObject({
+      status: 429,
+      headers: { 'Retry-After': '120' },
+      body: { code: 'request.too_many_attempts', category: 'request', params: { retryAfterSeconds: 120 } },
+    });
+
+    running = await startStandIn();
+    const response = await fetch(`${running.url}${PASSWORD_SIGN_IN_PATH}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ login: 'muitas', password: 'aaaa bbbb cccc' }),
+    });
+    expect(response.status).toBe(429);
+    expect(response.headers.get('retry-after')).toBe('120');
+    expect(((await response.json()) as { params: unknown }).params).toEqual({ retryAfterSeconds: 120 });
+  });
+
   it('answers the library paths (Story 1.11) with a starter system and campaign', () => {
     const system = { id: '0190a0b0-0000-7000-8000-000000000001', name: 'Sistema sem nome' };
     const campaign = { id: '0190a0b0-0000-7000-8000-000000000002', name: 'Primeira campanha', system };

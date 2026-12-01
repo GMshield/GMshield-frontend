@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_CONTACT_EMAIL,
+  RESERVED_HEADERS,
   SettingsRefused,
   TEST_MODE_BACKEND_URL,
   TEST_MODE_FRONTEND_CREDENTIAL,
   checkSettings,
 } from '@/server/settings';
+import { FORWARDED_HEADERS } from '@/server/backend/client';
 import { REFUSED_EXIT_STATUS, checkStartup } from '@/server/startup';
 
 import { captureOutput } from './support/capture';
@@ -38,6 +40,7 @@ describe('settings', () => {
       backendUrl: 'http://backend:8080',
       frontendCredential: CREDENTIAL,
       contactEmail: DEFAULT_CONTACT_EMAIL,
+      clientAddressHeader: null,
     });
   });
 
@@ -53,6 +56,20 @@ describe('settings', () => {
       expect(refused.reason, value).toBe('setting.invalid');
       expect(refused.settings).toEqual(['GMSHIELD_CONTACT_EMAIL']);
     }
+  });
+
+  it('reads the header that holds the visitor\'s address (Story 8.5), in lower case, none by default', () => {
+    expect(checkSettings({ ...PRODUCTION, GMSHIELD_CLIENT_ADDRESS_HEADER: ' ' }).clientAddressHeader).toBeNull();
+    expect(checkSettings({ ...PRODUCTION, GMSHIELD_CLIENT_ADDRESS_HEADER: ' CF-Connecting-IP ' }).clientAddressHeader).toBe('cf-connecting-ip');
+    expect(checkSettings({ GMSHIELD_MODE: 'test', GMSHIELD_CLIENT_ADDRESS_HEADER: 'x-real-ip' }).clientAddressHeader).toBe('x-real-ip');
+    // Never a header the frontend forwards or sets itself, nor one that is not a plain header name.
+    for (const name of ['accept', 'Accept-Language', 'content-type', 'traceparent', 'x-session-token', 'authorization', 'X-Client-Address',
+      'cookie', 'host', 'cf connecting ip', 'cf_connecting_ip', 'x-real-ip:', '-x', 'x-', 'a'.repeat(65), 'ação']) {
+      const refused = refusal({ ...PRODUCTION, GMSHIELD_CLIENT_ADDRESS_HEADER: name });
+      expect(refused.reason, name).toBe('setting.invalid');
+      expect(refused.settings).toEqual(['GMSHIELD_CLIENT_ADDRESS_HEADER']);
+    }
+    expect(RESERVED_HEADERS).toEqual(expect.arrayContaining([...FORWARDED_HEADERS, 'authorization', 'x-client-address']));
   });
 
   it('refuses a start outside test mode without GMSHIELD_BACKEND_URL or GMSHIELD_FRONTEND_CREDENTIAL, naming them', () => {
@@ -109,6 +126,7 @@ describe('settings', () => {
       backendUrl: TEST_MODE_BACKEND_URL,
       frontendCredential: TEST_MODE_FRONTEND_CREDENTIAL,
       contactEmail: DEFAULT_CONTACT_EMAIL,
+      clientAddressHeader: null,
     });
     expect(checkSettings({ GMSHIELD_MODE: 'test', GMSHIELD_BACKEND_URL: 'http://other:9000' }).backendUrl).toBe('http://other:9000');
   });

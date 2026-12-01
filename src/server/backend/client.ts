@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { isIP } from 'node:net';
+
 import createClient, { type Client } from 'openapi-fetch';
 
 import { currentSettings } from '../settings';
@@ -13,9 +15,13 @@ import type { paths } from './generated/public';
  * `authorization` is dropped like any other header not on the list. The request and response types
  * are generated from `contracts/public.json` (`npm run generate:types`) and never written by hand.
  * `x-session-token` carries the session token of the visitor's cookie (Story 1.9); the backend never
- * reads a cookie.
+ * reads a cookie. `x-client-address` (Story 8.5) is never forwarded: the frontend sets it itself, after the list, from
+ * the header its setting `GMSHIELD_CLIENT_ADDRESS_HEADER` names ({@link clientAddressFrom}).
  */
 export const FORWARDED_HEADERS: readonly string[] = ['accept', 'accept-language', 'content-type', 'traceparent', 'x-session-token'];
+
+/** The header that carries the visitor's IP address to the backend's guard (Story 8.5). */
+export const CLIENT_ADDRESS = 'x-client-address';
 
 /** A call that has not answered within this time fails. */
 export const BACKEND_TIMEOUT_MS = 2000;
@@ -27,6 +33,8 @@ export type BackendClientOptions = {
   /** The `traceparent` of this call (see `outgoingTraceparent`). */
   readonly traceparent: string;
   readonly timeoutMs?: number;
+  /** The visitor's IP address for the backend's guard (see {@link clientAddressFrom}); null or absent sends none. */
+  readonly clientAddress?: string | null;
   /** For tests only. */
   readonly fetch?: typeof globalThis.fetch;
 };
@@ -43,10 +51,30 @@ export function allowedHeaders(headers: Headers): Headers {
   return allowed;
 }
 
-/** The headers a call sends: the allowed ones, then the service credential of the settings. */
-export function outgoingHeaders(headers: Headers, credential: string): Headers {
+/**
+ * The visitor's IP address (Story 8.5): the value of the incoming header `headerName` (the setting
+ * `GMSHIELD_CLIENT_ADDRESS_HEADER`) when it is one literal IPv4 or IPv6 address; otherwise, or without the setting,
+ * null. A list (`a, b`), a name or an IPv6 address with a zone id (`%`) is no address.
+ */
+export function clientAddressFrom(incoming: Headers | null | undefined, headerName: string | null): string | null {
+  if (incoming === null || incoming === undefined || headerName === null) {
+    return null;
+  }
+  const value = incoming.get(headerName)?.trim() ?? '';
+  // An IPv6 zone id ("fe80::1%eth0") passes isIP, but the backend reads no zone and would drop the value.
+  return value.includes('%') || isIP(value) === 0 ? null : value;
+}
+
+/**
+ * The headers a call sends: the allowed ones, then the service credential of the settings, then the visitor's address
+ * when there is one. A browser's own `x-client-address` never passes the list.
+ */
+export function outgoingHeaders(headers: Headers, credential: string, clientAddress: string | null = null): Headers {
   const outgoing = allowedHeaders(headers);
   outgoing.set('authorization', `Bearer ${credential}`);
+  if (clientAddress !== null && isIP(clientAddress) !== 0) {
+    outgoing.set(CLIENT_ADDRESS, clientAddress);
+  }
   return outgoing;
 }
 
@@ -55,13 +83,14 @@ export function createBackendClient(options: BackendClientOptions): BackendClien
   const timeoutMs = options.timeoutMs ?? BACKEND_TIMEOUT_MS;
   // Read when the client is built: the start-up check has already refused a start without it.
   const credential = currentSettings().frontendCredential;
+  const clientAddress = options.clientAddress ?? null;
   return createClient<paths>({
     baseUrl: options.baseUrl,
     headers: { traceparent: options.traceparent },
     fetch: async (request: Request) => {
       const init: RequestInit & { duplex?: 'half' } = {
         method: request.method,
-        headers: outgoingHeaders(request.headers, credential),
+        headers: outgoingHeaders(request.headers, credential, clientAddress),
         cache: 'no-store',
         redirect: 'error',
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeoutMs)]),
