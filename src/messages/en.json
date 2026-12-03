@@ -683,7 +683,9 @@
         "email_change_invalid": "This email change link is no longer valid. It lasts 24 hours and works once.",
         "email_managed_by_google": "This account uses the address of your Google account, which changes only there.",
         "too_many_attempts": "Too many attempts. Try again in {wait}.",
-        "mail_limit": "We cannot send emails right now. Try again in {wait}."
+        "mail_limit": "We cannot send emails right now. Try again in {wait}.",
+        "last_administrator": "This is the last administrator account. Add another one to the allowlist before removing it.",
+        "account_not_eligible": "This account changed, or its state does not allow this action. Reload the page to see how it is now."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
@@ -1420,7 +1422,11 @@
     "shieldDeleted": "Shield deleted.",
     "noteCreated": "Note «{name}» created.",
     "noteMoved": "Note «{name}» moved.",
-    "partySaved": "Party saved."
+    "partySaved": "Party saved.",
+    "allowlistAdded": "Account added to the allowlist.",
+    "allowlistRemoved": "Account removed from the allowlist.",
+    "allowlistLeft": "You left the allowlist.",
+    "allowlistNotChanged": "The change was not made. Try again."
   },
   "notifications": {
     "title": "Notifications",
@@ -1599,6 +1605,7 @@
     "allowlistedAtInstallation": "Account added to the allowlist at installation",
     "actions": {
       "accountAllowlisted": "Account added to the allowlist",
+      "accountAllowlistRemoved": "Account removed from the allowlist",
       "accountConfirmed": "Account confirmed",
       "accountGoogleLinked": "Google account linked",
       "accountEmailChanged": "Email changed",
@@ -1630,13 +1637,25 @@
         "lastActivity": "Last activity",
         "storage": "Materials",
         "questions": "Questions this month",
-        "cost": "AI cost this month"
+        "cost": "AI cost this month",
+        "actions": "Action"
       },
       "states": {
         "active": "Active",
         "unconfirmed": "Unconfirmed",
         "blocked": "Blocked",
         "deleting": "Being deleted"
+      },
+      "allowlist": {
+        "add": "Add to allowlist",
+        "addTitle": "Add «{name}» to the allowlist?",
+        "addConsequence": "The account becomes an administrator, with the full model and no preset limits.",
+        "addConfirm": "Add",
+        "remove": "Remove from allowlist",
+        "removeTitle": "Remove «{name}» from the allowlist?",
+        "removeConsequence": "The account loses Administration and gets the limits and model of standard accounts.",
+        "removeSelfConsequence": "This is your own account: you lose Administration and get the limits and model of standard accounts.",
+        "removeConfirm": "Remove"
       }
     },
     "server": {

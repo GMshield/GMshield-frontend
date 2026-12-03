@@ -683,7 +683,9 @@
         "email_change_invalid": "Este link de troca de e-mail não vale mais. Ele vale por 24 horas e funciona uma vez.",
         "email_managed_by_google": "Esta conta usa o endereço da sua conta Google, que só muda por lá.",
         "too_many_attempts": "Muitas tentativas. Tente de novo em {wait}.",
-        "mail_limit": "Não conseguimos enviar e-mails agora. Tente de novo em {wait}."
+        "mail_limit": "Não conseguimos enviar e-mails agora. Tente de novo em {wait}.",
+        "last_administrator": "Esta é a última conta administradora. Adicione outra à lista de permissão antes de remover esta.",
+        "account_not_eligible": "Esta conta mudou ou está em um estado que não permite esta ação. Recarregue a página para ver como ela está."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",
@@ -1420,7 +1422,11 @@
     "shieldDeleted": "Escudo excluído.",
     "noteCreated": "Nota «{name}» criada.",
     "noteMoved": "Nota «{name}» movida.",
-    "partySaved": "Grupo salvo."
+    "partySaved": "Grupo salvo.",
+    "allowlistAdded": "Conta adicionada à lista de permissão.",
+    "allowlistRemoved": "Conta removida da lista de permissão.",
+    "allowlistLeft": "Você saiu da lista de permissão.",
+    "allowlistNotChanged": "A alteração não foi feita. Tente de novo."
   },
   "notifications": {
     "title": "Notificações",
@@ -1599,6 +1605,7 @@
     "allowlistedAtInstallation": "Conta adicionada à lista de permissão na instalação",
     "actions": {
       "accountAllowlisted": "Conta adicionada à lista de permissão",
+      "accountAllowlistRemoved": "Conta removida da lista de permissão",
       "accountConfirmed": "Conta confirmada",
       "accountGoogleLinked": "Conta do Google vinculada",
       "accountEmailChanged": "E-mail alterado",
@@ -1630,13 +1637,25 @@
         "lastActivity": "Última atividade",
         "storage": "Materiais",
         "questions": "Perguntas no mês",
-        "cost": "Custo de IA no mês"
+        "cost": "Custo de IA no mês",
+        "actions": "Ação"
       },
       "states": {
         "active": "Ativa",
         "unconfirmed": "Não confirmada",
         "blocked": "Bloqueada",
         "deleting": "Em exclusão"
+      },
+      "allowlist": {
+        "add": "Adicionar à lista de permissão",
+        "addTitle": "Adicionar «{name}» à lista de permissão?",
+        "addConsequence": "A conta passa a ser administradora, com o modelo completo e sem limites predefinidos.",
+        "addConfirm": "Adicionar",
+        "remove": "Remover da lista de permissão",
+        "removeTitle": "Remover «{name}» da lista de permissão?",
+        "removeConsequence": "A conta perde a Administração e passa a ter os limites e o modelo das contas comuns.",
+        "removeSelfConsequence": "Esta é a sua conta: você perde a Administração e passa a ter os limites e o modelo das contas comuns.",
+        "removeConfirm": "Remover"
       }
     },
     "server": {

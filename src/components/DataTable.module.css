@@ -38,7 +38,7 @@
 /* The least width keeps a narrow page from squeezing the columns: the frame scrolls instead. */
 .table {
   width: 100%;
-  min-width: 60rem;
+  min-width: 66rem;
   border-collapse: collapse;
   font-size: var(--font-label-size);
   line-height: var(--font-body-line-height);

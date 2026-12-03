@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/PageHeader';
 import { PillButton } from '@/components/PillButton';
 import { PillLink } from '@/components/PillLink';
 import { errorText, translator, type Translate } from '@/messages';
-import { pageParam } from '@/paging';
+import { pageHref, pageParam } from '@/paging';
 import { currentPreferences, currentViews } from '@/preferences';
 import { requestAccount } from '@/server/accounts';
 import { ACCOUNT_STATES, ACCOUNT_TIERS, listAccounts, type AccountFilters } from '@/server/administration';
@@ -17,6 +17,7 @@ import { currentSessionToken } from '@/server/session-cookies';
 
 import { AdministrationHeader } from '../AdministrationHeader';
 import styles from '../filters.module.css';
+import { changeAllowlistAction } from './actions';
 import { accountColumns, accountRow, stateText, tierText } from './rows';
 
 export { administrationMetadata as generateMetadata } from '../metadata';
@@ -91,7 +92,8 @@ function Filters({ filters, t }: { readonly filters: AccountFilters; readonly t:
 
 /**
  * The accounts (Story 9.5), for administrators: who uses GMshield and how much, newest first, a page at a time, filtered
- * by username, tier and state (all in the address). Numbers and usernames only, and nothing to act on. Anyone else gets
+ * by username, tier and state (all in the address). Numbers and usernames only; each row may add its account to the
+ * allowlist or remove it (Story 9.6). Anyone else gets
  * the single not-found page, as for an unknown address; the backend refuses them the same way.
  */
 export default async function AccountsPage({ searchParams }: { readonly searchParams?: Promise<Query> } = {}) {
@@ -114,6 +116,11 @@ export default async function AccountsPage({ searchParams }: { readonly searchPa
     notFoundFor(list.problem);
   }
   const filtered = Object.keys(filters).length > 0;
+  const actions = {
+    me: account.ok ? account.data.id : '',
+    path: pageHref(PATH, filters as Readonly<Record<string, string>>, pageParam(query.page)),
+    action: changeAllowlistAction,
+  };
   const toolbar = <Filters filters={filters} t={t} />;
   return (
     <>
@@ -127,7 +134,7 @@ export default async function AccountsPage({ searchParams }: { readonly searchPa
         <DataTable
           label={t('administration.accounts.list')}
           columns={accountColumns(t)}
-          rows={list.data.rows.map((item) => accountRow(item, language, t))}
+          rows={list.data.rows.map((item) => accountRow(item, language, t, actions))}
           pages={{ paging: list.data.paging, path: PATH, query: filters as Readonly<Record<string, string>> }}
           viewKey="accounts"
           view={views.accounts}

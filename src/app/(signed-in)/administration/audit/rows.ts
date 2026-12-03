@@ -5,6 +5,7 @@ import type { AuditItem } from '@/server/administration';
 /** The actions the interface has words for, each with its message's key; any other is shown as its code. */
 const ACTIONS = {
   'account.allowlisted': 'accountAllowlisted',
+  'account.allowlist_removed': 'accountAllowlistRemoved',
   'account.confirmed': 'accountConfirmed',
   'account.google_linked': 'accountGoogleLinked',
   'account.email_changed': 'accountEmailChanged',
