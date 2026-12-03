@@ -446,8 +446,15 @@ describe('/account (Story 8.4)', () => {
     expect(html).not.toContain('type="password"');
     expect(html).not.toContain('data-variant="solid"');
     expect(html).toContain('Ways to sign in');
-    // A tier the interface does not name is shown as the backend spells it.
-    expect(html).toContain('allowlisted');
+    // Story 9.1: the allowlisted tier in words; a tier the interface does not name is shown as the backend spells it.
+    expect(html).toContain('<dd>Allowlisted</dd>');
+    await backend?.close();
+    signedIn();
+    await withBackend({ 'GET /api/v1/account': { status: 200, body: { ...ACCOUNT, tier: 'allowlisted' } } });
+    expect(renderToStaticMarkup(await AccountPage())).toContain('<dd>Lista de permissão</dd>');
+    await backend?.close();
+    await withBackend({ 'GET /api/v1/account': { status: 200, body: { ...ACCOUNT, tier: 'future_tier' } } });
+    expect(renderToStaticMarkup(await AccountPage())).toContain('<dd>future_tier</dd>');
   });
 
   it('without a session cookie: the quiet way back to the sign-in screen, before any backend call', async () => {

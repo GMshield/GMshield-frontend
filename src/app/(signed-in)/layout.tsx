@@ -150,6 +150,7 @@ export default async function SignedInLayout({ children }: { readonly children: 
     <Shell
       preferences={preferences}
       username={account.data.username}
+      administrator={account.data.administrator}
       current={current}
       campaigns={choices}
       scope={scope?.ok ? scope.data : null}

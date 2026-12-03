@@ -31,7 +31,7 @@ export const dynamic = 'force-dynamic';
 
 const ACCOUNT_PATH = '/account';
 /** The tiers the interface names; any other is shown as the backend spells it. */
-const TIERS = ['ordinary'] as const;
+const TIERS = ['ordinary', 'allowlisted'] as const;
 /**
  * The materials whose original the "Exportar dados" card offers (Story 8.6 part B): a list row carries no `original`,
  * but ingestion stores the cleaned original before review, so a material to review or ready always has one.

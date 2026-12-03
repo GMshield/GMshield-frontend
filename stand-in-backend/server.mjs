@@ -105,6 +105,9 @@
 // Story 8.7 part B (contract 1.77.0): a deletion of the account (GET /api/v1/account/deletion) takes 1 system, 2
 // campaigns, no material, 1 artifact, 3 conversations and 5 rolls, and the deletion itself (DELETE /api/v1/account)
 // answers 204 with no body, as declared, so "Excluir conta" in its confirmation lands signed out.
+// Story 9.1 (contract 1.78.0): the example account is no administrator (`administrator` false on GET /api/v1/me), and
+// GET /api/v1/administration/audit answers one page with two entries: an address changed, and the first administrator
+// made at installation.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -380,6 +383,33 @@ const DATA_EXPORT_ID = '0190a0b0-0000-7000-8000-0000000000e1';
 
 /** Answers chosen here rather than built from the contract's schemas, by `METHOD template`. */
 export const EXAMPLES = {
+  // Story 9.1: an ordinary account, and the audit log an administrator would read.
+  'GET /api/v1/me': { id: '01890a5d-ac96-774b-bcce-b302099a8057', username: 'mestre_ana', administrator: false },
+  'GET /api/v1/administration/audit': {
+    items: [
+      {
+        id: '0190a0b0-0000-7000-8000-00000000a002',
+        at: '2026-12-02T15:30:00Z',
+        action: 'account.email_changed',
+        actorId: '01890a5d-ac96-774b-bcce-b302099a8057',
+        actorUsername: 'mestre_ana',
+        accountId: '01890a5d-ac96-774b-bcce-b302099a8057',
+        accountUsername: 'mestre_ana',
+        details: {},
+      },
+      {
+        id: '0190a0b0-0000-7000-8000-00000000a001',
+        at: '2026-12-01T12:00:00Z',
+        action: 'account.allowlisted',
+        actorId: null,
+        actorUsername: null,
+        accountId: '01890a5d-ac96-774b-bcce-b302099a8057',
+        accountUsername: 'mestre_ana',
+        details: { source: 'installation' },
+      },
+    ],
+    total: 2,
+  },
   'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },
   // Story 8.2: any other login signs in with the example session.
   'POST /api/v1/sign-in/password': { outcome: 'signed_in', session: EXAMPLE_SESSION },

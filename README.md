@@ -1599,10 +1599,23 @@ they sit in `src/`.
     in the dialog with "Entrar de novo" (the same re-sign-in action), the confirmation no longer pressable.
     `session.required` goes to `/sign-in/ended` and `session.renewal_required` to `/session/renew`, both back to
     the confirmation; any other refusal is an alert from `errorText`.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.77.0. The stand-in's deletion counts are 1 system, 2 campaigns, no material,
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.77.0 (1.78.0 from Story 9.1). The stand-in's deletion counts are 1 system, 2 campaigns, no material,
     1 artifact, 3 conversations and 5 rolls, and `DELETE /api/v1/account` answers 204. The demo backend takes
     `DEMO_DELETE=fresh|stale` (204 or 403).
   - Deploy order: worker, then the backend (public contract 1.77.0), then the frontend.
+- **Administration: the audit log (Story 9.1, public contract 1.78.0).** Only when `GET /api/v1/me` says
+  `administrator`, the account menu links to "Administração" (`/administration`, which redirects to
+  `/administration/audit`). Anyone else gets the not-found page on both, and no page title.
+  - Each row of the paged list (newest first) says what happened in words, when (with the year), who did it and which
+    account it concerns. An action without words shows its code; a deleted account is "Conta excluída". With no actor,
+    who is "Instalação" for the first administrator's entry, "Não registrado" for something a user did before actors
+    were kept, and "Sistema" for the rest. There is no edit or delete control.
+  - The filters (the action, and the username of the account concerned) are a GET form, kept in the address and in the
+    page links. Filters that match nothing say so and offer "Limpar filtros".
+  - `/account` names the tier `allowlisted` ("Lista de permissão" / "Allowlisted").
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.78.0. The stand-in's account is ordinary and its log holds two entries; the
+    demo backend's account is an administrator unless `DEMO_ORDINARY=1`.
+  - Deploy order: the backend (public contract 1.78.0) first, then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

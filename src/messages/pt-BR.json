@@ -33,6 +33,7 @@
     "account": "Conta de {username}",
     "accountMenu": "Conta e preferências",
     "accountPage": "Conta",
+    "administration": "Administração",
     "signedInLabel": "Conectado como",
     "home": "GMshield, ir para Consultas",
     "skip": "Pular para o conteúdo",
@@ -847,7 +848,8 @@
     },
     "tier": "Plano",
     "tiers": {
-      "ordinary": "Comum"
+      "ordinary": "Comum",
+      "allowlisted": "Lista de permissão"
     },
     "password": "Senha",
     "currentPassword": "Senha atual",
@@ -1555,5 +1557,37 @@
     "retry": "Tentar de novo",
     "pages": "Páginas dos itens salvos",
     "separator": " › "
+  },
+  "administration": {
+    "title": "Registro de auditoria",
+    "subtitle": "O que aconteceu com as contas, do mais recente ao mais antigo. Nada aqui pode ser alterado nem apagado.",
+    "list": "Registros de auditoria",
+    "empty": "Nenhum registro ainda. Aqui aparecem as ações sobre as contas.",
+    "none": "Nenhum registro com esses filtros.",
+    "clear": "Limpar filtros",
+    "action": "Ação",
+    "allActions": "Todas as ações",
+    "account": "Conta",
+    "accountPlaceholder": "Nome de usuário",
+    "apply": "Filtrar",
+    "filters": "Filtros",
+    "detail": "Quem: {who} · Conta: {account}",
+    "deleted": "Conta excluída",
+    "system": "Sistema",
+    "installation": "Instalação",
+    "unrecorded": "Não registrado",
+    "noAccount": "—",
+    "allowlistedAtInstallation": "Conta adicionada à lista de permissão na instalação",
+    "actions": {
+      "accountAllowlisted": "Conta adicionada à lista de permissão",
+      "accountConfirmed": "Conta confirmada",
+      "accountGoogleLinked": "Conta do Google vinculada",
+      "accountEmailChanged": "E-mail alterado",
+      "accountPasswordChanged": "Senha alterada",
+      "accountPasswordReset": "Senha redefinida",
+      "accountDeletionRequested": "Exclusão da conta pedida",
+      "accountDeletionReplayed": "Exclusão da conta refeita",
+      "sessionTokenReused": "Sessão encerrada por reúso de um token"
+    }
   }
 }
