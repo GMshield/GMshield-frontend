@@ -24,7 +24,7 @@ vi.mock('next/form', async () => {
 
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { default: AccountsPage } = await import('@/app/(signed-in)/administration/accounts/page');
-const { changeAllowlistAction } = await import('@/app/(signed-in)/administration/accounts/actions');
+const { changeAccountAction, signInAgainAction } = await import('@/app/(signed-in)/administration/accounts/actions');
 const { actionText } = await import('@/app/(signed-in)/administration/audit/rows');
 const { translator } = await import('@/messages');
 const ptBR = (await import('@/messages/pt-BR.json')).default;
@@ -38,6 +38,9 @@ const OTHER = '0190a0b0-0000-7000-8000-000000000001';
 const PATH = '/administration/accounts';
 const FILTERED = `${PATH}?tier=ordinary&page=2`;
 const ALLOWLIST = '/api/v1/administration/allowlist';
+const BLOCKS = '/api/v1/administration/blocks';
+const ACCOUNTS = '/api/v1/administration/accounts';
+const NOTHING = { error: null, reauthenticate: false };
 const RENEWAL = 'POST /api/v1/session/renewal';
 const me = { status: 200, body: { id: ME_ID, username: 'Mestre_Ana', administrator: true } };
 const grant = { status: 200, body: { sessionToken: RENEWED, expiresInSeconds: 600_000, renewAfterSeconds: 900, language: null, theme: null } };
@@ -56,7 +59,7 @@ async function scripted(routes: Record<string, { status: number; body?: unknown 
 function change(fields: Record<string, string>) {
   const data = new FormData();
   Object.entries(fields).forEach(([key, value]) => data.set(key, value));
-  return changeAllowlistAction({ error: null }, data);
+  return changeAccountAction(NOTHING, data);
 }
 
 async function redirected(run: () => Promise<unknown>): Promise<string | null> {
@@ -82,7 +85,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-describe('the allowlist (Story 9.6)', () => {
+describe('the actions on an account (Stories 9.6 and 9.7)', () => {
   it('adds or removes an account: the backend, the toast, the layout read again, and no redirect', async () => {
     const server = await scripted({ [`PUT ${ALLOWLIST}/${OTHER}`]: { status: 204 }, [`DELETE ${ALLOWLIST}/${OTHER}`]: { status: 204 } });
     for (const [kind, method, toast] of [
@@ -93,7 +96,7 @@ describe('the allowlist (Story 9.6)', () => {
         cookieJar['__Host-gmshield-lang'] = language;
         server.calls.length = 0;
         steps.length = 0;
-        expect(await change({ id: OTHER, change: kind, path: FILTERED })).toEqual({ error: null });
+        expect(await change({ id: OTHER, change: kind, path: FILTERED })).toEqual(NOTHING);
         expect(sent()).toEqual(['GET /api/v1/me', `${method} ${ALLOWLIST}/${OTHER}`]);
         expect(server.calls.every((call) => call.headers['x-session-token'] === SESSION)).toBe(true);
         expect(flashed()).toBe(`success.${messages.feedback[toast]}`);
@@ -134,7 +137,7 @@ describe('the allowlist (Story 9.6)', () => {
         await scripted({ [`DELETE ${ALLOWLIST}/${OTHER}`]: refusal(status, code) });
         const state = await change({ id: OTHER, change: 'remove', path: PATH });
         expect(state.error).not.toContain(code);
-        expect(state).toEqual({ error: text });
+        expect(state).toEqual({ error: text, reauthenticate: false });
       }
     }
     expect(steps).toEqual([]);
@@ -144,7 +147,7 @@ describe('the allowlist (Story 9.6)', () => {
     await scripted({ [`PUT ${ALLOWLIST}/${OTHER}`]: refusal(401, 'session.renewal_required'), [RENEWAL]: grant });
     expect(await redirected(() => change({ id: OTHER, change: 'add', path: FILTERED }))).toBe(FILTERED);
     expect(cookieJar['__Host-gmshield-session']).toContain(RENEWED);
-    expect(flashed()).toBe(`warning.${ptBR.feedback.allowlistNotChanged}`);
+    expect(flashed()).toBe(`warning.${ptBR.feedback.accountNotChanged}`);
     cookieJar['__Host-gmshield-session'] = `${SESSION}.9999999999`;
     cookieJar['__Host-gmshield-lang'] = 'en';
     await scripted({ 'GET /api/v1/me': refusal(401, 'session.renewal_required'), [RENEWAL]: grant });
@@ -163,26 +166,28 @@ describe('the allowlist (Story 9.6)', () => {
 
   it('a malformed form never reaches the backend', async () => {
     const server = await scripted({});
-    for (const fields of [{}, { id: 'x', change: 'add' }, { id: `${OTHER}/..`, change: 'add' }, { id: OTHER, change: 'block' }, { id: OTHER }]) {
-      expect(await change(fields as Record<string, string>)).toEqual({ error: ptBR.errors.codes.request.invalid });
+    for (const fields of [{}, { id: 'x', change: 'add' }, { id: `${OTHER}/..`, change: 'add' }, { id: OTHER, change: 'toString' }, { id: OTHER }]) {
+      expect(await change(fields as Record<string, string>)).toEqual({ error: ptBR.errors.codes.request.invalid, reauthenticate: false });
     }
     expect(server.calls).toEqual([]);
   });
 
-  it('a row has the one action its account allows, or none', async () => {
+  it('a row has the actions its account allows, or no pill', async () => {
     const rows = [
-      ['ordinary', 'active', 'add'],
-      ['ordinary', 'unconfirmed', null],
-      ['ordinary', 'blocked', null],
-      ['ordinary', 'deleting', null],
-      ['allowlisted', 'active', 'remove'],
-      ['allowlisted', 'blocked', 'remove'],
-      ['allowlisted', 'deleting', null],
-      [null, null, null],
-      ['future_tier', 'active', null],
+      ['ordinary', 'active', ['add', 'block', 'delete']],
+      ['ordinary', 'unconfirmed', ['delete']],
+      ['ordinary', 'blocked', ['unblock', 'delete']],
+      ['ordinary', 'deleting', []],
+      ['allowlisted', 'active', ['remove']],
+      ['allowlisted', 'unconfirmed', ['remove']],
+      ['allowlisted', 'blocked', ['unblock', 'remove']],
+      ['allowlisted', 'deleting', []],
+      [null, null, []],
+      ['future_tier', 'active', []],
+      ['ordinary', 'future_state', []],
     ] as const;
     const items = rows.map(([tier, state], index) => ({
-      id: index === 4 ? ME_ID : `0190a0b0-0000-7000-8000-00000000000${index + 1}`,
+      id: `0190a0b0-0000-7000-8000-0000000000${index + 10}`,
       username: `mestre_${index}`,
       tier,
       state,
@@ -195,12 +200,9 @@ describe('the allowlist (Story 9.6)', () => {
     await scripted({ 'GET /api/v1/administration/accounts?limit=10': { status: 200, body: { items, total: items.length } } });
     const html = renderToStaticMarkup(await AccountsPage());
     const bodies = [...html.matchAll(/<tr[^>]*>(.*?)<\/tr>/g)].map((row) => row[1]!).slice(1);
-    const { add, remove, removeSelfConsequence, removeConsequence } = ptBR.administration.accounts.allowlist;
-    expect(bodies.map((row) => (row.includes(`>${add}</button>`) ? 'add' : row.includes(`>${remove}</button>`) ? 'remove' : null))).toEqual(
-      rows.map(([, , action]) => action),
-    );
-    expect(bodies[4]).toContain(removeSelfConsequence);
-    expect(bodies[5]).toContain(removeConsequence);
+    expect(bodies.map((row) => [...row.matchAll(/data-change="(\w+)"/g)].map((found) => found[1]))).toEqual(rows.map(([, , changes]) => changes));
+    expect(bodies.map((row) => row.includes('aria-expanded'))).toEqual(rows.map(([, , changes]) => changes.length > 0));
+    expect(html).not.toMatch(/<[^>]+\sstyle=/);
   });
 
   it('the page gives its rows the list address, with its filters and page', async () => {
@@ -212,10 +214,86 @@ describe('the allowlist (Story 9.6)', () => {
     expect(table.props.rows![0]!.cells.at(-1)!.props.path).toBe(`${PATH}?tier=ordinary&state=active&page=2`);
   });
 
-  it('the audit log has words for both, and both languages have the same keys', () => {
+  it('blocks, unblocks or deletes: the backend, the toast, the layout read again, and no redirect', async () => {
+    await scripted({ [`PUT ${BLOCKS}/${OTHER}`]: { status: 204 }, [`DELETE ${BLOCKS}/${OTHER}`]: { status: 204 }, [`DELETE ${ACCOUNTS}/${OTHER}`]: { status: 204 } });
+    for (const [kind, call, toast] of [
+      ['block', `PUT ${BLOCKS}/${OTHER}`, 'accountBlocked'],
+      ['unblock', `DELETE ${BLOCKS}/${OTHER}`, 'accountUnblocked'],
+      ['delete', `DELETE ${ACCOUNTS}/${OTHER}`, 'accountDeleting'],
+    ] as const) {
+      for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+        cookieJar['__Host-gmshield-lang'] = language;
+        steps.length = 0;
+        expect(await change({ id: OTHER, change: kind, path: FILTERED })).toEqual(NOTHING);
+        expect(sent().at(-1)).toBe(call);
+        expect(flashed()).toBe(`success.${messages.feedback[toast]}`);
+        expect(steps).toEqual(['set __Host-gmshield-flash', 'revalidate / layout']);
+      }
+    }
+  });
+
+  it('each refusal of those is its text, never a code; only the old sign-in asks for a new one', async () => {
+    for (const language of ['pt-BR', 'en'] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const { codes, categories } = (language === 'en' ? en : ptBR).errors;
+      for (const [status, code, text] of [
+        [409, 'request.account_allowlisted', codes.request.account_allowlisted],
+        [409, 'request.account_not_eligible', codes.request.account_not_eligible],
+        [403, 'session.reauthentication_required', codes.session.reauthentication_required],
+        [404, 'request.not_found', codes.request.not_found],
+        [500, 'integrity.failed', categories.integrity],
+      ] as const) {
+        const refused = refusal(status, code);
+        await scripted({ [`PUT ${BLOCKS}/${OTHER}`]: refused, [`DELETE ${BLOCKS}/${OTHER}`]: refused, [`DELETE ${ACCOUNTS}/${OTHER}`]: refused });
+        for (const kind of ['block', 'unblock', 'delete']) {
+          const state = await change({ id: OTHER, change: kind, path: FILTERED });
+          expect(text).not.toContain(code);
+          expect(state).toEqual({ error: text, reauthenticate: code === 'session.reauthentication_required' });
+        }
+      }
+    }
+    expect(steps).toEqual([]);
+  });
+
+  it('a session to renew is renewed and comes back to the list, for those too', async () => {
+    await scripted({ [`DELETE ${ACCOUNTS}/${OTHER}`]: refusal(401, 'session.renewal_required'), [RENEWAL]: grant });
+    expect(await redirected(() => change({ id: OTHER, change: 'delete', path: FILTERED }))).toBe(FILTERED);
+    expect(cookieJar['__Host-gmshield-session']).toContain(RENEWED);
+    expect(flashed()).toBe(`warning.${ptBR.feedback.accountNotChanged}`);
+  });
+
+  it('"Entrar de novo" ends the session and comes back to the list, filters and page kept', async () => {
+    const server = await scripted({ 'DELETE /api/v1/session': { status: 204 } });
+    const form = new FormData();
+    form.set('path', FILTERED);
+    expect(await redirected(() => signInAgainAction(form))).toBe('/?signIn=session.reauthentication_required');
+    expect(server.calls).toHaveLength(1);
+    expect(cookieJar['__Host-gmshield-session']).toBe('');
+    expect(cookieJar['__Host-gmshield-return']).toBe(FILTERED);
+    form.set('path', 'https://evil.test/');
+    expect(await redirected(() => signInAgainAction(form))).toBe('/?signIn=session.reauthentication_required');
+    expect(cookieJar['__Host-gmshield-return']).toBe(PATH);
+  });
+
+  it("the page marks the signed-in administrator's own row, and no other", async () => {
+    const item = { username: 'davi', tier: 'allowlisted', state: 'active', createdAt: '2026-11-18T12:00:00Z', lastActivityAt: null, storageBytes: 0, questions: 0, costNanos: '0' };
+    const items = [{ ...item, id: ME_ID }, { ...item, id: OTHER }];
+    await scripted({ 'GET /api/v1/administration/accounts?limit=10': { status: 200, body: { items, total: 2 } } });
+    const page = await AccountsPage();
+    type Node = { props: { rows?: { id: string; cells: { props: { self: boolean } }[] }[]; children?: Node[] } };
+    const table = (page as unknown as Node).props.children!.find((child) => child.props.rows !== undefined)!;
+    expect(table.props.rows!.map((row) => [row.id, row.cells.at(-1)!.props.self])).toEqual([
+      [ME_ID, true],
+      [OTHER, false],
+    ]);
+  });
+
+  it('the audit log has words for each, and both languages have the same keys', () => {
     expect(actionText('account.allowlisted', translator('pt-BR'))).toBe('Conta adicionada à lista de permissão');
     expect(actionText('account.allowlist_removed', translator('pt-BR'))).toBe('Conta removida da lista de permissão');
     expect(actionText('account.allowlist_removed', translator('en'))).toBe('Account removed from the allowlist');
-    expect(Object.keys(en.administration.accounts.allowlist)).toEqual(Object.keys(ptBR.administration.accounts.allowlist));
+    expect(actionText('account.blocked', translator('pt-BR'))).toBe('Conta bloqueada');
+    expect(actionText('account.unblocked', translator('en'))).toBe('Account unblocked');
+    expect(Object.keys(en.administration.accounts.actions)).toEqual(Object.keys(ptBR.administration.accounts.actions));
   });
 });

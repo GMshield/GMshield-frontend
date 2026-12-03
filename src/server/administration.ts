@@ -1,5 +1,7 @@
 import 'server-only';
 
+import type { AccountChange } from '@/components/AccountActions';
+
 import { call, type CallOptions, type Result } from './accounts';
 import type { components } from './backend/generated/public';
 import type { PageQuery } from './list-page';
@@ -28,9 +30,6 @@ export type AdministrationServer = components['schemas']['AdministrationServer']
 export const ACCOUNT_TIERS = ['ordinary', 'allowlisted'] as const;
 export const ACCOUNT_STATES = ['active', 'unconfirmed', 'blocked', 'deleting'] as const;
 
-/** What an administrator may do with an account and the allowlist (Story 9.6). */
-export type AllowlistChange = 'add' | 'remove';
-
 /** The filters of the accounts: an exact username, a tier and a state. */
 export type AccountFilters = {
   readonly account?: string;
@@ -50,16 +49,27 @@ export function listAccounts(
 }
 
 /**
- * Puts an account on the allowlist (Story 9.6), or takes it off. `request.account_not_eligible` when its state does not
- * allow it or it changed meanwhile, `request.last_administrator` for the last one, `request.not_found` for an unknown
- * account and for anyone who is not an administrator.
+ * Puts an account on the allowlist or takes it off (Story 9.6), blocks, unblocks or deletes it (Story 9.7).
+ * `request.account_not_eligible` when its state does not allow it or it changed meanwhile, `request.account_allowlisted`
+ * for blocking or deleting an administrator, `request.last_administrator` for removing the last one,
+ * `session.reauthentication_required` for deleting with an old sign-in, `request.not_found` for an unknown account and for
+ * anyone who is not an administrator.
  */
-export function changeAllowlist(sessionToken: string, accountId: string, change: AllowlistChange, options: CallOptions = {}): Promise<Result<unknown>> {
-  return call(`administration.allowlist.${change}`, options, (client) => {
+export function changeAccount(sessionToken: string, accountId: string, change: AccountChange, options: CallOptions = {}): Promise<Result<unknown>> {
+  return call(`administration.account.${change}`, options, (client) => {
     const request = { params: { header: { 'X-Session-Token': sessionToken }, path: { accountId } } };
-    return change === 'add'
-      ? client.PUT('/api/v1/administration/allowlist/{accountId}', request)
-      : client.DELETE('/api/v1/administration/allowlist/{accountId}', request);
+    switch (change) {
+      case 'add':
+        return client.PUT('/api/v1/administration/allowlist/{accountId}', request);
+      case 'remove':
+        return client.DELETE('/api/v1/administration/allowlist/{accountId}', request);
+      case 'block':
+        return client.PUT('/api/v1/administration/blocks/{accountId}', request);
+      case 'unblock':
+        return client.DELETE('/api/v1/administration/blocks/{accountId}', request);
+      case 'delete':
+        return client.DELETE('/api/v1/administration/accounts/{accountId}', request);
+    }
   });
 }
 

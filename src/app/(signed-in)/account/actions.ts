@@ -6,21 +6,20 @@ import { redirect } from 'next/navigation';
 
 import { errorText, problemFields, translator } from '@/messages';
 import { currentPreferences, languageFrom, setPreferenceCookies } from '@/preferences';
-import { changePassword, deleteAccount, endSession, requestEmailChange } from '@/server/accounts';
+import { changePassword, deleteAccount, requestEmailChange } from '@/server/accounts';
 import { requestDataExport } from '@/server/data-export';
 import { flash } from '@/server/flash';
 import {
   EXPIRED_COOKIE_OPTIONS,
   RETURN_COOKIE,
-  RETURN_COOKIE_OPTIONS,
   SESSION_COOKIE,
   currentSessionToken,
   endedPath,
   renewPath,
-  safeReturnPath,
   sessionCookieFor,
 } from '@/server/session-cookies';
 
+import { signInAgainFor } from '@/app/sign-in/again';
 import { homeWithNotice } from '@/app/sign-in/notice';
 
 import type { AccountDeleteState, ChangeEmailFormState, ChangePasswordFormState } from './form-state';
@@ -28,11 +27,6 @@ import type { AccountDeleteState, ChangeEmailFormState, ChangePasswordFormState 
 const ACCOUNT_PATH = '/account';
 /** Where the fresh sign-in of "Excluir conta" comes back to (Story 8.7): the page with its confirmation open. */
 const DELETE_CONFIRM_PATH = '/account?delete=confirm';
-/**
- * How long the way back to the confirmation is kept (Story 8.7): the backend's freshness window (10 minutes), so an
- * abandoned re-sign-in never sends a later sign-in in this browser into the deletion dialog.
- */
-const DELETE_RETURN_MAX_AGE = 10 * 60;
 /** Longer than any password the backend accepts, so a cut never turns a refused password into an accepted one. */
 const PASSWORD_LIMIT = 1024;
 /** Longer than any address the backend accepts, so a cut never turns a refused address into an accepted one. */
@@ -168,20 +162,12 @@ export async function requestExportAction(): Promise<void> {
 /**
  * "Excluir conta" on `/account` and "Entrar de novo" in its confirmation (Story 8.7): deleting the account needs a fresh
  * sign-in, so this ends the backend session (whatever it answers), expires the session cookie, keeps
- * `/account?delete=confirm` in the return cookie for the backend's freshness window (10 minutes) and opens the sign-in screen with "Entre de novo para excluir sua
- * conta.". A password or Google sign-in then lands back on `/account` with the confirmation open. A plain form posts
+ * `/account?delete=confirm` in the return cookie for the backend's freshness window (10 minutes) and opens the sign-in screen with "Entre de novo para confirmar a
+ * exclusão da conta.". A password or Google sign-in then lands back on `/account` with the confirmation open. A plain form posts
  * here, so it works without JavaScript; the proxy and Next.js refuse a cross-origin POST before this runs.
  */
 export async function startAccountDeletionAction(): Promise<void> {
-  const token = await currentSessionToken();
-  if (token !== null) {
-    // Whatever the backend answers, this browser forgets the session.
-    await endSession(token);
-  }
-  const jar = await cookies();
-  jar.set(SESSION_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
-  jar.set(RETURN_COOKIE, safeReturnPath(DELETE_CONFIRM_PATH), { ...RETURN_COOKIE_OPTIONS, maxAge: DELETE_RETURN_MAX_AGE });
-  redirect(homeWithNotice('session.reauthentication_required'));
+  await signInAgainFor(DELETE_CONFIRM_PATH);
 }
 
 /**

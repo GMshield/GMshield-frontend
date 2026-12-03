@@ -684,8 +684,9 @@
         "email_managed_by_google": "Esta conta usa o endereço da sua conta Google, que só muda por lá.",
         "too_many_attempts": "Muitas tentativas. Tente de novo em {wait}.",
         "mail_limit": "Não conseguimos enviar e-mails agora. Tente de novo em {wait}.",
-        "last_administrator": "Esta é a última conta administradora. Adicione outra à lista de permissão antes de remover esta.",
-        "account_not_eligible": "Esta conta mudou ou está em um estado que não permite esta ação. Recarregue a página para ver como ela está."
+        "last_administrator": "Esta é a última conta administradora. Adicione outra à lista de permissão antes.",
+        "account_not_eligible": "Esta conta mudou ou está em um estado que não permite esta ação. Recarregue a página para ver como ela está.",
+        "account_allowlisted": "Esta conta está na lista de permissão. Remova-a da lista antes de bloquear ou excluir."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",
@@ -783,7 +784,7 @@
     "contact": "Fale conosco: {address}",
     "forgot": "Esqueci minha senha",
     "notices": {
-      "reauthenticate": "Entre de novo para excluir sua conta.",
+      "reauthenticate": "Entre de novo para confirmar a exclusão da conta.",
       "deleted": "Conta excluída."
     }
   },
@@ -1426,7 +1427,10 @@
     "allowlistAdded": "Conta adicionada à lista de permissão.",
     "allowlistRemoved": "Conta removida da lista de permissão.",
     "allowlistLeft": "Você saiu da lista de permissão.",
-    "allowlistNotChanged": "A alteração não foi feita. Tente de novo."
+    "accountNotChanged": "A alteração não foi feita. Tente de novo.",
+    "accountBlocked": "Conta bloqueada.",
+    "accountUnblocked": "Conta desbloqueada.",
+    "accountDeleting": "Exclusão da conta iniciada."
   },
   "notifications": {
     "title": "Notificações",
@@ -1613,7 +1617,9 @@
       "accountPasswordReset": "Senha redefinida",
       "accountDeletionRequested": "Exclusão da conta pedida",
       "accountDeletionReplayed": "Exclusão da conta refeita",
-      "sessionTokenReused": "Sessão encerrada por reúso de um token"
+      "sessionTokenReused": "Sessão encerrada por reúso de um token",
+      "accountBlocked": "Conta bloqueada",
+      "accountUnblocked": "Conta desbloqueada"
     },
     "tabs": {
       "accounts": "Contas",
@@ -1638,7 +1644,7 @@
         "storage": "Materiais",
         "questions": "Perguntas no mês",
         "cost": "Custo de IA no mês",
-        "actions": "Ação"
+        "actions": "Ações"
       },
       "states": {
         "active": "Ativa",
@@ -1646,7 +1652,8 @@
         "blocked": "Bloqueada",
         "deleting": "Em exclusão"
       },
-      "allowlist": {
+      "actions": {
+        "menu": "Ações",
         "add": "Adicionar à lista de permissão",
         "addTitle": "Adicionar «{name}» à lista de permissão?",
         "addConsequence": "A conta passa a ser administradora, com o modelo completo e sem limites predefinidos.",
@@ -1655,7 +1662,20 @@
         "removeTitle": "Remover «{name}» da lista de permissão?",
         "removeConsequence": "A conta perde a Administração e passa a ter os limites e o modelo das contas comuns.",
         "removeSelfConsequence": "Esta é a sua conta: você perde a Administração e passa a ter os limites e o modelo das contas comuns.",
-        "removeConfirm": "Remover"
+        "removeConfirm": "Remover",
+        "block": "Bloquear",
+        "blockTitle": "Bloquear «{name}»?",
+        "blockConsequence": "A conta sai de todas as sessões e só volta a entrar quando for desbloqueada: o bloqueio não tem prazo. A biblioteca fica como está, e o que já estava em andamento termina.",
+        "blockConfirm": "Bloquear",
+        "unblock": "Desbloquear",
+        "unblockTitle": "Desbloquear «{name}»?",
+        "unblockConsequence": "A conta volta a poder entrar e encontra a biblioteca como estava. As sessões de antes não voltam.",
+        "unblockConfirm": "Desbloquear",
+        "delete": "Excluir conta",
+        "deleteTitle": "Excluir a conta «{name}»?",
+        "deleteConsequence": "A conta sai de todas as sessões, e ela e tudo o que há nela são apagados para sempre, em até 24 horas. Não há como desfazer.",
+        "deleteConfirm": "Excluir conta",
+        "signInAgain": "Entrar de novo"
       }
     },
     "server": {

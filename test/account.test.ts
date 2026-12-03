@@ -791,17 +791,27 @@ describe('"Excluir conta" starts a fresh sign-in (Story 8.7 part B)', () => {
   it('the sign-in screen says it as a note, not an error; in English too', async () => {
     await withBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: true } } });
     const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'session.reauthentication_required' }) }));
-    expect(html).toMatch(/data-status="info"[^>]*>(<[^>]+>)*Aviso<\/span><span[^>]*>Entre de novo para excluir sua conta\.</);
+    expect(html).toMatch(/data-status="info"[^>]*>(<[^>]+>)*Aviso<\/span><span[^>]*>Entre de novo para confirmar a exclusão da conta\.</);
     expect(html).not.toContain('data-status="danger"');
     expect(html).toContain('Continuar com Google');
 
     cookieJar = { [LANGUAGE_COOKIE]: 'en' };
     const english = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'session.reauthentication_required' }) }));
-    expect(english).toMatch(/data-status="info"[^>]*>(<[^>]+>)*Note<\/span><span[^>]*>Sign in again to delete your account\.</);
+    expect(english).toMatch(/data-status="info"[^>]*>(<[^>]+>)*Note<\/span><span[^>]*>Sign in again to confirm the account deletion\.</);
   });
 });
 
 describe('"Excluir conta" in the confirmation (Story 8.7 part B)', () => {
+  it('the last administrator stays, and the dialog says why (Story 9.7)', async () => {
+    signedIn();
+    await withBackend({ 'DELETE /api/v1/account': problem(409, 'request.last_administrator') });
+    expect(await deleteAccountAction()).toEqual({
+      error: 'Esta é a última conta administradora. Adicione outra à lista de permissão antes.',
+      reauthenticate: false,
+    });
+    expect(cookieJar[SESSION_COOKIE]).not.toBe('');
+  });
+
   it('204: the session and return cookies expire and the sign-in screen says "Conta excluída."', async () => {
     signedIn({ [RETURN]: '/questions' });
     const server = await withBackend({ 'DELETE /api/v1/account': { status: 204 } });
