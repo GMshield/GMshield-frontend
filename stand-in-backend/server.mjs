@@ -110,6 +110,8 @@
 // Story 9.1 (contract 1.78.0): the example account is no administrator (`administrator` false on GET /api/v1/me), and
 // GET /api/v1/administration/audit answers one page with two entries: an address changed, and the first administrator
 // made at installation.
+// Story 9.5 (contract 1.81.0): GET /api/v1/administration/accounts answers one page with an account in use and one being
+// deleted, and GET /api/v1/administration/server the jobs, the disk, the memory and the AI cost.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -411,6 +413,40 @@ export const EXAMPLES = {
       },
     ],
     total: 2,
+  },
+  // Story 9.5: the accounts and the server, as an administrator would read them.
+  'GET /api/v1/administration/accounts': {
+    items: [
+      {
+        id: '01890a5d-ac96-774b-bcce-b302099a8058',
+        username: null,
+        tier: 'ordinary',
+        state: 'deleting',
+        createdAt: '2026-12-02T09:00:00Z',
+        lastActivityAt: null,
+        storageBytes: 0,
+        questions: 0,
+        costNanos: '0',
+      },
+      {
+        id: '01890a5d-ac96-774b-bcce-b302099a8057',
+        username: 'mestre_ana',
+        tier: 'ordinary',
+        state: 'active',
+        createdAt: '2026-11-18T12:00:00Z',
+        lastActivityAt: '2026-12-03T10:15:00Z',
+        storageBytes: 52428800,
+        questions: 12,
+        costNanos: '1234567890',
+      },
+    ],
+    total: 2,
+  },
+  'GET /api/v1/administration/server': {
+    jobs: { waiting: 2, running: 1, failed: 0 },
+    disk: { totalBytes: 1000204886016, usedBytes: 250051221504, usedPercent: 26 },
+    memory: { totalBytes: 33554432000, usedBytes: 12884901888 },
+    costNanos: '2345678901',
   },
   'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },
   // Story 8.2: any other login signs in with the example session.

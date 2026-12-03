@@ -1,11 +1,10 @@
-import type { Metadata } from 'next';
 import Form from 'next/form';
 import { notFound } from 'next/navigation';
 
 import { notFoundFor } from '@/app/not-found';
 import { ItemList } from '@/components/ItemList';
 import { Notice } from '@/components/Notice';
-import { EmptyState, PageHeader, PageSubtitle } from '@/components/PageHeader';
+import { EmptyState } from '@/components/PageHeader';
 import { PillButton } from '@/components/PillButton';
 import { PillLink } from '@/components/PillLink';
 import { errorText, translator, type Translate } from '@/messages';
@@ -16,7 +15,8 @@ import { listAuditEntries, type AuditFilters } from '@/server/administration';
 import { listPage } from '@/server/list-page';
 import { currentSessionToken } from '@/server/session-cookies';
 
-import styles from './audit.module.css';
+import { AdministrationHeader } from '../AdministrationHeader';
+import styles from '../filters.module.css';
 import { actionText, auditRow, KNOWN_ACTIONS } from './rows';
 
 const PATH = '/administration/audit';
@@ -36,12 +36,7 @@ function filtersOf(query: Query): AuditFilters {
   };
 }
 
-/** The page's title, for administrators only: to anyone else the page does not exist. */
-export async function generateMetadata(): Promise<Metadata> {
-  const [{ language }, token] = await Promise.all([currentPreferences(), currentSessionToken()]);
-  const account = await requestAccount(token ?? '');
-  return account.ok && account.data.administrator ? { title: translator(language)('administration.title') } : {};
-}
+export { administrationMetadata as generateMetadata } from '../metadata';
 
 function Filters({ filters, t }: { readonly filters: AuditFilters; readonly t: Translate }) {
   const known: readonly string[] = KNOWN_ACTIONS;
@@ -109,9 +104,7 @@ export default async function AuditLogPage({ searchParams }: { readonly searchPa
   const toolbar = <Filters filters={filters} t={t} />;
   return (
     <>
-      <PageHeader title={t('administration.title')}>
-        <PageSubtitle>{t('administration.subtitle')}</PageSubtitle>
-      </PageHeader>
+      <AdministrationHeader current="audit" subtitle={t('administration.subtitle')} t={t} />
       {!list.ok ? (
         <>
           {filtered ? toolbar : null}

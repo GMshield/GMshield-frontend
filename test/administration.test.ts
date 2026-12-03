@@ -61,7 +61,7 @@ async function thrownDigest(run: () => Promise<unknown>): Promise<string | null>
 }
 
 const html = async (query: Record<string, string | string[]> = {}) => renderToStaticMarkup(await AuditLogPage({ searchParams: Promise.resolve(query) }));
-const rowsOf = (text: string) => [...text.matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((match) => match[1]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
+const rowsOf = (text: string) => [...text.replace(/<nav.*?<\/nav>/gs, '').matchAll(/<li[^>]*>(.*?)<\/li>/g)].map((match) => match[1]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim());
 
 beforeEach(() => {
   cookieJar = { '__Host-gmshield-session': `${SESSION}.9999999999` };
@@ -90,10 +90,20 @@ describe('Administration (Story 9.1)', () => {
     expect(await thrownDigest(() => html())).toContain('404');
   });
 
-  it('an administrator is led to the audit log, whose title names it', async () => {
+  it('an administrator is led to the accounts (Story 9.5), and the audit log is titled as the section', async () => {
     await useBackend({ 'GET /api/v1/me': me(true) });
-    expect(await thrownDigest(() => AdministrationPage())).toContain('/administration/audit');
+    expect(await thrownDigest(() => AdministrationPage())).toContain('/administration/accounts');
     expect(await generateMetadata()).toEqual({ title: ptBR.administration.title });
+  });
+
+  it('the audit log is the current tab, and the other two are linked (Story 9.5)', async () => {
+    await useBackend({ 'GET /api/v1/me': me(true), [AUDIT]: { status: 200, body: { items: [entry(1)], total: 1 } } });
+    const links = [...(await html()).matchAll(/<a ([^>]*href="\/administration\/(\w+)"[^>]*)>/g)].map((link) => [link[2], link[1]!.includes('aria-current="page"')]);
+    expect(links).toEqual([
+      ['accounts', false],
+      ['server', false],
+      ['audit', true],
+    ]);
   });
 
   it('each row says when, what in words, who and which account, with no control to change it, in both languages', async () => {
