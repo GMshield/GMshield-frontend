@@ -11,6 +11,7 @@ import {
   type QuestionTarget,
   type TurnKind,
 } from '@/server/conversations';
+import { callOptions } from '@/server/accounts';
 import { SESSION_COOKIE, sessionFrom } from '@/server/session-cookies';
 import { traceFrom } from '@/server/trace';
 
@@ -83,7 +84,7 @@ export async function POST(request: NextRequest, context: Context): Promise<Resp
   if (typeof question !== 'string' || target === null) {
     return relayProblem(400, 'request', 'request.invalid', 'Invalid request', traceId);
   }
-  const result = await askQuestion(token, id, question, { traceparent: request.headers.get('traceparent') }, target);
+  const result = await askQuestion(token, id, question, callOptions(request.headers), target);
   if (result.ok) {
     return Response.json(result.data, { status: 201, headers: HEADERS });
   }

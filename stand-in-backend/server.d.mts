@@ -90,7 +90,7 @@ export const EXPORT_JPEG: Buffer;
 export function tinyPdf(text: string): Buffer;
 export function storedZip(files: readonly { name: string; bytes: Buffer }[]): Buffer;
 export function attachment(name: string): string;
-export function createStandInServer(contract: Contract, options?: { quiet?: boolean }): Server;
+export function createStandInServer(contract: Contract, options?: { quiet?: boolean; ratePerStep?: number | null }): Server;
 /** Story 3.10: the starter campaign's questions conversation, its id, and its one stored turn with its events. */
 export const CONVERSATION_ID: string;
 export const CONVERSATION: { id: string; campaignId: string; area: 'questions' | 'rules'; name: string; version: number };
@@ -219,3 +219,6 @@ export const CAMPAIGN_ITEMS: {
   }[];
   total: number;
 };
+
+/** Story 9.4: the request rate's refusal of a path, or null when it is answered. */
+export function requestRate(perStep: number | null): (pathname: string, traceId: string) => Answer | null;

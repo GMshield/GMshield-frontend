@@ -65,6 +65,22 @@ export function clientAddressFrom(incoming: Headers | null | undefined, headerNa
   return value.includes('%') || isIP(value) === 0 ? null : value;
 }
 
+/** Adds the visitor's address to the headers a relay sends (Story 9.4), as {@link outgoingHeaders} does. */
+export function addClientAddress(outgoing: Headers, incoming: Headers): void {
+  const address = clientAddressFrom(incoming, currentSettings().clientAddressHeader);
+  if (address !== null) {
+    outgoing.set(CLIENT_ADDRESS, address);
+  }
+}
+
+/** Passes on how long a refused request must wait (Story 9.4): whole seconds, else nothing. */
+export function addRetryAfter(returned: Headers, answer: Headers): void {
+  const wait = answer.get('retry-after');
+  if (wait !== null && /^\d{1,6}$/.test(wait)) {
+    returned.set('retry-after', wait);
+  }
+}
+
 /**
  * The headers a call sends: the allowed ones, then the service credential of the settings, then the visitor's address
  * when there is one. A browser's own `x-client-address` never passes the list.

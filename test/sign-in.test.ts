@@ -176,6 +176,20 @@ describe('"Continuar com Google" (POST /sign-in/google)', () => {
   });
 });
 
+describe('a Google sign-in refused for the request rate (Story 9.4)', () => {
+  const refused = problem(429, 'limit.request_rate', { retryAfterSeconds: 7 });
+
+  it('the start and the callback both go back to the sign-in screen with the wait', async () => {
+    await useBackend({ 'POST /api/v1/sign-in/google': refused, 'POST /api/v1/sign-in/google/callback': refused });
+    captureOutput();
+    const back = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', { headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` } }));
+    for (const response of [await start(), back]) {
+      expect(response.status).toBe(303);
+      expect(response.headers.get('location')).toBe('/?signIn=limit.request_rate&wait=7');
+    }
+  });
+});
+
 describe('Google redirect (GET /auth/google/callback)', () => {
   function relay(query: string, cookie: string | null = ATTEMPT) {
     const headers: Record<string, string> = cookie === null ? {} : { cookie: `__Host-gmshield-sign-in=${cookie}` };
@@ -357,6 +371,24 @@ describe('"Sair" (signOutAction)', () => {
     const server = await useBackend({ 'DELETE /api/v1/session': { status: 204 } });
     expect(await redirectOf(() => signOutAction())).toBe('/');
     expect(server.calls.map((call) => [call.method, call.url, call.headers['x-session-token']])).toEqual([['DELETE', '/api/v1/session', SESSION]]);
+    expect(setCalls).toEqual([{ name: '__Host-gmshield-session', value: '', options: EXPIRED }]);
+  });
+
+  const refused = problem(429, 'limit.request_rate', { retryAfterSeconds: 1 });
+
+  it.each([
+    ['answered', { status: 204 }],
+    ['refused again', refused],
+  ])('refused for the request rate, waits as told and is sent once more; then %s, it goes on (Story 9.4)', async (_then, again) => {
+    cookieJar = { '__Host-gmshield-session': SESSION };
+    const routes: Record<string, { status: number; body?: unknown }> = { 'DELETE /api/v1/session': refused };
+    const server = await useBackend(routes);
+    captureOutput();
+    setTimeout(() => (routes['DELETE /api/v1/session'] = again), 400);
+    const started = Date.now();
+    expect(await redirectOf(() => signOutAction())).toBe('/');
+    expect(Date.now() - started).toBeGreaterThanOrEqual(990);
+    expect(server.calls.map((call) => call.headers['x-session-token'])).toEqual([SESSION, SESSION]);
     expect(setCalls).toEqual([{ name: '__Host-gmshield-session', value: '', options: EXPIRED }]);
   });
 

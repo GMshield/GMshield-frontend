@@ -6,6 +6,8 @@ import { SESSION_COOKIE, sessionFrom } from '../session-cookies';
 import { currentSettings } from '../settings';
 import { outgoingTraceparent, traceFrom } from '../trace';
 
+import { addClientAddress } from './client';
+
 /**
  * The relay of the resumable upload (Story 1.13, AD-16): `/api/v1/uploads/**` of this site goes to the same path of
  * the backend, as a stream. The browser's tus client (`src/client/upload`) talks to it.
@@ -14,8 +16,8 @@ import { outgoingTraceparent, traceFrom } from '../trace';
  *   backend's answer streams back. There is no timeout on the body, which may take minutes; a browser that goes
  *   away aborts the backend call.
  * - Only the tus headers, `Content-Type` and `Content-Length` go to the backend, with the service credential, the
- *   session of the visitor's cookie as `X-Session-Token` and a `traceparent`. Only `Location`, the `Upload-*` and
- *   `Tus-*` headers and `Content-Type` come back, always with `Cache-Control: no-store`.
+ *   session of the visitor's cookie as `X-Session-Token`, a `traceparent` and the visitor's address (Story 9.4). Only
+ *   `Location`, the `Upload-*` and `Tus-*` headers, `Content-Type` and `Retry-After` come back, always with `Cache-Control: no-store`.
  * - `src/proxy.ts` does not run on these routes (it would hold up to 10 MB of each body in memory), so the relay
  *   refuses a state-changing request (POST, PUT, PATCH, DELETE) from another origin itself, with the proxy's own
  *   `isSameOrigin`, as the proxy does. A HEAD is not checked: browsers send no `Origin` on a same-origin HEAD, and
@@ -45,6 +47,7 @@ export const UPLOAD_RESPONSE_HEADERS: readonly string[] = [
   'upload-length',
   'upload-expires',
   'content-type',
+  'retry-after',
 ];
 
 /** The methods whose origin is checked, as in `src/proxy.ts`. */
@@ -110,6 +113,7 @@ export function relayedHeaders(incoming: Headers, credential: string, sessionTok
   }
   outgoing.set('authorization', `Bearer ${credential}`);
   outgoing.set('traceparent', traceparent);
+  addClientAddress(outgoing, incoming);
   if (sessionToken !== null) {
     outgoing.set('x-session-token', sessionToken);
   }

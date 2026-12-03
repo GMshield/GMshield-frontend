@@ -19,6 +19,7 @@ import {
 import { errorText, translator, type Language } from '@/messages';
 import { pageOf } from '@/paging';
 import { CORE_KEYS, typeLabel, type NamedRecordType } from '@/record-types';
+import { rateWaitOf } from '@/request-rate';
 
 import { referenceLine } from '../conversation/References';
 import { NamedIcon } from '../Icons';
@@ -232,13 +233,23 @@ export function SearchPage({
       return undefined;
     }
     const controller = new AbortController();
-    const until = now() + POLL_LIMIT_MS;
+    let until = now() + POLL_LIMIT_MS;
     setView((shown) => (shown.kind === 'done' && shown.search.id === searchId ? shown : { kind: 'waiting' }));
     void (async () => {
       for (;;) {
         const answer = await read(searchId, controller.signal);
         if (controller.signal.aborted) {
           return;
+        }
+        const refusedFor = answer.ok ? null : rateWaitOf(answer.problem);
+        if (refusedFor !== null) {
+          // Story 9.4: the search goes on meanwhile, so the wait does not count as time given to it.
+          until += refusedFor * 1000;
+          await wait(refusedFor * 1000, controller.signal);
+          if (controller.signal.aborted) {
+            return;
+          }
+          continue;
         }
         if (!answer.ok) {
           if (answer.status === 404 && searchable(query)) {

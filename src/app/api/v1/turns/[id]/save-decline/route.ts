@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 
 import { isSameOrigin } from '@/proxy';
+import { callOptions } from '@/server/accounts';
 import { declineDraftSave, isId, relayProblem, reopenDraftSave } from '@/server/conversations';
 import { SESSION_COOKIE, sessionFrom } from '@/server/session-cookies';
 import { traceFrom } from '@/server/trace';
@@ -33,7 +34,7 @@ async function relay(request: NextRequest, context: Context, action: typeof decl
   if (token === undefined) {
     return relayProblem(401, 'session', 'session.required', 'Session required', traceId);
   }
-  const result = await action(token, id, { traceparent: request.headers.get('traceparent') });
+  const result = await action(token, id, callOptions(request.headers));
   if (result.ok) {
     return new Response(null, { status: 204, headers: HEADERS });
   }

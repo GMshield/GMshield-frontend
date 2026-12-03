@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 
 import { isSameOrigin } from '@/proxy';
+import { callOptions } from '@/server/accounts';
 import { isId, relayProblem } from '@/server/conversations';
 import { SESSION_COOKIE, sessionFrom } from '@/server/session-cookies';
 import { clearRolls, keepRoll, listRolls, type NewRoll, type RollQuery } from '@/server/shields';
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest, context: Context): Promise<Resp
   if (roll === null) {
     return relayProblem(400, 'request', 'request.invalid', 'Invalid request', traceId);
   }
-  const result = await keepRoll(check.token, check.id, check.shieldId, roll, { traceparent: request.headers.get('traceparent') });
+  const result = await keepRoll(check.token, check.id, check.shieldId, roll, callOptions(request.headers));
   if (result.ok) {
     return Response.json(result.data.roll, { status: result.data.created ? 201 : 200, headers: HEADERS });
   }
@@ -109,7 +110,7 @@ export async function GET(request: NextRequest, context: Context): Promise<Respo
     return relayProblem(400, 'request', 'request.invalid', 'Invalid request', traceId);
   }
   const query: RollQuery = { ...(limit === null ? {} : { limit: Number(limit) }), ...(cursor === null ? {} : { cursor }) };
-  const result = await listRolls(check.token, check.id, check.shieldId, query, { traceparent: request.headers.get('traceparent') });
+  const result = await listRolls(check.token, check.id, check.shieldId, query, callOptions(request.headers));
   if (result.ok) {
     return Response.json(result.data, { status: 200, headers: HEADERS });
   }
@@ -122,7 +123,7 @@ export async function DELETE(request: NextRequest, context: Context): Promise<Re
   if (!check.ok) {
     return check.response;
   }
-  const result = await clearRolls(check.token, check.id, check.shieldId, { traceparent: request.headers.get('traceparent') });
+  const result = await clearRolls(check.token, check.id, check.shieldId, callOptions(request.headers));
   if (result.ok) {
     return new Response(null, { status: 204, headers: HEADERS });
   }

@@ -762,7 +762,8 @@
         "pages": "Este material não cabe no limite de {value} páginas por mês da sua conta ({used} já usadas). O limite zera em {reset} (horário de Brasília).",
         "questions": "Você chegou ao limite de {value} perguntas por dia. Ele zera em {reset} (horário de Brasília).",
         "server_storage": "O servidor está quase sem espaço e não recebe novos arquivos agora. Não é um limite da sua conta. Tente de novo mais tarde.",
-        "account_unreadable": "Não foi possível conferir os limites da sua conta, então nada foi feito. Tente de novo em instantes."
+        "account_unreadable": "Não foi possível conferir os limites da sua conta, então nada foi feito. Tente de novo em instantes.",
+        "request_rate": "Muitas requisições. Tente de novo em {wait}."
       }
     }
   },

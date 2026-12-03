@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 
 import { isSameOrigin } from '@/proxy';
+import { callOptions } from '@/server/accounts';
 import { isId, relayProblem, saveDraft, type SavedDraft } from '@/server/conversations';
 import { SESSION_COOKIE, sessionFrom } from '@/server/session-cookies';
 import { traceFrom } from '@/server/trace';
@@ -73,7 +74,7 @@ export async function POST(request: NextRequest, context: Context): Promise<Resp
   if (saved === null) {
     return relayProblem(400, 'request', 'request.invalid', 'Invalid request', traceId);
   }
-  const result = await saveDraft(token, id, saved, { traceparent: request.headers.get('traceparent') });
+  const result = await saveDraft(token, id, saved, callOptions(request.headers));
   if (result.ok) {
     return Response.json(result.data, { status: 201, headers: HEADERS });
   }

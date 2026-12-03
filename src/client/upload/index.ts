@@ -2,6 +2,7 @@ import { DefaultHttpStack, Upload, defaultOptions, type DetailedError, type File
 
 import { ChecksumHttpStack } from './checksum-stack';
 import { sha256OfFile } from './file-hash';
+import { RateWaitingHttpStack } from './rate-stack';
 
 /**
  * The browser side of the resumable upload (Story 1.13, AD-16). It wraps tus-js-client against this site's own relay
@@ -13,6 +14,7 @@ import { sha256OfFile } from './file-hash';
  *   verified part (`resumeFromPreviousUpload`); nothing already stored is sent again, and an upload whose every byte
  *   is stored goes straight to its completion. The URL is forgotten only once the completion has answered 201;
  * - a failed part is retried after each of the `retryDelays` (a part whose checksum failed too);
+ * - a request refused for the request rate waits as told and is sent again ({@link RateWaitingHttpStack}, Story 9.4);
  * - meanwhile the whole file's SHA-256 is computed slice by slice ({@link sha256OfFile}); once the last part is
  *   stored, `POST <upload>/completion` sends it, and the version moves to `waiting`.
  *
@@ -191,7 +193,7 @@ export function startUpload(file: UploadFile, options: UploadOptions = {}): Uplo
   // Resuming, the endpoint is the upload's parent: the fingerprint is the one its first run kept the URL under.
   const endpoint = resumeUrl === null ? absoluteEndpoint(options.endpoint) : resumeUrl.replace(/\/[^/]*$/, '');
   const retryDelays = options.retryDelays ?? RETRY_DELAYS;
-  const stack = new ChecksumHttpStack(options.httpStack ?? new DefaultHttpStack({}));
+  const stack = new ChecksumHttpStack(new RateWaitingHttpStack(options.httpStack ?? new DefaultHttpStack({})));
   const storage = options.urlStorage ?? defaultOptions.urlStorage;
   const fingerprint = fingerprintOf(file, endpoint);
   let upload: Upload | null = null;

@@ -762,7 +762,8 @@
         "pages": "This material does not fit your account's limit of {value} pages per month ({used} already used). The limit resets on {reset} (Brasília time).",
         "questions": "You have reached the limit of {value} questions per day. It resets on {reset} (Brasília time).",
         "server_storage": "The server is almost out of space and takes no new files right now. This is not a limit of your account. Try again later.",
-        "account_unreadable": "Your account's limits could not be checked, so nothing was done. Try again in a moment."
+        "account_unreadable": "Your account's limits could not be checked, so nothing was done. Try again in a moment.",
+        "request_rate": "Too many requests. Try again in {wait}."
       }
     }
   },

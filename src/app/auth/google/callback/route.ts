@@ -1,7 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { homeWithNotice, signInNoticeFor } from '@/app/sign-in/notice';
-import { problemFields } from '@/messages';
+import { homeWithNotice, homeWithProblem, signInNoticeFor } from '@/app/sign-in/notice';
 import { LANGUAGE_COOKIE, preferencesFor, setPreferenceCookies } from '@/preferences';
 import { finishGoogleSignIn } from '@/server/accounts';
 import {
@@ -68,7 +67,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     setPreferenceCookies(response.cookies, result.data.session);
     response.cookies.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
   } else {
-    response = seeOther(homeWithNotice(signInNoticeFor(result.ok ? null : problemFields(result.problem).code)));
+    response = seeOther(result.ok ? homeWithNotice(signInNoticeFor(null)) : homeWithProblem(result.problem));
   }
   response.cookies.set(SIGN_IN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
   return response;

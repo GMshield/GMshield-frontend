@@ -6,7 +6,9 @@ import { redirect } from 'next/navigation';
 
 import { errorText, problemFields } from '@/messages';
 import { currentPreferences, setPreferenceCookies } from '@/preferences';
+import { rateWaitOf } from '@/request-rate';
 import { completeSignIn, endSession, passwordSignIn } from '@/server/accounts';
+import { waitedFor } from '@/server/request-rate';
 import {
   EXPIRED_COOKIE_OPTIONS,
   PENDING_COOKIE,
@@ -151,7 +153,12 @@ export async function signOutAction(): Promise<void> {
   const token = await currentSessionToken();
   if (token !== null) {
     // Whatever the backend answers, this browser forgets the session.
-    await endSession(token);
+    const ended = await endSession(token);
+    const wait = ended.ok ? null : rateWaitOf(ended.problem);
+    if (wait !== null && (await waitedFor(wait))) {
+      // Refused for the request rate (Story 9.4): sent once more, so the session does not outlive its cookie.
+      await endSession(token);
+    }
   }
   const jar = await cookies();
   jar.set(SESSION_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
