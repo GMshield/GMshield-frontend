@@ -110,6 +110,14 @@ function problem(status: number, code: string, params: Record<string, number> = 
   return { status, body: { type: `urn:gmshield:problem:${code}`, title: 'x', status, category: code.split('.')[0], code, params, traceId: 't' } };
 }
 
+/** Story 9.3: an ordinary account's use. */
+const USAGE = {
+  unlimited: false,
+  fileBytes: 100 * 1024 ** 2,
+  storage: { value: 500 * 1024 ** 2, used: 450 * 1024 ** 2, resetsAt: null },
+  pages: { value: 500, used: 395, resetsAt: '2027-01-01T03:00:00Z' },
+  questions: { value: 50, used: 50, resetsAt: '2026-12-04T03:00:00Z' },
+};
 /** The export card's reads: no export yet, and two materials with an original. */
 const EXPORT_ROUTES = {
   'GET /api/v1/account/export': problem(404, 'request.not_found'),
@@ -417,12 +425,12 @@ describe('/account (Story 8.4)', () => {
     signedIn({ [THEME_COOKIE]: 'dark' });
     const server = await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT }, ...EXPORT_ROUTES });
     const html = renderToStaticMarkup(await AccountPage());
-    // The account first; then, side by side, the export card's two reads (Story 8.6 part B).
+    // The account first; then, side by side, the export card's two reads (Story 8.6 part B) and the use (Story 9.3).
     expect(server.calls.map((call) => [call.method, call.url])[0]).toEqual(['GET', '/api/v1/account']);
     expect(server.calls.map((call) => [call.method, call.url]).slice(1)).toEqual(
-      expect.arrayContaining([['GET', '/api/v1/account/export'], ['GET', ORIGINALS_URL]]),
+      expect.arrayContaining([['GET', '/api/v1/account/export'], ['GET', ORIGINALS_URL], ['GET', '/api/v1/account/usage']]),
     );
-    expect(server.calls).toHaveLength(3);
+    expect(server.calls).toHaveLength(4);
     expect(html).toMatch(/<h1[^>]*>Conta<\/h1>/);
     for (const text of ['mestre_ana', EMAIL, 'Formas de entrar', '>Senha<', 'Plano', 'Comum', 'Senha atual', 'Nova senha', 'De 12 a 128 caracteres.']) {
       expect(html, text).toContain(text);
@@ -436,6 +444,47 @@ describe('/account (Story 8.4)', () => {
     expect(html).toContain('href="/terms"');
     expect(html).toContain('href="/privacy"');
     expect(setCalls).toEqual([]);
+  });
+
+  it('Story 9.3: the four limits with their use, and when pages and questions reset, in Brasília time', async () => {
+    signedIn();
+    const routes = { 'GET /api/v1/account': { status: 200, body: ACCOUNT }, 'GET /api/v1/account/usage': { status: 200, body: USAGE } };
+    await withBackend(routes);
+    const html = renderToStaticMarkup(await AccountPage());
+    for (const text of ['Uso e limites', 'até 100 MB', '450 MB de 500 MB', '395 de 500 páginas', '50 de 50 perguntas', 'Zera em 1 de jan., 00:00', 'Zera em 4 de dez., 00:00']) {
+      expect(html, text).toContain(text);
+    }
+    const levels = [...html.matchAll(/data-limit="(\w+)" data-level="(\w+)"/g)].map((match) => [match[1], match[2]]);
+    expect(levels).toEqual([['storage', 'warning'], ['pages', 'normal'], ['questions', 'reached']]);
+    // The file size has its value only; storage never resets.
+    expect(html.match(/<progress/g)).toHaveLength(3);
+    expect(html.match(/Zera em/g)).toHaveLength(2);
+    expect(html).not.toContain('Sem limites');
+    await backend?.close();
+
+    signedIn({ [LANGUAGE_COOKIE]: 'en' });
+    await withBackend(routes);
+    const english = renderToStaticMarkup(await AccountPage());
+    expect(english).toContain('395 of 500 pages');
+    expect(english).toContain('Resets on Jan 1, 00:00');
+  });
+
+  it('Story 9.3: an allowlisted account reads "Sem limites" and no meter; a use that cannot be read says so, the page works', async () => {
+    signedIn();
+    await withBackend({
+      'GET /api/v1/account': { status: 200, body: { ...ACCOUNT, tier: 'allowlisted' } },
+      'GET /api/v1/account/usage': { status: 200, body: { ...USAGE, unlimited: true } },
+    });
+    let html = renderToStaticMarkup(await AccountPage());
+    expect(html).toContain('Sem limites');
+    expect(html).not.toContain('<progress');
+    await backend?.close();
+
+    await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT }, 'GET /api/v1/account/usage': problem(503, 'server.unavailable') });
+    html = renderToStaticMarkup(await AccountPage());
+    expect(html).toContain('O uso da conta não está disponível agora.');
+    expect(html).not.toContain('<progress');
+    expect(html).toContain('Salvar senha');
   });
 
   it('a Google-only account says it signs in with Google and has no password form; in English too', async () => {

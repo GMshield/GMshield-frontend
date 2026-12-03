@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { changeScopeAction, chooseCampaignAction, openSavedAnswerAction } from '@/app/(signed-in)/campaigns/actions';
 import { createImageSetAction, dropSetImageAction, replaceSetImageAction } from '@/app/(signed-in)/image-set-actions';
+import { fileLimitAction } from '@/app/(signed-in)/upload-limit-action';
 import { signOutAction } from '@/app/sign-in/actions';
 import { translator } from '@/messages';
 import type { Preferences } from '@/preferences';
@@ -141,7 +142,7 @@ export function Shell({
   ) as Record<EntryKey, string>;
   return (
     <NotificationsProvider language={preferences.language}>
-      <UploadsProvider texts={uploadTexts(preferences.language)} belonging={belonging} imageSets={IMAGE_SETS}>
+      <UploadsProvider texts={uploadTexts(preferences.language)} belonging={belonging} imageSets={IMAGE_SETS} fileLimit={fileLimitAction}>
         <ScopePopoverProvider>
           {/* The first stop of the keyboard: past the sidebar and the bar, straight to the page (WCAG 2.4.1). */}
           <a className={styles.skip} href="#content">

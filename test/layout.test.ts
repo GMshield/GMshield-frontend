@@ -29,6 +29,7 @@ async function PlainPage() {
   return createElement('div', null, createElement(PageHeader, { title: t('shell.entries.characters') }), createElement('p', null, t('characters.empty')));
 }
 const { default: FilesPage } = await import('@/app/(signed-in)/files/page');
+type Reply = import('./support/servers').Reply;
 const { default: MaterialPage } = await import('@/app/(signed-in)/files/[id]/page');
 const { default: PageRoute } = await import('@/app/(signed-in)/files/[id]/pages/[page]/page');
 const { default: RecordTypePage } = await import('@/app/(signed-in)/systems/[id]/record-types/[typeId]/page');
@@ -915,6 +916,52 @@ describe('the quality report, the actions and the needs-review notice (Story 1.2
       expect(html).not.toContain('Relatório de qualidade');
     }
     expect(await page()).toContain('descartado');
+  });
+
+  it('Story 9.3: a material refused for its pages names them, the limit and the reset; plain words without the use', async () => {
+    const usage = 'GET /api/v1/account/usage';
+    const material = (failure: string) => ({
+      status: 200,
+      body: { id: MATERIAL_ID, name: 'Livro.pdf', ...PLACE, state: 'failed', failure, actions: ['discard'], pages: { ...reviewPages, total: 30 } },
+    });
+    const use = (used: number, unlimited = false) => ({
+      status: 200,
+      body: {
+        unlimited,
+        fileBytes: 1,
+        storage: { value: 1, used: 0, resetsAt: null },
+        pages: { value: 500, used, resetsAt: '2027-01-01T03:00:00Z' },
+        questions: { value: 50, used: 0, resetsAt: '2026-12-04T03:00:00Z' },
+      },
+    });
+    const routes: Record<string, Reply> = { [MATERIAL]: material('ingestion.page_limit'), [usage]: use(480) };
+    const server = await useBackend(routes);
+    expect(await page()).toContain(
+      'Este material tem 30 páginas e não cabe no limite de 500 páginas por mês (480 já usadas). O limite zera em 1 de jan., 00:00 (horário de Brasília).',
+    );
+    expect(await page('en')).toContain('This material has 30 pages and does not fit the limit of 500 pages per month (480 already used). The limit resets on Jan 1, 00:00');
+    // A later month has room again.
+    routes[usage] = use(470);
+    expect(await page()).toContain('Agora cabe (470 usadas): tente de novo.');
+    // More pages than the whole limit: no reset makes it fit.
+    const large = material('ingestion.page_limit');
+    routes[MATERIAL] = { ...large, body: { ...large.body, pages: { ...reviewPages, total: 501 } } };
+    routes[usage] = use(0);
+    expect(await page()).toContain('Este material tem 501 páginas, mais do que o limite de 500 páginas por mês permite em qualquer mês. Divida o arquivo');
+    expect(await page('en')).toContain('This material has 501 pages, more than the limit of 500 pages per month allows in any month. Split the file');
+    routes[MATERIAL] = { ...large, body: { ...large.body, pages: { ...reviewPages, total: 500 } } };
+    routes[usage] = use(1);
+    expect(await page()).toContain('não cabe no limite de 500 páginas por mês (1 já usadas)');
+    routes[MATERIAL] = large;
+    for (const unknown of [use(480, true), problem(503, 'server.unavailable')]) {
+      routes[usage] = unknown;
+      expect(await page()).toContain('Este material passou do limite de páginas do mês da sua conta.');
+    }
+    // Another failure reads no use.
+    routes[MATERIAL] = material('ingestion.step_failed');
+    server.calls.length = 0;
+    await page();
+    expect(server.calls.map((call) => call.url)).not.toContain('/api/v1/account/usage');
   });
 
   it('a report that cannot be loaded is a sentence, never a code', async () => {

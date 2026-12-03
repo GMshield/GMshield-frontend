@@ -615,6 +615,11 @@
   cursor: pointer;
 }
 
+.example:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-muted);
+}
+
 .retry:disabled {
   cursor: not-allowed;
   opacity: 0.6;
@@ -699,7 +704,7 @@
   cursor: pointer;
 }
 
-.example:hover {
+.example:hover:not(:disabled) {
   border-color: var(--color-text);
 }
 
@@ -865,4 +870,19 @@
   color: var(--color-text);
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Story 9.3: why the composer is disabled, above it: the limit in words, then its meter. */
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.limitText {
+  margin: 0;
 }

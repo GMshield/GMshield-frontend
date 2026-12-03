@@ -451,6 +451,14 @@ export const EXAMPLES = {
   },
   // Story 8.7 part B: what a deletion of the account takes, one count at zero (the dialog leaves it out).
   'GET /api/v1/account/deletion': { systems: 1, campaigns: 2, materials: 0, artifacts: 1, conversations: 3, rolls: 5 },
+  // Story 9.3: an ordinary account's use, under every limit, so nothing is refused; the resets are far ahead.
+  'GET /api/v1/account/usage': {
+    unlimited: false,
+    fileBytes: 104857600,
+    storage: { value: 524288000, used: 136314880, resetsAt: null },
+    pages: { value: 500, used: 120, resetsAt: '2099-01-01T03:00:00Z' },
+    questions: { value: 50, used: 12, resetsAt: '2099-01-01T03:00:00Z' },
+  },
   'GET /api/v1/campaigns/current': STARTER,
   'PUT /api/v1/campaigns/current': STARTER,
   'GET /api/v1/campaigns/{id}': STARTER,

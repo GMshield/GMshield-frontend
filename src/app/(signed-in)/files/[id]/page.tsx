@@ -14,10 +14,12 @@ import { OUTLINE_FIELD, QualityReport, UNREADABLE_FIELD } from '@/components/Qua
 import { StatePill } from '@/components/StatePill';
 import { SupersededVersions } from '@/components/SupersededVersions';
 import { placeOfBelonging, progressOf } from '@/components/uploads/types';
+import { limitCount, resetText, type LimitUse } from '@/limits';
 import { errorText, failureText, messagesFor, translator } from '@/messages';
 import { pageParam } from '@/paging';
 import { isCoreKey, type NamedRecordType } from '@/record-types';
 import { currentPreferences } from '@/preferences';
+import { accountUsage } from '@/server/accounts';
 import { listAllCampaigns, listAllSystems, listMaterialProposals, type RecordType } from '@/server/library';
 import { listPage } from '@/server/list-page';
 import { getMaterial, getPage, getReport, materialDeletion } from '@/server/materials';
@@ -77,6 +79,17 @@ const PROPOSALS_FIELD = 'proposals';
 /** How many proposals a page of the material's holds. */
 const PROPOSALS_SIZE = 10;
 
+/** The failure of a version whose pages do not fit the account's month (Story 9.3). */
+const PAGE_LIMIT = 'ingestion.page_limit';
+
+/** Which text a material refused for its pages gets: it fits in no month, it fits now, or it waits for the reset. */
+function pageLimitText(pages: number, { value, used }: LimitUse): 'never' | 'fits' | 'over' {
+  if (pages > value) {
+    return 'never';
+  }
+  return used + pages <= value ? 'fits' : 'over';
+}
+
 export default async function MaterialPage({
   params,
   searchParams,
@@ -117,6 +130,19 @@ export default async function MaterialPage({
       ? errorText(failed.problem, language)
       : null;
   const { state, pages, failure, serving } = material.data;
+  // Story 9.3: refused for its pages, the material names them, the limit and when it resets; without them, plain words.
+  const usage = state === 'failed' && failure === PAGE_LIMIT ? await accountUsage(token ?? '') : null;
+  const use = usage?.ok && !usage.data.unlimited ? usage.data.pages : null;
+  const reset = resetText(use?.resetsAt, language);
+  const failureMessage =
+    use === null || reset === null || pages === undefined
+      ? failureText(failure, language)
+      : t(`material.pageLimit.${pageLimitText(pages.total, use)}`, {
+          pages: limitCount(pages.total, language),
+          value: limitCount(use.value, language),
+          used: limitCount(use.used, language),
+          reset,
+        });
   // Story 3.4 part B: a backend before 1.24.0 sends no `superseded` (a rollback): read as none.
   const superseded = material.data.superseded ?? [];
   const actions = material.data.actions ?? [];
@@ -208,7 +234,7 @@ export default async function MaterialPage({
         </p>
       )}
       {state === 'failed' ? (
-        <Notice status="danger" language={language} message={failureText(failure, language)} dismissible={false} />
+        <Notice status="danger" language={language} message={failureMessage} dismissible={false} />
       ) : null}
       <MaterialActions
         id={material.data.id}

@@ -29,6 +29,7 @@ export type PasswordSignInOutcome = Schemas['PasswordSignInOutcome'];
 export type AccountDetails = Schemas['AccountDetails'];
 export type AccountPreferences = Schemas['AccountPreferences'];
 export type AccountDeletionCounts = Schemas['AccountDeletionCounts'];
+export type AccountUsage = Schemas['AccountUsage'];
 
 /** A backend answer: its data, or the problem detail it sent (or a stand-in problem when it did not answer). */
 export type Result<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly status: number; readonly problem: unknown };
@@ -313,4 +314,11 @@ export function safeAuthorizationUrl(url: unknown): string | null {
   } catch {
     return null;
   }
+}
+
+/** The account's use of its limits (Story 9.3): each with its value, and when pages and questions reset. */
+export function accountUsage(sessionToken: string, options: CallOptions = {}): Promise<Result<AccountUsage>> {
+  return call('account.usage', options, (client) =>
+    client.GET('/api/v1/account/usage', { params: { header: { 'X-Session-Token': sessionToken } } }),
+  );
 }

@@ -48,7 +48,7 @@ const BACKEND_CODES = {
   service: ['unauthenticated'],
   upload: ['tus_version', 'too_large', 'format_refused', 'busy', 'part_checksum_mismatch', 'offset_conflict', 'incomplete',
     'file_checksum_mismatch', 'expired', 'metadata_invalid', 'set_too_large', 'image_not_failed'],
-  ingestion: ['password_required', 'file_unreadable', 'too_many_steps'],
+  ingestion: ['password_required', 'file_unreadable', 'too_many_steps', 'page_limit'],
   page: ['ground_unknown'],
   material: ['action_unavailable', 'version_in_progress', 'not_ready'],
   scope: ['material_unknown'],
@@ -101,6 +101,27 @@ describe('error texts', () => {
         }
       }
     }
+  });
+
+  it('Story 9.3: a limit refusal says its value, its use and its reset in Brasília time, in both languages', () => {
+    const said = (reason: string, params: Record<string, unknown>, language: 'pt-BR' | 'en') =>
+      errorText({ category: 'limit', code: `limit.${reason}`, params: { limit: reason, ...params } }, language);
+    const size = { value: 104857600, used: 104857601 };
+    expect(said('file_size', size, 'pt-BR')).toBe('Este arquivo passa do limite de 100 MB por arquivo da sua conta.');
+    expect(said('file_size', size, 'en')).toBe("This file is over your account's limit of 100 MB per file.");
+    const storage = said('storage', { value: 500 * 1024 ** 2, used: 450 * 1024 ** 2 }, 'pt-BR');
+    expect(storage).toContain('500 MB');
+    expect(storage).toContain('450 MB em uso');
+    const reset = { resetsAt: '2027-01-01T03:00:00Z' };
+    expect(said('pages', { value: 500, used: 480, ...reset }, 'pt-BR')).toMatch(/500 páginas por mês.*480 já usadas.*1 de jan\., 00:00/);
+    expect(said('questions', { value: 50, used: 50, retryAfterSeconds: 60, ...reset }, 'pt-BR')).toMatch(/50 perguntas por dia.*1 de jan\., 00:00/);
+    expect(said('questions', { value: 50, used: 50, ...reset }, 'en')).toMatch(/50 questions per day.*Jan 1, 00:00/);
+    // The server, not a limit: no number.
+    expect(said('server_storage', { value: 85, used: 91 }, 'pt-BR')).toMatch(/^O servidor .*Não é um limite da sua conta/);
+    expect(said('account_unreadable', {}, 'pt-BR')).toContain('Não foi possível conferir os limites');
+    // Without its numbers, the category's words and no placeholder.
+    expect(said('questions', {}, 'pt-BR')).toBe('Um limite da sua conta foi atingido.');
+    expect(said('pages', { value: 500, used: 480, resetsAt: 'amanhã' }, 'en')).toBe('A limit of your account has been reached.');
   });
 
   it("unknown code: the category's text", () => {

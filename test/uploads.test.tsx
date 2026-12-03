@@ -139,7 +139,7 @@ function setCalls(): ImageSetCalls & { created: ImageSetCreate[]; replaced: unkn
 }
 
 function view(
-  options: { rows?: Material[]; storage?: UrlStorage; language?: 'pt-BR' | 'en'; belonging?: Belonging; sets?: ImageSetCalls } = {},
+  options: { rows?: Material[]; storage?: UrlStorage; language?: 'pt-BR' | 'en'; belonging?: Belonging; sets?: ImageSetCalls; fileLimit?: () => Promise<number | null> } = {},
 ) {
   const storage = options.storage ?? memoryStorage();
   const tree = (rows: Material[]) => (
@@ -148,6 +148,7 @@ function view(
       belonging={options.belonging === undefined ? BELONGING : options.belonging}
       urlStorage={storage}
       {...(options.sets === undefined ? {} : { imageSets: options.sets })}
+      {...(options.fileLimit === undefined ? {} : { fileLimit: options.fileLimit })}
     >
       <Sidebar labels={LABELS} campaign="Primeira campanha" initialState="open" trayRows={rows} />
     </UploadsProvider>
@@ -1127,6 +1128,62 @@ describe('photos as the pages of one material (Story 1.21)', () => {
       expect(drawn).toEqual([{ imageOrientation: 'from-image', resizeWidth: 96, resizeQuality: 'low' }]);
     } finally {
       vi.unstubAllGlobals();
+    }
+  });
+
+  it("Story 9.3: a file or photo over the account's limit is refused in the first step and nothing of it is sent", async () => {
+    const user = userEvent.setup();
+    const limit = 100 * 1024 ** 2;
+    const fileLimit = vi.fn(async (): Promise<number | null> => limit);
+    view({ fileLimit });
+    await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
+    const sized = (file: File, size: number) => Object.defineProperty(file, 'size', { value: size });
+    await choose(sized(pdf('Enorme.pdf'), limit + 1), sized(jpeg('foto.jpg'), limit + 1));
+    const modal = dialog();
+    expect(modal.textContent).toContain('até 100 MB cada');
+    expect(modal.textContent).toContain('Enorme.pdf não será enviado. Limite por arquivo para a sua conta: 100 MB.');
+    expect(modal.textContent).toContain('foto.jpg não será enviado. Limite por arquivo para a sua conta: 100 MB.');
+    expect(urgent()).toContain('foto.jpg não será enviado. Limite por arquivo para a sua conta: 100 MB.');
+    expect((within(modal).getByRole('button', { name: 'Próximo' }) as HTMLButtonElement).disabled).toBe(true);
+
+    // Exactly the limit is accepted.
+    await choose(sized(pdf('Justo.pdf'), limit));
+    for (let step = 0; step < 3; step++) {
+      await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
+    }
+    await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
+    expect(uploads.map((upload) => upload.file.name)).toEqual(['Justo.pdf']);
+
+    // Read again at each opening: allowlisted since, the same file is accepted; unreadable, the backend decides.
+    for (const next of [async () => null, async () => Promise.reject(new Error('offline'))]) {
+      fileLimit.mockImplementationOnce(next);
+      await user.click(within(dialog()).getAllByRole('button', { name: 'Fechar' })[0]!);
+      await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
+      await choose(sized(pdf('Enorme.pdf'), limit + 1));
+      expect(dialog().textContent).toContain('até 2 GB cada');
+      expect((within(dialog()).getByRole('button', { name: 'Próximo' }) as HTMLButtonElement).disabled).toBe(false);
+    }
+  });
+
+  it('Story 9.3: a set refused for storage or the server\'s disk says so at once, with the numbers of a limit only', async () => {
+    const user = userEvent.setup();
+    const refusals = [
+      ['limit.storage', { limit: 'storage', value: 500 * 1024 ** 2, used: 450 * 1024 ** 2 }, 'limite de 500 MB de materiais da sua conta (450 MB em uso)'],
+      ['limit.server_storage', { limit: 'server_storage', value: 85, used: 91 }, 'Não é um limite da sua conta.'],
+    ] as const;
+    for (const [code, params, words] of refusals) {
+      const sets = setCalls();
+      sets.next.create = { ok: false, problem: { status: 403, category: 'limit', code, params } };
+      view({ sets });
+      await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
+      await choose(jpeg('a.jpg'), jpeg('b.jpg'));
+      await nextSteps(dialog(), 5);
+      await user.click(within(dialog()).getByRole('button', { name: 'Enviar' }));
+      await settle();
+      expect(uploads).toHaveLength(0);
+      expect(urgent()).toContain(words);
+      expect(dialog().textContent).toContain(words);
+      cleanup();
     }
   });
 

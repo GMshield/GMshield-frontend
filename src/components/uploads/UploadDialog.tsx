@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent, type DragEvent, type KeyboardEvent, type SyntheticEvent } from 'react';
 
 import { checkFile, type FileCheck } from '@/client/upload/sniff';
+import { limitSize } from '@/limits';
 
 import { CloseIcon, NamedIcon, UploadIcon } from '../Icons';
 import { PillButton, SolidPillButton } from '../PillButton';
@@ -35,7 +36,9 @@ import { useUploads, type LiveUpload } from './UploadsProvider';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-type Chosen = { readonly id: number; readonly file: File; readonly check: FileCheck | null };
+/** What the check of a chosen file said; from Story 9.3 a file may also be over the account's limit. */
+type Checked = FileCheck | { readonly ok: false; readonly reason: 'limit' };
+type Chosen = { readonly id: number; readonly file: File; readonly check: Checked | null };
 /** The dialog's questions, in order (Story 1.21 adds the set question and the page order for several images). */
 type StepName = 'files' | 'set' | 'order' | 'kind' | 'belonging' | 'language';
 type SetMode = 'pages' | 'separate';
@@ -85,7 +88,7 @@ export type UploadDialogProps = {
  * language step: the material keeps its own. The tray pairs the new version's row with the material, as for any upload.
  */
 export function UploadDialog({ open, onClose }: UploadDialogProps) {
-  const { texts, belonging, live, send, replaceMaterial, replace, announce } = useUploads();
+  const { texts, belonging, fileLimit, live, send, replaceMaterial, replace, announce } = useUploads();
   const t = texts.upload.dialog;
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -107,6 +110,25 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
   const [over, setOver] = useState(false);
   const focusAfterMove = useRef<{ readonly id: number; readonly target: 'up' | 'down' } | null>(null);
   const nextId = useRef(0);
+  /** Story 9.3: the account's largest file in bytes (null: none, or not known), read again at each opening. */
+  const [limit, setLimit] = useState<number | null>(null);
+  const reading = useRef<Promise<number | null>>(Promise.resolve(null));
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    let current = true;
+    reading.current = fileLimit().catch(() => null);
+    void reading.current.then((read) => {
+      if (current) {
+        setLimit(read);
+      }
+    });
+    return () => {
+      current = false;
+    };
+  }, [open, fileLimit]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -260,15 +282,23 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
     void addFiles([...event.dataTransfer.files]);
   }
 
+  /** The account's largest file in words; without one of its own, the most GMshield takes. */
+  function sizeOf(bytes: number | null): string {
+    return bytes === null ? t.files.maximum : limitSize(bytes, texts.language);
+  }
+
   /** Adds the files chosen or dropped to the list, each checked at once in the browser. */
   async function addFiles(files: readonly File[]) {
     const added = files.map((file) => ({ id: nextId.current++, file, check: null }));
     setChosen((all) => [...all, ...added]);
+    const most = await reading.current;
     for (const item of added) {
-      const check = await checkFile(item.file);
+      const read = await checkFile(item.file);
+      // Story 9.3: over the account's own limit, it is refused here and nothing of it is sent.
+      const check: Checked = most !== null && item.file.size > most ? { ok: false, reason: 'limit' } : read;
       setChosen((all) => all.map((other) => (other.id === item.id ? { ...other, check } : other)));
       if (!check.ok) {
-        announce(fill(t.files.refused[check.reason], { name: item.file.name }), true);
+        announce(fill(t.files.refused[check.reason], { name: item.file.name, limit: sizeOf(most) }), true);
       }
     }
   }
@@ -354,7 +384,7 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
             <h3 id={`${titleId}-files`} className={styles.legend}>
               {replace === null ? t.files.question : t.files.replaceQuestion}
             </h3>
-            <p className={styles.lead}>{replace === null ? t.files.lead : t.files.replaceLead}</p>
+            <p className={styles.lead}>{replace === null ? fill(t.files.lead, { limit: sizeOf(limit) }) : t.files.replaceLead}</p>
             <input ref={inputRef} type="file" multiple hidden accept={ACCEPT} onChange={onFiles} data-testid="upload-files" />
             {/* Files are dropped here or chosen with the button: the button alone does everything, so the keyboard needs no drag. */}
             <div
@@ -388,7 +418,7 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
                     <span className={styles.fileIcon}>
                       <NamedIcon name={item.check !== null && !item.check.ok ? 'error' : 'file'} />
                     </span>
-                    <ChosenFile item={item} texts={t.files} language={texts.language} />
+                    <ChosenFile item={item} limit={sizeOf(limit)} texts={t.files} language={texts.language} />
                     <button
                       type="button"
                       className={styles.remove}
@@ -559,10 +589,12 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
 
 function ChosenFile({
   item,
+  limit,
   texts,
   language,
 }: {
   readonly item: Chosen;
+  readonly limit: string;
   readonly texts: UploadTexts['upload']['dialog']['files'];
   readonly language: UploadTexts['language'];
 }) {
@@ -573,7 +605,7 @@ function ChosenFile({
   if (!item.check.ok) {
     return (
       <p className={styles.refused}>
-        <span className={styles.refusedWord}>{texts.refusedWord}</span> {fill(texts.refused[item.check.reason], { name })}
+        <span className={styles.refusedWord}>{texts.refusedWord}</span> {fill(texts.refused[item.check.reason], { name, limit })}
       </p>
     );
   }
@@ -647,7 +679,7 @@ function SendingFile({ upload }: { readonly upload: LiveUpload }) {
         <StatePill state={state} word={texts.states[state]} detail={state === 'uploading' ? fill(texts.percent, { percent }) : undefined} />
       </div>
       <progress className={styles.line} value={upload.sent} max={Math.max(upload.size, 1)} aria-label={fill(texts.upload.tray.sent, { percent })} />
-      {upload.phase === 'failed' ? <p className={styles.note}>{problemText(upload.problem, texts.errors)}</p> : null}
+      {upload.phase === 'failed' ? <p className={styles.note}>{problemText(upload.problem, texts.errors, texts.language)}</p> : null}
     </li>
   );
 }

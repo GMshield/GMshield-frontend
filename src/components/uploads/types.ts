@@ -1,4 +1,4 @@
-import type { Language, Messages } from '@/messages';
+import { errorText, type Language, type Messages } from '@/messages';
 import type { components } from '@/server/backend/generated/public';
 
 /**
@@ -275,14 +275,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The text for a problem detail: its code's, else its category's, else the generic one. A code is never shown. */
-export function problemText(problem: unknown, errors: UploadTexts['errors']): string {
+/**
+ * The text for a problem detail: its code's, else its category's, else the generic one. A code is never shown. A limit's
+ * refusal (Story 9.3) names its value, use and reset, so its text is filled here from the problem's params.
+ */
+export function problemText(problem: unknown, errors: UploadTexts['errors'], language: Language): string {
   const fallback = errors.server ?? '';
   if (!isRecord(problem)) {
     return fallback;
   }
   const code = typeof problem.code === 'string' ? problem.code : null;
   const category = typeof problem.category === 'string' ? problem.category : null;
+  if (category === 'limit') {
+    return errorText(problem, language);
+  }
   if (code !== null && Object.hasOwn(errors, code)) {
     return errors[code] ?? fallback;
   }

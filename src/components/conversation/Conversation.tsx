@@ -30,6 +30,7 @@ import {
   type TierStart,
   type TurnKind,
 } from '@/client/conversation';
+import { levelOf, type LimitUse } from '@/limits';
 import { errorText, problemFields, translator, type Language, type Translate } from '@/messages';
 import { balanceOffered, type NamedRecordType } from '@/record-types';
 
@@ -49,6 +50,7 @@ import { showTurn } from './show-turn';
 import { NamedIcon } from '../Icons';
 import { PillButton } from '../PillButton';
 import { PillLink } from '../PillLink';
+import { UsageMeter } from '../UsageMeter';
 
 import styles from './Conversation.module.css';
 import { artifactLine, References, recordHeading, referenceLine } from './References';
@@ -305,6 +307,8 @@ export type ConversationProps = {
    * here without it says that loot and encounters are not fitted to the party. Absent, it counts as set (no notice).
    */
   readonly partySet?: boolean;
+  /** Story 9.3: the account's questions of the day, as the page read them; null for none to count. */
+  readonly questionUse?: LimitUse | null;
 };
 
 /**
@@ -417,6 +421,9 @@ function writeDraft(key: string, text: string): void {
     // A browser that keeps nothing: the draft lives as long as the page.
   }
 }
+
+/** The longest wait a browser timer takes; a longer one would fire at once. */
+const LONGEST_TIMER_MS = 2_147_483_647;
 
 /** The data of an event as JSON, or null when it is not an object. */
 function dataOf(event: Event): Record<string, unknown> | null {
@@ -574,6 +581,16 @@ export function shownFromStored(
   };
 }
 
+/** Story 9.3: the use a refused question's problem names, when it was refused for the day's limit; null otherwise. */
+function questionLimitOf(problem: unknown): LimitUse | null {
+  const { code, params } = problemFields(problem);
+  const { value, used, resetsAt } = params;
+  if (code !== 'limit.questions' || typeof value !== 'number' || typeof used !== 'number') {
+    return null;
+  }
+  return { value, used, resetsAt: typeof resetsAt === 'string' ? resetsAt : null };
+}
+
 /** A numeric event id, or null for one that is not a sequence. */
 function sequenceOf(id: string): number | null {
   return /^\d{1,18}$/.test(id) ? Number(id) : null;
@@ -707,6 +724,9 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
  *   content editor with the content changed; "Equilíbrio" shows in the same result area, polled every second for up
  *   to 90 s, with no row action. A rule is never offered, so the two results never show together. "Salvar" never waits
  *   for it, and every save of an offered type sends the newest check's id.
+ * - Story 9.3: at the day's question limit (as read with the page, counted here, or refused with `limit.questions`) the
+ *   composer stays, disabled with its text kept, under the meter of the day's questions with when they reset; a running
+ *   answer can still be stopped. It is enabled again at the reset.
  */
 export function Conversation({
   language,
@@ -727,6 +747,7 @@ export function Conversation({
   saveTypes = NO_SAVE_TYPES,
   savedNames = NO_SAVED_NAMES,
   partySet = true,
+  questionUse = null,
 }: ConversationProps) {
   const t = translator(language);
   const savedItems = useSavedItems();
@@ -735,6 +756,10 @@ export function Conversation({
   const uploads = useUploads();
   const scopePopover = useOptionalScopePopover();
   const [draft, setDraft] = useState('');
+  // Story 9.3: the day's questions as read with the page, then as counted here; at the limit the composer is disabled.
+  const [use, setUse] = useState<LimitUse | null>(questionUse);
+  const limited = use !== null && levelOf(use) === 'reached';
+  const resetsAt = use?.resetsAt ?? null;
   // Story 5.3 part A: the composer's mode, in the questions area only; it starts as the last stored turn's kind, then
   // as kept beside the unsent text.
   const drafts = area === 'questions';
@@ -847,6 +872,16 @@ export function Conversation({
       current = false;
     };
   }, []);
+
+  // Story 9.3: once the day's questions reset, the count read before no longer holds.
+  useEffect(() => {
+    const left = resetsAt === null ? Number.NaN : Date.parse(resetsAt) - Date.now();
+    if (Number.isNaN(left) || left > LONGEST_TIMER_MS) {
+      return;
+    }
+    const timer = setTimeout(() => setUse(null), Math.max(left, 0));
+    return () => clearTimeout(timer);
+  }, [resetsAt]);
 
   // Story 3.10: a new conversation opens with the cursor in the composer.
   useEffect(() => {
@@ -1446,9 +1481,16 @@ export function Conversation({
         // A refused question is not lost: it goes back to the composer unless the GM has started another.
         restore(question);
         change(key, (turn) => ({ ...turn, status: 'failed', problem: asked.problem }));
-        say(errorText(asked.problem, language));
+        // Story 9.3: the day's limit (reached in another tab, say): the composer is disabled until it resets.
+        const reached = questionLimitOf(asked.problem);
+        const refusal = errorText(asked.problem, language);
+        say(reached === null ? refusal : `${refusal} ${t('conversation.limitReached')}`);
+        if (reached !== null) {
+          setUse(reached);
+        }
         return;
       }
+      setUse((counted) => (counted === null ? null : { ...counted, used: counted.used + 1 }));
       turnIds.current.set(key, asked.turn.id);
       if (conversationRef.current === null) {
         // Story 3.10: the first question made the conversation; the address becomes its own, without leaving the page.
@@ -1464,13 +1506,16 @@ export function Conversation({
         globalThis.history?.replaceState(null, '', `/${area}/${encodeURIComponent(id)}`);
       }
       change(key, (turn) => ({ ...turn, id: asked.turn.id, status: 'searching', language: asked.turn.language }));
-      say(t('conversation.answering'));
+      // Story 9.3: the last question of the day disables the composer; said with the answer's start, in one line, so that
+      // neither hides the other. The answer is said later, as always.
+      const last = use !== null && levelOf({ ...use, used: use.used + 1 }) === 'reached';
+      say(last ? `${t('conversation.answering')} ${t('conversation.limitReached')}` : t('conversation.answering'));
       follow(key, asked.turn.id, asked.turn.language, question, kind);
       if (pendingStops.current.delete(key)) {
         void sendStop(key, asked.turn.id);
       }
     },
-    [area, campaignId, change, drafts, follow, language, partySet, restore, say, sendStop, t],
+    [area, campaignId, change, drafts, follow, language, partySet, restore, say, sendStop, t, use],
   );
 
   const active = turns.find((turn) => RUNNING.has(turn.status));
@@ -1584,13 +1629,13 @@ export function Conversation({
 
   const send = useCallback(async () => {
     const question = draft;
-    if (running || question.trim() === '') {
+    if (running || limited || question.trim() === '') {
       return;
     }
     setDraft('');
     writeDraft(key, '');
     await ask(question, drafts ? mode : 'question');
-  }, [ask, key, draft, drafts, mode, running]);
+  }, [ask, key, draft, drafts, limited, mode, running]);
 
   /** Story 5.3 part A: the composer's mode, kept beside the unsent text. */
   const chooseMode = (chosen: TurnKind) => {
@@ -1676,7 +1721,7 @@ export function Conversation({
                   const text = t(`conversation.examples.${area}.${example}`);
                   return (
                     <li key={example}>
-                      <button type="button" className={styles.example} onClick={() => chooseExample(text)}>
+                      <button type="button" className={styles.example} disabled={limited} onClick={() => chooseExample(text)}>
                         {text}
                       </button>
                     </li>
@@ -1832,7 +1877,7 @@ export function Conversation({
                     <p className={styles.failed}>
                       <span>{t(`conversation.${turn.failure}`)}</span>
                       {REFUSALS.has(turn.failure) ? null : (
-                        <button type="button" className={styles.retry} disabled={running} onClick={() => void ask(turn.question, turn.kind, turn.key)}>
+                        <button type="button" className={styles.retry} disabled={running || limited} onClick={() => void ask(turn.question, turn.kind, turn.key)}>
                           {t('conversation.retry')}
                         </button>
                       )}
@@ -2022,6 +2067,13 @@ export function Conversation({
                 ))}
               </div>
             ) : null}
+            {use !== null && limited ? (
+              // Story 9.3: at the limit the composer stays, disabled with its text kept; this says why and until when.
+              <div className={styles.limit} id="conversation-limit" data-testid="conversation-limit">
+                <p className={styles.limitText}>{t('conversation.limitReached')}</p>
+                <UsageMeter limit="questions" use={use} language={language} />
+              </div>
+            ) : null}
             <form className={styles.composer} onSubmit={onSubmit}>
               <label className={styles.visuallyHidden} htmlFor="conversation-question">
                 {t('conversation.composer.label')}
@@ -2034,6 +2086,8 @@ export function Conversation({
                 value={draft}
                 placeholder={t(drafts && mode === 'draft' ? 'conversation.composer.draftPlaceholder' : 'conversation.composer.placeholder')}
                 maxLength={4000}
+                disabled={limited}
+                aria-describedby={limited ? 'conversation-limit' : undefined}
                 onChange={(event) => {
                   setDraft(event.target.value);
                   writeDraft(key, event.target.value);
@@ -2057,7 +2111,7 @@ export function Conversation({
                   </svg>
                 </button>
               ) : (
-                <button type="submit" className={styles.send} aria-label={t('conversation.composer.send')}>
+                <button type="submit" className={styles.send} aria-label={t('conversation.composer.send')} disabled={limited}>
                   <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24">
                     <path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>

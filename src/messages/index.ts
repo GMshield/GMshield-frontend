@@ -1,3 +1,5 @@
+import { limitParams } from '../limits';
+
 import en from './en.json';
 import ptBR from './pt-BR.json';
 
@@ -158,14 +160,16 @@ function withWait(params: MessageParams, language: Language): MessageParams {
 /**
  * The text for a backend problem detail (`category`, `code`, `params`): the code's own text, else
  * its category's text, else the generic `server` text. A code or category is never shown. A problem that says how long
- * to wait (`params.retryAfterSeconds`, Story 8.5) fills `{wait}` with it in words.
+ * to wait (`params.retryAfterSeconds`, Story 8.5) fills `{wait}` with it in words, and a `limit` one (Story 9.3) says its
+ * value and use with their units and fills `{reset}` with when it resets.
  */
 export function errorText(body: unknown, language: Language): string {
   const errors = messagesFor(language).errors;
   const generic = errors.categories.server;
   const fields = problemFields(body);
   const { category, code } = fields;
-  const params = withWait(fields.params, language);
+  const waiting = withWait(fields.params, language);
+  const params = category === 'limit' ? limitParams(waiting, language) : waiting;
   if (category === null || !Object.hasOwn(errors.categories, category)) {
     return generic;
   }

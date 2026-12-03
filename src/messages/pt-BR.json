@@ -629,7 +629,8 @@
       "scope": "O escopo não pôde ser alterado.",
       "conversation": "A ação na conversa não pôde ser feita.",
       "ontology": "O vocabulário do sistema não pôde ser alterado.",
-      "record": "O registro não pôde ser corrigido."
+      "record": "O registro não pôde ser corrigido.",
+      "limit": "Um limite da sua conta foi atingido."
     },
     "codes": {
       "request": {
@@ -717,7 +718,8 @@
       "ingestion": {
         "password_required": "Este PDF é protegido por senha. Remova a senha e envie o arquivo de novo.",
         "file_unreadable": "Não foi possível ler este arquivo como PDF. Confira se ele abre e envie-o de novo.",
-        "too_many_steps": "O processamento deste arquivo precisa de mais etapas do que suas páginas permitem."
+        "too_many_steps": "O processamento deste arquivo precisa de mais etapas do que suas páginas permitem.",
+        "page_limit": "Este material passou do limite de páginas do mês da sua conta."
       },
       "page": {
         "ground_unknown": "Esta página não pode ser aberta a partir daqui."
@@ -753,6 +755,14 @@
         "field_name_invalid": "O nome do campo precisa ter de {min} a {max} caracteres.",
         "field_value_invalid": "O valor do campo precisa ter de {min} a {max} caracteres.",
         "type_invalid": "Escolha um tipo de registro deste sistema."
+      },
+      "limit": {
+        "file_size": "Este arquivo passa do limite de {value} por arquivo da sua conta.",
+        "storage": "Este envio não cabe no limite de {value} de materiais da sua conta ({used} em uso). Exclua um material para liberar espaço.",
+        "pages": "Este material não cabe no limite de {value} páginas por mês da sua conta ({used} já usadas). O limite zera em {reset} (horário de Brasília).",
+        "questions": "Você chegou ao limite de {value} perguntas por dia. Ele zera em {reset} (horário de Brasília).",
+        "server_storage": "O servidor está quase sem espaço e não recebe novos arquivos agora. Não é um limite da sua conta. Tente de novo mais tarde.",
+        "account_unreadable": "Não foi possível conferir os limites da sua conta, então nada foi feito. Tente de novo em instantes."
       }
     }
   },
@@ -1084,6 +1094,11 @@
       "cancel": "Cancelar",
       "saved": "Vale a partir da próxima pergunta.",
       "stale": "Este arquivo foi alterado em outro lugar. A escolha agora mostra onde ele fica: faça sua alteração de novo e salve."
+    },
+    "pageLimit": {
+      "over": "Este material tem {pages} páginas e não cabe no limite de {value} páginas por mês ({used} já usadas). O limite zera em {reset} (horário de Brasília).",
+      "fits": "Este material tem {pages} páginas e não cabia no limite de {value} páginas por mês. Agora cabe ({used} usadas): tente de novo. O limite zera em {reset} (horário de Brasília).",
+      "never": "Este material tem {pages} páginas, mais do que o limite de {value} páginas por mês permite em qualquer mês. Divida o arquivo em partes menores e envie-as. O limite zera em {reset} (horário de Brasília)."
     }
   },
   "upload": {
@@ -1097,7 +1112,7 @@
       "send": "Enviar",
       "files": {
         "question": "Quais arquivos você quer adicionar?",
-        "lead": "Cada arquivo vira um material próprio, e várias fotos podem virar as páginas de um só material. PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP ou HEIC, até 2 GB cada.",
+        "lead": "Cada arquivo vira um material próprio, e várias fotos podem virar as páginas de um só material. PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP ou HEIC, até {limit} cada.",
         "choose": "Escolher arquivos",
         "checking": "Verificando {name}.",
         "none": "Nenhum arquivo escolhido ainda.",
@@ -1108,14 +1123,16 @@
         "refused": {
           "empty": "{name} está vazio, então não será enviado.",
           "too_large": "{name} tem mais de 2 GB, o máximo que o GMshield aceita, então não será enviado.",
-          "format": "{name} está num formato que o GMshield não aceita, então não será enviado. Use PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP ou HEIC."
+          "format": "{name} está num formato que o GMshield não aceita, então não será enviado. Use PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP ou HEIC.",
+          "limit": "{name} não será enviado. Limite por arquivo para a sua conta: {limit}."
         },
         "drop": "Arraste os arquivos para cá, ou",
         "dropNow": "Solte para adicionar",
         "chosen": "Arquivos escolhidos",
         "replaceQuestion": "Qual é a nova versão?",
         "replaceLead": "Escolha um arquivo, ou as fotos que viram as páginas da nova versão. Ela é lida e revisada como um arquivo novo, e a versão atual continua em uso até você aceitar a nova.",
-        "replaceOne": "Escolha um só arquivo, ou só fotos."
+        "replaceOne": "Escolha um só arquivo, ou só fotos.",
+        "maximum": "2 GB"
       },
       "set": {
         "question": "Como ficam as {count} fotos?",
@@ -1354,7 +1371,8 @@
       "offered": "Você pode salvar este rascunho como artefato: o cartão está logo abaixo dele.",
       "declined": "Rascunho não salvo. «Salvar como artefato» continua sob ele.",
       "reopened": "Cartão de salvamento aberto de novo."
-    }
+    },
+    "limitReached": "Você já fez todas as perguntas de hoje. Seu texto fica guardado aqui até você poder enviar de novo. Os horários são de Brasília."
   },
   "feedback": {
     "systemCreated": "Sistema «{name}» criado.",
@@ -1588,6 +1606,29 @@
       "accountDeletionRequested": "Exclusão da conta pedida",
       "accountDeletionReplayed": "Exclusão da conta refeita",
       "sessionTokenReused": "Sessão encerrada por reúso de um token"
+    }
+  },
+  "usage": {
+    "heading": "Uso e limites",
+    "unavailable": "O uso da conta não está disponível agora. Tente de novo em instantes.",
+    "unlimited": "Sem limites",
+    "upTo": "até {value}",
+    "resets": "Zera em {reset}",
+    "zone": "Os horários são de Brasília.",
+    "labels": {
+      "fileSize": "Tamanho de cada arquivo",
+      "storage": "Materiais guardados",
+      "pages": "Páginas processadas no mês",
+      "questions": "Perguntas hoje"
+    },
+    "amounts": {
+      "storage": "{used} de {value}",
+      "pages": "{used} de {value} páginas",
+      "questions": "{used} de {value} perguntas"
+    },
+    "levels": {
+      "warning": "Perto do limite",
+      "reached": "Limite atingido"
     }
   }
 }
