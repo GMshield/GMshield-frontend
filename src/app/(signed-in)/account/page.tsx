@@ -9,10 +9,11 @@ import { DataExportCard, type DataExportCardProps } from '@/components/DataExpor
 import { Notice } from '@/components/Notice';
 import { Card, PageHeader, PageSubtitle } from '@/components/PageHeader';
 import { PreferencesForm } from '@/components/PreferencesForm';
+import { UsageCard } from '@/components/UsageCard';
 import { errorText, problemFields, translator } from '@/messages';
 import { DEFAULT_PAGE_SIZE, pageParam } from '@/paging';
 import { currentPreferences } from '@/preferences';
-import { accountDeletionCounts, accountDetails, type AccountDetails } from '@/server/accounts';
+import { accountDeletionCounts, accountDetails, accountUsage, type AccountDetails } from '@/server/accounts';
 import { dataExport, exportFileHref } from '@/server/data-export';
 import { listPage } from '@/server/list-page';
 import { listMaterials, type MaterialState } from '@/server/materials';
@@ -101,10 +102,10 @@ async function exportCard(token: string, page: number): Promise<Pick<DataExportC
  * an account linked to Google shows its address as managed by Google, with no form. It works without JavaScript. An ended session goes through
  * `/sign-in/ended` and a risen seal version through `/session/renew`, both back here; any other failure to read the
  * account says why, and the preferences and links still show. Story 8.6 part B adds the "Exportar dados" card between
- * the password and the preferences ({@link DataExportCard}), its list of originals paged on `?originals=`. Usage and
+ * the password and the preferences ({@link DataExportCard}), its list of originals paged on `?originals=`.
  * Story 8.7 adds the "Excluir conta" card after the preferences ({@link AccountDeleteCard}); opened as
- * `?delete=confirm` (back from its fresh sign-in), its confirmation opens at once with the counts, read only then. Usage
- * comes with its story (the limits).
+ * `?delete=confirm` (back from its fresh sign-in), its confirmation opens at once with the counts, read only then. Story
+ * 9.3 adds the use of the account's limits after its details ({@link UsageCard}); when it cannot be read, its card says so.
  */
 export default async function AccountPage({
   searchParams,
@@ -137,10 +138,10 @@ export default async function AccountPage({
   }
   const account = result.ok ? result.data : null;
   const confirming = account !== null && deleting;
-  const [card, counts] =
+  const [card, counts, usage] =
     account === null
-      ? [null, null]
-      : await Promise.all([exportCard(token, pageParam(query[ORIGINALS_FIELD])), confirming ? deletionCounts(token) : null]);
+      ? [null, null, null]
+      : await Promise.all([exportCard(token, pageParam(query[ORIGINALS_FIELD])), confirming ? deletionCounts(token) : null, accountUsage(token)]);
   return (
     <>
       <PageHeader title={t('account.title')}>
@@ -162,6 +163,7 @@ export default async function AccountPage({
               <dd>{tierOf(account.tier, t)}</dd>
             </dl>
           </Card>
+          <UsageCard usage={usage?.ok ? usage.data : null} language={language} />
           <Card heading={t('account.emailHeading')} headingId="account-email">
             {account.hasGoogle ? (
               <p className={styles.text}>{t('account.emailGoogle')}</p>

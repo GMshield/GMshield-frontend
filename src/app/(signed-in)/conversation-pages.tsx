@@ -9,7 +9,9 @@ import { EmptyState, PageHeader } from '@/components/PageHeader';
 import { PillLink } from '@/components/PillLink';
 import { errorText, problemFields, translator, type Language, type Translate } from '@/messages';
 import { currentPreferences, currentViews } from '@/preferences';
+import type { LimitUse } from '@/limits';
 import { pageParam } from '@/paging';
+import { accountUsage } from '@/server/accounts';
 import {
   conversationDeletion,
   conversationTurns,
@@ -185,6 +187,15 @@ async function savedArtifactNames(token: string, campaignId: string, turns: read
 }
 
 /**
+ * Story 9.3: the account's questions of the day, for the composer; null for an account without limits, and when they
+ * cannot be read (the backend then decides).
+ */
+async function questionUse(token: string): Promise<LimitUse | null> {
+  const usage = await accountUsage(token);
+  return usage.ok && !usage.data.unlimited ? usage.data.questions : null;
+}
+
+/**
  * A new conversation of the area (Story 3.10): the current campaign's conversation screen with nothing asked yet (the
  * area's intro and examples, the cursor in the composer); its first question makes the conversation, which can then be
  * deleted (Story 3.10 part B; its dialog in words, as no count was read). With no campaign the composer is disabled with
@@ -195,10 +206,11 @@ export async function newConversationPage(area: Area) {
   const t = translator(language);
   // Story 4.4 part B: the campaign's record types are read as soon as its id is known, beside the other reads.
   const reading = currentConversation(token ?? '');
-  const [current, review, recordTypes] = await Promise.all([
+  const [current, review, recordTypes, use] = await Promise.all([
     reading,
     reviewLink(token ?? ''),
     reading.then((found) => (found.ok ? campaignRecordTypes(token ?? '', found.data.campaignId, t) : NO_CAMPAIGN_READS)),
+    questionUse(token ?? ''),
   ]);
   if (!current.ok && problemFields(current.problem).code === 'request.not_found') {
     return <NoCampaignConversation language={language} area={area} />;
@@ -216,6 +228,7 @@ export async function newConversationPage(area: Area) {
       recordTypes={recordTypes.named}
       saveTypes={recordTypes.options}
       partySet={recordTypes.partySet}
+      questionUse={use}
       area={area}
       deleteAction={deleteConversationAction}
     />
@@ -241,7 +254,7 @@ export async function openedConversationPage(area: Area, id: string, turn?: stri
   // Story 4.4 part B: the campaign's record types are read as soon as the conversation names its campaign.
   const opened = getConversation(token ?? '', id);
   const storedTurns = conversationTurns(token ?? '', id);
-  const [conversation, turns, current, review, deletion, recordTypes, savedNames] = await Promise.all([
+  const [conversation, turns, current, review, deletion, recordTypes, savedNames, use] = await Promise.all([
     opened,
     storedTurns,
     currentConversation(token ?? ''),
@@ -252,6 +265,7 @@ export async function openedConversationPage(area: Area, id: string, turn?: stri
     Promise.all([opened, storedTurns]).then(([found, read]) =>
       found.ok && read.ok ? savedArtifactNames(token ?? '', found.data.campaignId, read.data.items) : {},
     ),
+    questionUse(token ?? ''),
   ]);
   if (!conversation.ok) {
     notFoundFor(conversation.problem);
@@ -295,6 +309,7 @@ export async function openedConversationPage(area: Area, id: string, turn?: stri
       recordTypes={recordTypes.named}
       saveTypes={recordTypes.options}
       partySet={recordTypes.partySet}
+      questionUse={use}
       savedNames={savedNames}
     />
   );

@@ -694,3 +694,41 @@ describe('the campaign\'s party on the conversation pages (Story 7.3)', () => {
     expect(await partySetOn({ partySize: null, partyLevel: 3 })).toEqual([true, true]);
   });
 });
+
+describe("the day's questions on the conversation pages (Story 9.3)", () => {
+  const textarea = (html: string) => /<textarea[^>]*id="conversation-question"[^>]*>/.exec(html)?.[0] ?? '';
+  const usage = (used: number, unlimited = false) => ({
+    status: 200,
+    body: {
+      unlimited,
+      fileBytes: 104857600,
+      storage: { value: 524288000, used: 0, resetsAt: null },
+      pages: { value: 500, used: 0, resetsAt: '2099-01-01T03:00:00Z' },
+      questions: { value: 50, used, resetsAt: '2099-01-01T03:00:00Z' },
+    },
+  });
+
+  it.each([
+    ['50 of 50: disabled, under the meter', usage(50), true],
+    ['49 of 50: enabled', usage(49), false],
+    ['no limits: enabled', usage(50, true), false],
+    ['unreadable: enabled, the backend decides', problem(503, 'server.unavailable'), false],
+  ])('%s, on a new and an opened conversation', async (_name, answer, disabled) => {
+    const server = await useBackend({
+      'GET /api/v1/account/usage': answer,
+      'GET /api/v1/conversations/current': CURRENT,
+      [REVIEW]: NO_REVIEW,
+      [`GET /api/v1/conversations/${RULES_ID}`]: { status: 200, body: RULES },
+      [`GET /api/v1/conversations/${RULES_ID}/turns`]: { status: 200, body: { items: [STORED] } },
+    });
+    const pages = [await NewQuestionsConversationPage(), await RulesConversationPage({ params: params(RULES_ID) })];
+    for (const html of pages.map(inShell)) {
+      expect(textarea(html)).not.toBe('');
+      expect(textarea(html).includes('disabled=""')).toBe(disabled);
+      expect(html.includes('50 de 50 perguntas')).toBe(disabled);
+      expect(html.includes('data-limit="questions"')).toBe(disabled);
+    }
+    const reads = server.calls.filter((call) => call.url === '/api/v1/account/usage');
+    expect(reads.map((call) => call.headers['x-session-token'])).toEqual([SESSION, SESSION]);
+  });
+});

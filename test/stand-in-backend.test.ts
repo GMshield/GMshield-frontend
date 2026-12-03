@@ -980,6 +980,14 @@ describe('stand-in backend', () => {
     expect(await response.text()).toBe('');
   });
 
+  it('Story 9.3: the account is ordinary and under every limit', () => {
+    const { body } = answer(contract, 'GET', '/api/v1/account/usage', 't') as { body: Record<string, { value: number; used: number }> };
+    expect(body).toMatchObject({ unlimited: false, fileBytes: 104857600 });
+    for (const limit of ['storage', 'pages', 'questions']) {
+      expect(body[limit]!.used).toBeLessThan(body[limit]!.value);
+    }
+  });
+
   it('matches path templates', () => {
     const templated = { info: { version: '1.0.0' }, paths: { '/api/v1/items/{itemId}': { get: { responses: { '204': { description: 'gone' } } } } } };
     expect(answer(templated, 'GET', '/api/v1/items/abc', 't').status).toBe(204);

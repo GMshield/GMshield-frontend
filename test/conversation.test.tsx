@@ -141,6 +141,7 @@ function view(
     review?: { href: string; name: string } | null;
     loadPage?: LoadPage;
     recordTypes?: readonly { key: string; name: string }[];
+    questionUse?: { value: number; used: number; resetsAt: string | null } | null;
   } = {},
 ) {
   return render(
@@ -157,6 +158,7 @@ function view(
         }}
         loadPage={options.loadPage as never}
         recordTypes={options.recordTypes}
+        questionUse={options.questionUse}
       />
       <UploadState />
     </UploadsProvider>,
@@ -444,6 +446,75 @@ describe('the conversation (Story 2.4)', () => {
     await waitFor(() => expect(turns().getByText('O pedido não é válido.')).toBeTruthy());
     expect(screen.queryByText('Procurando nas fontes…')).toBeNull();
     expect(streams).toHaveLength(0);
+  });
+
+  describe('the questions of the day (Story 9.3)', () => {
+    const LIMIT_SAID = 'Você já fez todas as perguntas de hoje. Seu texto fica guardado aqui até você poder enviar de novo. Os horários são de Brasília.';
+    const inAnHour = () => new Date(Date.now() + 3_600_000).toISOString();
+    const limit = () => screen.queryByTestId('conversation-limit');
+
+    it('at the limit the composer stays, disabled with its text kept, under the meter; examples and send are off', async () => {
+      window.localStorage.setItem(`${DRAFT_PREFIX}${CAMPAIGN}:new:questions`, 'Minha pergunta');
+      view({ questionUse: { value: 50, used: 50, resetsAt: inAnHour() } });
+      expect(composer().disabled).toBe(true);
+      await waitFor(() => expect(composer().value).toBe('Minha pergunta'));
+      const examples = screen.getByRole('list', { name: 'Exemplos de perguntas' });
+      expect(within(examples).getAllByRole('button').every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+      expect(composer().getAttribute('aria-describedby')).toBe('conversation-limit');
+      expect(limit()?.textContent).toContain('50 de 50 perguntas');
+      expect(limit()?.textContent).toContain('Limite atingido');
+      expect(limit()?.textContent).toContain('Zera em');
+      expect((screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.submit(composer().form!);
+      fireEvent.keyDown(composer(), { key: 'Enter' });
+      expect(postQuestion).not.toHaveBeenCalled();
+    });
+
+    it('under the limit, or with no limit, nothing shows', () => {
+      view({ questionUse: { value: 50, used: 49, resetsAt: inAnHour() } });
+      expect(limit()).toBeNull();
+      expect(composer().disabled).toBe(false);
+      cleanup();
+      view({ questionUse: null });
+      expect(composer().disabled).toBe(false);
+    });
+
+    it('the last question disables the composer, and its answer can still be stopped', async () => {
+      view({ questionUse: { value: 50, used: 49, resetsAt: inAnHour() } });
+      const stream = await ask('A última?');
+      expect(polite()).toBe(`Respondendo… ${LIMIT_SAID}`);
+      expect(composer().disabled).toBe(true);
+      expect(limit()?.textContent).toContain('50 de 50 perguntas');
+      stopTurn.mockResolvedValueOnce(true);
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Parar' }));
+      expect(stopTurn).toHaveBeenCalledWith(TURN);
+      // The answer is still said.
+      stream.emit('delta', { text: 'Causa 1d10.' });
+      stream.emit('done', doneWith(PASSAGE_A));
+      expect(polite()).toContain('Causa 1d10.');
+    });
+
+    it('a question before the last says only that the answer starts', async () => {
+      view({ questionUse: { value: 50, used: 48, resetsAt: inAnHour() } });
+      await ask('A penúltima?');
+      expect(polite()).toBe('Respondendo…');
+      expect(composer().disabled).toBe(false);
+    });
+
+    it('a question refused for the limit keeps its text and disables the composer until the reset', async () => {
+      view();
+      const params = { limit: 'questions', value: 50, used: 50, resetsAt: new Date(Date.now() + 800).toISOString(), retryAfterSeconds: 1 };
+      postQuestion.mockResolvedValueOnce({ ok: false, problem: { status: 429, category: 'limit', code: 'limit.questions', params } });
+      await userEvent.setup().type(composer(), 'Cabe mais uma?{Enter}');
+      await waitFor(() => expect(composer().disabled).toBe(true));
+      expect(composer().value).toBe('Cabe mais uma?');
+      expect(polite()).toContain('limite de 50 perguntas por dia');
+      expect(polite()).toContain(LIMIT_SAID);
+      expect(streams).toHaveLength(0);
+      await waitFor(() => expect(composer().disabled).toBe(false), { timeout: 3000 });
+      expect(limit()).toBeNull();
+      expect(composer().value).toBe('Cabe mais uma?');
+    });
   });
 
   it('puts a refused or failed question back in the composer and its draft, unless another one was started', async () => {
