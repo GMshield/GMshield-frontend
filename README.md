@@ -1660,8 +1660,18 @@ they sit in `src/`.
   - The audit log says why, until when and the last events (`blockText`; `ItemList` rows take `moments`).
   - A sign-in refused with `params.until` (password or Google) goes to `/?signIn=request.account_blocked&until=<instant>`,
     and `BlockedNotice` says it in the visitor's time zone. Anything but an instant is dropped (`blockedUntil`).
-  - The stand-in refuses a login holding "automatica" that way. `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.84.0. Deploy order:
+  - The stand-in refuses a login holding "automatica" that way. `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.84.0 (1.85.0 from Story 9.9). Deploy order:
     the backend first, then the frontend.
+- **Administration: the limits (Story 9.9, public contract 1.85.0).** The tab Limites (`/administration/limits`) has three
+  cards, each with its own "Salvar": the limits of ordinary accounts, the automatic blocks and the AI spending ceiling.
+  - `src/setting-values.ts` turns the backend's units (bytes, seconds, cents) into the fields' (MB, minutes, dollars) and
+    back, in the language's way of writing numbers. Sizes are typed in whole MB.
+  - `SettingsForm` sends only the fields someone typed in, each with the version it was read at. A field left alone shows
+    the newest value known, so saving one never takes back what another administrator changed.
+  - A conflict keeps what was typed and says the value now in force; the next save is over it. A refused value says why
+    beside its field.
+  - The audit log says which setting changed, from what to what, with units.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.85.0. Deploy order: the backend first, then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

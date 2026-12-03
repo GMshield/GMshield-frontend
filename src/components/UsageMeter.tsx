@@ -1,4 +1,4 @@
-import { levelOf, limitCount, limitSize, resetText, type LimitUse } from '@/limits';
+import { isSuspended, levelOf, limitCount, limitSize, resetText, type LimitUse } from '@/limits';
 import { translator, type Language } from '@/messages';
 
 import styles from './UsageMeter.module.css';
@@ -18,14 +18,15 @@ export function UsageMeter({ limit, use, language }: UsageMeterProps) {
   const level = levelOf(use);
   const say = limit === 'storage' ? limitSize : limitCount;
   const amount = t(`usage.amounts.${limit}`, { used: say(use.used, language), value: say(use.value, language) });
-  const reset = resetText(use.resetsAt, language);
+  const suspended = isSuspended(use);
+  const reset = suspended ? null : resetText(use.resetsAt, language);
   return (
     <div className={styles.meter} data-limit={limit} data-level={level}>
       <p className={styles.head}>
         <span className={styles.label}>{t(`usage.labels.${limit}`)}</span>
         <span className={styles.amount}>
           {amount}
-          {level === 'normal' ? null : <strong className={styles.word}>{t(`usage.levels.${level}`)}</strong>}
+          {level === 'normal' ? null : <strong className={styles.word}>{suspended ? t('usage.suspendedWord') : t(`usage.levels.${level}`)}</strong>}
         </span>
       </p>
       <progress

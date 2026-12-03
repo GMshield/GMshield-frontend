@@ -1,0 +1,45 @@
+/* The fields of a card of "Limites" (Story 9.9): two beside each other from 768px, each with its unit after the box. */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-5);
+  width: 100%;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 48rem;
+}
+
+@media (min-width: 768px) {
+  .fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.box input {
+  flex: 0 1 12rem;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  color: var(--color-text-muted);
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+}

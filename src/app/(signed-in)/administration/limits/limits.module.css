@@ -1,0 +1,12 @@
+/* The limits, the automatic blocks and the spending ceiling (Story 9.9): one card under the other, each with its form. */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.note {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--color-text-muted);
+}

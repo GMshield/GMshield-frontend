@@ -30,7 +30,7 @@ import {
   type TierStart,
   type TurnKind,
 } from '@/client/conversation';
-import { levelOf, type LimitUse } from '@/limits';
+import { isSuspended, levelOf, type LimitUse } from '@/limits';
 import { errorText, problemFields, translator, type Language, type Translate } from '@/messages';
 import { balanceOffered, type NamedRecordType } from '@/record-types';
 
@@ -589,6 +589,16 @@ function questionLimitOf(problem: unknown): LimitUse | null {
     return null;
   }
   return { value, used, resetsAt: typeof resetsAt === 'string' ? resetsAt : null };
+}
+
+/** What the composer says at the limit: the day's questions are used up, or an administrator stopped them (Story 9.9). */
+function limitMessage(use: LimitUse): 'conversation.limitReached' | 'conversation.questionsSuspended' {
+  return isSuspended(use) ? 'conversation.questionsSuspended' : 'conversation.limitReached';
+}
+
+/** A refusal and what the composer says of it; a stop is said once. */
+function spokenRefusal(use: LimitUse, refusal: string, message: string): string {
+  return isSuspended(use) ? message : `${refusal} ${message}`;
 }
 
 /** A numeric event id, or null for one that is not a sequence. */
@@ -1484,7 +1494,7 @@ export function Conversation({
         // Story 9.3: the day's limit (reached in another tab, say): the composer is disabled until it resets.
         const reached = questionLimitOf(asked.problem);
         const refusal = errorText(asked.problem, language);
-        say(reached === null ? refusal : `${refusal} ${t('conversation.limitReached')}`);
+        say(reached === null ? refusal : spokenRefusal(reached, refusal, t(limitMessage(reached))));
         if (reached !== null) {
           setUse(reached);
         }
@@ -2070,7 +2080,7 @@ export function Conversation({
             {use !== null && limited ? (
               // Story 9.3: at the limit the composer stays, disabled with its text kept; this says why and until when.
               <div className={styles.limit} id="conversation-limit" data-testid="conversation-limit">
-                <p className={styles.limitText}>{t('conversation.limitReached')}</p>
+                <p className={styles.limitText}>{t(limitMessage(use))}</p>
                 <UsageMeter limit="questions" use={use} language={language} />
               </div>
             ) : null}

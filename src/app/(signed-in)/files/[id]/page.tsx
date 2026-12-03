@@ -14,7 +14,7 @@ import { OUTLINE_FIELD, QualityReport, UNREADABLE_FIELD } from '@/components/Qua
 import { StatePill } from '@/components/StatePill';
 import { SupersededVersions } from '@/components/SupersededVersions';
 import { placeOfBelonging, progressOf } from '@/components/uploads/types';
-import { limitCount, resetText, type LimitUse } from '@/limits';
+import { isSuspended, limitCount, resetText, type LimitUse } from '@/limits';
 import { errorText, failureText, messagesFor, translator } from '@/messages';
 import { pageParam } from '@/paging';
 import { isCoreKey, type NamedRecordType } from '@/record-types';
@@ -82,8 +82,11 @@ const PROPOSALS_SIZE = 10;
 /** The failure of a version whose pages do not fit the account's month (Story 9.3). */
 const PAGE_LIMIT = 'ingestion.page_limit';
 
-/** Which text a material refused for its pages gets: it fits in no month, it fits now, or it waits for the reset. */
-function pageLimitText(pages: number, { value, used }: LimitUse): 'never' | 'fits' | 'over' {
+/** Which text a material refused for its pages gets: no page is processed now (Story 9.9), it fits in no month, it fits now, or it waits for the reset. */
+function pageLimitText(pages: number, { value, used }: LimitUse): 'suspended' | 'never' | 'fits' | 'over' {
+  if (isSuspended({ value })) {
+    return 'suspended';
+  }
   if (pages > value) {
     return 'never';
   }

@@ -1,4 +1,4 @@
-import { limitParams } from '../limits';
+import { isSuspended, limitParams } from '../limits';
 
 import en from './en.json';
 import ptBR from './pt-BR.json';
@@ -186,6 +186,10 @@ export function errorText(body: unknown, language: Language): string {
   const reason = code?.startsWith(`${known}.`) ? code.slice(known.length + 1) : null;
   if (reason === null || !Object.hasOwn(reasons, reason)) {
     return categoryText;
+  }
+  const suspended: Readonly<Record<string, string>> = messagesFor(language).usage.suspended;
+  if (known === 'limit' && Object.hasOwn(suspended, reason) && typeof fields.params.value === 'number' && isSuspended({ value: fields.params.value })) {
+    return suspended[reason] ?? categoryText;
   }
   const text = interpolate(reasons[reason] ?? '', params);
   // A text whose placeholder the problem did not fill falls back to its category's text.

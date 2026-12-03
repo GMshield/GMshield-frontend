@@ -470,6 +470,22 @@ describe('the conversation (Story 2.4)', () => {
       expect(postQuestion).not.toHaveBeenCalled();
     });
 
+    it('with the questions stopped (a limit of 0) it says so, with no reset and nothing about questions already asked', async () => {
+      const stopped = 'As perguntas estão suspensas no momento. Seu texto fica guardado aqui até você poder enviar de novo.';
+      view({ questionUse: { value: 0, used: 0, resetsAt: inAnHour() } });
+      expect(composer().disabled).toBe(true);
+      expect(limit()?.textContent).toContain(stopped);
+      expect(limit()?.textContent).not.toContain('Zera em');
+      expect(limit()?.textContent).not.toContain('todas as perguntas');
+      cleanup();
+      view();
+      const params = { limit: 'questions', value: 0, used: 0, resetsAt: inAnHour(), retryAfterSeconds: 3600 };
+      postQuestion.mockResolvedValueOnce({ ok: false, problem: { status: 429, category: 'limit', code: 'limit.questions', params } });
+      await userEvent.setup().type(composer(), 'Cabe uma?{Enter}');
+      await waitFor(() => expect(composer().disabled).toBe(true));
+      expect(polite()).toBe(stopped);
+    });
+
     it('under the limit, or with no limit, nothing shows', () => {
       view({ questionUse: { value: 50, used: 49, resetsAt: inAnHour() } });
       expect(limit()).toBeNull();

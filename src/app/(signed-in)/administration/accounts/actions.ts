@@ -1,17 +1,18 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { signInAgainFor } from '@/app/sign-in/again';
 import type { AccountActionState, AccountChange } from '@/components/AccountActions';
 import { errorText, problemFields, translator, type MessagePath } from '@/messages';
 import { currentPreferences } from '@/preferences';
-import { currentAccount, renewSession } from '@/server/accounts';
+import { currentAccount } from '@/server/accounts';
 import { changeAccount } from '@/server/administration';
 import { flash } from '@/server/flash';
-import { SESSION_COOKIE, currentSessionToken, endedPath, safeReturnPath, sessionCookieFor } from '@/server/session-cookies';
+import { currentSessionToken, endedPath, safeReturnPath } from '@/server/session-cookies';
+
+import { leaveForSession, renewAndGo } from '../session';
 
 const PATH = '/administration/accounts';
 const HOME = '/';
@@ -38,34 +39,11 @@ function listPath(form: FormData): string {
   return path.startsWith(`${PATH}?`) ? path : PATH;
 }
 
-/**
- * Renews the session here, then goes to `path`. A redirect to `/session/renew` would not do: Next.js follows an action's
- * redirect on the server, so the renewal would run there and its cookie never reach the browser. A renewal another
- * request won goes on too: that request's answer carries the new cookie. An ended session goes through `/sign-in/ended`.
- */
-async function renewAndGo(token: string, path: string): Promise<never> {
-  const renewed = await renewSession(token);
-  if (renewed.ok) {
-    const cookie = sessionCookieFor(renewed.data);
-    (await cookies()).set(SESSION_COOKIE, cookie.value, cookie.options);
-  } else if (problemFields(renewed.problem).code === 'session.required') {
-    redirect(endedPath(path));
-  }
-  revalidatePath('/', 'layout');
-  redirect(path);
-}
-
 /** What a refusal leads to: the sign-in, a renewal (with a notice that nothing changed), or its text in the row, never a code. */
 async function refused(problem: unknown, token: string, path: string): Promise<AccountActionState> {
-  const { code } = problemFields(problem);
+  await leaveForSession(problem, token, path);
   const { language } = await currentPreferences();
-  if (code === 'session.required') {
-    redirect(endedPath(path));
-  }
-  if (code === 'session.renewal_required') {
-    await flash('warning', translator(language)('feedback.accountNotChanged'));
-    await renewAndGo(token, path);
-  }
+  const { code } = problemFields(problem);
   return { error: errorText(problem, language), reauthenticate: code === 'session.reauthentication_required' };
 }
 
