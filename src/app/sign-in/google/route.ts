@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server';
 
-import { problemFields } from '@/messages';
 import { safeAuthorizationUrl, startGoogleSignIn } from '@/server/accounts';
 import { SIGN_IN_COOKIE, SIGN_IN_COOKIE_OPTIONS, SIGN_IN_MAX_AGE, maxAgeFrom } from '@/server/session-cookies';
 
-import { homeWithNotice, signInNoticeFor } from '../notice';
+import { homeWithNotice, homeWithProblem } from '../notice';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,7 +20,7 @@ function seeOther(location: string): NextResponse {
 export async function POST(): Promise<NextResponse> {
   const result = await startGoogleSignIn();
   if (!result.ok) {
-    return seeOther(homeWithNotice(signInNoticeFor(problemFields(result.problem).code)));
+    return seeOther(homeWithProblem(result.problem));
   }
   const destination = safeAuthorizationUrl(result.data.authorizationUrl);
   if (destination === null) {

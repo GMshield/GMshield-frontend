@@ -3,10 +3,13 @@ import 'server-only';
 import { headers } from 'next/headers';
 import { cache } from 'react';
 
+import { RequestRateError, rateWaitOf } from '../request-rate';
+
 import { clientAddressFrom, createBackendClient } from './backend/client';
 import type { components } from './backend/generated/public';
 import { errorType } from './health';
 import { logEvent } from './log';
+import { pageReadOf, waitedFor } from './request-rate';
 import { currentSettings } from './settings';
 import { outgoingTraceparent, traceFrom } from './trace';
 
@@ -42,7 +45,17 @@ export type CallOptions = {
    * `next/headers` is not there to give it.
    */
   readonly traceparent?: string | null;
+  /** The visitor's address, for the same callers (Story 9.4); see {@link callOptions}. */
+  readonly clientAddress?: string | null;
 };
+
+/** The options of a call made for an incoming request, by the proxy or a route: its trace and the visitor's address. */
+export function callOptions(incoming: Headers): CallOptions {
+  return {
+    traceparent: incoming.get('traceparent'),
+    clientAddress: clientAddressFrom(incoming, currentSettings().clientAddressHeader),
+  };
+}
 
 /**
  * The callback's own limit: the backend may spend up to 15 s on Google's token endpoint (5 s to connect,
@@ -55,39 +68,64 @@ export const GOOGLE_CALLBACK_TIMEOUT_MS = 16_000;
 export const UNAVAILABLE = { status: 503, category: 'server', code: 'server.unavailable', params: {} } as const;
 
 async function backend(options: CallOptions, timeoutMs?: number) {
-  // Outside a page, route or action (the proxy) `next/headers` is not there: no incoming headers, so no address.
+  // Outside a page, route or action (the proxy) `next/headers` is not there: it passes both in.
   const incoming = options.traceparent === undefined ? await headers() : null;
   const trace = traceFrom(incoming === null ? options.traceparent : incoming.get('traceparent'));
   const settings = currentSettings();
   return {
     trace,
+    incoming,
     client: createBackendClient({
       baseUrl: options.baseUrl ?? settings.backendUrl,
       traceparent: outgoingTraceparent(trace),
       timeoutMs,
-      // The visitor's address for the backend's guard (Story 8.5), from the header the setting names, if any.
-      clientAddress: clientAddressFrom(incoming, settings.clientAddressHeader),
+      // The visitor's address for the backend's guard (Story 8.5) and rates (Story 9.4), from the header the setting
+      // names, if any.
+      clientAddress: incoming === null ? (options.clientAddress ?? null) : clientAddressFrom(incoming, settings.clientAddressHeader),
     }),
   };
 }
 
-/** One backend call: its data, or the problem it answered, with a log line that names the event and status only. */
+/**
+ * One backend call: its data, or the problem it answered, with a log line that names the event and status only. A call
+ * refused for the request rate did nothing, so a page's call may be sent again; see `./request-rate` (Story 9.4).
+ *
+ * @throws RequestRateError when a signed-in page cannot be built because of the rate.
+ */
 export async function call<T>(
   event: string,
   options: CallOptions,
   send: (client: Awaited<ReturnType<typeof backend>>['client']) => Promise<{ data?: T; error?: unknown; response: Response }>,
   timeoutMs?: number,
 ): Promise<Result<T>> {
-  const { trace, client } = await backend(options, timeoutMs);
+  const { trace, client, incoming } = await backend(options, timeoutMs);
+  const result = await sent(event, trace.traceId, () => send(client));
+  const wait = result.ok ? null : rateWaitOf(result.problem);
+  const page = wait === null ? null : pageReadOf(incoming);
+  if (wait === null || page === null) {
+    return result;
+  }
+  if (page === 'router' && (await waitedFor(wait))) {
+    return call(event, options, send, timeoutMs);
+  }
+  throw new RequestRateError(wait);
+}
+
+/** Sends a call once. */
+async function sent<T>(
+  event: string,
+  traceId: string,
+  send: () => Promise<{ data?: T; error?: unknown; response: Response }>,
+): Promise<Result<T>> {
   try {
-    const { data, error, response } = await send(client);
+    const { data, error, response } = await send();
     if (response.ok) {
       return { ok: true, data: data as T };
     }
-    logEvent('INFO', UNIT, `${event}.refused`, trace.traceId, { backendStatus: response.status });
+    logEvent('INFO', UNIT, `${event}.refused`, traceId, { backendStatus: response.status });
     return { ok: false, status: response.status, problem: error };
   } catch (failure) {
-    logEvent('WARN', UNIT, `${event}.backend_unreachable`, trace.traceId, { errorType: errorType(failure) });
+    logEvent('WARN', UNIT, `${event}.backend_unreachable`, traceId, { errorType: errorType(failure) });
     return { ok: false, status: UNAVAILABLE.status, problem: UNAVAILABLE };
   }
 }

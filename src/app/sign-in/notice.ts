@@ -1,4 +1,5 @@
-import type { MessagePath } from '@/messages';
+import { problemFields, type MessagePath } from '@/messages';
+import { rateWaitOf } from '@/request-rate';
 
 /**
  * The sign-in outcomes that travel in the query string of `/` (`?signIn=<code>`) after a redirect. Only
@@ -17,6 +18,8 @@ export const SIGN_IN_NOTICES = [
   // Story 8.7: "Excluir conta" signed the visitor out to sign in again (informational), and a deleted account (success).
   'session.reauthentication_required',
   'account.deleted',
+  // Story 9.4: a sign-in refused for the request rate; `?wait=` says its seconds.
+  'limit.request_rate',
   'integrity.failed',
   'server.unavailable',
   'server.unexpected',
@@ -40,6 +43,13 @@ export const SIGN_IN_INFO_NOTICES = {
   'session.reauthentication_required': { status: 'info', message: 'signIn.notices.reauthenticate' },
   'account.deleted': { status: 'success', message: 'signIn.notices.deleted' },
 } as const satisfies Partial<Record<SignInNotice, { readonly status: 'info' | 'success'; readonly message: MessagePath }>>;
+
+/** The sign-in screen with the notice of a refused call; one refused for the request rate also says its wait. */
+export function homeWithProblem(problem: unknown): string {
+  const wait = rateWaitOf(problem);
+  const home = homeWithNotice(signInNoticeFor(problemFields(problem).code));
+  return wait === null ? home : `${home}&wait=${wait}`;
+}
 
 export function homeWithNotice(notice: SignInNotice): string {
   return `/?signIn=${encodeURIComponent(notice)}`;

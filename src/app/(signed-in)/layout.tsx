@@ -4,9 +4,11 @@ import type { ReactNode } from 'react';
 import { IndexingNotice } from '@/components/IndexingNotice';
 import { Notice } from '@/components/Notice';
 import { PendingRollsSync } from '@/components/PendingRollsSync';
+import { RateGate } from '@/components/RateGate';
 import { Shell } from '@/components/Shell';
 import { errorText, problemFields, translator } from '@/messages';
 import { currentPreferences, currentSidebar } from '@/preferences';
+import { RequestRateError, rateRefusal, rateWaitOf, type RateRefusal } from '@/request-rate';
 import { requestAccount } from '@/server/accounts';
 import { currentConversation } from '@/server/conversations';
 import { currentCampaign, getCampaignScope, listAllCampaigns, listAllSystems } from '@/server/library';
@@ -59,12 +61,27 @@ import { systemLabel } from './campaigns/rows';
  * Story 6.4 part B: {@link PendingRollsSync} sends the account's dice rolls still waiting in this browser (when the layout
  * mounts, when the connection returns, when the tab becomes visible and every 30 s while it is); it gets the account's id
  * and renders nothing. The account is read with `requestAccount`, once per request, which the Shield's page shares.
+ *
+ * Story 9.4: refused for the request rate, the page says how long to wait and the session is kept; a shell already shown
+ * stays ({@link RateGate}).
  */
 /**
  * The states the upload tray shows (usability pass, 2026-11-21): a file being sent, waiting its turn or being read. One
  * that needs review or failed is no longer "in progress": it waits for the GM, under the bell and in the notice.
  */
 const IN_MOTION: ReadonlySet<string> = new Set(['uploading', 'waiting', 'processing']);
+
+/** Everything the shell reads, side by side. */
+function layoutReads(token: string) {
+  return Promise.all([
+    requestAccount(token),
+    currentCampaign(token).then(async (found) => [found, found.ok ? await getCampaignScope(token, found.data.id) : null] as const),
+    listMaterials(token, TRAY_STATES, { limit: 50 }),
+    currentConversation(token),
+    listAllCampaigns(token),
+    listAllSystems(token),
+  ]);
+}
 
 export default async function SignedInLayout({ children }: { readonly children: ReactNode }) {
   const token = await currentSessionToken();
@@ -73,14 +90,16 @@ export default async function SignedInLayout({ children }: { readonly children: 
     redirect(signedOutPath(await currentPath()));
   }
   const [preferences, sidebar, here] = await Promise.all([currentPreferences(), currentSidebar(), currentPath()]);
-  const [account, [campaign, scope], materials, conversation, campaigns, systems] = await Promise.all([
-    requestAccount(token),
-    currentCampaign(token).then(async (found) => [found, found.ok ? await getCampaignScope(token, found.data.id) : null] as const),
-    listMaterials(token, TRAY_STATES, { limit: 50 }),
-    currentConversation(token),
-    listAllCampaigns(token),
-    listAllSystems(token),
-  ]);
+  const reads = await layoutReads(token).catch((failure: unknown): RateRefusal => {
+    if (failure instanceof RequestRateError) {
+      return rateRefusal(failure.seconds);
+    }
+    throw failure;
+  });
+  if (!Array.isArray(reads)) {
+    return <RateGate refused={reads} language={preferences.language} />;
+  }
+  const [account, [campaign, scope], materials, conversation, campaigns, systems] = reads;
   for (const result of [account, campaign, materials]) {
     if (result.ok) {
       continue;
@@ -94,6 +113,11 @@ export default async function SignedInLayout({ children }: { readonly children: 
     }
   }
   if (!account.ok) {
+    // A Server Action that rebuilds the page gets the refusal as an answer, not as an error (Story 9.4).
+    const wait = rateWaitOf(account.problem);
+    if (wait !== null) {
+      return <RateGate refused={rateRefusal(wait)} language={preferences.language} />;
+    }
     // The sign-in screen says what happened (it asks the backend again, and keeps the cookie).
     redirect('/');
   }
@@ -147,21 +171,23 @@ export default async function SignedInLayout({ children }: { readonly children: 
     current: campaign.ok ? campaign.data.id : null,
   };
   return (
-    <Shell
-      preferences={preferences}
-      username={account.data.username}
-      administrator={account.data.administrator}
-      current={current}
-      campaigns={choices}
-      scope={scope?.ok ? scope.data : null}
-      sidebar={sidebar}
-      notices={notices}
-      attention={attention}
-      belonging={belonging}
-      trayRows={waiting.filter((item) => IN_MOTION.has(item.state))}
-    >
-      <PendingRollsSync accountId={account.data.id} />
-      {children}
-    </Shell>
+    <RateGate refused={null} language={preferences.language}>
+      <Shell
+        preferences={preferences}
+        username={account.data.username}
+        administrator={account.data.administrator}
+        current={current}
+        campaigns={choices}
+        scope={scope?.ok ? scope.data : null}
+        sidebar={sidebar}
+        notices={notices}
+        attention={attention}
+        belonging={belonging}
+        trayRows={waiting.filter((item) => IN_MOTION.has(item.state))}
+      >
+        <PendingRollsSync accountId={account.data.id} />
+        {children}
+      </Shell>
+    </RateGate>
   );
 }

@@ -6,14 +6,16 @@ import { SESSION_COOKIE, sessionFrom } from '../session-cookies';
 import { currentSettings } from '../settings';
 import { outgoingTraceparent, traceFrom } from '../trace';
 
+import { addClientAddress, addRetryAfter } from './client';
+
 /**
  * The relay of a material's original (Story 8.6 part A), modelled on the export relay: `GET /api/v1/materials/{id}/
  * original` of this site goes to the same path of the backend, and the backend's file streams back.
  *
  * - The material id must be a UUID, else "not found" without reaching the backend. The backend decides everything
  *   else (the owner, whether the material has an original).
- * - Only the service credential, the session of the visitor's cookie as `X-Session-Token` and a `traceparent` go to the
- *   backend; no header of the browser does.
+ * - Only the service credential, the session of the visitor's cookie as `X-Session-Token`, a `traceparent` and the visitor's
+ *   address (Story 9.4) go to the backend; no header of the browser does.
  * - The body is never buffered: the backend's answer streams back. A file comes back with its type (one the backend
  *   answers for an original, else a plain octet stream), its length and its `Content-Disposition` (an attachment), a
  *   refusal as its problem detail; both with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and
@@ -78,6 +80,7 @@ export function originalHeaders(answer: Headers, ok: boolean): Headers {
   if (ok && disposition !== null && ATTACHMENT.test(disposition)) {
     returned.set('content-disposition', disposition);
   }
+  addRetryAfter(returned, answer);
   returned.set('cache-control', 'no-store');
   returned.set('x-content-type-options', 'nosniff');
   return returned;
@@ -93,6 +96,7 @@ export async function relayOriginal(request: OriginalRequest, materialId: string
   const settings = currentSettings();
   const send = options.fetch ?? globalThis.fetch;
   const headers = new Headers({ authorization: `Bearer ${settings.frontendCredential}`, traceparent: outgoingTraceparent(trace) });
+  addClientAddress(headers, request.headers);
   const token = sessionFrom(request.sessionCookie)?.token;
   if (token !== undefined) {
     headers.set('x-session-token', token);

@@ -1,3 +1,5 @@
+// STAND_IN_RATE_PER_STEP=<n> (Story 9.4) answers n requests of /api/v1 in each ten seconds, then 429
+// `limit.request_rate`; unset, it refuses none.
 // The stand-in backend: a tiny server, with nothing beyond Node, that answers every path of
 // contracts/public.json with a valid example and every other path with a 404 problem detail.
 // GET /api/v1/version reports the contract's info.version. The frontend uses it in
@@ -1534,7 +1536,44 @@ function log(traceId, event, fields = {}) {
   );
 }
 
-export function createStandInServer(contract, { quiet = false } = {}) {
+/**
+ * The request rate's refusal (Story 9.4), as the backend answers it: `perStep` requests of /api/v1 (never the version) in
+ * each ten seconds, then 429 with the rest of the ten seconds to wait. `perStep` null refuses nothing.
+ */
+export function requestRate(perStep) {
+  let step = -1;
+  let count = 0;
+  return (pathname, traceId) => {
+    if (perStep === null || !pathname.startsWith('/api/v1/') || pathname === '/api/v1/version') {
+      return null;
+    }
+    const now = Date.now();
+    if (Math.floor(now / RATE_STEP_MS) !== step) {
+      step = Math.floor(now / RATE_STEP_MS);
+      count = 0;
+    }
+    count += 1;
+    if (count <= perStep) {
+      return null;
+    }
+    const seconds = Math.max(1, Math.ceil(((step + 1) * RATE_STEP_MS - now) / 1000));
+    const body = {
+      type: 'urn:gmshield:problem:limit.request_rate',
+      title: 'Too Many Requests',
+      status: 429,
+      category: 'limit',
+      code: 'limit.request_rate',
+      params: { limit: 'request_rate', retryAfterSeconds: seconds },
+      traceId,
+    };
+    return { status: 429, type: 'application/problem+json', body, headers: { 'Retry-After': String(seconds) } };
+  };
+}
+
+const RATE_STEP_MS = 10_000;
+
+export function createStandInServer(contract, { quiet = false, ratePerStep = null } = {}) {
+  const refusal = requestRate(ratePerStep);
   return createServer((request, response) => {
     const traceId = TRACEPARENT.exec(request.headers.traceparent ?? '')?.[1] ?? randomBytes(16).toString('hex');
     // A base only to parse the request's path; nothing connects to it.
@@ -1553,7 +1592,7 @@ export function createStandInServer(contract, { quiet = false } = {}) {
     });
     request.on('end', () => {
       const body = signIn && received <= PASSWORD_SIGN_IN_BODY_LIMIT ? Buffer.concat(kept) : null;
-      const result = answer(contract, request.method ?? 'GET', pathname, traceId, url.search, body);
+      const result = refusal(pathname, traceId) ?? answer(contract, request.method ?? 'GET', pathname, traceId, url.search, body);
       response.statusCode = result.status;
       response.setHeader('Cache-Control', 'no-store');
       for (const [name, value] of Object.entries(result.headers ?? {})) {
@@ -1581,7 +1620,8 @@ if (import.meta.main) {
   const contractPath = process.env.STAND_IN_CONTRACT ?? fileURLToPath(new URL('../contracts/public.json', import.meta.url));
   const port = Number(process.env.PORT ?? 8080);
   const contract = loadContract(contractPath);
-  const server = createStandInServer(contract);
+  const rate = process.env.STAND_IN_RATE_PER_STEP;
+  const server = createStandInServer(contract, { ratePerStep: rate === undefined || rate === '' ? null : Number(rate) });
   server.listen(port, '0.0.0.0', () => {
     log('0'.repeat(32), 'stand_in.started', { port, contractVersion: String(contract.info?.version ?? 'unknown') });
   });

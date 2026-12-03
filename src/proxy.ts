@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { problemFields } from '@/messages';
-import { renewSession } from '@/server/accounts';
+import { callOptions, renewSession } from '@/server/accounts';
 import { logEvent } from '@/server/log';
 import { PATH_HEADER, SESSION_COOKIE, due, endedPath, sessionCookieFor, sessionFrom } from '@/server/session-cookies';
 import { outgoingTraceparent, parseTraceparent, traceFrom } from '@/server/trace';
@@ -14,8 +14,8 @@ import { outgoingTraceparent, parseTraceparent, traceFrom } from '@/server/trace
  * - renews the session token once its renew-after time has passed (Story 1.10), before the page, route
  *   or action runs, so that it sees the new token, and sets the new cookie on the answer. Only a
  *   document visit or a Server Action renews (see {@link renewsFor}); router fetches and prefetches
- *   pass through unchanged. Another renewal that came first, or a backend that does not answer, leaves
- *   the token as it is; an ended session sends a document visit to `/sign-in/ended` with the path to
+ *   pass through unchanged. Another renewal that came first, a backend that does not answer, or one
+ *   that refuses for the request rate (Story 9.4) leaves the token as it is; an ended session sends a document visit to `/sign-in/ended` with the path to
  *   come back to, and lets any other request go on to meet the backend's answer itself;
  * - sets a Content-Security-Policy that allows the site's own origin only (and WebAssembly, for the upload's hash), with a new nonce per
  *   request for the inline scripts and styles Next.js writes (it reads the nonce from the request's
@@ -164,7 +164,7 @@ async function renewIfDue(request: NextRequest, traceparent: string, traceId: st
   if (session === null || !due(session) || !renewsFor(request)) {
     return { kind: 'unchanged' };
   }
-  const result = await renewSession(session.token, { traceparent });
+  const result = await renewSession(session.token, { ...callOptions(request.headers), traceparent });
   if (result.ok) {
     logEvent('INFO', 'proxy', 'session.renewed', traceId);
     return { kind: 'renewed', cookie: sessionCookieFor(result.data) };

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 
 import { isSameOrigin } from '@/proxy';
+import { callOptions } from '@/server/accounts';
 import { createSearch, isId, relayProblem, type NewSearch } from '@/server/conversations';
 import { SESSION_COOKIE, sessionFrom } from '@/server/session-cookies';
 import { traceFrom } from '@/server/trace';
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest, context: Context): Promise<Resp
     ...(typeof body.materialId === 'string' ? { materialId: body.materialId } : {}),
     ...(typeof body.recordType === 'string' ? { recordType: body.recordType as NewSearch['recordType'] } : {}),
   };
-  const result = await createSearch(token, id, search, { traceparent: request.headers.get('traceparent') });
+  const result = await createSearch(token, id, search, callOptions(request.headers));
   if (result.ok) {
     return Response.json(result.data, { status: 202, headers: HEADERS });
   }

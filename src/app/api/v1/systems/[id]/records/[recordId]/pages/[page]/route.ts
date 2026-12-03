@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 
 import { isSameOrigin } from '@/proxy';
+import { callOptions } from '@/server/accounts';
 import { isId, isNumber, relayProblem } from '@/server/conversations';
 import { recordSourcePage } from '@/server/library';
 import { SESSION_COOKIE, sessionFrom } from '@/server/session-cookies';
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest, context: Context): Promise<Respo
   if (token === undefined) {
     return relayProblem(401, 'session', 'session.required', 'Session required', traceId);
   }
-  const result = await recordSourcePage(token, id, recordId, page, { traceparent: request.headers.get('traceparent') });
+  const result = await recordSourcePage(token, id, recordId, page, callOptions(request.headers));
   if (result.ok) {
     return Response.json(result.data, { status: 200, headers: HEADERS });
   }

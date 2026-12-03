@@ -9,6 +9,8 @@ import { SESSION_COOKIE, sessionFrom } from '../session-cookies';
 import { currentSettings } from '../settings';
 import { outgoingTraceparent, traceFrom } from '../trace';
 
+import { addClientAddress, addRetryAfter } from './client';
+
 /**
  * The relay of an artifacts export (Story 5.7 part A), modelled on the picture relay: `GET /api/v1/campaigns/{id}/
  * artifacts/export?ids=a,b&format=...` of this site goes to the same path of the backend, with the visitor's language
@@ -18,8 +20,8 @@ import { outgoingTraceparent, traceFrom } from '../trace';
  *   `pdf`, `txt`, `markdown` and `jpg` (else "invalid"), and each id a UUID (else "not found", as the backend answers a
  *   malformed id): the backend is not reached then. The backend decides
  *   everything else (owner, each id, duplicates). Only these three values and the language go to the backend.
- * - Only the service credential, the session of the visitor's cookie as `X-Session-Token` and a `traceparent` go to the
- *   backend; no header of the browser does.
+ * - Only the service credential, the session of the visitor's cookie as `X-Session-Token`, a `traceparent` and the visitor's
+ *   address (Story 9.4) go to the backend; no header of the browser does.
  * - The body is never buffered: the backend's answer streams back. A file comes back with its type (one the backend
  *   answers for an export, else a plain octet stream), its length and its `Content-Disposition` (an attachment), a
  *   refusal as its problem detail; both with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and
@@ -119,6 +121,7 @@ export function exportHeaders(answer: Headers, ok: boolean): Headers {
   if (ok && disposition !== null && ATTACHMENT.test(disposition)) {
     returned.set('content-disposition', disposition);
   }
+  addRetryAfter(returned, answer);
   returned.set('cache-control', 'no-store');
   returned.set('x-content-type-options', 'nosniff');
   return returned;
@@ -145,6 +148,7 @@ export async function relayExport(request: ExportRequest, campaignId: string, op
   const settings = currentSettings();
   const send = options.fetch ?? globalThis.fetch;
   const headers = new Headers({ authorization: `Bearer ${settings.frontendCredential}`, traceparent: outgoingTraceparent(trace) });
+  addClientAddress(headers, request.headers);
   const token = sessionFrom(request.sessionCookie)?.token;
   if (token !== undefined) {
     headers.set('x-session-token', token);

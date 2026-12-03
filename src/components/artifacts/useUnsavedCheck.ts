@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { CheckCalls, CheckStarted } from '@/client/unsavedCheck';
 import { problemFields } from '@/messages';
+import { rateWaitOf } from '@/request-rate';
 
 /** How often a pending check is read again (Story 7.5 part B; Story 7.6 part B). */
 export const CHECK_POLL_MS = 1_000;
@@ -28,6 +29,21 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
       resolve();
     });
   });
+}
+
+/** Starts a check; one refused for the request rate (Story 9.4) waits as told and is started again. */
+async function startUnrefused(start: () => Promise<CheckStarted>, signal: AbortSignal): Promise<CheckStarted> {
+  for (;;) {
+    const started = await start();
+    const wait = started.ok ? null : rateWaitOf(started.problem);
+    if (wait === null) {
+      return started;
+    }
+    await sleep(wait * 1000, signal);
+    if (signal.aborted) {
+      return started;
+    }
+  }
 }
 
 /**
@@ -72,7 +88,7 @@ export function useUnsavedCheck<T, C extends { readonly state: 'pending' | 'done
       setView({ kind: 'pending', id: null });
       heard.current?.(null);
       latestId.current = null;
-      const sent = calls.start(campaignId, typed);
+      const sent = startUnrefused(() => calls.start(campaignId, typed), signal);
       starting.current = sent;
       const started = await sent;
       if (signal.aborted) {
@@ -88,7 +104,7 @@ export function useUnsavedCheck<T, C extends { readonly state: 'pending' | 'done
       const id = started.id;
       heard.current?.(id);
       setView({ kind: 'pending', id });
-      const deadline = Date.now() + CHECK_PATIENCE_MS;
+      let deadline = Date.now() + CHECK_PATIENCE_MS;
       void (async () => {
         while (!signal.aborted) {
           await sleep(CHECK_POLL_MS, signal);
@@ -98,6 +114,13 @@ export function useUnsavedCheck<T, C extends { readonly state: 'pending' | 'done
           const read = await calls.read(id, signal);
           if (signal.aborted) {
             return;
+          }
+          const refusedFor = read.ok ? null : rateWaitOf(read.problem);
+          if (refusedFor !== null) {
+            // Story 9.4: the check goes on meanwhile, so the wait does not count as time given to it.
+            deadline += refusedFor * 1000;
+            await sleep(refusedFor * 1000, signal);
+            continue;
           }
           if (read.ok && read.check.state === 'done') {
             setView({ kind: 'done', id, check: read.check });

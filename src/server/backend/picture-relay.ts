@@ -6,6 +6,8 @@ import { SESSION_COOKIE, sessionFrom } from '../session-cookies';
 import { currentSettings } from '../settings';
 import { outgoingTraceparent, traceFrom } from '../trace';
 
+import { addClientAddress, addRetryAfter } from './client';
+
 /**
  * The relay of a page's picture (Story 1.19), modelled on the upload relay: `GET /api/v1/materials/{id}/pages/{page}/
  * picture?ground=...` of this site goes to the same path of the backend, and the backend's WebP streams back. Story
@@ -19,11 +21,11 @@ import { outgoingTraceparent, traceFrom } from '../trace';
  * - The material or turn id must be a UUID, the reference and page numbers numbers from 1, and the ground a plain
  *   word: anything else answers "not found" without reaching the backend. The backend decides everything else
  *   (owner, ground, reference, state, page).
- * - Only the service credential, the session of the visitor's cookie as `X-Session-Token` and a `traceparent` go to the
- *   backend; no header of the browser does.
+ * - Only the service credential, the session of the visitor's cookie as `X-Session-Token`, a `traceparent` and the visitor's
+ *   address (Story 9.4) go to the backend; no header of the browser does.
  * - The body is never buffered: the backend's answer streams back. A picture comes back as `image/webp`, a refusal as
  *   its problem detail; both with `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`, and nothing else of
- *   the backend's headers but the length.
+ *   the backend's headers but the length and a refusal's `Retry-After`.
  *
  * Nothing here reads, logs or keeps any of the picture.
  */
@@ -110,6 +112,7 @@ export function pictureHeaders(answer: Headers, ok: boolean): Headers {
   if (length !== null && /^\d{1,12}$/.test(length)) {
     returned.set('content-length', length);
   }
+  addRetryAfter(returned, answer);
   returned.set('cache-control', 'no-store');
   returned.set('x-content-type-options', 'nosniff');
   return returned;
@@ -162,6 +165,7 @@ async function relayPictureAt(request: PictureRequest, path: string | null, opti
   const settings = currentSettings();
   const send = options.fetch ?? globalThis.fetch;
   const headers = new Headers({ authorization: `Bearer ${settings.frontendCredential}`, traceparent: outgoingTraceparent(trace) });
+  addClientAddress(headers, request.headers);
   const token = sessionFrom(request.sessionCookie)?.token;
   if (token !== undefined) {
     headers.set('x-session-token', token);

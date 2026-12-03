@@ -6,8 +6,10 @@ import { Notice } from '@/components/Notice';
 import { PasswordSignInForm } from '@/components/PasswordSignInForm';
 import { PillButton, SolidPillButton } from '@/components/PillButton';
 import { PreferencesForm } from '@/components/PreferencesForm';
+import { RateGate } from '@/components/RateGate';
 import { errorText, problemFields, translator, type Language } from '@/messages';
 import { currentPreferences, type Preferences } from '@/preferences';
+import { rateRefusal, rateSeconds, rateWaitOf } from '@/request-rate';
 import { currentAccount, signUpOpen } from '@/server/accounts';
 import { currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
 import { contactEmail } from '@/server/settings';
@@ -58,6 +60,11 @@ export default async function HomePage({ searchParams }: { readonly searchParams
       // The account's seal version rose (Story 1.10): renew the token, then load this page again.
       redirect(renewPath(HOME));
     }
+    const wait = rateWaitOf(account.problem);
+    if (wait !== null) {
+      // Story 9.4: still signed in, so this is no place to ask for a sign-in.
+      return <RateGate refused={rateRefusal(wait)} language={preferences.language} />;
+    }
     // Any other failure says what happened.
     notice = signInNoticeFor(code);
   }
@@ -65,6 +72,7 @@ export default async function HomePage({ searchParams }: { readonly searchParams
     <SignInScreen
       preferences={preferences}
       notice={notice}
+      wait={rateSeconds(query.wait)}
       emailChanged={query.notice === EMAIL_CHANGED}
       signUp={await signUpOpen()}
       contact={contactEmail()}
@@ -75,12 +83,15 @@ export default async function HomePage({ searchParams }: { readonly searchParams
 function SignInScreen({
   preferences,
   notice,
+  wait,
   emailChanged,
   signUp,
   contact,
 }: {
   readonly preferences: Preferences;
   readonly notice: SignInNotice | null;
+  /** The seconds to wait, for a sign-in refused for the request rate (Story 9.4). */
+  readonly wait: number;
   /** Whether an email change was just confirmed in this browser, signed out: then it says so above the card. */
   readonly emailChanged: boolean;
   /** Whether password sign-up is open: then the password form, with "Entrar" as the one solid pill, comes first. */
@@ -96,7 +107,7 @@ function SignInScreen({
       </header>
       <main className={styles.main}>
         <div className={styles.entry}>
-          {notice === null ? null : <SignInNoticeLine notice={notice} language={preferences.language} contact={contact} />}
+          {notice === null ? null : <SignInNoticeLine notice={notice} wait={wait} language={preferences.language} contact={contact} />}
           {emailChanged ? <Notice status="success" language={preferences.language} message={t('confirmEmail.changedSignedOut')} /> : null}
           <div className={styles.card}>
             <LogoMark className={styles.mark} />
@@ -148,10 +159,12 @@ function SignInScreen({
 
 function SignInNoticeLine({
   notice,
+  wait,
   language,
   contact,
 }: {
   readonly notice: SignInNotice;
+  readonly wait: number;
   readonly language: Language;
   readonly contact: string;
 }) {
@@ -161,7 +174,7 @@ function SignInNoticeLine({
     return <Notice status={status} language={language} message={translator(language)(message)} />;
   }
   const [category] = notice.split('.');
-  const message = errorText({ category, code: notice }, language);
+  const message = errorText({ category, code: notice, params: { retryAfterSeconds: wait } }, language);
   // A blocked account is told where to write (Story 8.2).
   const link =
     notice === 'request.account_blocked'

@@ -306,6 +306,19 @@ describe('the search page (Story 3.9)', () => {
     expect(alert.textContent).toContain(ptBR.errors.codes.server.unavailable);
   });
 
+  it('a read refused for the request rate waits as told and goes on; the wait is not time given to the search (Story 9.4)', async () => {
+    let time = 0;
+    const problem = { status: 429, category: 'limit', code: 'limit.request_rate', params: { retryAfterSeconds: 4 } };
+    const scripted = calls([{ ok: false, status: 429, problem }, { ok: false, status: 429, problem }, { ok: true, search: search({ results: [result(1)] }) }], { now: () => time });
+    scripted.wait.mockImplementation(async (ms: number) => {
+      time += ms === 4_000 ? POLL_LIMIT_MS : ms;
+      return undefined;
+    });
+    render(page({ calls: scripted }));
+    expect(await screen.findByRole('list', { name: 'Resultados' })).toBeTruthy();
+    expect(scripted.wait.mock.calls.map(([ms]) => ms)).toEqual([4_000, 4_000]);
+  });
+
   it('searches the query again when its stored search is gone (pruned, or reached by Back or a bookmark)', async () => {
     const scripted = calls([{ ok: false, status: 404, problem: { code: 'request.not_found' } }]);
     render(page({ tier: 'system', materialId: GUIDE, calls: scripted }));

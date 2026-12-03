@@ -1,6 +1,9 @@
 import 'server-only';
 
+import { rateWaitOf } from '../request-rate';
+
 import { call, type CallOptions, type Result } from './accounts';
+import { addClientAddress } from './backend/client';
 import type { components } from './backend/generated/public';
 import { errorType } from './health';
 import { logEvent } from './log';
@@ -390,6 +393,14 @@ export type StreamRelayOptions = {
   readonly baseUrl?: string;
 };
 
+const TOO_MANY_REQUESTS = 429;
+const STREAM_HEADERS = {
+  'Content-Type': EVENT_STREAM,
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Accel-Buffering': 'no',
+} as const;
+
 /**
  * Relays `GET /api/v1/turns/{id}/events` to the backend and its event stream back, never buffered.
  *
@@ -399,7 +410,9 @@ export type StreamRelayOptions = {
  *   `Last-Event-ID` go to the backend: the request's header, or else its `lastEventId` query (Story 2.6), each only
  *   when it is a sequence. There is no time limit: the stream lives as long as the answer. When the browser
  *   leaves, the backend request is aborted (the backend never stops the answer for that).
- * - The answer goes back with its status and only its content type, `no-store`, `nosniff` and `X-Accel-Buffering: no`.
+ * - Refused for the request rate (Story 9.4), the stream is empty and says how long the browser waits before it opens
+ *   it again, after the last event it has.
+ * - Any other answer goes back with its status and only its content type, `no-store`, `nosniff` and `X-Accel-Buffering: no`.
  */
 export async function relayTurnEvents(request: StreamRequest, turnId: string, options: StreamRelayOptions = {}): Promise<Response> {
   const trace = traceFrom(request.headers.get('traceparent'));
@@ -417,6 +430,7 @@ export async function relayTurnEvents(request: StreamRequest, turnId: string, op
     traceparent: outgoingTraceparent(trace),
     accept: EVENT_STREAM,
   });
+  addClientAddress(headers, request.headers);
   if (request.sessionToken !== null) {
     headers.set('x-session-token', request.sessionToken);
   }
@@ -438,14 +452,17 @@ export async function relayTurnEvents(request: StreamRequest, turnId: string, op
     return relayProblem(503, 'server', 'server.unavailable', 'Service unavailable', trace.traceId);
   }
   logEvent('INFO', UNIT, 'turn_events.relayed', trace.traceId, { backendStatus: answer.status });
+  const wait = answer.status === TOO_MANY_REQUESTS ? rateWaitOf(await answer.clone().json().catch(() => null)) : null;
+  if (wait !== null) {
+    // An EventSource gives up on a 429 and never sees its headers: an empty stream tells it when to come back.
+    return new Response(`retry: ${wait * 1000}\n\n`, { status: 200, headers: STREAM_HEADERS });
+  }
   const streaming = answer.ok && (answer.headers.get('content-type') ?? '').startsWith(EVENT_STREAM);
   return new Response(answer.body, {
     status: answer.status,
     headers: {
+      ...STREAM_HEADERS,
       'Content-Type': streaming ? EVENT_STREAM : PROBLEM,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Accel-Buffering': 'no',
     },
   });
 }

@@ -1,6 +1,7 @@
 import type { NextRequest } from 'next/server';
 
 import { isSameOrigin } from '@/proxy';
+import { callOptions } from '@/server/accounts';
 import { isId, relayProblem, stopTurn } from '@/server/conversations';
 import { SESSION_COOKIE, sessionFrom } from '@/server/session-cookies';
 import { traceFrom } from '@/server/trace';
@@ -31,7 +32,7 @@ export async function POST(request: NextRequest, context: Context): Promise<Resp
   if (token === undefined) {
     return relayProblem(401, 'session', 'session.required', 'Session required', traceId);
   }
-  const result = await stopTurn(token, id, { traceparent: request.headers.get('traceparent') });
+  const result = await stopTurn(token, id, callOptions(request.headers));
   if (result.ok) {
     return new Response(null, { status: 204, headers: HEADERS });
   }

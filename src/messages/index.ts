@@ -148,13 +148,20 @@ export function waitText(seconds: number, language: Language): string {
   return new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
 }
 
+/** The refusal whose wait is said in seconds (Story 9.4): it is a few seconds, and a minute would be far too long. */
+const SAID_IN_SECONDS = 'limit.request_rate';
+
+function secondsText(seconds: number, language: Language): string {
+  return new Intl.NumberFormat(language, { style: 'unit', unit: 'second', unitDisplay: 'long' }).format(Math.ceil(seconds));
+}
+
 /** The params of a problem, with `wait` in words when it says how long to wait (`retryAfterSeconds`, Story 8.5). */
-function withWait(params: MessageParams, language: Language): MessageParams {
+function withWait(params: MessageParams, code: string | null, language: Language): MessageParams {
   const seconds = params.retryAfterSeconds;
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
     return params;
   }
-  return { ...params, wait: waitText(seconds, language) };
+  return { ...params, wait: code === SAID_IN_SECONDS ? secondsText(seconds, language) : waitText(seconds, language) };
 }
 
 /**
@@ -168,7 +175,7 @@ export function errorText(body: unknown, language: Language): string {
   const generic = errors.categories.server;
   const fields = problemFields(body);
   const { category, code } = fields;
-  const waiting = withWait(fields.params, language);
+  const waiting = withWait(fields.params, code, language);
   const params = category === 'limit' ? limitParams(waiting, language) : waiting;
   if (category === null || !Object.hasOwn(errors.categories, category)) {
     return generic;

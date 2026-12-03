@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server';
 
 import { isSameOrigin } from '@/proxy';
 
-import type { CallOptions, Result } from './accounts';
+import { callOptions, type CallOptions, type Result } from './accounts';
 import { isId, relayProblem } from './conversations';
 import { SESSION_COOKIE, sessionFrom } from './session-cookies';
 import { traceFrom } from './trace';
@@ -94,7 +94,7 @@ export async function relayCheckStart<B>(
   if (typed === null) {
     return relayProblem(400, 'request', 'request.invalid', 'Invalid request', traceId);
   }
-  return answered(await start(admission.token, admission.id, typed, { traceparent: request.headers.get('traceparent') }), 202);
+  return answered(await start(admission.token, admission.id, typed, callOptions(request.headers)), 202);
 }
 
 /** The check of the route's path, read. */
@@ -108,5 +108,5 @@ export async function relayCheckRead(
   if (admission instanceof Response) {
     return admission;
   }
-  return answered(await read(admission.token, admission.id, { traceparent: request.headers.get('traceparent') }), 200);
+  return answered(await read(admission.token, admission.id, callOptions(request.headers)), 200);
 }
