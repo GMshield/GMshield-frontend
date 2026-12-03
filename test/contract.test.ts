@@ -22,6 +22,8 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Story 9.10: it reads whether the spending ceiling is reached (`GET /spending`), and the ceiling and its level (`GET
+    // /administration/server`), added in 1.86.0.
     // Story 9.9: administrators read and change the settings (`GET` and `PUT /administration/settings`), added in 1.85.0.
     // Story 9.8: it reads why an account is blocked automatically (`automaticBlock`) and makes that permanent (`PUT
     // /administration/blocks/{accountId}/permanent`), and a refused sign-in says until when, added in 1.84.0.
@@ -122,9 +124,10 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.85.0');
-    expect(meetsMinimum('1.85.0')).toBe(true);
-    expect(meetsMinimum('1.85.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.86.0');
+    expect(meetsMinimum('1.86.0')).toBe(true);
+    expect(meetsMinimum('1.86.1')).toBe(true);
+    expect(meetsMinimum('1.85.0')).toBe(false);
     expect(meetsMinimum('1.84.0')).toBe(false);
     expect(meetsMinimum('1.83.0')).toBe(false);
     expect(meetsMinimum('1.82.0')).toBe(false);

@@ -69,6 +69,17 @@ export function costText(nanos: string, language: Language): string | null {
   return dollars.format(Number((value + NANOS_PER_CENT / 2n) / NANOS_PER_CENT) / 100);
 }
 
+/**
+ * How much of a ceiling in cents a cost in nano-dollars is, in whole percent ("84%"), cut so that a cost under the ceiling
+ * never reads as 100% (Story 9.10). Null when either is not what it should be.
+ */
+export function ceilingPercent(nanos: string, cents: number, language: Language): string | null {
+  if (!/^\d{1,19}$/.test(nanos) || !Number.isSafeInteger(cents) || cents <= 0) {
+    return null;
+  }
+  return `${new Intl.NumberFormat(language).format((BigInt(nanos) * 100n) / (BigInt(cents) * NANOS_PER_CENT))}%`;
+}
+
 export function limitCount(count: number, language: Language): string {
   return new Intl.NumberFormat(language).format(count);
 }

@@ -120,6 +120,7 @@ describe('the signed-in layout (Story 1.11)', () => {
       'GET /api/v1/conversations/current',
       MATERIALS,
       'GET /api/v1/me',
+      'GET /api/v1/spending',
       'GET /api/v1/systems?limit=50',
     ]);
     for (const call of server.calls) {
@@ -1133,31 +1134,35 @@ describe('the indexing notice', () => {
     expect(notices(html)).toEqual([]);
   });
 
-  it('stacks under a campaign error, one line each, in that order; a material that needs review is the bell\'s', async () => {
+  it('stacks the spending notice, a campaign error and the indexing notice, one line each, in that order; a material that needs review is the bell\'s', async () => {
     const routes: Record<string, { status: number; body: unknown }> = {
       'GET /api/v1/me': ME,
       'GET /api/v1/campaigns/current': problem(503, 'server.unavailable'),
       [MATERIALS]: { status: 200, body: { items: [{ id: MATERIAL_ID, name: 'Bestiário.pdf', state: 'needs_review', actions: [] }] } },
       [CONVERSATION]: conversation({ remaining: 150 }),
+      'GET /api/v1/spending': { status: 200, body: { ceilingReachedUntil: '2027-01-01T00:00:00Z' } },
     };
     await useBackend(routes);
     let html = await layoutHtml();
 
     expect(notices(html)).toEqual([
+      ['warning', 'Atenção O teto de gasto com IA deste mês foi atingido: todas as contas usam o modelo leve até 31 de dez., 21:00 (horário de Brasília), ou até o teto aumentar.', true],
       ['danger', 'Erro O serviço está indisponível agora. Tente de novo em instantes.', true],
       ['warning', 'Atenção Preparando as fontes para busca: faltam 150 trechos', false],
     ]);
-    // The first can be dismissed; the indexing notice cannot.
-    expect(html.match(/aria-label="Dispensar aviso"/g)).toHaveLength(1);
+    // The first two can be dismissed; the indexing notice cannot.
+    expect(html.match(/aria-label="Dispensar aviso"/g)).toHaveLength(2);
+    expect(html.indexOf('Dispensar aviso')).toBeLessThan(html.indexOf('O serviço está indisponível agora.'));
+    expect(html.lastIndexOf('Dispensar aviso')).toBeGreaterThan(html.indexOf('O serviço está indisponível agora.'));
     expect(html.lastIndexOf('Dispensar aviso')).toBeLessThan(html.indexOf('Preparando as fontes'));
     expect(html).not.toMatch(/<[^>]+\sstyle=/);
     // Usability pass: the material that needs review is under the bell, before the main column.
     expect(html.indexOf('Bestiário.pdf precisa de revisão.')).toBeLessThan(html.indexOf('<main'));
 
-    // The campaign loads again: the indexing notice stays.
+    // The campaign loads again: the spending and indexing notices stay.
     routes['GET /api/v1/campaigns/current'] = CAMPAIGN;
     html = await layoutHtml();
-    expect(notices(html).map(([status]) => status)).toEqual(['warning']);
+    expect(notices(html).map(([status]) => status)).toEqual(['warning', 'warning']);
   });
 });
 

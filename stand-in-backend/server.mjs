@@ -121,6 +121,7 @@
 // answers 403 request.account_blocked with `params.until`, so / says until when.
 // Story 9.9 (contract 1.85.0): GET and PUT /api/v1/administration/settings answer every setting at its default, never
 // changed.
+// Story 9.10 (contract 1.86.0): there is no spending ceiling (GET /api/v1/spending answers null).
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -482,7 +483,10 @@ export const EXAMPLES = {
     disk: { totalBytes: 1000204886016, usedBytes: 250051221504, usedPercent: 26 },
     memory: { totalBytes: 33554432000, usedBytes: 12884901888 },
     costNanos: '2345678901',
+    spendingCeiling: null,
+    spendingLevel: 'none',
   },
+  'GET /api/v1/spending': { ceilingReachedUntil: null },
   'GET /api/v1/administration/settings': SETTINGS,
   'PUT /api/v1/administration/settings': SETTINGS,
   'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },

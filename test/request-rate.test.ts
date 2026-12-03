@@ -143,6 +143,7 @@ describe('the visitor address on every call (Story 9.4)', () => {
     ['rule-checks/[id]', { GET: undefined }],
     ['saved-answers', { GET: undefined }],
     ['searches/[id]', { GET: undefined }],
+    ['spending', { GET: undefined }],
     ['systems/[id]/records/[recordId]/pages/[page]', { GET: undefined }],
     ['turns/[id]/artifact', { POST: { name: 'n', recordType: 'rule' } }],
     ['turns/[id]/bookmark', { PUT: undefined, DELETE: undefined }],

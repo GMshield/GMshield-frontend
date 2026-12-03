@@ -101,6 +101,8 @@ describe('stand-in backend', () => {
     // Story 9.5: the accounts and the server.
     expect(answer(contract, 'GET', '/api/v1/administration/accounts', 't').body).toMatchObject({ total: 2 });
     expect(answer(contract, 'GET', '/api/v1/administration/server', 't').body).toMatchObject({ jobs: { waiting: 2 } });
+    // Story 9.10: no spending ceiling is reached.
+    expect(answer(contract, 'GET', '/api/v1/spending', 't').body).toEqual({ ceilingReachedUntil: null });
     // Story 9.9: the settings, as they start.
     for (const method of ['GET', 'PUT']) {
       const { settings } = answer(contract, method, '/api/v1/administration/settings', 't').body as { settings: unknown[] };

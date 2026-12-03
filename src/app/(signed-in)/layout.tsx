@@ -6,6 +6,7 @@ import { Notice } from '@/components/Notice';
 import { PendingRollsSync } from '@/components/PendingRollsSync';
 import { RateGate } from '@/components/RateGate';
 import { Shell } from '@/components/Shell';
+import { SpendingNotice } from '@/components/SpendingNotice';
 import { errorText, problemFields, translator } from '@/messages';
 import { currentPreferences, currentSidebar } from '@/preferences';
 import { RequestRateError, rateRefusal, rateWaitOf, type RateRefusal } from '@/request-rate';
@@ -14,6 +15,7 @@ import { currentConversation } from '@/server/conversations';
 import { currentCampaign, getCampaignScope, listAllCampaigns, listAllSystems } from '@/server/library';
 import { listMaterials, TRAY_STATES } from '@/server/materials';
 import { currentPath, currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
+import { ceilingReachedUntil } from '@/server/spending';
 
 import { systemLabel } from './campaigns/rows';
 
@@ -40,7 +42,8 @@ import { systemLabel } from './campaigns/rows';
  * again every 5 s while anything is pending or a retry remains, and goes once nothing is left); the page is never
  * refreshed for it. When the conversation cannot be loaded there is no such notice.
  *
- * The notices stack, one line each, in this order: a campaign that cannot be loaded, then the indexing notice.
+ * The notices stack, one line each, in this order: the spending ceiling, a campaign that cannot be loaded, then the
+ * indexing notice.
  *
  * Story 3.2: the campaigns in use (the first 50, newest first) are read here too, for the campaign switcher under the
  * logo and in the context bar; when they cannot be loaded the switcher offers only "Ver todas as mesas" and "Nova
@@ -64,6 +67,9 @@ import { systemLabel } from './campaigns/rows';
  *
  * Story 9.4: refused for the request rate, the page says how long to wait and the session is kept; a shell already shown
  * stays ({@link RateGate}).
+ *
+ * Story 9.10: whether the spending ceiling is reached is read here for every account; {@link SpendingNotice} keeps it
+ * current. When it cannot be read there is no such notice.
  */
 /**
  * The states the upload tray shows (usability pass, 2026-11-21): a file being sent, waiting its turn or being read. One
@@ -80,6 +86,7 @@ function layoutReads(token: string) {
     currentConversation(token),
     listAllCampaigns(token),
     listAllSystems(token),
+    ceilingReachedUntil(token),
   ]);
 }
 
@@ -99,7 +106,7 @@ export default async function SignedInLayout({ children }: { readonly children: 
   if (!Array.isArray(reads)) {
     return <RateGate refused={reads} language={preferences.language} />;
   }
-  const [account, [campaign, scope], materials, conversation, campaigns, systems] = reads;
+  const [account, [campaign, scope], materials, conversation, campaigns, systems, until] = reads;
   for (const result of [account, campaign, materials]) {
     if (result.ok) {
       continue;
@@ -122,7 +129,7 @@ export default async function SignedInLayout({ children }: { readonly children: 
     redirect('/');
   }
   const t = translator(preferences.language);
-  const notices: ReactNode[] = [];
+  const notices: ReactNode[] = [<SpendingNotice key="spending" spending={{ until }} language={preferences.language} />];
   if (!campaign.ok && problemFields(campaign.problem).code !== 'request.not_found') {
     notices.push(
       <Notice key="campaign" status="danger" language={preferences.language} message={errorText(campaign.problem, preferences.language)} />,
