@@ -510,8 +510,11 @@ describe('the signed-in shell (Story 1.11)', () => {
     const narrow = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css('ScopePopover.module.css'))?.[1] ?? '';
     expect(narrow).toMatch(/\.trigger \{\s*display: none;/);
     expect(narrow).not.toMatch(/\.popover \{[^}]*display: none;/);
-    expect(css('ContextBar.module.css')).toMatch(/@media \(max-width: 767px\) \{\s*\.system,\s*\.separator \{\s*display: none;/);
+    expect(css('ContextBar.module.css')).toMatch(/@media \(max-width: 767px\) \{[\s\S]*?\.system,\s*\.separator \{\s*display: none;/);
     expect(css('ContextBar.module.css')).toMatch(/^\.bar \{[^}]*position: relative;/m);
+    // A phone: the campaign's name stays on one line, its end cut, never wrapped inside its words.
+    const phone = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css('CampaignSwitcher.module.css'))?.[1] ?? '';
+    expect(phone).toMatch(/\.bar \.triggerName \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
     const panel = /^\.panel \{([^}]*)\}/m.exec(css('ScopePopover.module.css'))?.[1] ?? '';
     expect(panel).toMatch(/position: absolute;/);
     expect(panel).toMatch(/z-index: 12;/);
