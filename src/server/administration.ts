@@ -49,7 +49,8 @@ export function listAccounts(
 }
 
 /**
- * Puts an account on the allowlist or takes it off (Story 9.6), blocks, unblocks or deletes it (Story 9.7).
+ * Puts an account on the allowlist or takes it off (Story 9.6), blocks, unblocks or deletes it (Story 9.7), or makes its
+ * automatic block permanent (Story 9.8).
  * `request.account_not_eligible` when its state does not allow it or it changed meanwhile, `request.account_allowlisted`
  * for blocking or deleting an administrator, `request.last_administrator` for removing the last one,
  * `session.reauthentication_required` for deleting with an old sign-in, `request.not_found` for an unknown account and for
@@ -67,6 +68,8 @@ export function changeAccount(sessionToken: string, accountId: string, change: A
         return client.PUT('/api/v1/administration/blocks/{accountId}', request);
       case 'unblock':
         return client.DELETE('/api/v1/administration/blocks/{accountId}', request);
+      case 'keep':
+        return client.PUT('/api/v1/administration/blocks/{accountId}/permanent', request);
       case 'delete':
         return client.DELETE('/api/v1/administration/accounts/{accountId}', request);
     }

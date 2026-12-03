@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type ReactNode } from 'react';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 
 import type { LabelTier } from '@/client/conversation';
 import { translator, type Language } from '@/messages';
@@ -38,6 +38,8 @@ export type ListRow = {
   readonly tier?: LabelTier | null;
   /** When it happened (Story 9.1, the audit log): drawn before the detail as the reader's own time. */
   readonly time?: string;
+  /** More lines under the detail (Story 9.8: an automatic block), each a text and any times, as the reader's own. */
+  readonly moments?: readonly { readonly label: string; readonly times: readonly string[] }[];
 };
 
 /**
@@ -183,6 +185,19 @@ export function ItemList({
                     </>
                   )}
                   {row.detail}
+                  {row.moments === undefined || language === undefined
+                    ? null
+                    : row.moments.map(({ label: text, times }) => (
+                        <span key={text} className={styles.moments}>
+                          {text}
+                          {times.map((at, index) => (
+                            <Fragment key={`${at} ${index}`}>
+                              {index === 0 ? ' ' : '; '}
+                              <LocalTime iso={at} language={language} year />
+                            </Fragment>
+                          ))}
+                        </span>
+                      ))}
                 </span>
               )}
               {row.href === null ? null : (

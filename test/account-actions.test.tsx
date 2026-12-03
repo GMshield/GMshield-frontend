@@ -41,7 +41,7 @@ async function show(props: Partial<AccountActionsProps> = {}, answer: AccountAct
   const action = vi.fn<AccountActionsProps['action']>(async () => answer);
   await act(async () =>
     root.render(
-      <AccountActions accountId={ID} name="davi" self={false} changes={['add', 'block', 'delete']} path="/administration/accounts?page=2" language="pt-BR" action={action} signInAgain={again} {...props} />,
+      <AccountActions accountId={ID} name="davi" self={false} changes={['add', 'block', 'delete']} automaticBlock={null} path="/administration/accounts?page=2" language="pt-BR" action={action} signInAgain={again} {...props} />,
     ),
   );
   return action;
@@ -55,7 +55,7 @@ const choose = async (change: string) => {
   await act(async () => opener().click());
   await act(async () => panel().querySelector<HTMLButtonElement>(`[data-change="${change}"]`)!.click());
 };
-const dialog = () => host.querySelector('dialog')!;
+const dialog = () => host.querySelector('dialog[open]') ?? host.querySelector('dialog')!;
 const press = async (text: string) =>
   act(async () => [...dialog().querySelectorAll('button')].find((button) => button.textContent === text)!.click());
 
@@ -106,7 +106,7 @@ describe('AccountActions (Stories 9.6 and 9.7)', () => {
   });
 
   it('a row whose action flips while its dialog is open keeps what the dialog was opened for, and the button, in the table', async () => {
-    const account = { id: ID, username: 'davi', state: 'active', createdAt: '2026-11-18T12:00:00Z', lastActivityAt: null, storageBytes: 0, questions: 0, costNanos: '0' };
+    const account = { id: ID, username: 'davi', state: 'active', createdAt: '2026-11-18T12:00:00Z', lastActivityAt: null, automaticBlock: null, storageBytes: 0, questions: 0, costNanos: '0' };
     const t = translator('pt-BR');
     const action = vi.fn<AccountActionsProps['action']>(async () => NOTHING);
     const actions = { me: 'x', path: '/administration/accounts', action, signInAgain: again };
@@ -159,6 +159,72 @@ describe('AccountActions (Stories 9.6 and 9.7)', () => {
       await press(confirm);
       expect(action.mock.calls[0]![1].get('change')).toBe(change);
     }
+  });
+
+  const BLOCK = {
+    kind: 'limit',
+    count: 20,
+    events: [
+      { at: '2026-12-03T09:00:00Z', limit: 'storage' },
+      { at: '2026-12-03T09:05:00Z', limit: null },
+    ],
+    startedAt: '2026-12-03T09:05:00Z',
+    endsAt: '2026-12-04T09:05:00Z',
+  };
+  const showBlock = async (now: string, language: AccountActionsProps['language'] = 'pt-BR') => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.parse(now));
+    try {
+      const action = await show({ changes: ['unblock', 'delete'], automaticBlock: BLOCK, language });
+      await choose('view');
+      return action;
+    } finally {
+      clock.mockRestore();
+    }
+  };
+
+  it('"Ver bloqueio" comes first and shows the reason, the times and the time left (Story 9.8)', async () => {
+    const action = await showBlock('2026-12-03T20:35:30Z');
+    expect(items()).toEqual(['Ver bloqueio', 'Desbloquear', 'Excluir conta']);
+    expect(dialog().querySelector('h2')?.textContent).toBe('Bloqueio de «davi»');
+    expect(dialog().textContent).toContain('A conta tentou passar dos limites 20 vezes.');
+    expect(dialog().textContent).toContain('12 h 30 min');
+    expect([...dialog().querySelectorAll('time')].map((time) => time.getAttribute('datetime'))).toEqual([
+      BLOCK.startedAt, BLOCK.endsAt, ...BLOCK.events.map((event) => event.at),
+    ]);
+    expect([...dialog().querySelectorAll('li')].map((event) => event.textContent?.includes('armazenamento'))).toEqual([true, false]);
+    expect([...dialog().querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Fechar', 'Desbloquear', 'Manter bloqueada']);
+    await press('Fechar');
+    expect(dialog().hasAttribute('open')).toBe(false);
+    expect(document.activeElement).toBe(opener());
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('its dialog lifts or keeps the block, stays when the row changes, and says when the time is over', async () => {
+    for (const [label, change] of [['Desbloquear', 'unblock'], ['Manter bloqueada', 'keep']] as const) {
+      const action = await showBlock('2026-12-04T09:05:00Z');
+      expect(dialog().textContent).toContain('O prazo acabou');
+      // Read again: no longer blocked.
+      await show({ changes: ['add'], automaticBlock: null, action });
+      expect(items()).toEqual(['Adicionar à lista de permissão']);
+      expect(dialog().hasAttribute('open')).toBe(true);
+      await press(label);
+      expect(dialog().hasAttribute('open')).toBe(false);
+      expect([...action.mock.calls.at(-1)![1].entries()]).toEqual([['id', ID], ['change', change], ['path', '/administration/accounts?page=2']]);
+      await act(async () => root.unmount());
+      root = createRoot(host);
+    }
+  });
+
+  it('a refusal to keep is an alert in the row, and English has its own words', async () => {
+    await show({ changes: ['unblock'], automaticBlock: BLOCK }, { error: 'Recusado.', reauthenticate: false });
+    await choose('view');
+    await press('Manter bloqueada');
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('Recusado.');
+    await act(async () => root.unmount());
+    root = createRoot(host);
+    await showBlock('2026-12-03T20:35:30Z', 'en');
+    expect([...dialog().querySelectorAll('button')].map((button) => button.textContent)).toEqual(['Close', 'Unblock', 'Keep blocked']);
+    expect(dialog().textContent).not.toMatch(/Bloque|limites/);
   });
 
   it('without an action there is no pill; a menu opens in the order given and closes on Esc, a press or focus outside', async () => {

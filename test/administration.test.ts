@@ -135,6 +135,35 @@ describe('Administration (Story 9.1)', () => {
     expect(english[5]).toContain('Account added to the allowlist at installation');
   });
 
+  it('an automatic block says why, until when and its last events, and no other entry has more lines (Story 9.8)', async () => {
+    const first = Date.parse('2026-12-02T15:00:00Z');
+    const details = { sealVersion: 3, kind: 'limit', limit: 'storage', count: 20, endsAt: first + 86_400_000, event1: first, event2: first + 60_000 };
+    const items = [
+      entry(1, { action: 'account.blocked_automatically', actorId: null, actorUsername: null, details }),
+      entry(2, { details }),
+      entry(3, { action: 'account.block_kept', details: { sealVersion: 4 } }),
+    ];
+    await useBackend({ 'GET /api/v1/me': me(true), [AUDIT]: { status: 200, body: { items, total: items.length } } });
+    const page = await html();
+    const time = '2 de dez. de 2026, 15:30 UTC';
+    expect(rowsOf(page)).toEqual([
+      `Conta bloqueada automaticamente ${time} · Quem: Sistema · Conta: Mestre_Ana` +
+        ' A conta tentou passar dos limites 20 vezes. O último foi: armazenamento.' +
+        ' Bloqueada até: 3 de dez. de 2026, 15:00 UTC' +
+        ' Últimas ocorrências: 2 de dez. de 2026, 15:00 UTC ; 2 de dez. de 2026, 15:01 UTC',
+      `Senha alterada ${time} · Quem: Mestre_Ana · Conta: Mestre_Ana`,
+      `Bloqueio mantido sem prazo ${time} · Quem: Mestre_Ana · Conta: Mestre_Ana`,
+    ]);
+    expect([...page.matchAll(/<time dateTime="([^"]+)"/g)].map((found) => found[1])).toEqual([
+      '2026-12-02T15:30:00Z',
+      '2026-12-03T15:00:00.000Z',
+      '2026-12-02T15:00:00.000Z',
+      '2026-12-02T15:01:00.000Z',
+      '2026-12-02T15:30:00Z',
+      '2026-12-02T15:30:00Z',
+    ]);
+  });
+
   it('the filters are in the address, reach the backend and stay in the page links; what cannot be one is dropped', async () => {
     const items = Array.from({ length: 10 }, (_, index) => entry(index + 1));
     const filtered = `${AUDIT}&action=account.password_changed&account=Mestre_Ana`;

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { BlockedNotice } from '@/components/BlockedNotice';
 import { LogoMark } from '@/components/Logo';
 import { Notice } from '@/components/Notice';
 import { PasswordSignInForm } from '@/components/PasswordSignInForm';
@@ -16,7 +17,7 @@ import { contactEmail } from '@/server/settings';
 
 import styles from './page.module.css';
 import { passwordSignInAction } from './sign-in/actions';
-import { SIGN_IN_INFO_NOTICES, signInNoticeFor, signInNoticeFrom, type SignInNotice } from './sign-in/notice';
+import { SIGN_IN_INFO_NOTICES, blockedUntil, signInNoticeFor, signInNoticeFrom, type SignInNotice } from './sign-in/notice';
 
 type SearchParams = Promise<Readonly<Record<string, string | string[] | undefined>>>;
 
@@ -73,6 +74,7 @@ export default async function HomePage({ searchParams }: { readonly searchParams
       preferences={preferences}
       notice={notice}
       wait={rateSeconds(query.wait)}
+      until={blockedUntil(query.until)}
       emailChanged={query.notice === EMAIL_CHANGED}
       signUp={await signUpOpen()}
       contact={contactEmail()}
@@ -84,6 +86,7 @@ function SignInScreen({
   preferences,
   notice,
   wait,
+  until,
   emailChanged,
   signUp,
   contact,
@@ -92,6 +95,8 @@ function SignInScreen({
   readonly notice: SignInNotice | null;
   /** The seconds to wait, for a sign-in refused for the request rate (Story 9.4). */
   readonly wait: number;
+  /** When the block of a refused sign-in ends, if it does (Story 9.8). */
+  readonly until: string | null;
   /** Whether an email change was just confirmed in this browser, signed out: then it says so above the card. */
   readonly emailChanged: boolean;
   /** Whether password sign-up is open: then the password form, with "Entrar" as the one solid pill, comes first. */
@@ -107,7 +112,7 @@ function SignInScreen({
       </header>
       <main className={styles.main}>
         <div className={styles.entry}>
-          {notice === null ? null : <SignInNoticeLine notice={notice} wait={wait} language={preferences.language} contact={contact} />}
+          {notice === null ? null : <SignInNoticeLine notice={notice} wait={wait} until={until} language={preferences.language} contact={contact} />}
           {emailChanged ? <Notice status="success" language={preferences.language} message={t('confirmEmail.changedSignedOut')} /> : null}
           <div className={styles.card}>
             <LogoMark className={styles.mark} />
@@ -160,11 +165,13 @@ function SignInScreen({
 function SignInNoticeLine({
   notice,
   wait,
+  until,
   language,
   contact,
 }: {
   readonly notice: SignInNotice;
   readonly wait: number;
+  readonly until: string | null;
   readonly language: Language;
   readonly contact: string;
 }) {
@@ -180,5 +187,8 @@ function SignInNoticeLine({
     notice === 'request.account_blocked'
       ? { href: `mailto:${contact}`, label: translator(language)('signIn.contact', { address: contact }) }
       : undefined;
+  if (link !== undefined && until !== null) {
+    return <BlockedNotice until={until} language={language} link={link} />;
+  }
   return <Notice status="danger" language={language} message={message} link={link} />;
 }

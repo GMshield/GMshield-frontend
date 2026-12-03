@@ -302,3 +302,10 @@
     grid-template-columns: auto minmax(0, 1fr);
   }
 }
+
+/* Story 9.8: each line an entry has under its detail, whole on any width. */
+.moments {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

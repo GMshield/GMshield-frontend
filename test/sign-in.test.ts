@@ -742,6 +742,33 @@ describe('password sign-in on / (Story 8.2)', () => {
     expect(response.headers.get('location')).toBe('/?signIn=request.account_blocked');
   });
 
+  it('a block with an end, after a password or Google: / says until when, in both languages; anything but an instant is dropped', async () => {
+    const until = '2026-12-04T12:30:00.123456Z';
+    const address = `/?signIn=request.account_blocked&until=${encodeURIComponent(until)}`;
+    const blocked = problem(403, 'request.account_blocked');
+    const refused = { ...blocked, body: { ...blocked.body, params: { until } } };
+    await useBackend({ 'POST /api/v1/sign-in/password': refused, 'POST /api/v1/sign-in/google/callback': refused, ...OPEN });
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe(address);
+    const response = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
+      headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` },
+    }));
+    expect(response.headers.get('location')).toBe(address);
+    const page = async (value: string | string[]) =>
+      renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked', until: value }) }));
+    let html = await page(until);
+    expect(html).toContain('Esta conta está bloqueada até 4 de dez., 12:30 UTC.');
+    expect(html).toContain('href="mailto:resenhasecretarpg@gmail.com"');
+    for (const wrong of ['amanhã', '2026-12-04', '2026-13-45T00:00:00Z', '<b>', [until, until]]) {
+      html = await page(wrong);
+      expect(html).toContain('Esta conta está bloqueada.');
+    }
+    cookieJar = { '__Host-gmshield-lang': 'en' };
+    expect(await page(until)).toMatch(/This account is blocked until Dec 4, 12:30.PM UTC\./);
+    // No other notice says it.
+    html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired', until }) }));
+    expect(html).not.toContain('12:30');
+  });
+
   it('Google at an address a password account uses, which Google does not host: / says so (Story 8.2 part B)', async () => {
     await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(409, 'request.address_in_use') });
     const response = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {

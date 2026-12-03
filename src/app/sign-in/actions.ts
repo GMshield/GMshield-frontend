@@ -24,7 +24,7 @@ import {
 } from '@/server/session-cookies';
 
 import type { PasswordSignInFormState, UsernameFormState } from './form-state';
-import { homeWithNotice } from './notice';
+import { homeWithNotice, homeWithProblem } from './notice';
 
 /**
  * The Server Actions of sign-in (Story 1.9): the username step, password sign-in (Story 8.2) and sign-out. Starting
@@ -139,7 +139,7 @@ export async function passwordSignInAction(_previous: PasswordSignInFormState, f
   }
   const { code } = result.ok ? { code: null } : problemFields(result.problem);
   if (code === 'request.account_blocked') {
-    redirect(homeWithNotice('request.account_blocked'));
+    redirect(homeWithProblem(result.ok ? null : result.problem));
   }
   if (code === 'request.sign_up_closed') {
     redirect('/');

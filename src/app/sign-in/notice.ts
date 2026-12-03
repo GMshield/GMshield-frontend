@@ -44,10 +44,26 @@ export const SIGN_IN_INFO_NOTICES = {
   'account.deleted': { status: 'success', message: 'signIn.notices.deleted' },
 } as const satisfies Partial<Record<SignInNotice, { readonly status: 'info' | 'success'; readonly message: MessagePath }>>;
 
-/** The sign-in screen with the notice of a refused call; one refused for the request rate also says its wait. */
+/** An instant as the backend writes it, in UTC: the only text `?until=` may hold. */
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?Z$/;
+
+/** When a block ends (Story 9.8), from a problem's params or the address; null for anything but an instant. */
+export function blockedUntil(value: unknown): string | null {
+  return typeof value === 'string' && INSTANT.test(value) && !Number.isNaN(new Date(value).getTime()) ? value : null;
+}
+
+/**
+ * The sign-in screen with the notice of a refused call; one refused for the request rate also says its wait, and one for
+ * an automatic block until when (Story 9.8).
+ */
 export function homeWithProblem(problem: unknown): string {
   const wait = rateWaitOf(problem);
-  const home = homeWithNotice(signInNoticeFor(problemFields(problem).code));
+  const { code, params } = problemFields(problem);
+  const home = homeWithNotice(signInNoticeFor(code));
+  const until = code === 'request.account_blocked' ? blockedUntil(params.until) : null;
+  if (until !== null) {
+    return `${home}&until=${encodeURIComponent(until)}`;
+  }
   return wait === null ? home : `${home}&wait=${wait}`;
 }
 

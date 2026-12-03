@@ -7,11 +7,15 @@ import { translator, type Language } from '@/messages';
 import styles from './AccountActions.module.css';
 import { ConfirmationDialog } from './ConfirmationDialog';
 import { NamedIcon } from './Icons';
+import { BlockDetails, reasonText, type AutomaticBlock } from './BlockDetails';
 import { PillButton } from './PillButton';
 import { useDisclosure } from './useDisclosure';
 
-/** What an administrator may do with an account: the allowlist (Story 9.6), and block, unblock and delete (Story 9.7). */
-export type AccountChange = 'add' | 'remove' | 'block' | 'unblock' | 'delete';
+/**
+ * What an administrator may do with an account: the allowlist (Story 9.6), block, unblock and delete (Story 9.7), and keep
+ * an automatic block (Story 9.8), which only its dialog offers.
+ */
+export type AccountChange = 'add' | 'remove' | 'block' | 'unblock' | 'delete' | 'keep';
 
 /** What the change left to say: the text of the refusal, or nothing; and whether a new sign-in is what it needs. */
 export type AccountActionState = { readonly error: string | null; readonly reauthenticate: boolean };
@@ -29,7 +33,9 @@ export type AccountActionsProps = {
   /** Whether it is the account signed in: removing it says so. */
   readonly self: boolean;
   /** What applies to the account, in the menu's order; none, no button. */
-  readonly changes: readonly AccountChange[];
+  readonly changes: readonly Exclude<AccountChange, 'keep'>[];
+  /** Its automatic block (Story 9.8), which "Ver bloqueio" opens; null when it is not under one. */
+  readonly automaticBlock: AutomaticBlock | null;
   /** The list's address with its filters and page, to come back to. */
   readonly path: string;
   readonly language: Language;
@@ -54,14 +60,17 @@ function place(panel: HTMLElement, button: HTMLElement) {
  * what changes for the account, and posts to the Server Action. A refusal shows under the pill as an alert; one for an
  * old sign-in comes with "Entrar de novo". The menu is in the top layer, so the table's frame never cuts it.
  */
-export function AccountActions({ accountId, name, self, changes, path, language, action, signInAgain }: AccountActionsProps) {
+export function AccountActions({ accountId, name, self, changes, automaticBlock, path, language, action, signInAgain }: AccountActionsProps) {
   const t = translator(language);
   const [state, formAction, pending] = useActionState(action, INITIAL);
   const { open, setOpen, container, button } = useDisclosure();
   const panel = useRef<HTMLDivElement>(null);
   const [confirming, setConfirming] = useState(false);
   // What the dialog was opened for: it stays so if the list is read again meanwhile and the row's actions change.
-  const [asked, setAsked] = useState<AccountChange>('add');
+  const [asked, setAsked] = useState<Exclude<AccountChange, 'keep'>>('add');
+  // "Ver bloqueio": the block as it was when it opened, and when that was, so the dialog stays the same while it is open.
+  const [viewed, setViewed] = useState<{ readonly block: AutomaticBlock; readonly at: number } | null>(null);
+  const [viewing, setViewing] = useState(false);
   const id = useId();
   const label = t('administration.accounts.actions.menu');
   const offered = changes.length > 0;
@@ -100,18 +109,25 @@ export function AccountActions({ accountId, name, self, changes, path, language,
     return () => document.removeEventListener('focusin', leave);
   }, [shown, setOpen, container]);
 
-  const ask = (change: AccountChange) => {
+  const view = (block: AutomaticBlock) => {
+    setOpen(false);
+    button.current?.focus();
+    setViewed({ block, at: Date.now() });
+    setViewing(true);
+  };
+  const ask = (change: Exclude<AccountChange, 'keep'>) => {
     setOpen(false);
     // The dialog gives focus back to what has it now.
     button.current?.focus();
     setAsked(change);
     setConfirming(true);
   };
-  const confirm = () => {
+  const post = (change: AccountChange) => {
     setConfirming(false);
+    setViewing(false);
     const data = new FormData();
     data.set('id', accountId);
-    data.set('change', asked);
+    data.set('change', change);
     data.set('path', path);
     startTransition(() => formAction(data));
   };
@@ -139,6 +155,17 @@ export function AccountActions({ accountId, name, self, changes, path, language,
             <NamedIcon name="chevronDown" size={16} />
           </PillButton>
           <div ref={panel} id={id} role="group" aria-label={`${label}: ${name}`} className={styles.panel} popover="manual" hidden={!open}>
+            {automaticBlock === null ? null : (
+              <PillButton
+                variant="quiet"
+                className={styles.item}
+                aria-haspopup="dialog"
+                data-change="view"
+                onClick={() => view(automaticBlock)}
+              >
+                {t('administration.accounts.actions.viewBlock')}
+              </PillButton>
+            )}
             {changes.map((change) => (
               <PillButton
                 key={change}
@@ -172,9 +199,24 @@ export function AccountActions({ accountId, name, self, changes, path, language,
         confirmLabel={t(`administration.accounts.actions.${asked}Confirm`)}
         confirmTone={GIVING.has(asked) ? 'solid' : 'danger'}
         language={language}
-        onConfirm={confirm}
+        onConfirm={() => post(asked)}
         onCancel={() => setConfirming(false)}
       />
+      {viewed === null ? null : (
+        <ConfirmationDialog
+          open={viewing}
+          title={t('administration.accounts.block.title', { name })}
+          consequence={reasonText(viewed.block.kind, viewed.block.count, t)}
+          confirmLabel={t('administration.accounts.actions.keep')}
+          cancelLabel={t('administration.accounts.block.close')}
+          secondary={{ label: t('administration.accounts.actions.unblock'), onClick: () => post('unblock') }}
+          language={language}
+          onConfirm={() => post('keep')}
+          onCancel={() => setViewing(false)}
+        >
+          <BlockDetails block={viewed.block} now={viewed.at} language={language} />
+        </ConfirmationDialog>
+      )}
     </div>
   );
 }

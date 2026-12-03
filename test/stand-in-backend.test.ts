@@ -139,6 +139,11 @@ describe('stand-in backend', () => {
       body: { outcome: 'unconfirmed', pending: SIGN_UP_PENDING },
     });
     expect(signIn('conta_bloqueada')).toMatchObject({ status: 403, body: { code: 'request.account_blocked', category: 'request' } });
+    expect(signIn('conta_bloqueada').body).toMatchObject({ params: {} });
+    expect(signIn('conta_bloqueada_automatica')).toMatchObject({
+      status: 403,
+      body: { code: 'request.account_blocked', params: { until: '2026-12-04T12:00:00Z' } },
+    });
     expect(signIn('senha_errada')).toMatchObject({ status: 400, body: { code: 'request.credentials_wrong', category: 'request' } });
 
     // Over HTTP, the body's login chooses the answer as well.

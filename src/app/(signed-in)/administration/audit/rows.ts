@@ -1,4 +1,5 @@
 import type { ListRow } from '@/components/ItemList';
+import { limitText, reasonText } from '@/components/BlockDetails';
 import type { Translate } from '@/messages';
 import type { AuditItem } from '@/server/administration';
 
@@ -8,6 +9,9 @@ const ACTIONS = {
   'account.allowlist_removed': 'accountAllowlistRemoved',
   'account.blocked': 'accountBlocked',
   'account.unblocked': 'accountUnblocked',
+  'account.blocked_automatically': 'accountBlockedAutomatically',
+  'account.block_ended': 'accountBlockEnded',
+  'account.block_kept': 'accountBlockKept',
   'account.confirmed': 'accountConfirmed',
   'account.google_linked': 'accountGoogleLinked',
   'account.email_changed': 'accountEmailChanged',
@@ -59,6 +63,30 @@ function accountText(item: AuditItem, t: Translate): string {
   return item.accountId === null ? t('administration.noAccount') : (item.accountUsername ?? t('administration.deleted'));
 }
 
+/** A time kept as epoch milliseconds, the only form an entry's details allow. */
+function moment(value: unknown): string | null {
+  const date = typeof value === 'number' ? new Date(value) : null;
+  return date === null || Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+/** Why and until when an account was blocked automatically, and the last events (Story 9.8); nothing for other entries. */
+function blockText({ action, details }: AuditItem, t: Translate): Pick<ListRow, 'moments'> {
+  if (action !== 'account.blocked_automatically') {
+    return {};
+  }
+  const limit = limitText(details.limit, t);
+  const reason = reasonText(details.kind, details.count, t);
+  const ends = moment(details.endsAt);
+  const events = Array.from({ length: 10 }, (_, index) => moment(details[`event${index + 1}`])).filter((at) => at !== null);
+  return {
+    moments: [
+      { label: limit === null ? reason : `${reason} ${t('administration.lastLimit', { limit })}`, times: [] },
+      ...(ends === null ? [] : [{ label: t('administration.blockedUntil'), times: [ends] }]),
+      ...(events.length === 0 ? [] : [{ label: t('administration.lastEvents'), times: events }]),
+    ],
+  };
+}
+
 /** An entry's row: what happened, then when, who did it and which account it concerns. It opens nothing. */
 export function auditRow(item: AuditItem, t: Translate): ListRow {
   return {
@@ -68,5 +96,6 @@ export function auditRow(item: AuditItem, t: Translate): ListRow {
     detail: t('administration.detail', { who: whoText(item, t), account: accountText(item, t) }),
     href: null,
     state: null,
+    ...blockText(item, t),
   };
 }
