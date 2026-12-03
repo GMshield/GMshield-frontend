@@ -28,6 +28,9 @@ export type AdministrationServer = components['schemas']['AdministrationServer']
 export const ACCOUNT_TIERS = ['ordinary', 'allowlisted'] as const;
 export const ACCOUNT_STATES = ['active', 'unconfirmed', 'blocked', 'deleting'] as const;
 
+/** What an administrator may do with an account and the allowlist (Story 9.6). */
+export type AllowlistChange = 'add' | 'remove';
+
 /** The filters of the accounts: an exact username, a tier and a state. */
 export type AccountFilters = {
   readonly account?: string;
@@ -44,6 +47,20 @@ export function listAccounts(
   return call('administration.accounts', options, (client) =>
     client.GET('/api/v1/administration/accounts', { params: { header: { 'X-Session-Token': sessionToken }, query } }),
   );
+}
+
+/**
+ * Puts an account on the allowlist (Story 9.6), or takes it off. `request.account_not_eligible` when its state does not
+ * allow it or it changed meanwhile, `request.last_administrator` for the last one, `request.not_found` for an unknown
+ * account and for anyone who is not an administrator.
+ */
+export function changeAllowlist(sessionToken: string, accountId: string, change: AllowlistChange, options: CallOptions = {}): Promise<Result<unknown>> {
+  return call(`administration.allowlist.${change}`, options, (client) => {
+    const request = { params: { header: { 'X-Session-Token': sessionToken }, path: { accountId } } };
+    return change === 'add'
+      ? client.PUT('/api/v1/administration/allowlist/{accountId}', request)
+      : client.DELETE('/api/v1/administration/allowlist/{accountId}', request);
+  });
 }
 
 /** The server's jobs, disk, memory and AI cost (Story 9.5), refused as {@link listAccounts} is. */

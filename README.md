@@ -1626,8 +1626,21 @@ they sit in `src/`.
     under `accounts` in the view cookie.
   - Servidor shows the jobs, the disk, the memory and the AI spending of the month. A disk or memory that could not be
     read says so in its own card.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.81.0.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.81.0 (1.82.0 from Story 9.6).
   - Deploy order: the backend (public contract 1.81.0) first, then the frontend.
+- **Administration: managing the allowlist (Story 9.6, public contract 1.82.0).** The last column of Contas has one
+  action: "Adicionar à lista de permissão" for an active ordinary account, "Remover da lista de permissão" for an
+  allowlisted one that is not being deleted, and nothing for any other row.
+  - `AllowlistAction` asks for confirmation, then posts to `changeAllowlistAction`. Done, a toast says so and the list is
+    read again in place, filters and page kept. A refusal is an alert under the button, never a code.
+  - Removing oneself goes to the home page with the toast. The action renews the session itself: Next.js follows an
+    action's redirect on the server, so one to `/session/renew` would renew there and the browser would never get the
+    new cookie. It does the same for `session.renewal_required`, then comes back to the list.
+  - The audit log has words for `account.allowlist_removed`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.82.0. The demo backend (`docs/tools/frontend-demo-backend.mjs` in the
+    workspace beside this clone, not `stand-in-backend/` here) changes its accounts, renews who removed themselves,
+    and refuses as the backend does.
+  - Deploy order: the backend (public contract 1.82.0) first, then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
