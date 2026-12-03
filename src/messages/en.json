@@ -33,6 +33,7 @@
     "account": "Account of {username}",
     "accountMenu": "Account and preferences",
     "accountPage": "Account",
+    "administration": "Administration",
     "signedInLabel": "Signed in as",
     "home": "GMshield, go to Questions",
     "skip": "Skip to content",
@@ -847,7 +848,8 @@
     },
     "tier": "Plan",
     "tiers": {
-      "ordinary": "Standard"
+      "ordinary": "Standard",
+      "allowlisted": "Allowlisted"
     },
     "password": "Password",
     "currentPassword": "Current password",
@@ -1555,5 +1557,37 @@
     "retry": "Try again",
     "pages": "Pages of the saved items",
     "separator": " › "
+  },
+  "administration": {
+    "title": "Audit log",
+    "subtitle": "What happened to the accounts, newest first. Nothing here can be changed or deleted.",
+    "list": "Audit entries",
+    "empty": "No entries yet. Actions on accounts appear here.",
+    "none": "No entries match these filters.",
+    "clear": "Clear filters",
+    "action": "Action",
+    "allActions": "All actions",
+    "account": "Account",
+    "accountPlaceholder": "Username",
+    "apply": "Filter",
+    "filters": "Filters",
+    "detail": "Who: {who} · Account: {account}",
+    "deleted": "Deleted account",
+    "system": "System",
+    "installation": "Installation",
+    "unrecorded": "Not recorded",
+    "noAccount": "—",
+    "allowlistedAtInstallation": "Account added to the allowlist at installation",
+    "actions": {
+      "accountAllowlisted": "Account added to the allowlist",
+      "accountConfirmed": "Account confirmed",
+      "accountGoogleLinked": "Google account linked",
+      "accountEmailChanged": "Email changed",
+      "accountPasswordChanged": "Password changed",
+      "accountPasswordReset": "Password reset",
+      "accountDeletionRequested": "Account deletion requested",
+      "accountDeletionReplayed": "Account deletion replayed",
+      "sessionTokenReused": "Session ended because a token was reused"
+    }
   }
 }

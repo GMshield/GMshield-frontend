@@ -127,6 +127,11 @@ describe('the signed-in layout (Story 1.11)', () => {
     }
   });
 
+  it.each([true, false])('Story 9.1: the account menu links to the administration only for an administrator (%s)', async (administrator) => {
+    await useBackend({ 'GET /api/v1/me': { status: 200, body: { ...ME.body, administrator } }, 'GET /api/v1/campaigns/current': CAMPAIGN });
+    expect((await layoutHtml()).includes('href="/administration"')).toBe(administrator);
+  });
+
   it('the sidebar starts as the cookie says', async () => {
     await useBackend({ 'GET /api/v1/me': ME, 'GET /api/v1/campaigns/current': CAMPAIGN });
     expect(await layoutHtml()).toContain('data-wide="open"');

@@ -66,12 +66,13 @@ function resizeTo(width: number): void {
   });
 }
 
-function shell(options: { language?: Language; sidebar?: 'open' | 'closed'; current?: typeof CURRENT | null; children?: ReactNode } = {}) {
+function shell(options: { language?: Language; sidebar?: 'open' | 'closed'; current?: typeof CURRENT | null; administrator?: boolean; children?: ReactNode } = {}) {
   const language = options.language ?? 'pt-BR';
   return (
     <Shell
       preferences={{ theme: 'dark', language }}
       username="Mestre_Ana"
+      administrator={options.administrator}
       current={options.current === undefined ? CURRENT : options.current}
       sidebar={options.sidebar ?? 'open'}
     >
@@ -329,6 +330,18 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(ptBR.shell.openMenu).toBe('Abrir menu');
   });
 
+  it('Story 9.1: an administrator\'s account menu links to "Administração", in both languages; nobody else\'s does', async () => {
+    const view = render(shell({ administrator: true }));
+    const link = () => document.querySelector('a[href="/administration"]');
+    expect(link()?.textContent).toBe('Administração');
+    view.rerender(shell({ administrator: true, language: 'en' }));
+    expect(link()?.textContent).toBe('Administration');
+    view.rerender(shell({ administrator: false }));
+    expect(link()).toBeNull();
+    view.rerender(shell());
+    expect(link()).toBeNull();
+  });
+
   // Usability pass (2026-11-21): the account, the theme, the language and "Sair" are in the bar above the page.
   it('the account menu, in the bar, holds the account, the preferences and "Sair"; Esc closes it and gives focus back', async () => {
     const user = userEvent.setup();
@@ -351,7 +364,7 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(within(group).getByRole('button', { name: ptBR.preferences.themes.dark }).getAttribute('aria-pressed')).toBe('true');
     expect(within(group).getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('false');
     expect(group.textContent).toContain('Conectado comoMestre_Ana');
-    // Story 8.4: "Conta" opens the Account page; it is the menu's one link (no Administration entry yet).
+    // Story 8.4: "Conta" opens the Account page; it is the menu's one link for a user who is not an administrator (Story 9.1).
     expect(within(group).getAllByRole('link')).toHaveLength(1);
     expect(within(group).getByRole('link', { name: ptBR.shell.accountPage }).getAttribute('href')).toBe('/account');
 

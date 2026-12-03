@@ -12,6 +12,7 @@ import { DEFAULT_VIEW, viewCookieLine, viewsIn, type ListView, type ViewList } f
 import { NamedIcon, type IconName } from './Icons';
 import styles from './ItemList.module.css';
 import { LinkPending } from './LinkPending';
+import { LocalTime } from './LocalTime';
 import { MaterialPreview, type LoadPreviewPage } from './MaterialPreview';
 import { Pager } from './Pager';
 import { ShellPanel } from './ShellPanel';
@@ -35,6 +36,8 @@ export type ListRow = {
   readonly thumbnail?: string | null;
   readonly pages?: number | null;
   readonly tier?: LabelTier | null;
+  /** When it happened (Story 9.1, the audit log): drawn before the detail as the reader's own time. */
+  readonly time?: string;
 };
 
 /**
@@ -171,7 +174,17 @@ export function ItemList({
                   <StatePill state={row.state.state} word={row.state.word} />
                 </span>
               )}
-              {row.detail === null ? null : <span className={styles.detail}>{row.detail}</span>}
+              {row.detail === null ? null : (
+                <span className={styles.detail}>
+                  {row.time === undefined || language === undefined ? null : (
+                    <>
+                      <LocalTime iso={row.time} language={language} year />
+                      {' · '}
+                    </>
+                  )}
+                  {row.detail}
+                </span>
+              )}
               {row.href === null ? null : (
                 <span className={styles.chevron}>
                   {/* The arrow gives way to a spinner while the row's page is on its way. */}

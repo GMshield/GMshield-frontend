@@ -34,6 +34,8 @@ import { UploadsProvider } from './uploads/UploadsProvider';
 export type ShellProps = {
   readonly preferences: Preferences;
   readonly username: string;
+  /** Whether the account is an administrator (Story 9.1): only then the account menu links to "Administração". */
+  readonly administrator?: boolean;
   /** The current campaign (its id from Story 3.2) and its system, or null when the account has none. */
   readonly current: { readonly id?: string; readonly system: string; readonly campaign: string } | null;
   /** The campaigns in use the switcher offers (Story 3.2), newest first. */
@@ -92,6 +94,7 @@ const IMAGE_SETS = { create: createImageSetAction, replace: replaceSetImageActio
 export function Shell({
   preferences,
   username,
+  administrator = false,
   current,
   campaigns = [],
   scope = null,
@@ -188,6 +191,14 @@ export function Shell({
                           {t('shell.accountPage')}
                         </PillLink>
                       </p>
+                      {administrator ? (
+                        <p className={accountStyles.accountLink}>
+                          <PillLink href="/administration">
+                            <NamedIcon name="settings" size={18} />
+                            {t('shell.administration')}
+                          </PillLink>
+                        </p>
+                      ) : null}
                       <PreferencesForm theme={preferences.theme} language={preferences.language} />
                       <form action={signOutAction} className={accountStyles.signOut}>
                         <PillButton type="submit">
