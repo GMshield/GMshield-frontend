@@ -44,6 +44,13 @@
   color: var(--color-text-muted);
 }
 
+/* A phone: the round initial alone opens the menu; the chevron's room goes to the campaign's name in the bar. */
+@media (max-width: 767px) {
+  .chevron {
+    display: none;
+  }
+}
+
 .panel {
   position: absolute;
   top: calc(100% + var(--space-2));
