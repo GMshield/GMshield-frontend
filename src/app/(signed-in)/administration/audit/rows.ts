@@ -1,7 +1,8 @@
 import type { ListRow } from '@/components/ItemList';
 import { limitText, reasonText } from '@/components/BlockDetails';
-import type { Translate } from '@/messages';
+import type { Language, Translate } from '@/messages';
 import type { AuditItem } from '@/server/administration';
+import { isSettingName, settingText } from '@/setting-values';
 
 /** The actions the interface has words for, each with its message's key; any other is shown as its code. */
 const ACTIONS = {
@@ -20,6 +21,7 @@ const ACTIONS = {
   'account.deletion_requested': 'accountDeletionRequested',
   'account.deletion_replayed': 'accountDeletionReplayed',
   'session.token_reused': 'sessionTokenReused',
+  'setting.changed': 'settingChanged',
 } as const;
 type KnownAction = keyof typeof ACTIONS;
 
@@ -87,8 +89,22 @@ function blockText({ action, details }: AuditItem, t: Translate): Pick<ListRow, 
   };
 }
 
+/** Which setting changed, from what to what (Story 9.9); a value absent is no ceiling. Nothing for other entries. */
+function settingChange({ action, details }: AuditItem, language: Language, t: Translate): Pick<ListRow, 'moments'> {
+  if (action !== 'setting.changed' || !isSettingName(details.name)) {
+    return {};
+  }
+  const { name } = details;
+  const said = (value: unknown) => settingText(name, typeof value === 'number' ? value : null, language, t);
+  return {
+    moments: [
+      { label: t('administration.settingChange', { setting: t(`administration.limits.names.${name}`), old: said(details.old), new: said(details.new) }), times: [] },
+    ],
+  };
+}
+
 /** An entry's row: what happened, then when, who did it and which account it concerns. It opens nothing. */
-export function auditRow(item: AuditItem, t: Translate): ListRow {
+export function auditRow(item: AuditItem, language: Language, t: Translate): ListRow {
   return {
     id: item.id,
     label: whatText(item, t),
@@ -97,5 +113,6 @@ export function auditRow(item: AuditItem, t: Translate): ListRow {
     href: null,
     state: null,
     ...blockText(item, t),
+    ...settingChange(item, language, t),
   };
 }

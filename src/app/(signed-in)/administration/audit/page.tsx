@@ -113,7 +113,7 @@ export default async function AuditLogPage({ searchParams }: { readonly searchPa
       ) : list.data.paging.total > 0 ? (
         <ItemList
           label={t('administration.list')}
-          rows={list.data.rows.map((item) => auditRow(item, t))}
+          rows={list.data.rows.map((item) => auditRow(item, language, t))}
           pages={{ paging: list.data.paging, path: PATH, query: filters as Readonly<Record<string, string>> }}
           icon="list"
           viewKey="audit"

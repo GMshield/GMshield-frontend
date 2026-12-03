@@ -316,15 +316,15 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
       details: { sealVersion: 3, kind: 'limit', limit: 'storage', count: 20, endsAt: at + 86_400_000, event1: at, event2: at + 1000 },
     } as unknown as Parameters<typeof auditRow>[0];
     const t = translator('pt-BR');
-    expect(auditRow(item, t).moments).toEqual([
+    expect(auditRow(item, 'pt-BR', t).moments).toEqual([
       { label: 'A conta tentou passar dos limites 20 vezes. O último foi: armazenamento.', times: [] },
       { label: 'Bloqueada até:', times: ['2026-12-04T09:00:00.000Z'] },
       { label: 'Últimas ocorrências:', times: ['2026-12-03T09:00:00.000Z', '2026-12-03T09:00:01.000Z'] },
     ]);
     // Details of a kind without words, or without times, still read as text.
-    expect(auditRow({ ...item, details: { kind: 'future', count: 3, endsAt: 'x' } }, t).moments).toEqual([
+    expect(auditRow({ ...item, details: { kind: 'future', count: 3, endsAt: 'x' } }, 'pt-BR', t).moments).toEqual([
       { label: 'A conta foi bloqueada por 3 ocorrências.', times: [] },
     ]);
-    expect(auditRow({ ...item, action: 'account.block_kept', details: { sealVersion: 4 } }, t).moments).toBeUndefined();
+    expect(auditRow({ ...item, action: 'account.block_kept', details: { sealVersion: 4 } }, 'pt-BR', t).moments).toBeUndefined();
   });
 });

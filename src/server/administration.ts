@@ -82,3 +82,27 @@ export function readServer(sessionToken: string, options: CallOptions = {}): Pro
     client.GET('/api/v1/administration/server', { params: { header: { 'X-Session-Token': sessionToken } } }),
   );
 }
+
+export type AdministrationSettings = components['schemas']['AdministrationSettings'];
+export type AdministrationSettingChange = components['schemas']['AdministrationSettingChange'];
+
+/** Every limit, threshold and the spending ceiling (Story 9.9), refused as {@link listAccounts} is. */
+export function readSettings(sessionToken: string, options: CallOptions = {}): Promise<Result<AdministrationSettings>> {
+  return call('administration.settings', options, (client) =>
+    client.GET('/api/v1/administration/settings', { params: { header: { 'X-Session-Token': sessionToken } } }),
+  );
+}
+
+/**
+ * Changes settings, all or none, and answers the new ones (Story 9.9). `request.stale_version` when one has left its
+ * version, `request.invalid` with `setting` and `reason` for a value, otherwise refused as {@link listAccounts} is.
+ */
+export function changeSettings(
+  sessionToken: string,
+  settings: AdministrationSettingChange[],
+  options: CallOptions = {},
+): Promise<Result<AdministrationSettings>> {
+  return call('administration.settings.change', options, (client) =>
+    client.PUT('/api/v1/administration/settings', { params: { header: { 'X-Session-Token': sessionToken } }, body: { settings } }),
+  );
+}

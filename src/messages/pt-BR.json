@@ -1432,7 +1432,8 @@
     "accountBlocked": "Conta bloqueada.",
     "accountUnblocked": "Conta desbloqueada.",
     "accountDeleting": "Exclusão da conta iniciada.",
-    "accountKept": "Conta mantida bloqueada, sem prazo."
+    "accountKept": "Conta mantida bloqueada, sem prazo.",
+    "settingsSaved": "Limites salvos. Valem a partir do próximo pedido."
   },
   "notifications": {
     "title": "Notificações",
@@ -1591,9 +1592,9 @@
   },
   "administration": {
     "title": "Administração",
-    "subtitle": "O que aconteceu com as contas, do mais recente ao mais antigo. Nada aqui pode ser alterado nem apagado.",
+    "subtitle": "O que aconteceu com as contas e os limites, do mais recente ao mais antigo. Nada aqui pode ser alterado nem apagado.",
     "list": "Registros de auditoria",
-    "empty": "Nenhum registro ainda. Aqui aparecem as ações sobre as contas.",
+    "empty": "Nenhum registro ainda. Aqui aparecem as ações sobre as contas e os limites.",
     "none": "Nenhum registro com esses filtros.",
     "clear": "Limpar filtros",
     "action": "Ação",
@@ -1624,10 +1625,12 @@
       "accountUnblocked": "Conta desbloqueada",
       "accountBlockedAutomatically": "Conta bloqueada automaticamente",
       "accountBlockEnded": "Bloqueio automático terminou",
-      "accountBlockKept": "Bloqueio mantido sem prazo"
+      "accountBlockKept": "Bloqueio mantido sem prazo",
+      "settingChanged": "Limite alterado"
     },
     "tabs": {
       "accounts": "Contas",
+      "limits": "Limites",
       "server": "Servidor",
       "audit": "Registro de auditoria"
     },
@@ -1725,7 +1728,86 @@
     },
     "lastLimit": "O último foi: {limit}.",
     "blockedUntil": "Bloqueada até:",
-    "lastEvents": "Últimas ocorrências:"
+    "lastEvents": "Últimas ocorrências:",
+    "settingChange": "{setting}: de {old} para {new}",
+    "limits": {
+      "subtitle": "Os limites das contas comuns, quando uma conta é bloqueada sozinha e o teto de gasto com IA. Uma mudança vale a partir do próximo pedido.",
+      "save": "Salvar",
+      "nothing": "Nenhum valor foi alterado.",
+      "default": "Padrão: {value}",
+      "noCeiling": "sem teto",
+      "ceilingHint": "Deixe vazio para não ter teto.",
+      "zeroHint": "Com 0, tudo é recusado.",
+      "stale": "Outro administrador mudou este valor para {value}. O que você digitou não foi salvo: confira e salve de novo.",
+      "groups": {
+        "limits": "Limites das contas comuns",
+        "blocks": "Bloqueios automáticos",
+        "ceiling": "Teto de gasto com IA"
+      },
+      "notes": {
+        "limits": "Baixar um limite não apaga nada do que já existe.",
+        "blocks": "A conta é bloqueada por 24 horas quando chega à quantidade dentro da janela.",
+        "ceiling": "Por mês, em dólares, para toda a instalação."
+      },
+      "names": {
+        "file_size": "Tamanho de cada arquivo",
+        "storage": "Armazenamento por conta",
+        "pages": "Páginas por mês",
+        "questions": "Perguntas por dia",
+        "limit_count": "Tentativas de passar de um limite",
+        "limit_window": "Janela das tentativas",
+        "upload_count": "Arquivos rejeitados",
+        "upload_window": "Janela dos arquivos rejeitados",
+        "rate_count": "Minutos com excesso de pedidos",
+        "rate_window": "Janela dos excessos de pedidos",
+        "spending_ceiling": "Teto por mês"
+      },
+      "units": {
+        "size": "MB",
+        "minutes": "minutos",
+        "money": "US$",
+        "pages": "páginas",
+        "questions": "perguntas",
+        "events": "tentativas",
+        "files": "arquivos",
+        "rateMinutes": "minutos"
+      },
+      "amounts": {
+        "minutes": {
+          "one": "{count} minuto",
+          "other": "{count} minutos"
+        },
+        "pages": {
+          "one": "{count} página",
+          "other": "{count} páginas"
+        },
+        "questions": {
+          "one": "{count} pergunta",
+          "other": "{count} perguntas"
+        },
+        "events": {
+          "one": "{count} tentativa",
+          "other": "{count} tentativas"
+        },
+        "files": {
+          "one": "{count} arquivo",
+          "other": "{count} arquivos"
+        },
+        "rateMinutes": {
+          "one": "{count} minuto",
+          "other": "{count} minutos"
+        }
+      },
+      "reasons": {
+        "not_whole": "Digite um número inteiro.",
+        "not_money": "Digite um valor em dólares, com no máximo duas casas decimais.",
+        "too_small": "O mínimo é {least}.",
+        "too_large": "O máximo é {most}.",
+        "over_storage": "Um arquivo não pode ser maior que o armazenamento da conta.",
+        "under_file_size": "O armazenamento não pode ser menor que o tamanho de um arquivo.",
+        "never_reached": "A quantidade passa dos minutos da janela e nunca seria atingida."
+      }
+    }
   },
   "usage": {
     "heading": "Uso e limites",

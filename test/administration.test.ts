@@ -96,11 +96,12 @@ describe('Administration (Story 9.1)', () => {
     expect(await generateMetadata()).toEqual({ title: ptBR.administration.title });
   });
 
-  it('the audit log is the current tab, and the other two are linked (Story 9.5)', async () => {
+  it('the audit log is the current tab, and the other three are linked (Story 9.5)', async () => {
     await useBackend({ 'GET /api/v1/me': me(true), [AUDIT]: { status: 200, body: { items: [entry(1)], total: 1 } } });
     const links = [...(await html()).matchAll(/<a ([^>]*href="\/administration\/(\w+)"[^>]*)>/g)].map((link) => [link[2], link[1]!.includes('aria-current="page"')]);
     expect(links).toEqual([
       ['accounts', false],
+      ['limits', false],
       ['server', false],
       ['audit', true],
     ]);

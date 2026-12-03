@@ -119,6 +119,8 @@
 // Story 9.8 (contract 1.84.0): no account of the list is under an automatic block (`automaticBlock` null), PUT
 // /api/v1/administration/blocks/{accountId}/permanent answers 204, and a password sign-in whose login holds "automatica"
 // answers 403 request.account_blocked with `params.until`, so / says until when.
+// Story 9.9 (contract 1.85.0): GET and PUT /api/v1/administration/settings answer every setting at its default, never
+// changed.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -399,6 +401,23 @@ export const CONVERSATION = {
 /** Story 8.6 part B: the stand-in's data export. */
 const DATA_EXPORT_ID = '0190a0b0-0000-7000-8000-0000000000e1';
 
+/** Story 9.9: every limit, threshold and the spending ceiling, as the backend starts with them. */
+const SETTINGS = {
+  settings: Object.entries({
+    file_size: 104857600,
+    storage: 524288000,
+    pages: 500,
+    questions: 50,
+    limit_count: 20,
+    limit_window: 86400,
+    upload_count: 10,
+    upload_window: 86400,
+    rate_count: 10,
+    rate_window: 3600,
+    spending_ceiling: null,
+  }).map(([name, value]) => ({ name, value, defaultValue: value, version: 0 })),
+};
+
 /** Answers chosen here rather than built from the contract's schemas, by `METHOD template`. */
 export const EXAMPLES = {
   // Story 9.1: an ordinary account, and the audit log an administrator would read.
@@ -464,6 +483,8 @@ export const EXAMPLES = {
     memory: { totalBytes: 33554432000, usedBytes: 12884901888 },
     costNanos: '2345678901',
   },
+  'GET /api/v1/administration/settings': SETTINGS,
+  'PUT /api/v1/administration/settings': SETTINGS,
   'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },
   // Story 8.2: any other login signs in with the example session.
   'POST /api/v1/sign-in/password': { outcome: 'signed_in', session: EXAMPLE_SESSION },

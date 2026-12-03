@@ -1432,7 +1432,8 @@
     "accountBlocked": "Account blocked.",
     "accountUnblocked": "Account unblocked.",
     "accountDeleting": "Account deletion started.",
-    "accountKept": "Account kept blocked, with no end date."
+    "accountKept": "Account kept blocked, with no end date.",
+    "settingsSaved": "Limits saved. They apply from the next request."
   },
   "notifications": {
     "title": "Notifications",
@@ -1591,9 +1592,9 @@
   },
   "administration": {
     "title": "Administration",
-    "subtitle": "What happened to the accounts, newest first. Nothing here can be changed or deleted.",
+    "subtitle": "What happened to the accounts and the limits, newest first. Nothing here can be changed or deleted.",
     "list": "Audit entries",
-    "empty": "No entries yet. Actions on accounts appear here.",
+    "empty": "No entries yet. Actions on accounts and limits appear here.",
     "none": "No entries match these filters.",
     "clear": "Clear filters",
     "action": "Action",
@@ -1624,10 +1625,12 @@
       "accountUnblocked": "Account unblocked",
       "accountBlockedAutomatically": "Account blocked automatically",
       "accountBlockEnded": "Automatic block ended",
-      "accountBlockKept": "Block kept with no end date"
+      "accountBlockKept": "Block kept with no end date",
+      "settingChanged": "Limit changed"
     },
     "tabs": {
       "accounts": "Accounts",
+      "limits": "Limits",
       "server": "Server",
       "audit": "Audit log"
     },
@@ -1725,7 +1728,86 @@
     },
     "lastLimit": "The last one was: {limit}.",
     "blockedUntil": "Blocked until:",
-    "lastEvents": "Last events:"
+    "lastEvents": "Last events:",
+    "settingChange": "{setting}: from {old} to {new}",
+    "limits": {
+      "subtitle": "The limits of ordinary accounts, when an account is blocked by itself, and the AI spending ceiling. A change applies from the next request.",
+      "save": "Save",
+      "nothing": "No value was changed.",
+      "default": "Default: {value}",
+      "noCeiling": "no ceiling",
+      "ceilingHint": "Leave it empty for no ceiling.",
+      "zeroHint": "With 0, everything is refused.",
+      "stale": "Another administrator changed this value to {value}. What you typed was not saved: check it and save again.",
+      "groups": {
+        "limits": "Limits of ordinary accounts",
+        "blocks": "Automatic blocks",
+        "ceiling": "AI spending ceiling"
+      },
+      "notes": {
+        "limits": "Lowering a limit deletes nothing that already exists.",
+        "blocks": "The account is blocked for 24 hours when it reaches the number within the window.",
+        "ceiling": "Per month, in US dollars, for the whole installation."
+      },
+      "names": {
+        "file_size": "Size of each file",
+        "storage": "Storage per account",
+        "pages": "Pages per month",
+        "questions": "Questions per day",
+        "limit_count": "Attempts to pass a limit",
+        "limit_window": "Window of the attempts",
+        "upload_count": "Rejected files",
+        "upload_window": "Window of the rejected files",
+        "rate_count": "Minutes with too many requests",
+        "rate_window": "Window of the minutes with too many requests",
+        "spending_ceiling": "Ceiling per month"
+      },
+      "units": {
+        "size": "MB",
+        "minutes": "minutes",
+        "money": "US$",
+        "pages": "pages",
+        "questions": "questions",
+        "events": "attempts",
+        "files": "files",
+        "rateMinutes": "minutes"
+      },
+      "amounts": {
+        "minutes": {
+          "one": "{count} minute",
+          "other": "{count} minutes"
+        },
+        "pages": {
+          "one": "{count} page",
+          "other": "{count} pages"
+        },
+        "questions": {
+          "one": "{count} question",
+          "other": "{count} questions"
+        },
+        "events": {
+          "one": "{count} attempt",
+          "other": "{count} attempts"
+        },
+        "files": {
+          "one": "{count} file",
+          "other": "{count} files"
+        },
+        "rateMinutes": {
+          "one": "{count} minute",
+          "other": "{count} minutes"
+        }
+      },
+      "reasons": {
+        "not_whole": "Type a whole number.",
+        "not_money": "Type an amount in dollars, with at most two decimals.",
+        "too_small": "The minimum is {least}.",
+        "too_large": "The maximum is {most}.",
+        "over_storage": "A file cannot be larger than the account's storage.",
+        "under_file_size": "The storage cannot be smaller than the size of a file.",
+        "never_reached": "The number is more than the minutes of the window and could never be reached."
+      }
+    }
   },
   "usage": {
     "heading": "Usage and limits",

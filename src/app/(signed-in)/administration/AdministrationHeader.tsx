@@ -1,7 +1,7 @@
 import { PageHeader, PageSubtitle, Tabs } from '@/components/PageHeader';
 import type { Translate } from '@/messages';
 
-const TABS = ['accounts', 'server', 'audit'] as const;
+const TABS = ['accounts', 'limits', 'server', 'audit'] as const;
 export type AdministrationTab = (typeof TABS)[number];
 
 /** The title and the tabs of every page of "Administração" (Story 9.5), and what the page shown is. */
