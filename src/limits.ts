@@ -23,6 +23,11 @@ export function levelOf({ value, used }: Pick<LimitUse, 'value' | 'used'>): Limi
   return used >= value * WARNING_SHARE ? 'warning' : 'normal';
 }
 
+/** A limit of 0 is an administrator's stop (Story 9.9): nothing was used up, and no reset brings it back. */
+export function isSuspended({ value }: Pick<LimitUse, 'value'>): boolean {
+  return value === 0;
+}
+
 const MEGABYTE = 1024 * 1024;
 
 /**

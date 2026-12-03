@@ -1101,6 +1101,7 @@
       "stale": "This file was changed elsewhere. The choice now shows where it belongs: make your change again and save."
     },
     "pageLimit": {
+      "suspended": "Page processing is suspended at the moment, so this material was not processed.",
       "over": "This material has {pages} pages and does not fit the limit of {value} pages per month ({used} already used). The limit resets on {reset} (Brasília time).",
       "fits": "This material has {pages} pages and did not fit the limit of {value} pages per month. It fits now ({used} used): try again. The limit resets on {reset} (Brasília time).",
       "never": "This material has {pages} pages, more than the limit of {value} pages per month allows in any month. Split the file into smaller parts and upload them. The limit resets on {reset} (Brasília time)."
@@ -1377,7 +1378,8 @@
       "declined": "Draft not saved. «Save as artifact» stays under it.",
       "reopened": "Save card opened again."
     },
-    "limitReached": "You have asked all of today's questions. Your text stays here until you can send again. Times are in Brasília time."
+    "limitReached": "You have asked all of today's questions. Your text stays here until you can send again. Times are in Brasília time.",
+    "questionsSuspended": "Questions are suspended at the moment. Your text stays here until you can send again."
   },
   "feedback": {
     "systemCreated": "System «{name}» created.",
@@ -1830,6 +1832,11 @@
     "levels": {
       "warning": "Near the limit",
       "reached": "Limit reached"
+    },
+    "suspendedWord": "Suspended",
+    "suspended": {
+      "pages": "Page processing is suspended at the moment.",
+      "questions": "Questions are suspended at the moment."
     }
   }
 }

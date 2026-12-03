@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { UsageMeter } from '@/components/UsageMeter';
 import { limitSize, resetText } from '@/limits';
+import { errorText } from '@/messages';
 
 afterEach(cleanup);
 
@@ -34,6 +35,16 @@ describe('UsageMeter (Story 9.3)', () => {
       expect(shown.textContent).toContain('Limite atingido');
       expect(shown.querySelector('progress')?.value).toBe(100);
     }
+  });
+
+  it('a limit of 0 is a stop, with no reset (Story 9.9)', () => {
+    const { container } = render(<UsageMeter limit="questions" use={{ value: 0, used: 0, resetsAt: '2026-12-04T03:00:00Z' }} language="pt-BR" />);
+    expect(container.textContent).toBe('Perguntas hoje0 de 0 perguntasSuspensas');
+    const said = (limit: string, value: number, language: 'pt-BR' | 'en') =>
+      errorText({ category: 'limit', code: `limit.${limit}`, params: { limit, value, used: 0, resetsAt: '2026-12-04T03:00:00Z' } }, language);
+    expect(said('questions', 0, 'pt-BR')).toBe('As perguntas estão suspensas no momento.');
+    expect(said('pages', 0, 'en')).toBe('Page processing is suspended at the moment.');
+    expect(said('questions', 5, 'pt-BR')).toContain('limite de 5 perguntas por dia');
   });
 
   it('is named, and reads in English too', () => {

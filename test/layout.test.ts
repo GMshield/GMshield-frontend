@@ -943,6 +943,11 @@ describe('the quality report, the actions and the needs-review notice (Story 1.2
     // A later month has room again.
     routes[usage] = use(470);
     expect(await page()).toContain('Agora cabe (470 usadas): tente de novo.');
+    // Page processing stopped by an administrator (a limit of 0, Story 9.9): no reset and no advice to split.
+    const stopped = use(0);
+    routes[usage] = { ...stopped, body: { ...stopped.body, pages: { ...stopped.body.pages, value: 0 } } };
+    expect(await page()).toContain('O processamento de páginas está suspenso no momento, então este material não foi processado.');
+    expect(await page()).not.toContain('Divida o arquivo');
     // More pages than the whole limit: no reset makes it fit.
     const large = material('ingestion.page_limit');
     routes[MATERIAL] = { ...large, body: { ...large.body, pages: { ...reviewPages, total: 501 } } };

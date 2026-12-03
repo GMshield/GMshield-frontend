@@ -1101,6 +1101,7 @@
       "stale": "Este arquivo foi alterado em outro lugar. A escolha agora mostra onde ele fica: faça sua alteração de novo e salve."
     },
     "pageLimit": {
+      "suspended": "O processamento de páginas está suspenso no momento, então este material não foi processado.",
       "over": "Este material tem {pages} páginas e não cabe no limite de {value} páginas por mês ({used} já usadas). O limite zera em {reset} (horário de Brasília).",
       "fits": "Este material tem {pages} páginas e não cabia no limite de {value} páginas por mês. Agora cabe ({used} usadas): tente de novo. O limite zera em {reset} (horário de Brasília).",
       "never": "Este material tem {pages} páginas, mais do que o limite de {value} páginas por mês permite em qualquer mês. Divida o arquivo em partes menores e envie-as. O limite zera em {reset} (horário de Brasília)."
@@ -1377,7 +1378,8 @@
       "declined": "Rascunho não salvo. «Salvar como artefato» continua sob ele.",
       "reopened": "Cartão de salvamento aberto de novo."
     },
-    "limitReached": "Você já fez todas as perguntas de hoje. Seu texto fica guardado aqui até você poder enviar de novo. Os horários são de Brasília."
+    "limitReached": "Você já fez todas as perguntas de hoje. Seu texto fica guardado aqui até você poder enviar de novo. Os horários são de Brasília.",
+    "questionsSuspended": "As perguntas estão suspensas no momento. Seu texto fica guardado aqui até você poder enviar de novo."
   },
   "feedback": {
     "systemCreated": "Sistema «{name}» criado.",
@@ -1830,6 +1832,11 @@
     "levels": {
       "warning": "Perto do limite",
       "reached": "Limite atingido"
+    },
+    "suspendedWord": "Suspensas",
+    "suspended": {
+      "pages": "O processamento de páginas está suspenso no momento.",
+      "questions": "As perguntas estão suspensas no momento."
     }
   }
 }
