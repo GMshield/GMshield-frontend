@@ -17,6 +17,8 @@ export type ViewMenuProps = {
   readonly previews?: boolean;
   /** Whether the list is paged, so the rows a page holds can be chosen. */
   readonly sizes?: boolean;
+  /** Whether the layout (list or grid) can be chosen; a table has none. */
+  readonly layouts?: boolean;
   readonly onChange: (view: ListView) => void;
 };
 
@@ -26,7 +28,7 @@ export type ViewMenuProps = {
  * compact), for a paged list how many rows a page holds, and, for the files, whether thumbnails show. Each choice applies at once and is remembered in this browser.
  * Esc, with focus in the button or the panel, closes it and gives focus back to the button; a press outside closes it.
  */
-export function ViewMenu({ view, language, previews = false, sizes = false, onChange }: ViewMenuProps) {
+export function ViewMenu({ view, language, previews = false, sizes = false, layouts = true, onChange }: ViewMenuProps) {
   const t = translator(language);
   const { open, setOpen, container, button } = useDisclosure();
   const id = useId();
@@ -39,26 +41,28 @@ export function ViewMenu({ view, language, previews = false, sizes = false, onCh
         <NamedIcon name="chevronDown" size={16} />
       </button>
       <div id={id} role="group" aria-label={t('view.menu')} className={styles.panel} hidden={!open}>
-        <fieldset className={styles.group}>
-          <legend className={styles.legend}>{t('view.layout')}</legend>
-          <div className={styles.segments}>
-            {VIEW_LAYOUTS.map((layout) => (
-              <label key={layout} className={styles.segment}>
-                <input
-                  type="radio"
-                  name={`${id}-layout`}
-                  className={styles.radio}
-                  checked={view.layout === layout}
-                  onChange={() => onChange({ ...view, layout })}
-                />
-                <span className={styles.segmentLabel}>
-                  <NamedIcon name={layout} size={18} />
-                  {t(`view.${layout}`)}
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        {layouts ? (
+          <fieldset className={styles.group}>
+            <legend className={styles.legend}>{t('view.layout')}</legend>
+            <div className={styles.segments}>
+              {VIEW_LAYOUTS.map((layout) => (
+                <label key={layout} className={styles.segment}>
+                  <input
+                    type="radio"
+                    name={`${id}-layout`}
+                    className={styles.radio}
+                    checked={view.layout === layout}
+                    onChange={() => onChange({ ...view, layout })}
+                  />
+                  <span className={styles.segmentLabel}>
+                    <NamedIcon name={layout} size={18} />
+                    {t(`view.${layout}`)}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+        ) : null}
         <fieldset className={styles.group}>
           <legend className={styles.legend}>{t('view.density')}</legend>
           <div className={styles.segments}>

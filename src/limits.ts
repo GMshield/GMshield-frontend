@@ -34,6 +34,36 @@ export function limitSize(bytes: number, language: Language): string {
   return `${new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(tenths / 10)} MB`;
 }
 
+const GIGABYTE = 1024 * MEGABYTE;
+
+/** What an account stores (Story 9.5), as the limits say it; a little is never "0 MB". */
+export function storedSize(bytes: number, language: Language): string {
+  return bytes > 0 && bytes < MEGABYTE / 10 ? `< ${limitSize(Math.ceil(MEGABYTE / 10), language)}` : limitSize(bytes, language);
+}
+
+/** A disk's or a memory's size (Story 9.5), in gigabytes of 1024 x 1024 x 1024 bytes ("931,5 GB"). */
+export function serverSize(bytes: number, language: Language): string {
+  return `${new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(bytes / GIGABYTE)} GB`;
+}
+
+const NANOS_PER_CENT = 10_000_000n;
+
+/**
+ * An AI cost (Story 9.5: whole nano-dollars, as text, since they may pass what a number holds) in dollars with two
+ * decimals; "< US$ 0,01" for more than zero but under one cent. Null when it is not such a cost.
+ */
+export function costText(nanos: string, language: Language): string | null {
+  if (!/^\d{1,19}$/.test(nanos)) {
+    return null;
+  }
+  const value = BigInt(nanos);
+  const dollars = new Intl.NumberFormat(language, { style: 'currency', currency: 'USD' });
+  if (value > 0n && value < NANOS_PER_CENT) {
+    return `< ${dollars.format(0.01)}`;
+  }
+  return dollars.format(Number((value + NANOS_PER_CENT / 2n) / NANOS_PER_CENT) / 100);
+}
+
 export function limitCount(count: number, language: Language): string {
   return new Intl.NumberFormat(language).format(count);
 }

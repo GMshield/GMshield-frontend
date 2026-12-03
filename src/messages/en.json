@@ -1578,7 +1578,7 @@
     "separator": " › "
   },
   "administration": {
-    "title": "Audit log",
+    "title": "Administration",
     "subtitle": "What happened to the accounts, newest first. Nothing here can be changed or deleted.",
     "list": "Audit entries",
     "empty": "No entries yet. Actions on accounts appear here.",
@@ -1607,6 +1607,52 @@
       "accountDeletionRequested": "Account deletion requested",
       "accountDeletionReplayed": "Account deletion replayed",
       "sessionTokenReused": "Session ended because a token was reused"
+    },
+    "tabs": {
+      "accounts": "Accounts",
+      "server": "Server",
+      "audit": "Audit log"
+    },
+    "accounts": {
+      "subtitle": "Who uses GMshield and how much, newest account first. Questions and cost are for this month.",
+      "list": "Accounts",
+      "empty": "No accounts yet.",
+      "none": "No accounts match these filters.",
+      "allTiers": "All tiers",
+      "allStates": "All states",
+      "unreadable": "Unreadable account",
+      "noUsername": "No username",
+      "columns": {
+        "username": "Account",
+        "tier": "Tier",
+        "state": "State",
+        "created": "Created",
+        "lastActivity": "Last activity",
+        "storage": "Materials",
+        "questions": "Questions this month",
+        "cost": "AI cost this month"
+      },
+      "states": {
+        "active": "Active",
+        "unconfirmed": "Unconfirmed",
+        "blocked": "Blocked",
+        "deleting": "Being deleted"
+      }
+    },
+    "server": {
+      "subtitle": "How the server is right now. Reload the page to read it again.",
+      "jobs": "Material processing",
+      "waiting": "Waiting",
+      "running": "Running",
+      "failed": "Failed in the last 7 days",
+      "disk": "Disk",
+      "memory": "Memory",
+      "used": "In use",
+      "usedPercent": "{used} ({percent}%)",
+      "total": "Total",
+      "cost": "AI spending",
+      "thisMonth": "This month",
+      "unreadable": "This could not be read right now."
     }
   },
   "usage": {

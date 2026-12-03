@@ -1578,7 +1578,7 @@
     "separator": " › "
   },
   "administration": {
-    "title": "Registro de auditoria",
+    "title": "Administração",
     "subtitle": "O que aconteceu com as contas, do mais recente ao mais antigo. Nada aqui pode ser alterado nem apagado.",
     "list": "Registros de auditoria",
     "empty": "Nenhum registro ainda. Aqui aparecem as ações sobre as contas.",
@@ -1607,6 +1607,52 @@
       "accountDeletionRequested": "Exclusão da conta pedida",
       "accountDeletionReplayed": "Exclusão da conta refeita",
       "sessionTokenReused": "Sessão encerrada por reúso de um token"
+    },
+    "tabs": {
+      "accounts": "Contas",
+      "server": "Servidor",
+      "audit": "Registro de auditoria"
+    },
+    "accounts": {
+      "subtitle": "Quem usa o GMshield e quanto, da conta mais nova à mais antiga. Perguntas e custo são deste mês.",
+      "list": "Contas",
+      "empty": "Nenhuma conta ainda.",
+      "none": "Nenhuma conta com esses filtros.",
+      "allTiers": "Todos os níveis",
+      "allStates": "Todos os estados",
+      "unreadable": "Conta ilegível",
+      "noUsername": "Sem nome de usuário",
+      "columns": {
+        "username": "Conta",
+        "tier": "Nível",
+        "state": "Estado",
+        "created": "Criada em",
+        "lastActivity": "Última atividade",
+        "storage": "Materiais",
+        "questions": "Perguntas no mês",
+        "cost": "Custo de IA no mês"
+      },
+      "states": {
+        "active": "Ativa",
+        "unconfirmed": "Não confirmada",
+        "blocked": "Bloqueada",
+        "deleting": "Em exclusão"
+      }
+    },
+    "server": {
+      "subtitle": "Como o servidor está agora. Recarregue a página para ler de novo.",
+      "jobs": "Processamento de materiais",
+      "waiting": "Esperando",
+      "running": "Em andamento",
+      "failed": "Falharam nos últimos 7 dias",
+      "disk": "Disco",
+      "memory": "Memória",
+      "used": "Em uso",
+      "usedPercent": "{used} ({percent}%)",
+      "total": "Total",
+      "cost": "Gasto com IA",
+      "thisMonth": "Este mês",
+      "unreadable": "Não foi possível ler este dado agora."
     }
   },
   "usage": {

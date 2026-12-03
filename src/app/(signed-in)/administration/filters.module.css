@@ -1,4 +1,4 @@
-/* The audit log's filters (Story 9.1): bordered fields, as in every form, on one line where they fit. */
+/* The filters of the pages of Administração (Story 9.1): bordered fields, as in every form, on one line where they fit. */
 .filters {
   display: flex;
   flex-wrap: wrap;

@@ -1605,7 +1605,7 @@ they sit in `src/`.
   - Deploy order: worker, then the backend (public contract 1.77.0), then the frontend.
 - **Administration: the audit log (Story 9.1, public contract 1.78.0).** Only when `GET /api/v1/me` says
   `administrator`, the account menu links to "Administração" (`/administration`, which redirects to
-  `/administration/audit`). Anyone else gets the not-found page on both, and no page title.
+  `/administration/accounts` from Story 9.5). Anyone else gets the not-found page on both, and no page title.
   - Each row of the paged list (newest first) says what happened in words, when (with the year), who did it and which
     account it concerns. An action without words shows its code; a deleted account is "Conta excluída". With no actor,
     who is "Instalação" for the first administrator's entry, "Não registrado" for something a user did before actors
@@ -1616,6 +1616,18 @@ they sit in `src/`.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.78.0. The stand-in's account is ordinary and its log holds two entries; the
     demo backend's account is an administrator unless `DEMO_ORDINARY=1`.
   - Deploy order: the backend (public contract 1.78.0) first, then the frontend.
+- **Administration: the accounts and the server (Story 9.5, public contract 1.81.0).** "Administração" has three tabs:
+  Contas (`/administration/accounts`, where it opens), Servidor (`/administration/server`) and Registro de auditoria.
+  Anyone but an administrator gets the not-found page.
+  - Contas is a `DataTable`, one column per value, newest account first. The filters (exact username, tier, state) are a
+    GET form, kept in the address with the page. A row whose seal failed is "Conta ilegível"; one being deleted is "Sem
+    nome de usuário". No activity yet is "—". Costs have two decimals, and "< US$ 0,01" for less than a cent.
+  - `DataTable` scrolls sideways in its own frame when the page is narrow. The rows a page holds and the spacing are kept
+    under `accounts` in the view cookie.
+  - Servidor shows the jobs, the disk, the memory and the AI spending of the month. A disk or memory that could not be
+    read says so in its own card.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.81.0.
+  - Deploy order: the backend (public contract 1.81.0) first, then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
