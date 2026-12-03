@@ -1671,7 +1671,17 @@ they sit in `src/`.
   - A conflict keeps what was typed and says the value now in force; the next save is over it. A refused value says why
     beside its field.
   - The audit log says which setting changed, from what to what, with units.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.85.0. Deploy order: the backend first, then the frontend.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.85.0 (1.86.0 from Story 9.10). Deploy order: the backend first, then the frontend.
+- **The AI spending ceiling (Story 9.10, public contract 1.86.0).** Only administrators see amounts.
+  - **Notice:** while the ceiling is reached, `SpendingNotice` says so at the top of every signed-in screen, for every
+    account, with the time it ends in Brasília time. The layout gives the first reading. The component reads again, through
+    the relay `GET /api/v1/spending`, on each change of page and when the tab becomes visible. A save in Limites renders the
+    layout again. A failed reading shows no notice. Closed, it stays closed until the next full load.
+  - **Warning:** from 80% of the ceiling every Administration tab says the cost and the ceiling under the tabs
+    (`administration/spending.ts`). When it cannot be read the tab shows without it.
+  - **Server tab:** the spending card has this month's cost and the ceiling. With a ceiling, it also has the percent used
+    (cut, so 99.9% reads 99%) and the level in words.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.86.0. Deploy order: the backend first, then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

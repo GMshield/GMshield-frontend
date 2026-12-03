@@ -49,6 +49,8 @@ const server = {
   disk: { totalBytes: 107_374_182_400, usedBytes: 53_687_091_200, usedPercent: 53 },
   memory: { totalBytes: 34_359_738_368, usedBytes: 8_589_934_592 },
   costNanos: '2345678901',
+  spendingCeiling: null,
+  spendingLevel: 'none',
 };
 
 let backend: Awaited<ReturnType<typeof startScripted>> | undefined;
@@ -211,7 +213,7 @@ describe('Administration dashboard (Story 9.5)', () => {
       'Processamento de materiais Esperando 2 Em andamento 1 Falharam nos últimos 7 dias 3',
       'Disco Em uso 50 GB (53%) Total 100 GB',
       'Memória Em uso 8 GB Total 32 GB',
-      'Gasto com IA Este mês US$ 2,35',
+      'Gasto com IA Este mês US$ 2,35 Teto sem teto',
     ]);
   });
 

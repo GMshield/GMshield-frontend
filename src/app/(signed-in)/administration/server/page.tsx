@@ -3,14 +3,16 @@ import { notFound } from 'next/navigation';
 import { notFoundFor } from '@/app/not-found';
 import { Notice } from '@/components/Notice';
 import { Card } from '@/components/PageHeader';
-import { costText, limitCount, serverSize } from '@/limits';
+import { ceilingPercent, costText, limitCount, serverSize } from '@/limits';
 import { errorText, translator, type Language, type Translate } from '@/messages';
 import { currentPreferences } from '@/preferences';
 import { requestAccount } from '@/server/accounts';
 import { readServer, type AdministrationServer } from '@/server/administration';
 import { currentSessionToken } from '@/server/session-cookies';
+import { settingText } from '@/setting-values';
 
 import { AdministrationHeader } from '../AdministrationHeader';
+import { spendingWarning } from '../spending';
 import styles from './server.module.css';
 
 export { administrationMetadata as generateMetadata } from '../metadata';
@@ -37,9 +39,35 @@ function Figures({ id, heading, facts, unreadable }: { readonly id: string; read
   );
 }
 
+/** The levels of the spending ceiling that this frontend has a word for. */
+const LEVELS = ['normal', 'warning', 'reached'] as const;
+
+/** This month's cost, and the ceiling with how much of it that is (Story 9.10); null when they cannot be said. */
+function spendingFacts({ costNanos, spendingCeiling, spendingLevel }: AdministrationServer, language: Language, t: Translate): readonly Fact[] | null {
+  const cost = costText(costNanos, language);
+  if (cost === null) {
+    return null;
+  }
+  const month: Fact = [t('administration.server.thisMonth'), cost];
+  const ceiling: Fact = [t('administration.server.ceiling'), settingText('spending_ceiling', spendingCeiling, language, t)];
+  if (spendingCeiling === null) {
+    return [month, ceiling];
+  }
+  const percent = ceilingPercent(costNanos, spendingCeiling, language);
+  const level = LEVELS.find((known) => known === spendingLevel);
+  if (percent === null || level === undefined) {
+    return null;
+  }
+  return [
+    month,
+    ceiling,
+    [t('administration.server.ceilingUsed'), percent],
+    [t('administration.server.ceilingLevel'), t(`administration.server.ceilingLevels.${level}`)],
+  ];
+}
+
 function ServerFigures({ server, language, t }: { readonly server: AdministrationServer; readonly language: Language; readonly t: Translate }) {
   const { jobs, disk, memory } = server;
-  const cost = costText(server.costNanos, language);
   const size = (bytes: number) => serverSize(bytes, language);
   const unreadable = t('administration.server.unreadable');
   return (
@@ -83,7 +111,7 @@ function ServerFigures({ server, language, t }: { readonly server: Administratio
       <Figures
         id="server-cost"
         heading={t('administration.server.cost')}
-        facts={cost === null ? null : [[t('administration.server.thisMonth'), cost]]}
+        facts={spendingFacts(server, language, t)}
         unreadable={unreadable}
       />
     </div>
@@ -91,8 +119,8 @@ function ServerFigures({ server, language, t }: { readonly server: Administratio
 }
 
 /**
- * The server (Story 9.5), for administrators: the installation's jobs, disk, memory and AI spending, as read when the page
- * opens. Anyone else gets the single not-found page; the backend refuses them the same way.
+ * The server (Story 9.5), for administrators: the installation's jobs, disk, memory and AI spending with its ceiling (Story
+ * 9.10), as read when the page opens. Anyone else gets the single not-found page; the backend refuses them the same way.
  */
 export default async function ServerPage() {
   const [{ language }, token] = await Promise.all([currentPreferences(), currentSessionToken()]);
@@ -107,7 +135,13 @@ export default async function ServerPage() {
   }
   return (
     <>
-      <AdministrationHeader current="server" subtitle={t('administration.server.subtitle')} t={t} />
+      <AdministrationHeader
+        current="server"
+        subtitle={t('administration.server.subtitle')}
+        warning={server.ok ? spendingWarning(server.data, language, t) : null}
+        language={language}
+        t={t}
+      />
       {server.ok ? (
         <ServerFigures server={server.data} language={language} t={t} />
       ) : (

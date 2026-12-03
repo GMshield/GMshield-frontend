@@ -613,7 +613,8 @@
     "indexingRetrying": "Could not prepare {count} passages for search; trying again in a few minutes.",
     "indexingRetryingOne": "Could not prepare {count} passage for search; trying again in a few minutes.",
     "indexingFailed": "Could not prepare {count} passages for search.",
-    "indexingFailedOne": "Could not prepare {count} passage for search."
+    "indexingFailedOne": "Could not prepare {count} passage for search.",
+    "ceilingReached": "This month's AI spending ceiling was reached: every account uses the lightweight model until {reset} (Brasília time), or until the ceiling is raised."
   },
   "errors": {
     "categories": {
@@ -1726,7 +1727,19 @@
       "total": "Total",
       "cost": "AI spending",
       "thisMonth": "This month",
+      "ceiling": "Ceiling",
+      "ceilingUsed": "Used of the ceiling",
+      "ceilingLevel": "Status",
+      "ceilingLevels": {
+        "normal": "Under 80% of the ceiling",
+        "warning": "80% of the ceiling or more",
+        "reached": "Ceiling reached"
+      },
       "unreadable": "This could not be read right now."
+    },
+    "spending": {
+      "warning": "This month's AI spending has reached {percent} of its ceiling: {cost} of {ceiling}.",
+      "reached": "This month's AI spending has reached its ceiling: {cost} of {ceiling} ({percent})."
     },
     "lastLimit": "The last one was: {limit}.",
     "blockedUntil": "Blocked until:",

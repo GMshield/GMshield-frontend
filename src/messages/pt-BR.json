@@ -613,7 +613,8 @@
     "indexingRetrying": "Não foi possível preparar {count} trechos para busca; nova tentativa em alguns minutos.",
     "indexingRetryingOne": "Não foi possível preparar {count} trecho para busca; nova tentativa em alguns minutos.",
     "indexingFailed": "Não foi possível preparar {count} trechos para busca.",
-    "indexingFailedOne": "Não foi possível preparar {count} trecho para busca."
+    "indexingFailedOne": "Não foi possível preparar {count} trecho para busca.",
+    "ceilingReached": "O teto de gasto com IA deste mês foi atingido: todas as contas usam o modelo leve até {reset} (horário de Brasília), ou até o teto aumentar."
   },
   "errors": {
     "categories": {
@@ -1726,7 +1727,19 @@
       "total": "Total",
       "cost": "Gasto com IA",
       "thisMonth": "Este mês",
+      "ceiling": "Teto",
+      "ceilingUsed": "Usado do teto",
+      "ceilingLevel": "Situação",
+      "ceilingLevels": {
+        "normal": "Abaixo de 80% do teto",
+        "warning": "A partir de 80% do teto",
+        "reached": "Teto atingido"
+      },
       "unreadable": "Não foi possível ler este dado agora."
+    },
+    "spending": {
+      "warning": "O gasto com IA deste mês chegou a {percent} do teto: {cost} de {ceiling}.",
+      "reached": "O gasto com IA deste mês atingiu o teto: {cost} de {ceiling} ({percent})."
     },
     "lastLimit": "O último foi: {limit}.",
     "blockedUntil": "Bloqueada até:",

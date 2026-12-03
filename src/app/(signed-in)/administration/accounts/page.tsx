@@ -16,6 +16,7 @@ import { listPage } from '@/server/list-page';
 import { currentSessionToken } from '@/server/session-cookies';
 
 import { AdministrationHeader } from '../AdministrationHeader';
+import { readSpendingWarning } from '../spending';
 import styles from '../filters.module.css';
 import { changeAccountAction, signInAgainAction } from './actions';
 import { accountColumns, accountRow, stateText, tierText } from './rows';
@@ -109,9 +110,12 @@ export default async function AccountsPage({ searchParams }: { readonly searchPa
   }
   const t = translator(language);
   const filters = filtersOf(query);
-  const list = account.ok
-    ? await listPage((ask) => listAccounts(token ?? '', { ...ask, ...filters }), pageParam(query.page), views.accounts.size)
-    : account;
+  const [list, warning] = account.ok
+    ? await Promise.all([
+        listPage((ask) => listAccounts(token ?? '', { ...ask, ...filters }), pageParam(query.page), views.accounts.size),
+        readSpendingWarning(token ?? '', language, t),
+      ])
+    : [account, null];
   if (!list.ok) {
     notFoundFor(list.problem);
   }
@@ -125,7 +129,7 @@ export default async function AccountsPage({ searchParams }: { readonly searchPa
   const toolbar = <Filters filters={filters} t={t} />;
   return (
     <>
-      <AdministrationHeader current="accounts" subtitle={t('administration.accounts.subtitle')} t={t} />
+      <AdministrationHeader current="accounts" subtitle={t('administration.accounts.subtitle')} warning={warning} language={language} t={t} />
       {!list.ok ? (
         <>
           {filtered ? toolbar : null}

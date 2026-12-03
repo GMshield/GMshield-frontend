@@ -12,6 +12,7 @@ import { currentSessionToken } from '@/server/session-cookies';
 import { SETTING_GROUPS, settingText, settingUnit, type SettingGroup, type SettingName } from '@/setting-values';
 
 import { AdministrationHeader } from '../AdministrationHeader';
+import { readSpendingWarning } from '../spending';
 import { changeSettingsAction } from './actions';
 import styles from './limits.module.css';
 
@@ -32,7 +33,9 @@ export default async function LimitsPage() {
     notFound();
   }
   const t = translator(language);
-  const settings = account.ok ? await readSettings(token ?? '') : account;
+  const [settings, warning] = account.ok
+    ? await Promise.all([readSettings(token ?? ''), readSpendingWarning(token ?? '', language, t)])
+    : [account, null];
   if (!settings.ok) {
     notFoundFor(settings.problem);
   }
@@ -50,7 +53,7 @@ export default async function LimitsPage() {
     });
   return (
     <>
-      <AdministrationHeader current="limits" subtitle={t('administration.limits.subtitle')} t={t} />
+      <AdministrationHeader current="limits" subtitle={t('administration.limits.subtitle')} warning={warning} language={language} t={t} />
       {settings.ok ? (
         <div className={styles.cards}>
           {(Object.keys(SETTING_GROUPS) as SettingGroup[]).map((group) => (

@@ -16,6 +16,7 @@ import { listPage } from '@/server/list-page';
 import { currentSessionToken } from '@/server/session-cookies';
 
 import { AdministrationHeader } from '../AdministrationHeader';
+import { readSpendingWarning } from '../spending';
 import styles from '../filters.module.css';
 import { actionText, auditRow, KNOWN_ACTIONS } from './rows';
 
@@ -94,9 +95,12 @@ export default async function AuditLogPage({ searchParams }: { readonly searchPa
   }
   const t = translator(language);
   const filters = filtersOf(query);
-  const list = account.ok
-    ? await listPage((ask) => listAuditEntries(token ?? '', { ...ask, ...filters }), pageParam(query.page), views.audit.size)
-    : account;
+  const [list, warning] = account.ok
+    ? await Promise.all([
+        listPage((ask) => listAuditEntries(token ?? '', { ...ask, ...filters }), pageParam(query.page), views.audit.size),
+        readSpendingWarning(token ?? '', language, t),
+      ])
+    : [account, null];
   if (!list.ok) {
     notFoundFor(list.problem);
   }
@@ -104,7 +108,7 @@ export default async function AuditLogPage({ searchParams }: { readonly searchPa
   const toolbar = <Filters filters={filters} t={t} />;
   return (
     <>
-      <AdministrationHeader current="audit" subtitle={t('administration.subtitle')} t={t} />
+      <AdministrationHeader current="audit" subtitle={t('administration.subtitle')} warning={warning} language={language} t={t} />
       {!list.ok ? (
         <>
           {filtered ? toolbar : null}
