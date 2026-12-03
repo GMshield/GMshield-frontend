@@ -47,6 +47,11 @@
 
 /* Under 768px: the campaign name only. */
 @media (max-width: 767px) {
+  /* One line: the scope popover's empty wrapper never takes a second one, which lifted the name off the icons' line. */
+  .bar {
+    flex-wrap: nowrap;
+  }
+
   .system,
   .separator {
     display: none;
