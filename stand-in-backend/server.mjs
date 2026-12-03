@@ -116,6 +116,9 @@
 // declared.
 // Story 9.7 (contract 1.83.0): PUT and DELETE /api/v1/administration/blocks/{accountId} and DELETE
 // /api/v1/administration/accounts/{accountId} do the same.
+// Story 9.8 (contract 1.84.0): no account of the list is under an automatic block (`automaticBlock` null), PUT
+// /api/v1/administration/blocks/{accountId}/permanent answers 204, and a password sign-in whose login holds "automatica"
+// answers 403 request.account_blocked with `params.until`, so / says until when.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -333,18 +336,25 @@ export const PASSWORD_SIGN_IN_PATH = '/api/v1/sign-in/password';
 /** The most of that route's body that is read; a longer one gets the example answer. */
 const PASSWORD_SIGN_IN_BODY_LIMIT = 4096;
 
+/** Story 9.8: when the stand-in's automatic block ends. */
+export const STAND_IN_UNTIL = '2026-12-04T12:00:00Z';
+
 /** Story 8.5: the wait of the stand-in's 429, in seconds. */
 export const STAND_IN_WAIT_SECONDS = 120;
 
 /**
  * The answer to a password sign-in whose login holds one of the stand-in's words: "pendente" (unconfirmed, with the
- * sign-up's pending), "bloqueada" (blocked), "errada" (wrong) or "muitas" (too many attempts, Story 8.5); null for any
+ * sign-up's pending), "automatica" (blocked until a time, Story 9.8), "bloqueada" (blocked), "errada" (wrong) or "muitas" (too many attempts, Story 8.5); null for any
  * other login, which gets the example session.
  */
 export function passwordSignInAnswer(login, traceId) {
   const words = typeof login === 'string' ? login.toLowerCase() : '';
   if (words.includes('pendente')) {
     return { status: 200, type: 'application/json', body: { outcome: 'unconfirmed', pending: SIGN_UP_PENDING } };
+  }
+  if (words.includes('automatica')) {
+    const refused = problem(403, 'account_blocked', 'Account blocked', traceId);
+    return { ...refused, body: { ...refused.body, params: { until: STAND_IN_UNTIL } } };
   }
   if (words.includes('bloqueada')) {
     return problem(403, 'account_blocked', 'Account blocked', traceId);
@@ -428,6 +438,7 @@ export const EXAMPLES = {
         state: 'deleting',
         createdAt: '2026-12-02T09:00:00Z',
         lastActivityAt: null,
+        automaticBlock: null,
         storageBytes: 0,
         questions: 0,
         costNanos: '0',
@@ -439,6 +450,7 @@ export const EXAMPLES = {
         state: 'active',
         createdAt: '2026-11-18T12:00:00Z',
         lastActivityAt: '2026-12-03T10:15:00Z',
+        automaticBlock: null,
         storageBytes: 52428800,
         questions: 12,
         costNanos: '1234567890',

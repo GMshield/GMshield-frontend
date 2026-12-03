@@ -1651,7 +1651,17 @@ they sit in `src/`.
     (`src/app/sign-in/again.ts`, shared with `/account`) comes back to the list with its filters and page.
   - `request.last_administrator` also shows in the dialog of `/account`. The audit log has words for `account.blocked` and
     `account.unblocked`.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.83.0. Deploy order: the backend first, then the frontend.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.83.0 (1.84.0 from Story 9.8). Deploy order: the backend first, then the frontend.
+- **Administration: automatic blocks (Story 9.8, public contract 1.84.0).** An account blocked by itself for 24 hours reads
+  "bloqueada (automático)" in Contas, and "Ações" starts with "Ver bloqueio".
+  - The dialog (`BlockDetails`) has the reason, the start, the end, the time left when it opened and the last events. It
+    offers "Desbloquear" and "Manter bloqueada" (`keep`), through `changeAccountAction`. After a keep the row says plain
+    "Bloqueada", with no "Ver bloqueio".
+  - The audit log says why, until when and the last events (`blockText`; `ItemList` rows take `moments`).
+  - A sign-in refused with `params.until` (password or Google) goes to `/?signIn=request.account_blocked&until=<instant>`,
+    and `BlockedNotice` says it in the visitor's time zone. Anything but an instant is dropped (`blockedUntil`).
+  - The stand-in refuses a login holding "automatica" that way. `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.84.0. Deploy order:
+    the backend first, then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

@@ -786,7 +786,8 @@
     "notices": {
       "reauthenticate": "Entre de novo para confirmar a exclusão da conta.",
       "deleted": "Conta excluída."
-    }
+    },
+    "blockedUntil": "Esta conta está bloqueada até {until}."
   },
   "username": {
     "title": "Escolha um nome de usuário",
@@ -1430,7 +1431,8 @@
     "accountNotChanged": "A alteração não foi feita. Tente de novo.",
     "accountBlocked": "Conta bloqueada.",
     "accountUnblocked": "Conta desbloqueada.",
-    "accountDeleting": "Exclusão da conta iniciada."
+    "accountDeleting": "Exclusão da conta iniciada.",
+    "accountKept": "Conta mantida bloqueada, sem prazo."
   },
   "notifications": {
     "title": "Notificações",
@@ -1619,7 +1621,10 @@
       "accountDeletionReplayed": "Exclusão da conta refeita",
       "sessionTokenReused": "Sessão encerrada por reúso de um token",
       "accountBlocked": "Conta bloqueada",
-      "accountUnblocked": "Conta desbloqueada"
+      "accountUnblocked": "Conta desbloqueada",
+      "accountBlockedAutomatically": "Conta bloqueada automaticamente",
+      "accountBlockEnded": "Bloqueio automático terminou",
+      "accountBlockKept": "Bloqueio mantido sem prazo"
     },
     "tabs": {
       "accounts": "Contas",
@@ -1675,7 +1680,32 @@
         "deleteTitle": "Excluir a conta «{name}»?",
         "deleteConsequence": "A conta sai de todas as sessões, e ela e tudo o que há nela são apagados para sempre, em até 24 horas. Não há como desfazer.",
         "deleteConfirm": "Excluir conta",
-        "signInAgain": "Entrar de novo"
+        "signInAgain": "Entrar de novo",
+        "viewBlock": "Ver bloqueio",
+        "keep": "Manter bloqueada"
+      },
+      "blockedAutomatically": "bloqueada (automático)",
+      "block": {
+        "title": "Bloqueio de «{name}»",
+        "close": "Fechar",
+        "started": "Bloqueada em",
+        "ends": "Termina em",
+        "timeLeft": "Tempo restante",
+        "left": "{hours} h {minutes} min",
+        "over": "O prazo acabou; a conta é liberada em instantes.",
+        "events": "Últimas ocorrências",
+        "reasons": {
+          "limit": "A conta tentou passar dos limites {count} vezes.",
+          "upload": "A conta enviou {count} arquivos rejeitados.",
+          "rate": "A conta passou do ritmo de pedidos em {count} minutos diferentes.",
+          "other": "A conta foi bloqueada por {count} ocorrências."
+        },
+        "limits": {
+          "file_size": "tamanho do arquivo",
+          "storage": "armazenamento",
+          "pages": "páginas do mês",
+          "questions": "perguntas do dia"
+        }
       }
     },
     "server": {
@@ -1692,7 +1722,10 @@
       "cost": "Gasto com IA",
       "thisMonth": "Este mês",
       "unreadable": "Não foi possível ler este dado agora."
-    }
+    },
+    "lastLimit": "O último foi: {limit}.",
+    "blockedUntil": "Bloqueada até:",
+    "lastEvents": "Últimas ocorrências:"
   },
   "usage": {
     "heading": "Uso e limites",

@@ -37,6 +37,8 @@ export type ConfirmationDialogProps = {
    * colour; `solid` is a confirmation that removes nothing (an export), filled in the text colour.
    */
   readonly confirmTone?: 'danger' | 'solid';
+  /** Story 9.8: another thing the dialog may do, between the way out and the confirmation. */
+  readonly secondary?: { readonly label: string; readonly onClick: () => void };
   /** Story 5.7 part B: the id of what describes the confirmation (why it is unavailable, what it covers). */
   readonly confirmDescribedBy?: string;
 };
@@ -59,6 +61,7 @@ export function ConfirmationDialog({
   confirmDisabled = false,
   confirmTone = 'danger',
   confirmDescribedBy,
+  secondary,
 }: ConfirmationDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -121,6 +124,7 @@ export function ConfirmationDialog({
         <PillButton ref={cancelRef} onClick={onCancel}>
           {cancelLabel ?? messagesFor(language).dialog.cancel}
         </PillButton>
+        {secondary === undefined ? null : <PillButton onClick={secondary.onClick}>{secondary.label}</PillButton>}
         <PillButton
           variant={confirmTone}
           className={confirmTone === 'danger' ? styles.confirm : undefined}

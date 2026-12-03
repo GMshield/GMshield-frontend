@@ -786,7 +786,8 @@
     "notices": {
       "reauthenticate": "Sign in again to confirm the account deletion.",
       "deleted": "Account deleted."
-    }
+    },
+    "blockedUntil": "This account is blocked until {until}."
   },
   "username": {
     "title": "Choose a username",
@@ -1430,7 +1431,8 @@
     "accountNotChanged": "The change was not made. Try again.",
     "accountBlocked": "Account blocked.",
     "accountUnblocked": "Account unblocked.",
-    "accountDeleting": "Account deletion started."
+    "accountDeleting": "Account deletion started.",
+    "accountKept": "Account kept blocked, with no end date."
   },
   "notifications": {
     "title": "Notifications",
@@ -1619,7 +1621,10 @@
       "accountDeletionReplayed": "Account deletion replayed",
       "sessionTokenReused": "Session ended because a token was reused",
       "accountBlocked": "Account blocked",
-      "accountUnblocked": "Account unblocked"
+      "accountUnblocked": "Account unblocked",
+      "accountBlockedAutomatically": "Account blocked automatically",
+      "accountBlockEnded": "Automatic block ended",
+      "accountBlockKept": "Block kept with no end date"
     },
     "tabs": {
       "accounts": "Accounts",
@@ -1675,7 +1680,32 @@
         "deleteTitle": "Delete the account «{name}»?",
         "deleteConsequence": "The account is signed out everywhere, and it and everything in it are erased for good, within 24 hours. There is no undo.",
         "deleteConfirm": "Delete account",
-        "signInAgain": "Sign in again"
+        "signInAgain": "Sign in again",
+        "viewBlock": "View block",
+        "keep": "Keep blocked"
+      },
+      "blockedAutomatically": "blocked (automatic)",
+      "block": {
+        "title": "Block of «{name}»",
+        "close": "Close",
+        "started": "Blocked on",
+        "ends": "Ends on",
+        "timeLeft": "Time left",
+        "left": "{hours} h {minutes} min",
+        "over": "The time is over; the account is released in moments.",
+        "events": "Last events",
+        "reasons": {
+          "limit": "The account tried to pass its limits {count} times.",
+          "upload": "The account sent {count} rejected files.",
+          "rate": "The account went over its request rate in {count} different minutes.",
+          "other": "The account was blocked for {count} events."
+        },
+        "limits": {
+          "file_size": "file size",
+          "storage": "storage",
+          "pages": "pages this month",
+          "questions": "questions today"
+        }
       }
     },
     "server": {
@@ -1692,7 +1722,10 @@
       "cost": "AI spending",
       "thisMonth": "This month",
       "unreadable": "This could not be read right now."
-    }
+    },
+    "lastLimit": "The last one was: {limit}.",
+    "blockedUntil": "Blocked until:",
+    "lastEvents": "Last events:"
   },
   "usage": {
     "heading": "Usage and limits",

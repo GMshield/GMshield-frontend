@@ -38,6 +38,7 @@ const account = (n: number, fields: Record<string, unknown> = {}) => ({
   state: 'active',
   createdAt: '2026-11-18T12:00:00Z',
   lastActivityAt: '2026-12-03T10:15:00Z',
+  automaticBlock: null,
   storageBytes: 52_428_800,
   questions: 1234,
   costNanos: '1234567890',
@@ -122,9 +123,13 @@ describe('Administration dashboard (Story 9.5)', () => {
       account(3, { username: null, state: 'deleting', storageBytes: 10, costNanos: '1' }),
       account(4, { username: null, tier: null, state: null }),
       account(5, { tier: 'future_tier', state: 'unconfirmed' }),
+      account(6, {
+        state: 'blocked',
+        automaticBlock: { kind: 'rate', count: 10, events: [], startedAt: '2026-12-03T09:00:00Z', endsAt: '2026-12-04T09:00:00Z' },
+      }),
     ];
     await scripted({ 'GET /api/v1/me': me(true), [ACCOUNTS]: { status: 200, body: { items, total: items.length } } });
-    const { menu, add, remove, block, unblock, delete: erase } = ptBR.administration.accounts.actions;
+    const { menu, add, remove, block, unblock, viewBlock, delete: erase } = ptBR.administration.accounts.actions;
     // The pill, then its hidden menu.
     const [USER, ADMIN] = [[add, block, erase], [unblock, remove]].map((items) => [menu, ...items].join(' '));
     const html = await accountsHtml();
@@ -137,6 +142,7 @@ describe('Administration dashboard (Story 9.5)', () => {
       ['Sem nome de usuário', 'Comum', 'Em exclusão', created, active, '< 0,1 MB', '1.234', '< US$ 0,01', ''],
       ['Conta ilegível', '—', '—', created, active, '50 MB', '1.234', 'US$ 1,23', ''],
       ['mestre_5', 'future_tier', 'Não confirmada', created, active, '50 MB', '1.234', 'US$ 1,23', ''],
+      ['mestre_6', 'Comum', 'bloqueada (automático)', created, active, '50 MB', '1.234', 'US$ 1,23', [menu, viewBlock, unblock, erase].join(' ')],
     ]);
     expect(html).not.toMatch(/<[^>]+\sstyle=|@/);
     cookieJar['__Host-gmshield-lang'] = 'en';
@@ -144,6 +150,7 @@ describe('Administration dashboard (Story 9.5)', () => {
     expect(english[0]).toEqual(Object.values(en.administration.accounts.columns));
     expect(english[4]!.slice(0, 3)).toEqual(['Unreadable account', '—', '—']);
     expect(english[3]!.at(-2)).toBe('< $0.01');
+    expect(english[6]![2]).toBe('blocked (automatic)');
   });
 
   it('the filters and the page are in the address and reach the backend; what cannot be a filter is dropped', async () => {

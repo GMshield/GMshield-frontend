@@ -25,6 +25,7 @@ const DONE = {
   block: 'feedback.accountBlocked',
   unblock: 'feedback.accountUnblocked',
   delete: 'feedback.accountDeleting',
+  keep: 'feedback.accountKept',
 } as const satisfies Record<AccountChange, MessagePath>;
 
 function changeFrom(value: unknown): AccountChange | null {
@@ -70,7 +71,7 @@ async function refused(problem: unknown, token: string, path: string): Promise<A
 
 /**
  * An action confirmed on an account's row: the allowlist (Story 9.6), "Bloquear", "Desbloquear" and "Excluir conta" (Story
- * 9.7), with the account's id, the change and the list's address. Once the backend has done it, a toast says so and the
+ * 9.7) and "Manter bloqueada" (Story 9.8), with the account's id, the change and the list's address. Once the backend has done it, a toast says so and the
  * list is read again where it is, filters and page kept. Who removed themselves goes to the home page with the toast, their
  * session renewed, so the "Administração" entry is gone. A refusal comes back as text. A malformed form never reaches the
  * backend.

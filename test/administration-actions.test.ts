@@ -25,7 +25,7 @@ vi.mock('next/form', async () => {
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { default: AccountsPage } = await import('@/app/(signed-in)/administration/accounts/page');
 const { changeAccountAction, signInAgainAction } = await import('@/app/(signed-in)/administration/accounts/actions');
-const { actionText } = await import('@/app/(signed-in)/administration/audit/rows');
+const { actionText, auditRow } = await import('@/app/(signed-in)/administration/audit/rows');
 const { translator } = await import('@/messages');
 const ptBR = (await import('@/messages/pt-BR.json')).default;
 const en = (await import('@/messages/en.json')).default;
@@ -193,6 +193,7 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
       state,
       createdAt: '2026-11-18T12:00:00Z',
       lastActivityAt: null,
+      automaticBlock: null,
       storageBytes: 0,
       questions: 0,
       costNanos: '0',
@@ -206,7 +207,7 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
   });
 
   it('the page gives its rows the list address, with its filters and page', async () => {
-    const item = { id: OTHER, username: 'davi', tier: 'ordinary', state: 'active', createdAt: '2026-11-18T12:00:00Z', lastActivityAt: null, storageBytes: 0, questions: 0, costNanos: '0' };
+    const item = { id: OTHER, username: 'davi', tier: 'ordinary', state: 'active', createdAt: '2026-11-18T12:00:00Z', lastActivityAt: null, automaticBlock: null, storageBytes: 0, questions: 0, costNanos: '0' };
     await scripted({ 'GET /api/v1/administration/accounts?limit=10&offset=10&tier=ordinary&state=active': { status: 200, body: { items: [item], total: 11 } } });
     const page = await AccountsPage({ searchParams: Promise.resolve({ tier: 'ordinary', state: 'active', page: '2' }) });
     type Node = { props: { rows?: { cells: { props: { path: string } }[] }[]; children?: Node[] } };
@@ -214,11 +215,12 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
     expect(table.props.rows![0]!.cells.at(-1)!.props.path).toBe(`${PATH}?tier=ordinary&state=active&page=2`);
   });
 
-  it('blocks, unblocks or deletes: the backend, the toast, the layout read again, and no redirect', async () => {
-    await scripted({ [`PUT ${BLOCKS}/${OTHER}`]: { status: 204 }, [`DELETE ${BLOCKS}/${OTHER}`]: { status: 204 }, [`DELETE ${ACCOUNTS}/${OTHER}`]: { status: 204 } });
+  it('blocks, unblocks, keeps or deletes: the backend, the toast, the layout read again, and no redirect', async () => {
+    await scripted({ [`PUT ${BLOCKS}/${OTHER}`]: { status: 204 }, [`PUT ${BLOCKS}/${OTHER}/permanent`]: { status: 204 }, [`DELETE ${BLOCKS}/${OTHER}`]: { status: 204 }, [`DELETE ${ACCOUNTS}/${OTHER}`]: { status: 204 } });
     for (const [kind, call, toast] of [
       ['block', `PUT ${BLOCKS}/${OTHER}`, 'accountBlocked'],
       ['unblock', `DELETE ${BLOCKS}/${OTHER}`, 'accountUnblocked'],
+      ['keep', `PUT ${BLOCKS}/${OTHER}/permanent`, 'accountKept'],
       ['delete', `DELETE ${ACCOUNTS}/${OTHER}`, 'accountDeleting'],
     ] as const) {
       for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
@@ -244,8 +246,8 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
         [500, 'integrity.failed', categories.integrity],
       ] as const) {
         const refused = refusal(status, code);
-        await scripted({ [`PUT ${BLOCKS}/${OTHER}`]: refused, [`DELETE ${BLOCKS}/${OTHER}`]: refused, [`DELETE ${ACCOUNTS}/${OTHER}`]: refused });
-        for (const kind of ['block', 'unblock', 'delete']) {
+        await scripted({ [`PUT ${BLOCKS}/${OTHER}`]: refused, [`PUT ${BLOCKS}/${OTHER}/permanent`]: refused, [`DELETE ${BLOCKS}/${OTHER}`]: refused, [`DELETE ${ACCOUNTS}/${OTHER}`]: refused });
+        for (const kind of ['block', 'unblock', 'keep', 'delete']) {
           const state = await change({ id: OTHER, change: kind, path: FILTERED });
           expect(text).not.toContain(code);
           expect(state).toEqual({ error: text, reauthenticate: code === 'session.reauthentication_required' });
@@ -276,7 +278,7 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
   });
 
   it("the page marks the signed-in administrator's own row, and no other", async () => {
-    const item = { username: 'davi', tier: 'allowlisted', state: 'active', createdAt: '2026-11-18T12:00:00Z', lastActivityAt: null, storageBytes: 0, questions: 0, costNanos: '0' };
+    const item = { username: 'davi', tier: 'allowlisted', state: 'active', createdAt: '2026-11-18T12:00:00Z', lastActivityAt: null, automaticBlock: null, storageBytes: 0, questions: 0, costNanos: '0' };
     const items = [{ ...item, id: ME_ID }, { ...item, id: OTHER }];
     await scripted({ 'GET /api/v1/administration/accounts?limit=10': { status: 200, body: { items, total: 2 } } });
     const page = await AccountsPage();
@@ -294,6 +296,35 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
     expect(actionText('account.allowlist_removed', translator('en'))).toBe('Account removed from the allowlist');
     expect(actionText('account.blocked', translator('pt-BR'))).toBe('Conta bloqueada');
     expect(actionText('account.unblocked', translator('en'))).toBe('Account unblocked');
+    expect(actionText('account.blocked_automatically', translator('pt-BR'))).toBe('Conta bloqueada automaticamente');
+    expect(actionText('account.block_ended', translator('en'))).not.toContain('account.');
+    expect(actionText('account.block_kept', translator('en'))).not.toContain('account.');
+    expect(Object.keys(en.administration.accounts.block)).toEqual(Object.keys(ptBR.administration.accounts.block));
     expect(Object.keys(en.administration.accounts.actions)).toEqual(Object.keys(ptBR.administration.accounts.actions));
+  });
+
+  it('an automatic block in the audit log says why, until when and the last events (Story 9.8)', () => {
+    const at = Date.parse('2026-12-03T09:00:00Z');
+    const item = {
+      id: OTHER,
+      at: '2026-12-03T10:00:00Z',
+      action: 'account.blocked_automatically',
+      actorId: null,
+      actorUsername: null,
+      accountId: OTHER,
+      accountUsername: 'davi',
+      details: { sealVersion: 3, kind: 'limit', limit: 'storage', count: 20, endsAt: at + 86_400_000, event1: at, event2: at + 1000 },
+    } as unknown as Parameters<typeof auditRow>[0];
+    const t = translator('pt-BR');
+    expect(auditRow(item, t).moments).toEqual([
+      { label: 'A conta tentou passar dos limites 20 vezes. O último foi: armazenamento.', times: [] },
+      { label: 'Bloqueada até:', times: ['2026-12-04T09:00:00.000Z'] },
+      { label: 'Últimas ocorrências:', times: ['2026-12-03T09:00:00.000Z', '2026-12-03T09:00:01.000Z'] },
+    ]);
+    // Details of a kind without words, or without times, still read as text.
+    expect(auditRow({ ...item, details: { kind: 'future', count: 3, endsAt: 'x' } }, t).moments).toEqual([
+      { label: 'A conta foi bloqueada por 3 ocorrências.', times: [] },
+    ]);
+    expect(auditRow({ ...item, action: 'account.block_kept', details: { sealVersion: 4 } }, t).moments).toBeUndefined();
   });
 });
