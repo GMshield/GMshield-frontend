@@ -124,14 +124,16 @@ describe('Administration dashboard (Story 9.5)', () => {
       account(5, { tier: 'future_tier', state: 'unconfirmed' }),
     ];
     await scripted({ 'GET /api/v1/me': me(true), [ACCOUNTS]: { status: 200, body: { items, total: items.length } } });
-    const { add: ADD, remove: REMOVE } = ptBR.administration.accounts.allowlist;
+    const { menu, add, remove, block, unblock, delete: erase } = ptBR.administration.accounts.actions;
+    // The pill, then its hidden menu.
+    const [USER, ADMIN] = [[add, block, erase], [unblock, remove]].map((items) => [menu, ...items].join(' '));
     const html = await accountsHtml();
     const created = '18 de nov. de 2026, 12:00 UTC';
     const active = '3 de dez. de 2026, 10:15 UTC';
     expect(cells(html)).toEqual([
       Object.values(ptBR.administration.accounts.columns),
-      ['mestre_1', 'Comum', 'Ativa', created, active, '50 MB', '1.234', 'US$ 1,23', ADD],
-      ['mestre_2', 'Lista de permissão', 'Bloqueada', created, '—', '0 MB', '0', 'US$ 0,00', REMOVE],
+      ['mestre_1', 'Comum', 'Ativa', created, active, '50 MB', '1.234', 'US$ 1,23', USER],
+      ['mestre_2', 'Lista de permissão', 'Bloqueada', created, '—', '0 MB', '0', 'US$ 0,00', ADMIN],
       ['Sem nome de usuário', 'Comum', 'Em exclusão', created, active, '< 0,1 MB', '1.234', '< US$ 0,01', ''],
       ['Conta ilegível', '—', '—', created, active, '50 MB', '1.234', 'US$ 1,23', ''],
       ['mestre_5', 'future_tier', 'Não confirmada', created, active, '50 MB', '1.234', 'US$ 1,23', ''],

@@ -114,6 +114,8 @@
 // deleted, and GET /api/v1/administration/server the jobs, the disk, the memory and the AI cost.
 // Story 9.6 (contract 1.82.0): PUT and DELETE /api/v1/administration/allowlist/{accountId} answer 204 with no body, as
 // declared.
+// Story 9.7 (contract 1.83.0): PUT and DELETE /api/v1/administration/blocks/{accountId} and DELETE
+// /api/v1/administration/accounts/{accountId} do the same.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';

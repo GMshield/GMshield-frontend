@@ -1637,10 +1637,21 @@ they sit in `src/`.
     action's redirect on the server, so one to `/session/renew` would renew there and the browser would never get the
     new cookie. It does the same for `session.renewal_required`, then comes back to the list.
   - The audit log has words for `account.allowlist_removed`.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.82.0. The demo backend (`docs/tools/frontend-demo-backend.mjs` in the
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.82.0 (1.83.0 from Story 9.7). The demo backend (`docs/tools/frontend-demo-backend.mjs` in the
     workspace beside this clone, not `stand-in-backend/` here) changes its accounts, renews who removed themselves,
     and refuses as the backend does.
   - Deploy order: the backend (public contract 1.82.0) first, then the frontend.
+- **Administration: blocking, unblocking and deleting an account (Story 9.7, public contract 1.83.0).** The last column of
+  Contas is one pill, "Ações", with what applies to the account; none applies, no pill. An ordinary account: the allowlist
+  and "Bloquear" (active), "Desbloquear" (blocked), "Excluir conta" (not while being deleted). An allowlisted one:
+  "Remover da lista de permissão", and "Desbloquear" when blocked.
+  - `AccountActions` (was `AllowlistAction`) posts to `changeAccountAction` (was `changeAllowlistAction`). Its menu is a
+    popover in the top layer, placed by script, because the table's frame scrolls and would cut it.
+  - A deletion refused for an old sign-in says so in the row, with "Entrar de novo". `signInAgainFor`
+    (`src/app/sign-in/again.ts`, shared with `/account`) comes back to the list with its filters and page.
+  - `request.last_administrator` also shows in the dialog of `/account`. The audit log has words for `account.blocked` and
+    `account.unblocked`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.83.0. Deploy order: the backend first, then the frontend.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

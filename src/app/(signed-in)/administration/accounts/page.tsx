@@ -17,7 +17,7 @@ import { currentSessionToken } from '@/server/session-cookies';
 
 import { AdministrationHeader } from '../AdministrationHeader';
 import styles from '../filters.module.css';
-import { changeAllowlistAction } from './actions';
+import { changeAccountAction, signInAgainAction } from './actions';
 import { accountColumns, accountRow, stateText, tierText } from './rows';
 
 export { administrationMetadata as generateMetadata } from '../metadata';
@@ -92,8 +92,8 @@ function Filters({ filters, t }: { readonly filters: AccountFilters; readonly t:
 
 /**
  * The accounts (Story 9.5), for administrators: who uses GMshield and how much, newest first, a page at a time, filtered
- * by username, tier and state (all in the address). Numbers and usernames only; each row may add its account to the
- * allowlist or remove it (Story 9.6). Anyone else gets
+ * by username, tier and state (all in the address). Numbers and usernames only; each row may act on its account (Stories
+ * 9.6 and 9.7). Anyone else gets
  * the single not-found page, as for an unknown address; the backend refuses them the same way.
  */
 export default async function AccountsPage({ searchParams }: { readonly searchParams?: Promise<Query> } = {}) {
@@ -119,7 +119,8 @@ export default async function AccountsPage({ searchParams }: { readonly searchPa
   const actions = {
     me: account.ok ? account.data.id : '',
     path: pageHref(PATH, filters as Readonly<Record<string, string>>, pageParam(query.page)),
-    action: changeAllowlistAction,
+    action: changeAccountAction,
+    signInAgain: signInAgainAction,
   };
   const toolbar = <Filters filters={filters} t={t} />;
   return (

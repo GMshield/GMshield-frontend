@@ -4,11 +4,12 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import type { AllowlistActionState } from '@/components/AllowlistAction';
-import { errorText, problemFields, translator } from '@/messages';
+import { signInAgainFor } from '@/app/sign-in/again';
+import type { AccountActionState, AccountChange } from '@/components/AccountActions';
+import { errorText, problemFields, translator, type MessagePath } from '@/messages';
 import { currentPreferences } from '@/preferences';
 import { currentAccount, renewSession } from '@/server/accounts';
-import { changeAllowlist } from '@/server/administration';
+import { changeAccount } from '@/server/administration';
 import { flash } from '@/server/flash';
 import { SESSION_COOKIE, currentSessionToken, endedPath, safeReturnPath, sessionCookieFor } from '@/server/session-cookies';
 
@@ -16,6 +17,19 @@ const PATH = '/administration/accounts';
 const HOME = '/';
 /** An id as the backend mints it; anything else is an item nowhere. */
 const ID = /^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
+
+/** The toast of each change that was made. */
+const DONE = {
+  add: 'feedback.allowlistAdded',
+  remove: 'feedback.allowlistRemoved',
+  block: 'feedback.accountBlocked',
+  unblock: 'feedback.accountUnblocked',
+  delete: 'feedback.accountDeleting',
+} as const satisfies Record<AccountChange, MessagePath>;
+
+function changeFrom(value: unknown): AccountChange | null {
+  return typeof value === 'string' && Object.hasOwn(DONE, value) ? (value as AccountChange) : null;
+}
 
 /** The list the form was on, with its filters and page; the plain list for any other address. */
 function listPath(form: FormData): string {
@@ -41,33 +55,34 @@ async function renewAndGo(token: string, path: string): Promise<never> {
 }
 
 /** What a refusal leads to: the sign-in, a renewal (with a notice that nothing changed), or its text in the row, never a code. */
-async function refused(problem: unknown, token: string, path: string): Promise<AllowlistActionState> {
+async function refused(problem: unknown, token: string, path: string): Promise<AccountActionState> {
   const { code } = problemFields(problem);
   const { language } = await currentPreferences();
   if (code === 'session.required') {
     redirect(endedPath(path));
   }
   if (code === 'session.renewal_required') {
-    await flash('warning', translator(language)('feedback.allowlistNotChanged'));
+    await flash('warning', translator(language)('feedback.accountNotChanged'));
     await renewAndGo(token, path);
   }
-  return { error: errorText(problem, language) };
+  return { error: errorText(problem, language), reauthenticate: code === 'session.reauthentication_required' };
 }
 
 /**
- * "Adicionar à lista de permissão" and "Remover da lista de permissão", confirmed on an account's row (Story 9.6): the
- * account's id, the change and the list's address. Once the backend has done it, a toast says so and the list is read
- * again where it is, filters and page kept. Who removed themselves goes to the home page with the toast, their session
- * renewed, so the "Administração" entry is gone. A refusal comes back as text. A malformed form never reaches the backend.
+ * An action confirmed on an account's row: the allowlist (Story 9.6), "Bloquear", "Desbloquear" and "Excluir conta" (Story
+ * 9.7), with the account's id, the change and the list's address. Once the backend has done it, a toast says so and the
+ * list is read again where it is, filters and page kept. Who removed themselves goes to the home page with the toast, their
+ * session renewed, so the "Administração" entry is gone. A refusal comes back as text. A malformed form never reaches the
+ * backend.
  */
-export async function changeAllowlistAction(_previous: AllowlistActionState, form: FormData): Promise<AllowlistActionState> {
+export async function changeAccountAction(_previous: AccountActionState, form: FormData): Promise<AccountActionState> {
   const { language } = await currentPreferences();
   const t = translator(language);
   const path = listPath(form);
   const id = form.get('id');
-  const change = form.get('change');
-  if (typeof id !== 'string' || !ID.test(id) || (change !== 'add' && change !== 'remove')) {
-    return { error: errorText({ category: 'request', code: 'request.invalid' }, language) };
+  const change = changeFrom(form.get('change'));
+  if (typeof id !== 'string' || !ID.test(id) || change === null) {
+    return { error: errorText({ category: 'request', code: 'request.invalid' }, language), reauthenticate: false };
   }
   const token = await currentSessionToken();
   if (token === null) {
@@ -78,7 +93,7 @@ export async function changeAllowlistAction(_previous: AllowlistActionState, for
   if (!me.ok) {
     return refused(me.problem, token, path);
   }
-  const result = await changeAllowlist(token, id, change);
+  const result = await changeAccount(token, id, change);
   if (!result.ok) {
     return refused(result.problem, token, path);
   }
@@ -86,7 +101,12 @@ export async function changeAllowlistAction(_previous: AllowlistActionState, for
     await flash('success', t('feedback.allowlistLeft'));
     await renewAndGo(token, HOME);
   }
-  await flash('success', t(change === 'add' ? 'feedback.allowlistAdded' : 'feedback.allowlistRemoved'));
+  await flash('success', t(DONE[change]));
   revalidatePath('/', 'layout');
-  return { error: null };
+  return { error: null, reauthenticate: false };
+}
+
+/** "Entrar de novo" on a row (Story 9.7): a fresh sign-in, which comes back to the list with its filters and page. */
+export async function signInAgainAction(form: FormData): Promise<void> {
+  await signInAgainFor(listPath(form));
 }

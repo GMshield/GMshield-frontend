@@ -684,8 +684,9 @@
         "email_managed_by_google": "This account uses the address of your Google account, which changes only there.",
         "too_many_attempts": "Too many attempts. Try again in {wait}.",
         "mail_limit": "We cannot send emails right now. Try again in {wait}.",
-        "last_administrator": "This is the last administrator account. Add another one to the allowlist before removing it.",
-        "account_not_eligible": "This account changed, or its state does not allow this action. Reload the page to see how it is now."
+        "last_administrator": "This is the last administrator account. Add another one to the allowlist first.",
+        "account_not_eligible": "This account changed, or its state does not allow this action. Reload the page to see how it is now.",
+        "account_allowlisted": "This account is on the allowlist. Remove it from the list before blocking or deleting it."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
@@ -783,7 +784,7 @@
     "contact": "Contact us: {address}",
     "forgot": "I forgot my password",
     "notices": {
-      "reauthenticate": "Sign in again to delete your account.",
+      "reauthenticate": "Sign in again to confirm the account deletion.",
       "deleted": "Account deleted."
     }
   },
@@ -1426,7 +1427,10 @@
     "allowlistAdded": "Account added to the allowlist.",
     "allowlistRemoved": "Account removed from the allowlist.",
     "allowlistLeft": "You left the allowlist.",
-    "allowlistNotChanged": "The change was not made. Try again."
+    "accountNotChanged": "The change was not made. Try again.",
+    "accountBlocked": "Account blocked.",
+    "accountUnblocked": "Account unblocked.",
+    "accountDeleting": "Account deletion started."
   },
   "notifications": {
     "title": "Notifications",
@@ -1613,7 +1617,9 @@
       "accountPasswordReset": "Password reset",
       "accountDeletionRequested": "Account deletion requested",
       "accountDeletionReplayed": "Account deletion replayed",
-      "sessionTokenReused": "Session ended because a token was reused"
+      "sessionTokenReused": "Session ended because a token was reused",
+      "accountBlocked": "Account blocked",
+      "accountUnblocked": "Account unblocked"
     },
     "tabs": {
       "accounts": "Accounts",
@@ -1638,7 +1644,7 @@
         "storage": "Materials",
         "questions": "Questions this month",
         "cost": "AI cost this month",
-        "actions": "Action"
+        "actions": "Actions"
       },
       "states": {
         "active": "Active",
@@ -1646,7 +1652,8 @@
         "blocked": "Blocked",
         "deleting": "Being deleted"
       },
-      "allowlist": {
+      "actions": {
+        "menu": "Actions",
         "add": "Add to allowlist",
         "addTitle": "Add «{name}» to the allowlist?",
         "addConsequence": "The account becomes an administrator, with the full model and no preset limits.",
@@ -1655,7 +1662,20 @@
         "removeTitle": "Remove «{name}» from the allowlist?",
         "removeConsequence": "The account loses Administration and gets the limits and model of standard accounts.",
         "removeSelfConsequence": "This is your own account: you lose Administration and get the limits and model of standard accounts.",
-        "removeConfirm": "Remove"
+        "removeConfirm": "Remove",
+        "block": "Block",
+        "blockTitle": "Block «{name}»?",
+        "blockConsequence": "The account is signed out everywhere and can only sign in again once unblocked: the block has no end date. Its library stays as it is, and what was already running finishes.",
+        "blockConfirm": "Block",
+        "unblock": "Unblock",
+        "unblockTitle": "Unblock «{name}»?",
+        "unblockConsequence": "The account can sign in again and finds its library as it was. Sessions from before do not come back.",
+        "unblockConfirm": "Unblock",
+        "delete": "Delete account",
+        "deleteTitle": "Delete the account «{name}»?",
+        "deleteConsequence": "The account is signed out everywhere, and it and everything in it are erased for good, within 24 hours. There is no undo.",
+        "deleteConfirm": "Delete account",
+        "signInAgain": "Sign in again"
       }
     },
     "server": {

@@ -6,6 +6,8 @@ import type { AuditItem } from '@/server/administration';
 const ACTIONS = {
   'account.allowlisted': 'accountAllowlisted',
   'account.allowlist_removed': 'accountAllowlistRemoved',
+  'account.blocked': 'accountBlocked',
+  'account.unblocked': 'accountUnblocked',
   'account.confirmed': 'accountConfirmed',
   'account.google_linked': 'accountGoogleLinked',
   'account.email_changed': 'accountEmailChanged',

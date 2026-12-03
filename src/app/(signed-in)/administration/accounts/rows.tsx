@@ -1,9 +1,9 @@
-import { AllowlistAction, type AllowlistActionProps } from '@/components/AllowlistAction';
+import { AccountActions, type AccountActionsProps, type AccountChange } from '@/components/AccountActions';
 import type { TableColumn, TableRow } from '@/components/DataTable';
 import { LocalTime } from '@/components/LocalTime';
 import { costText, limitCount, storedSize } from '@/limits';
 import type { Language, Translate } from '@/messages';
-import { ACCOUNT_STATES, ACCOUNT_TIERS, type AdministrationAccount, type AllowlistChange } from '@/server/administration';
+import { ACCOUNT_STATES, ACCOUNT_TIERS, type AdministrationAccount } from '@/server/administration';
 
 const NUMERIC: ReadonlySet<string> = new Set(['storage', 'questions', 'cost']);
 const COLUMNS = ['username', 'tier', 'state', 'created', 'lastActivity', 'storage', 'questions', 'cost', 'actions'] as const;
@@ -30,23 +30,22 @@ function nameText(account: AdministrationAccount, t: Translate): string {
   return account.username ?? t(account.state === null ? 'administration.accounts.unreadable' : 'administration.accounts.noUsername');
 }
 
-/**
- * What the allowlist allows for this account (Story 9.6): adding an active ordinary one, removing an allowlisted one that
- * is not being deleted; null when neither (an unreadable account included).
- */
-function allowlistChange(account: AdministrationAccount): AllowlistChange | null {
-  if (account.tier === 'ordinary') {
-    return account.state === 'active' ? 'add' : null;
-  }
-  return account.tier === 'allowlisted' && account.state !== null && account.state !== 'deleting' ? 'remove' : null;
+/** What applies to an account of each tier, by its state (Stories 9.6 and 9.7), in the menu's order. */
+const CHANGES: Readonly<Record<string, Readonly<Record<string, readonly AccountChange[]>>>> = {
+  ordinary: { active: ['add', 'block', 'delete'], unconfirmed: ['delete'], blocked: ['unblock', 'delete'] },
+  allowlisted: { active: ['remove'], unconfirmed: ['remove'], blocked: ['unblock', 'remove'] },
+};
+
+/** None for an account being deleted, an unreadable one, or a tier or state without a name here. */
+function changesFor({ tier, state }: AdministrationAccount): readonly AccountChange[] {
+  return (tier === null || state === null ? undefined : CHANGES[tier]?.[state]) ?? [];
 }
 
-/** What every row's action shares: whose account is signed in, where the list is, and the Server Action. */
-export type RowActions = { readonly me: string; readonly path: string; readonly action: AllowlistActionProps['action'] };
+/** What every row's actions share: whose account is signed in, where the list is, and the Server Actions. */
+export type RowActions = { readonly me: string } & Pick<AccountActionsProps, 'path' | 'action' | 'signInAgain'>;
 
-/** An account's row, in the order of {@link accountColumns}. It opens nothing; its last cell acts on the allowlist. */
+/** An account's row, in the order of {@link accountColumns}. It opens nothing; its last cell acts on the account. */
 export function accountRow(account: AdministrationAccount, language: Language, t: Translate, actions: RowActions): TableRow {
-  const change = allowlistChange(account);
   const none = t('administration.noAccount');
   return {
     id: account.id,
@@ -59,19 +58,18 @@ export function accountRow(account: AdministrationAccount, language: Language, t
       storedSize(account.storageBytes, language),
       limitCount(account.questions, language),
       costText(account.costNanos, language) ?? none,
-      change === null ? null : (
-        <AllowlistAction
-          // Another action is another control: an open dialog closes instead of turning into the other one.
-          key="actions"
-          accountId={account.id}
-          name={nameText(account, t)}
-          self={account.id === actions.me}
-          change={change}
-          path={actions.path}
-          language={language}
-          action={actions.action}
-        />
-      ),
+      // Also without an action: an open dialog stays when the list is read again and the row has none left.
+      <AccountActions
+        key="actions"
+        accountId={account.id}
+        name={nameText(account, t)}
+        self={account.id === actions.me}
+        changes={changesFor(account)}
+        path={actions.path}
+        language={language}
+        action={actions.action}
+        signInAgain={actions.signInAgain}
+      />,
     ],
   };
 }

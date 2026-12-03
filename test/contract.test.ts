@@ -22,6 +22,8 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Story 9.7: administrators block, unblock and delete accounts (`PUT` and `DELETE /administration/blocks/{accountId}`,
+    // `DELETE /administration/accounts/{accountId}`), added in 1.83.0.
     // Story 9.6: administrators change the allowlist (`PUT` and `DELETE /administration/allowlist/{accountId}`), added in
     // 1.82.0.
     // Story 9.5: administrators read the accounts and the server (`GET /administration/accounts`, `GET
@@ -117,9 +119,10 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.82.0');
-    expect(meetsMinimum('1.82.0')).toBe(true);
-    expect(meetsMinimum('1.82.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.83.0');
+    expect(meetsMinimum('1.83.0')).toBe(true);
+    expect(meetsMinimum('1.83.1')).toBe(true);
+    expect(meetsMinimum('1.82.0')).toBe(false);
     expect(meetsMinimum('1.81.0')).toBe(false);
     expect(meetsMinimum('1.80.0')).toBe(false);
     expect(meetsMinimum('1.79.0')).toBe(false);
