@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +21,11 @@ async function type(name: string, text: string) {
   await userEvent.clear(field(name));
   await userEvent.type(field(name), text);
 }
-const save = () => userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+/** Saves and waits for the answer: the fields are read-only until it is in, which on a busy machine is after the click. */
+async function save() {
+  await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+  await waitFor(() => expect(screen.getAllByRole('textbox').every((box) => !(box as HTMLInputElement).readOnly)).toBe(true));
+}
 
 afterEach(() => cleanup());
 
