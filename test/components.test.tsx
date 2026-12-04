@@ -36,6 +36,7 @@ const { TierLabel, tierSpoken, tierWord } = await import('@/components/TierLabel
 const { SourceView } = await import('@/components/SourceView');
 const { translator } = await import('@/messages');
 const { useOnline } = await import('@/components/useOnline');
+const { TERMS_VERSION } = await import('@/terms');
 
 // jsdom has no modal dialogs: the smallest stand-in for showModal() and close().
 beforeAll(() => {
@@ -374,9 +375,9 @@ describe('PreferencesForm', () => {
 });
 
 describe('UsernameForm', () => {
-  it('labels its fields, links both drafts, and has one solid pill', async () => {
+  it('labels its fields, links both texts, and has one solid pill', async () => {
     const { UsernameForm } = await import('@/components/UsernameForm');
-    const action = vi.fn(async () => ({ username: '', termsAccepted: false, error: null, field: null }));
+    const action = vi.fn(async () => ({ username: '', termsAccepted: false, termsVersion: '2026-12-03', error: null, field: null }));
     const { container } = render(<UsernameForm language="pt-BR" action={action} />);
     expect(screen.getByLabelText('Nome de usuário')).toHaveProperty('name', 'username');
     expect(screen.getByRole('checkbox', { name: 'Li e aceito os termos de uso e o aviso de privacidade.' })).toHaveProperty('value', 'accepted');
@@ -392,8 +393,8 @@ describe('UsernameForm', () => {
     const user = userEvent.setup();
     const action = vi
       .fn()
-      .mockResolvedValueOnce({ username: 'Mestre', termsAccepted: true, error: 'Este nome de usuário já está em uso.', field: 'username' })
-      .mockResolvedValueOnce({ username: 'Outro', termsAccepted: false, error: 'Aceite os termos.', field: 'terms' });
+      .mockResolvedValueOnce({ username: 'Mestre', termsAccepted: true, termsVersion: '2026-12-03', error: 'Este nome de usuário já está em uso.', field: 'username' })
+      .mockResolvedValueOnce({ username: 'Outro', termsAccepted: false, termsVersion: '2026-12-03', error: 'Aceite os termos.', field: 'terms' });
     render(<UsernameForm language="pt-BR" action={action} />);
     await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
     await user.click(screen.getByRole('checkbox'));
@@ -420,10 +421,50 @@ describe('UsernameForm', () => {
   });
 });
 
+describe('the version of the terms in the forms (Story 10.2)', () => {
+  it.each(['UsernameForm', 'SignUpForm'] as const)('%s sends the version it showed, and after an outdated one the current one, unticked', async (name) => {
+    const Form = name === 'UsernameForm' ? (await import('@/components/UsernameForm')).UsernameForm : (await import('@/components/SignUpForm')).SignUpForm;
+    const user = userEvent.setup();
+    const outdated = { username: 'Mestre', email: 'ana@example.test', termsAccepted: false, termsVersion: '2027-01-01', error: 'Mudaram.', field: 'terms' as const };
+    const action = vi.fn().mockResolvedValue(outdated);
+    render(<Form language="pt-BR" action={action} />);
+    await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Mudaram.');
+    expect((action.mock.calls[0]![1] as FormData).get('termsVersion')).toBe(TERMS_VERSION);
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('Nome de usuário') as HTMLInputElement).value).toBe('Mestre');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    await act(async () => {});
+    expect((action.mock.calls[1]![1] as FormData).get('termsVersion')).toBe('2027-01-01');
+  });
+
+  it('AcceptTermsForm shows the date it sends, the links and the box, and after an outdated version the new date', async () => {
+    const { AcceptTermsForm } = await import('@/components/AcceptTermsForm');
+    const user = userEvent.setup();
+    const action = vi.fn().mockResolvedValue({ termsAccepted: false, termsVersion: '2027-01-01', error: 'Mudaram.', field: 'terms' });
+    const { container } = render(<AcceptTermsForm language="pt-BR" next="/files" action={action} />);
+    expect(screen.getByText('Versão de 3 de dezembro de 2026.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ler os termos de uso' }).getAttribute('href')).toBe('/terms');
+    expect(screen.getByRole('link', { name: 'Ler o aviso de privacidade' }).getAttribute('href')).toBe('/privacy');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Aceitar e continuar' }));
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByRole('checkbox').getAttribute('aria-describedby')).toBe(alert.id);
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText('Versão de 1 de janeiro de 2027.')).toBeTruthy();
+    const sent = action.mock.calls[0]![1] as FormData;
+    expect([sent.get('next'), sent.get('termsVersion'), sent.get('terms')]).toEqual(['/files', TERMS_VERSION, 'accepted']);
+    expectNoStyleAttribute(container);
+  });
+});
+
 describe('SignUpForm (Story 8.1)', () => {
-  it('labels its fields, gives the rules as hints, links both drafts, and has one solid pill', async () => {
+  it('labels its fields, gives the rules as hints, links both texts, and has one solid pill', async () => {
     const { SignUpForm } = await import('@/components/SignUpForm');
-    const action = vi.fn(async () => ({ username: '', email: '', termsAccepted: false, error: null, field: null }));
+    const action = vi.fn(async () => ({ username: '', email: '', termsAccepted: false, termsVersion: '2026-12-03', error: null, field: null }));
     const { container } = render(<SignUpForm language="pt-BR" action={action} />);
     const username = screen.getByLabelText('Nome de usuário') as HTMLInputElement;
     expect(username.name).toBe('username');
@@ -449,8 +490,8 @@ describe('SignUpForm (Story 8.1)', () => {
     const user = userEvent.setup();
     const action = vi
       .fn()
-      .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, error: 'Esta senha aparece em vazamentos conhecidos. Escolha outra.', field: 'password' })
-      .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, error: 'O servidor não respondeu.', field: null });
+      .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, termsVersion: '2026-12-03', error: 'Esta senha aparece em vazamentos conhecidos. Escolha outra.', field: 'password' })
+      .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, termsVersion: '2026-12-03', error: 'O servidor não respondeu.', field: null });
     render(<SignUpForm language="pt-BR" action={action} />);
     await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
     await user.type(screen.getByLabelText('E-mail'), 'ana@example.test');

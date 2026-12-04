@@ -51,7 +51,9 @@ at least two weeks old that day (hash-wasm 4.13.0 was nine days old, so 4.12.0).
 | `src/app/api/v1/campaigns/[id]/turns/route.ts`, `src/app/api/v1/turns/[id]/events/route.ts` | the question relay and the turn event stream relay (Story 2.4), over `src/server/conversations.ts`; `src/client/conversation.ts` is the browser's side |
 | `src/components/PageView.tsx` | one page of a material (Story 1.19): a picture with its text layer as SVG, or a text page |
 | `src/components/QualityReport.tsx`, `MaterialActions.tsx` | a material's quality report and the GM's actions on it (Story 1.20); the Server Action is `src/app/(signed-in)/files/[id]/actions.ts` |
-| `src/app/terms`, `src/app/privacy` | the draft terms of use and privacy notice, marked "Rascunho / Draft" |
+| `src/app/terms`, `src/app/privacy` | the terms of use and the privacy notice (Story 10.2), both drawn by `LegalText` |
+| `src/app/accept-terms` | the question to an account on an older version of the terms (Story 10.2) |
+| `src/terms.ts` | the version of the texts, a date, and how it is written |
 | `src/components` | the base components, each with its CSS Module: `PillButton` (and `SolidPillButton`), `ConfirmationDialog`, `Notice`, `PreferencesForm`, `UsernameForm`; the page parts every page is built from (`PageHeader.tsx`: `PageHeader`, `PageSubtitle`, `Tabs`, `Card`, `EmptyState`, with `Page.module.css`) |
 | `src/components/notifications` | the notifications (usability pass): `NotificationsProvider` (toasts, the flash cookie's reader) and `NotificationCenter` (the bell and its list) |
 | `src/components/AccountMenu.tsx`, `useDisclosure.ts` | the account menu in the bar above the page (the account, theme, language, "Sair"), and the open, Esc and press-outside behaviour it shares with the bell and "Exibição" |
@@ -114,7 +116,7 @@ they sit in `src/`.
   another host the choice is silently dropped. Production is reached only through the HTTPS tunnel.
 - **Sign-in with Google (Story 1.9).** The backend alone talks to Google; the frontend relays.
   - `/sign-in` (`/` until Story 10.1) signed out is the sign-in screen: "Continuar com Google" (the one solid pill), links to the
-    two drafts, and the preferences form. The pill is a plain form post to `POST /sign-in/google`
+    two texts, and the preferences form. The pill is a plain form post to `POST /sign-in/google`
     (a Route Handler, so the browser always navigates in full): it asks the backend for an attempt
     (`POST /api/v1/sign-in/google`), keeps the attempt token in `__Host-gmshield-sign-in` (600 s)
     and answers 303 to the authorization URL, only when it is Google's
@@ -169,8 +171,6 @@ they sit in `src/`.
     sign-in (Google's callback or the username step) lands there and clears it. A `next` that is not
     a path of this site (`//host`, `\`, a scheme, control characters) or that names `/sign-in`,
     `/auth`, `/api` or `/session/renew` becomes `/`.
-  - `/terms` and `/privacy` are short drafts in both languages, headed "Rascunho / Draft"; Epic 10
-    replaces them.
 - **The signed-in shell (Story 1.11).** `/sign-in` shows the sign-in screen to a signed-out visitor and
   sends a signed-in one to `/questions`. Every signed-in page lives in the route group
   `src/app/(signed-in)`, whose layout loads the account (`GET /api/v1/me`) and its current campaign
@@ -1399,7 +1399,7 @@ they sit in `src/`.
 - **Sign up with a password and confirm the address (Story 8.1 parts A and B, public contracts 1.68.0 and 1.69.0).** `/sign-in` asks the backend
   whether password sign-up is open (`signUpOpen`, `GET /api/v1/sign-up`; false when closed, refused or unreachable) and,
   only then, links "Criar conta com e-mail e senha" to `/sign-up`. `/sign-up` shows `SignUpForm` (username, email,
-  password with its rules as hints, the terms with both drafts linked, and "Criar conta", the screen's one solid pill),
+  password with its rules as hints, the terms with both texts linked, and "Criar conta", the screen's one solid pill),
   then "ou" and "Continuar com Google" (the same plain post to `/sign-in/google`, an outlined pill) and the way back to
   `/sign-in`; while closed it says "O cadastro ainda não está aberto" with no form. `signUpAction` sends what was typed (the
   username and the address trimmed, the password as typed) with the interface's language: the same 202 whatever the
@@ -1682,7 +1682,22 @@ they sit in `src/`.
     (`administration/spending.ts`). When it cannot be read the tab shows without it.
   - **Server tab:** the spending card has this month's cost and the ceiling. With a ceiling, it also has the percent used
     (cut, so 99.9% reads 99%) and the level in words.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.86.0. Deploy order: the backend first, then the frontend.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.86.0 (1.87.0 from Story 10.2). Deploy order: the backend first, then the frontend.
+- **The terms of use and the privacy notice (Story 10.2, public contract 1.87.0).** `/terms` and `/privacy` show the
+  published texts in both languages, with their date and the contact address (`contactEmail()`), to anyone.
+  - The texts are `legal.terms.sections` and `legal.privacy.sections`; `{contact}` becomes a `mailto:` link.
+  - Both share one version, `TERMS_VERSION` in `src/terms.ts`. A change of either text is a new date, there and in the
+    backend (`SignIn.TERMS_VERSION`). A test fails when it differs from the one in `contracts/public.json`.
+  - Sign-up and the username step send the version they showed. `request.terms_outdated` comes back under the box, with the
+    box empty, the rest kept, and the current version to accept next.
+  - An account on an older version (`Me.termsAccepted` false) is sent by the signed-in layout to `/accept-terms?next=`,
+    and goes on to `next` after accepting. There it can also sign out, read the texts or open `/account`, which then shows
+    in `AccountOnly`, with none of the app's navigation. A page already open is asked at its next full load.
+  - An unsafe `next` becomes `/questions`. No session, an ended one or one to renew comes back to the question.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.87.0. Deploy order of this story: the backend first, then the frontend.
+  - A later release that only changes the texts ships the frontend first, then the backend, and does not raise
+    `MINIMUM_BACKEND_CONTRACT_VERSION`. The other order would send every account to `/accept-terms` with an old date the
+    backend refuses. Until the backend follows, only new sign-ups (and accounts still on an even older version) are refused.
 - **The landing page (Story 10.1).** `/` is public and looks the same in every theme. The sign-in screen moved, unchanged,
   to `/sign-in`.
   - Without a session cookie the backend is not asked, so the page shows even when it is down. With one, `GET /api/v1/me`

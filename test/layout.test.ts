@@ -251,6 +251,39 @@ describe('the signed-in layout (Story 1.11)', () => {
   });
 });
 
+describe('an account on an older version of the terms (Story 10.2)', () => {
+  const older = { status: 200, body: { ...ME.body, termsAccepted: false } };
+
+  it.each([
+    ['/systems', '/accept-terms?next=%2Fsystems'],
+    ['/search?q=dragon', '/accept-terms?next=%2Fsearch%3Fq%3Ddragon'],
+    ['/accounting', '/accept-terms?next=%2Faccounting'],
+    ['/account/other', '/accept-terms?next=%2Faccount%2Fother'],
+    ['//evil.example/x', '/accept-terms?next=%2F'],
+  ])('is asked before %s, and comes back to it', async (path, to) => {
+    requestHeaders = { 'x-gmshield-path': path };
+    await useBackend({ 'GET /api/v1/me': older, 'GET /api/v1/campaigns/current': CAMPAIGN });
+    expect(await redirectOf(() => layoutHtml())).toBe(to);
+  });
+
+  it.each(['/account', '/account?delete=confirm'])('opens %s without the navigation, with the way to accept and to sign out', async (path) => {
+    requestHeaders = { 'x-gmshield-path': path };
+    await useBackend({ 'GET /api/v1/me': older, 'GET /api/v1/campaigns/current': CAMPAIGN });
+    const html = await layoutHtml();
+    expect(html).toContain('<p>page</p>');
+    expect(html).not.toContain('data-testid="sidebar"');
+    expect(html).not.toContain('aria-label="System and campaign"');
+    expect([...html.matchAll(/href="([^"]+)"/g)].map((link) => link[1])).toEqual(['/accept-terms']);
+    expect(html).toContain('>Sair<');
+    expect(html).not.toMatch(/<[^>]+\sstyle=/);
+  });
+
+  it.each([true, undefined])('is not asked when the backend says %s', async (termsAccepted) => {
+    await useBackend({ 'GET /api/v1/me': { status: 200, body: { ...ME.body, termsAccepted } }, 'GET /api/v1/campaigns/current': CAMPAIGN });
+    expect(await layoutHtml()).toContain('data-testid="sidebar"');
+  });
+});
+
 describe('the campaign switcher in the layout (Story 3.2)', () => {
   it('lists the campaigns in use with their system, the current one marked "atual" and not a choice', async () => {
     const server = await useBackend({

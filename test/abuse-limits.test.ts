@@ -93,12 +93,13 @@ describe('the wait of a 429 on every guarded form (Story 8.5)', () => {
     await useBackend({ 'POST /api/v1/sign-up': tooMany('request.too_many_attempts', 240) });
     const state = await signUpAction(
       INITIAL_SIGN_UP_FORM,
-      form({ username: 'mestre_ana', email: 'ana@example.test', password: PHRASE, terms: 'accepted' }),
+      form({ username: 'mestre_ana', email: 'ana@example.test', password: PHRASE, terms: 'accepted', termsVersion: '2026-12-03' }),
     );
     expect(state).toEqual({
       username: 'mestre_ana',
       email: 'ana@example.test',
       termsAccepted: true,
+      termsVersion: '2026-12-03',
       error: 'Muitas tentativas. Tente de novo em 4 minutos.',
       field: null,
     });

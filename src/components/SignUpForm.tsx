@@ -100,6 +100,7 @@ export function SignUpForm({ language, action }: SignUpFormProps) {
         {fieldError('password')}
       </div>
       <div className={styles.field}>
+        <input type="hidden" name="termsVersion" value={state.termsVersion} />
         <label className={styles.check}>
           <input
             type="checkbox"

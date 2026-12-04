@@ -167,6 +167,13 @@ export function signedOutPath(next: string): string {
   return `/sign-in/return?next=${encodeURIComponent(safeReturnPath(next))}`;
 }
 
+/** The page that asks an account on an older version to accept the terms again (Story 10.2), going on to `next` after. */
+export const ACCEPT_TERMS_PATH = '/accept-terms';
+
+export function acceptTermsPath(next: string): string {
+  return `${ACCEPT_TERMS_PATH}?next=${encodeURIComponent(safeReturnPath(next))}`;
+}
+
 /** `/session/renew`, which renews the token and goes back to `next`. */
 export function renewPath(next: string): string {
   return `/session/renew?next=${encodeURIComponent(safeReturnPath(next))}`;
