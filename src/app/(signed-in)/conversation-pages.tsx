@@ -33,6 +33,7 @@ import { currentSessionToken } from '@/server/session-cookies';
 
 import { artifactTypeOptions } from './campaigns/[id]/artifacts/texts';
 import { deleteConversationAction, renameConversationAction } from './conversation-actions';
+import { firstRunGuide } from './first-run';
 import { sampleNamedTypes } from './systems/[id]/sample';
 import { systemRecordTypes } from './systems/rows';
 
@@ -68,10 +69,15 @@ export function conversationListRow(conversation: ConversationSummary, area: Are
  * An area's list (Story 3.10): its title and "Nova conversa" (the one solid pill), then the current campaign's
  * conversations of the area, the most recently asked first, paged (`?page=`) with the "Exibição" menu. An empty list
  * says so in one sentence, with "Nova conversa". With no campaign, the sentence says one is needed and links to a new
- * campaign. A list that cannot be loaded says why.
+ * campaign. A list that cannot be loaded says why. Story 10.5: while the account's first run is open, the first-run
+ * guidance takes the page instead.
  */
 export async function conversationListPage(area: Area, searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>) {
   const [query, { language }, views, token] = await Promise.all([searchParams, currentPreferences(), currentViews(), currentSessionToken()]);
+  const guide = await firstRunGuide(token ?? '', language);
+  if (guide !== null) {
+    return guide;
+  }
   const t = translator(language);
   const newConversation = (
     <PillLink href={`/${area}/new`} solid>
@@ -207,10 +213,15 @@ async function questionUse(token: string): Promise<LimitUse | null> {
  * A new conversation of the area (Story 3.10): the current campaign's conversation screen with nothing asked yet (the
  * area's intro and examples, the cursor in the composer); its first question makes the conversation, which can then be
  * deleted (Story 3.10 part B; its dialog in words, as no count was read). With no campaign the composer is disabled with
- * the reason (Story 3.2).
+ * the reason (Story 3.2). Story 10.5: while the account's first run is open, the first-run guidance takes the page
+ * instead.
  */
 export async function newConversationPage(area: Area) {
   const [{ language }, token] = await Promise.all([currentPreferences(), currentSessionToken()]);
+  const guide = await firstRunGuide(token ?? '', language);
+  if (guide !== null) {
+    return guide;
+  }
   const t = translator(language);
   // Story 4.4 part B: the campaign's record types are read as soon as its id is known, beside the other reads.
   const reading = currentConversation(token ?? '');

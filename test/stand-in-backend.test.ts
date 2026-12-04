@@ -95,7 +95,7 @@ describe('stand-in backend', () => {
       renewAfterSeconds: 900,
     });
     // Story 6.4 part B: the account's id, which keys the browser's pending rolls.
-    expect(answer(contract, 'GET', '/api/v1/me', 't').body).toEqual({ id: '01890a5d-ac96-774b-bcce-b302099a8057', username: 'mestre_ana', administrator: false, termsAccepted: true });
+    expect(answer(contract, 'GET', '/api/v1/me', 't').body).toEqual({ id: '01890a5d-ac96-774b-bcce-b302099a8057', username: 'mestre_ana', administrator: false, termsAccepted: true, firstRun: 'done' });
     // Story 10.2: the terms accepted again.
     expect(answer(contract, 'POST', '/api/v1/account/terms', 't')).toEqual({ status: 204, type: null, body: null });
     // Story 9.1: the audit log's page.

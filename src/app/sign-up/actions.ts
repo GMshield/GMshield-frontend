@@ -50,7 +50,7 @@ export async function signUpAction(_previous: SignUpFormState, form: FormData): 
   const password = text(form, 'password', PASSWORD_LIMIT, false);
   const termsAccepted = form.get('terms') === 'accepted';
   const termsVersion = termsVersionOf(form);
-  // The mail and the new account's first system and campaign are in the interface's language.
+  // The mail is in the interface's language; from contract 1.90.0 the language names nothing else (Story 10.5).
   const { language } = await currentPreferences();
   const result = await signUp({ username, email, password, termsAccepted, termsVersion, language });
   if (result.ok) {
