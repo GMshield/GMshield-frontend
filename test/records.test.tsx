@@ -140,3 +140,44 @@ describe("a record's references (Story 4.3)", () => {
     expect(screen.getByRole('region', { name: 'Sources' })).toBeTruthy();
   });
 });
+
+describe("the sample library's attribution in the source view (Story 10.4)", () => {
+  const CAMPAIGN = '0190a0b0-0000-7000-8000-000000000002';
+  const ptBR = translator('pt-BR');
+
+  it("shows the SRD's attribution under a sample reference's page, and none without it", async () => {
+    const user = userEvent.setup();
+    const loadScope = vi.fn(async (_campaign: string, _version: string, page: number) => textPage(page));
+    render(
+      <RecordReferences
+        ground={{ kind: 'scope', campaignId: CAMPAIGN }}
+        references={REFERENCES}
+        language="pt-BR"
+        loadScope={loadScope}
+        attribution={ptBR('sample.attribution')}
+      />,
+    );
+    await user.click(screen.getAllByRole('button')[0]!);
+    const view = screen.getByRole('dialog', { name: 'Livro do Jogador.pdf, Magias › Bola de Fogo' });
+    await waitFor(() => expect(view.querySelector('[data-cited]')).not.toBeNull());
+    const text = within(view).getByText(/System Reference Document 5\.2\.1/);
+    expect(text.textContent).toContain('Wizards of the Coast LLC');
+    expect(text.textContent).toContain('https://creativecommons.org/licenses/by/4.0/legalcode');
+    cleanup();
+
+    render(<SourceView ground={{ kind: 'scope', campaignId: CAMPAIGN, versionId: VERSION }} reference={REFERENCES[0]!} language="pt-BR" onClose={() => undefined} loadScope={loadScope} />);
+    const plain = screen.getByRole('dialog');
+    await waitFor(() => expect(plain.querySelector('[data-cited]')).not.toBeNull());
+    expect(within(plain).queryByText(/System Reference Document/)).toBeNull();
+  });
+
+  it('names the SRD, its licence and the links in both languages', () => {
+    for (const language of ['pt-BR', 'en'] as const) {
+      const attribution = translator(language)('sample.attribution');
+      expect(attribution).toContain('SRD 5.2.1');
+      expect(attribution).toContain('Wizards of the Coast LLC');
+      expect(attribution).toContain('https://www.dndbeyond.com/srd');
+      expect(attribution).toContain('https://creativecommons.org/licenses/by/4.0/legalcode');
+    }
+  });
+});

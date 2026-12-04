@@ -65,6 +65,8 @@ export type SearchCalls = {
 
 export type SearchPageProps = {
   readonly language: Language;
+  /** Story 10.4: the sample library's attribution, for a sample campaign: shown with a system-tier result's page. */
+  readonly attribution?: string;
   /** The current campaign: a search is of its scope. */
   readonly campaignId: string;
   /** The query in the address (`q`), or empty. */
@@ -153,6 +155,7 @@ function placeLine(result: SearchResult, t: ReturnType<typeof translator>): stri
  */
 export function SearchPage({
   language,
+  attribution,
   campaignId,
   query,
   searchId,
@@ -555,6 +558,7 @@ export function SearchPage({
             }}
             language={language}
             loadScope={loadPage}
+            attribution={open.result.tier === 'system' ? attribution : undefined}
             onClose={() => {
               focusOpener.current = true;
               setOpen(null);

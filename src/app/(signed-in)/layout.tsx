@@ -203,14 +203,17 @@ export default async function SignedInLayout({ children }: { readonly children: 
         id: item.id,
         name: item.name,
         system: systemLabel(item.system, t),
+        sample: item.sample,
       }))
     : [];
+  // Story 10.4: the sample library's system and campaign hold no upload: the guided upload offers neither, and a sample
+  // campaign is not the place it starts on.
   const belonging = {
     campaigns: campaigns.ok
-      ? campaigns.data.map((item) => ({ id: item.id, name: item.name, system: { id: item.system.id, name: systemLabel(item.system, t) } }))
+      ? campaigns.data.filter((item) => !item.sample).map((item) => ({ id: item.id, name: item.name, system: { id: item.system.id, name: systemLabel(item.system, t) } }))
       : [],
-    systems: systems.ok ? systems.data.map((item) => ({ id: item.id, name: systemLabel(item, t) })) : [],
-    current: campaign.ok ? campaign.data.id : null,
+    systems: systems.ok ? systems.data.filter((item) => !item.sample).map((item) => ({ id: item.id, name: systemLabel(item, t) })) : [],
+    current: campaign.ok && !campaign.data.sample ? campaign.data.id : null,
   };
   return (
     <RateGate refused={null} language={preferences.language}>

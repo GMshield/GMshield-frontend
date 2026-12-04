@@ -29,6 +29,8 @@ export type RecordReferencesProps = {
   readonly ground: RecordReferencesGround;
   /** One per distinct version, section path and page, in page order, as the backend sent them. */
   readonly references: readonly RecordReference[];
+  /** Story 10.4: the sample library's attribution, shown in the source view of a sample record's references. */
+  readonly attribution?: string;
   readonly language: Language;
   /** For tests: how a page is read on the record's ground (the relay's fetcher by default). */
   readonly loadRecord?: LoadRecordPage;
@@ -45,7 +47,7 @@ export type RecordReferencesProps = {
  * Story 4.3 part B the ground may be a campaign's current scope (a record opened from a search): the same view, its
  * page read as a search result's is, on the version the reference names.
  */
-export function RecordReferences({ ground, references, language, loadRecord, loadScope }: RecordReferencesProps) {
+export function RecordReferences({ ground, references, language, loadRecord, loadScope, attribution }: RecordReferencesProps) {
   const t = translator(language);
   const headingId = useId();
   const [open, setOpen] = useState<{ readonly index: number; readonly opened: number } | null>(null);
@@ -105,6 +107,7 @@ export function RecordReferences({ ground, references, language, loadRecord, loa
               language={language}
               loadScope={loadScope}
               onClose={close}
+              attribution={attribution}
             />
           ) : (
             <SourceView
@@ -114,6 +117,7 @@ export function RecordReferences({ ground, references, language, loadRecord, loa
               language={language}
               loadRecord={loadRecord}
               onClose={close}
+              attribution={attribution}
             />
           )}
         </ShellPanel>

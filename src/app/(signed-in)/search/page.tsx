@@ -70,6 +70,7 @@ export default async function Search({ searchParams }: { readonly searchParams?:
         recordTypes={recordTypes.map((type) => ({ key: type.key, name: type.name }))}
         page={address.page}
         scope={scope.ok ? scope.data : null}
+        attribution={campaign.data.sample ? t('sample.attribution') : undefined}
       />
     </>
   );

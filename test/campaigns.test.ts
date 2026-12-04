@@ -30,6 +30,7 @@ const {
   createCampaignAction,
   deleteCampaignAction,
   openConversationAction,
+  openSampleLibraryAction,
   openSavedAnswerAction,
   renameCampaignAction,
 } = await import('@/app/(signed-in)/campaigns/actions');
@@ -910,5 +911,39 @@ describe("a campaign's party (Story 7.1)", () => {
       field: null,
       saved: false,
     });
+  });
+});
+
+describe('"Abrir a biblioteca de exemplo" (Story 10.4)', () => {
+  const SAMPLE_CAMPAIGN = '0190a0b0-0000-7000-8000-000000000060';
+  const SAMPLE_SYSTEM = '0190a0b0-0000-7000-8000-000000000061';
+
+  it("opens the sample campaign in the account's language, refreshes the layout and goes to the campaign's page", async () => {
+    const server = await useBackend({
+      'POST /api/v1/sample-library': { status: 200, body: { campaignId: SAMPLE_CAMPAIGN, systemId: SAMPLE_SYSTEM } },
+    });
+    cookieJar['__Host-gmshield-lang'] = 'en';
+    expect(await thrownDigest(() => openSampleLibraryAction())).toMatch(new RegExp(`^NEXT_REDIRECT;[a-z]+;/campaigns/${SAMPLE_CAMPAIGN};`));
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ language: 'en' });
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
+  it('a library not set up yet: nothing opens, the page stays and the refusal is said', async () => {
+    const server = await useBackend({ 'POST /api/v1/sample-library': problem(409, 'request.sample_unavailable') });
+    revalidatePath.mockClear();
+    refresh.mockClear();
+    expect(await thrownDigest(() => openSampleLibraryAction())).toBeNull();
+    expect(server.calls).toHaveLength(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(ptBR.errors.codes.request.sample_unavailable).not.toBe('');
+    expect(en.errors.codes.request.sample_unavailable).not.toBe('');
+  });
+
+  it('Minhas Mesas offers it beside "Nova campanha"', async () => {
+    await useBackend({ 'GET /api/v1/campaigns?limit=10': { status: 200, body: { items: [STARTER_ROW], total: 1 } } });
+    const html = renderToStaticMarkup(await CampaignsPage({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain(`>${ptBR.campaigns.openSample}<`);
   });
 });

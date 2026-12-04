@@ -37,6 +37,11 @@ type Common = {
   readonly language: Language;
   /** Called by the close control and by Esc; the caller gives focus back to what opened it. */
   readonly onClose: () => void;
+  /**
+   * Story 10.4: the sample library's attribution (SRD 5.2.1, CC-BY-4.0), shown under the page when the source is the
+   * sample library's; absent for any other source.
+   */
+  readonly attribution?: string;
 };
 
 export type SourceViewProps = Common &
@@ -111,7 +116,7 @@ function sourceLine(reference: SourceSpot): string {
  * the record's passages on it marked, any page of that version reached from there).
  */
 export function SourceView(props: SourceViewProps) {
-  const { reference, language, onClose } = props;
+  const { reference, language, onClose, attribution } = props;
   const scope = props.ground?.kind === 'scope' ? props.ground : null;
   const record = props.ground?.kind === 'record' ? props.ground : null;
   const turnId = props.turnId ?? null;
@@ -281,6 +286,7 @@ export function SourceView(props: SourceViewProps) {
         </button>
       </header>
       <div className={styles.body}>{body}</div>
+      {attribution === undefined ? null : <p className={styles.attribution}>{attribution}</p>}
       <footer className={styles.footer}>
         <PillButton ref={previousRef} disabled={page <= 1} onClick={() => move(-1)}>
           {t('pageView.previous')}

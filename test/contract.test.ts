@@ -26,6 +26,8 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Story 10.4: it opens the sample library (`POST /sample-library`), reads the sample system's materials, record types
+    // and records (`/systems/{id}/sample...`) and the `sample` mark of systems and campaigns, added in 1.89.0.
     // Story 10.3: it reads the security-incident notice (`GET /incident-notice`), and administrators publish, mail and
     // withdraw it (`/administration/incident-notice`), added in 1.88.0.
     // Story 10.2: it names the version of the terms it shows (`termsVersion`), reads whether the account accepted the
@@ -132,9 +134,10 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.88.0');
-    expect(meetsMinimum('1.88.0')).toBe(true);
-    expect(meetsMinimum('1.88.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.89.0');
+    expect(meetsMinimum('1.89.0')).toBe(true);
+    expect(meetsMinimum('1.89.1')).toBe(true);
+    expect(meetsMinimum('1.88.0')).toBe(false);
     expect(meetsMinimum('1.87.0')).toBe(false);
     expect(meetsMinimum('1.86.0')).toBe(false);
     expect(meetsMinimum('1.84.0')).toBe(false);

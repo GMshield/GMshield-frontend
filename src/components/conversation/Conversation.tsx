@@ -256,6 +256,11 @@ const NO_SAVED_NAMES: Readonly<Record<string, string>> = {};
 
 export type ConversationProps = {
   readonly language: Language;
+  /**
+   * Story 10.4: the sample library's attribution, for a sample campaign: the source view of a system-tier reference (the
+   * SRD) shows it under the page.
+   */
+  readonly attribution?: string;
   readonly campaignId: string;
   readonly hasSources: boolean;
   /** Story 3.10: the sidebar's area the conversation belongs to (Consultas by default). */
@@ -740,6 +745,7 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
  */
 export function Conversation({
   language,
+  attribution,
   campaignId,
   hasSources,
   review,
@@ -2159,6 +2165,7 @@ export function Conversation({
                 language={language}
                 onClose={closeSource}
                 load={loadPage}
+                attribution={source.reference.tier === 'system' ? attribution : undefined}
               />
             </ShellPanel>
           )}
