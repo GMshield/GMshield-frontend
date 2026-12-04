@@ -25,7 +25,7 @@ const { default: ForgotPasswordSentPage } = await import('@/app/forgot-password/
 const { resetPasswordAction } = await import('@/app/reset-password/actions');
 const { INITIAL_RESET_PASSWORD_FORM } = await import('@/app/reset-password/form-state');
 const { default: ResetPasswordPage } = await import('@/app/reset-password/page');
-const { default: HomePage } = await import('@/app/page');
+const { default: SignInPage } = await import('@/app/sign-in/page');
 const { safeReturnPath } = await import('@/server/session-cookies');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { captureOutput } = await import('./support/capture');
@@ -248,18 +248,18 @@ describe('the new password (resetPasswordAction)', () => {
 });
 
 describe('the recovery screens', () => {
-  it('/ shows "Esqueci minha senha" under the password form only while sign-up is open', async () => {
+  it('/sign-in shows "Esqueci minha senha" under the password form only while sign-up is open', async () => {
     await withBackend(OPEN);
-    let html = renderToStaticMarkup(await HomePage());
+    let html = renderToStaticMarkup(await SignInPage());
     expect(html).toMatch(/href="\/forgot-password"[^>]*>Esqueci minha senha</);
     // Under the password form, above Google.
     expect(html.indexOf('href="/forgot-password"')).toBeLessThan(html.indexOf('action="/sign-in/google"'));
     expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
     cookieJar = { '__Host-gmshield-lang': 'en' };
-    html = renderToStaticMarkup(await HomePage());
+    html = renderToStaticMarkup(await SignInPage());
     expect(html).toContain('I forgot my password');
     await withBackend(CLOSED);
-    expect(renderToStaticMarkup(await HomePage())).not.toContain('/forgot-password');
+    expect(renderToStaticMarkup(await SignInPage())).not.toContain('/forgot-password');
   });
 
   it('/forgot-password: the address and "Enviar link" the one solid pill, and the way back, in both languages', async () => {
@@ -276,7 +276,7 @@ describe('the recovery screens', () => {
       expect(html).not.toContain('name="password"');
       expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
       expect(html).toMatch(new RegExp(`data-variant="solid"[^>]*>(<[^>]+>)*${button}<`));
-      expect(mainOf(html)).toContain('href="/"');
+      expect(mainOf(html)).toContain('href="/sign-in"');
     }
   });
 
@@ -290,6 +290,7 @@ describe('the recovery screens', () => {
       const html = renderToStaticMarkup(await ForgotPasswordPage());
       expect(html).toContain(text);
       expect(mainOf(html)).not.toContain('<form');
+      expect(mainOf(html)).toContain('href="/sign-in"');
     }
   });
 
@@ -310,7 +311,7 @@ describe('the recovery screens', () => {
     cookieJar = { '__Host-gmshield-lang': 'en' };
     html = renderToStaticMarkup(await ForgotPasswordSentPage());
     expect(html).toContain('If there is an account with this address, we sent a link. It lasts 30 minutes.');
-    expect(mainOf(html)).toContain('href="/"');
+    expect(mainOf(html)).toContain('href="/sign-in"');
   });
 
   it('/reset-password with a usable link: checks it without using it, then "Nova senha" and "Salvar senha" the one solid pill', async () => {
@@ -339,6 +340,7 @@ describe('the recovery screens', () => {
       expect(html, String(token)).toContain('Este link não vale mais');
       expect(html).toMatch(/<a[^>]*data-variant="solid"[^>]*href="\/forgot-password"[^>]*>Pedir outro link</);
       expect(mainOf(html)).not.toContain('<form');
+      expect(mainOf(html)).toContain('href="/sign-in"');
       expect(html).not.toContain(LINK_TOKEN);
     }
     // Only the well-formed token was checked.
@@ -354,12 +356,14 @@ describe('the recovery screens', () => {
     let html = renderToStaticMarkup(await ResetPasswordPage({ searchParams: Promise.resolve({ token: LINK_TOKEN }) }));
     expect(html).toContain('A recuperação de senha ainda não está aberta');
     expect(mainOf(html)).not.toContain('<form');
+    expect(mainOf(html)).toContain('href="/sign-in"');
     await withBackend({ 'POST /api/v1/password-recovery/check': problem(503, 'server.unavailable') });
     captureOutput();
     html = renderToStaticMarkup(await ResetPasswordPage({ searchParams: Promise.resolve({ token: LINK_TOKEN }) }));
     expect(html).toContain('Não foi possível abrir este link');
     expect(html).toMatch(/indisponível/);
     expect(mainOf(html)).not.toContain('<form');
+    expect(mainOf(html)).toContain('href="/sign-in"');
   });
 
   it('a sign-in never returns to a recovery page', () => {

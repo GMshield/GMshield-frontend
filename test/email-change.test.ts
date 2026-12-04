@@ -24,7 +24,7 @@ const { default: AccountPage } = await import('@/app/(signed-in)/account/page');
 const { confirmEmailAction } = await import('@/app/confirm-email/actions');
 const { INITIAL_CONFIRM_EMAIL_FORM } = await import('@/app/confirm-email/form-state');
 const { default: ConfirmEmailPage } = await import('@/app/confirm-email/page');
-const { default: HomePage } = await import('@/app/page');
+const { default: SignInPage } = await import('@/app/sign-in/page');
 const { safeReturnPath } = await import('@/server/session-cookies');
 const { FLASH_COOKIE } = await import('@/flash-cookie');
 const { renderToStaticMarkup } = await import('react-dom/server');
@@ -254,16 +254,16 @@ describe('/confirm-email (Story 8.4 part B)', () => {
     expect(JSON.stringify(output.lines())).not.toContain(LINK_TOKEN);
   });
 
-  it('confirmed in a browser signed out: / says the address changed', async () => {
+  it('confirmed in a browser signed out: /sign-in says the address changed', async () => {
     cookieJar = { '__Host-gmshield-lang': 'en' };
     const server = await withBackend({ 'POST /api/v1/account/email/confirm': { status: 204 }, 'GET /api/v1/sign-up': { status: 200, body: { open: true } } });
-    expect(await redirectOf(() => confirmEmailAction(INITIAL_CONFIRM_EMAIL_FORM, form({ token: LINK_TOKEN })))).toBe('/?notice=email_changed');
+    expect(await redirectOf(() => confirmEmailAction(INITIAL_CONFIRM_EMAIL_FORM, form({ token: LINK_TOKEN })))).toBe('/sign-in?notice=email_changed');
     expect(JSON.parse(server.calls[0]!.body)).toEqual({ token: LINK_TOKEN, language: 'en' });
     expect(setCalls).toEqual([]);
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ notice: 'email_changed' }) }));
+    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ notice: 'email_changed' }) }));
     expect(html).toContain('Email changed. Sign in with the new address.');
     expect(html).toContain('data-status="success"');
-    const plain = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ notice: 'anything else' }) }));
+    const plain = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ notice: 'anything else' }) }));
     expect(plain).not.toContain('data-status="success"');
   });
 

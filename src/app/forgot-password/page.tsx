@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * `/forgot-password` (Story 8.3), from "Esqueci minha senha" on `/`: the account's address and "Enviar link". It exists
+ * `/forgot-password` (Story 8.3), from "Esqueci minha senha" on `/sign-in`: the account's address and "Enviar link". It exists
  * only while password sign-up is open; otherwise (or when the backend does not answer) it says recovery is not open
  * yet. A signed-in visitor goes on to `/questions`, as on the other entry pages.
  */
@@ -46,7 +46,7 @@ export default async function ForgotPasswordPage() {
                 <p className={styles.lead}>{t('recovery.forgotLead')}</p>
                 <ForgotPasswordForm language={language} action={requestRecoveryAction} />
                 <p className={styles.back}>
-                  <Link className={styles.inlineLink} href="/">
+                  <Link className={styles.inlineLink} href="/sign-in">
                     {t('recovery.back')}
                   </Link>
                 </p>
@@ -56,7 +56,7 @@ export default async function ForgotPasswordPage() {
                 <h1 className={styles.heading}>{t('recovery.closedTitle')}</h1>
                 <p className={styles.lead}>{t('signUp.closedLead')}</p>
                 <p className={styles.actions}>
-                  <PillLink href="/" solid>
+                  <PillLink href="/sign-in" solid>
                     {t('recovery.back')}
                   </PillLink>
                 </p>

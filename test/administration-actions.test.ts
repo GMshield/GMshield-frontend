@@ -107,7 +107,7 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
 
   it('removing oneself renews the session here, then goes home with the toast', async () => {
     await scripted({ [`DELETE ${ALLOWLIST}/${ME_ID}`]: { status: 204 }, [RENEWAL]: grant });
-    expect(await redirected(() => change({ id: ME_ID, change: 'remove', path: FILTERED }))).toBe('/');
+    expect(await redirected(() => change({ id: ME_ID, change: 'remove', path: FILTERED }))).toBe('/questions');
     expect(sent().at(-1)).toBe(RENEWAL);
     expect(cookieJar['__Host-gmshield-session']).toContain(RENEWED);
     expect(flashed()).toBe(`success.${ptBR.feedback.allowlistLeft}`);
@@ -116,10 +116,10 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
 
   it('a renewal another request won still goes home; an ended session goes to the sign-in', async () => {
     await scripted({ [`DELETE ${ALLOWLIST}/${ME_ID}`]: { status: 204 }, [RENEWAL]: refusal(409, 'session.already_renewed') });
-    expect(await redirected(() => change({ id: ME_ID, change: 'remove', path: PATH }))).toBe('/');
+    expect(await redirected(() => change({ id: ME_ID, change: 'remove', path: PATH }))).toBe('/questions');
     expect(cookieJar['__Host-gmshield-session']).toContain(SESSION);
     await scripted({ [`DELETE ${ALLOWLIST}/${ME_ID}`]: { status: 204 }, [RENEWAL]: refusal(401, 'session.required') });
-    expect(await redirected(() => change({ id: ME_ID, change: 'remove', path: PATH }))).toBe('/sign-in/ended?next=%2F');
+    expect(await redirected(() => change({ id: ME_ID, change: 'remove', path: PATH }))).toBe('/sign-in/ended?next=%2Fquestions');
   });
 
   it('each refusal comes back as its text, in both languages, with no toast', async () => {
@@ -268,12 +268,12 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
     const server = await scripted({ 'DELETE /api/v1/session': { status: 204 } });
     const form = new FormData();
     form.set('path', FILTERED);
-    expect(await redirected(() => signInAgainAction(form))).toBe('/?signIn=session.reauthentication_required');
+    expect(await redirected(() => signInAgainAction(form))).toBe('/sign-in?signIn=session.reauthentication_required');
     expect(server.calls).toHaveLength(1);
     expect(cookieJar['__Host-gmshield-session']).toBe('');
     expect(cookieJar['__Host-gmshield-return']).toBe(FILTERED);
     form.set('path', 'https://evil.test/');
-    expect(await redirected(() => signInAgainAction(form))).toBe('/?signIn=session.reauthentication_required');
+    expect(await redirected(() => signInAgainAction(form))).toBe('/sign-in?signIn=session.reauthentication_required');
     expect(cookieJar['__Host-gmshield-return']).toBe(PATH);
   });
 

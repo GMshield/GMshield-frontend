@@ -10,12 +10,11 @@ import { currentPreferences } from '@/preferences';
 import { currentAccount } from '@/server/accounts';
 import { changeAccount } from '@/server/administration';
 import { flash } from '@/server/flash';
-import { currentSessionToken, endedPath, safeReturnPath } from '@/server/session-cookies';
+import { SIGNED_IN_HOME, currentSessionToken, endedPath, safeReturnPath } from '@/server/session-cookies';
 
 import { leaveForSession, renewAndGo } from '../session';
 
 const PATH = '/administration/accounts';
-const HOME = '/';
 /** An id as the backend mints it; anything else is an item nowhere. */
 const ID = /^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
 
@@ -50,7 +49,7 @@ async function refused(problem: unknown, token: string, path: string): Promise<A
 /**
  * An action confirmed on an account's row: the allowlist (Story 9.6), "Bloquear", "Desbloquear" and "Excluir conta" (Story
  * 9.7) and "Manter bloqueada" (Story 9.8), with the account's id, the change and the list's address. Once the backend has done it, a toast says so and the
- * list is read again where it is, filters and page kept. Who removed themselves goes to the home page with the toast, their
+ * list is read again where it is, filters and page kept. Who removed themselves goes to `/questions` with the toast, their
  * session renewed, so the "Administração" entry is gone. A refusal comes back as text. A malformed form never reaches the
  * backend.
  */
@@ -78,7 +77,7 @@ export async function changeAccountAction(_previous: AccountActionState, form: F
   }
   if (change === 'remove' && me.data.id === id.toLowerCase()) {
     await flash('success', t('feedback.allowlistLeft'));
-    await renewAndGo(token, HOME);
+    await renewAndGo(token, SIGNED_IN_HOME);
   }
   await flash('success', t(DONE[change]));
   revalidatePath('/', 'layout');

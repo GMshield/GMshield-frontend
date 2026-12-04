@@ -38,7 +38,7 @@ export default async function SignUpSentPage() {
             </p>
             <ResendSignUpForm language={language} pending={pending} action={resendSignUpAction} />
             <p className={styles.actions}>
-              <PillLink href="/">{t('signUp.back')}</PillLink>
+              <PillLink href="/sign-in">{t('signUp.back')}</PillLink>
             </p>
           </div>
         </div>

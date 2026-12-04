@@ -38,7 +38,8 @@ at least two weeks old that day (hash-wasm 4.13.0 was nine days old, so 4.12.0).
 | `src/app/globals.css` | base styles, the focus ring, reduced motion, the illustrated backdrop under its scrim |
 | `src/app/assets` | images bundled into `/_next/static`: `backdrop.webp`, the illustrated theme's backdrop |
 | `src/app/preferences-action.ts` | the Server Action that sets the theme and language cookies and, signed in, stores them on the account (Story 8.4) |
-| `src/app/sign-in` | the start of a sign-in (`google/route.ts`), the clearing of an ended session's cookie (`ended/route.ts`), the Server Actions of the username step and sign-out (`actions.ts`), the username page, and the allowlist of outcomes `/` may show (`notice.ts`) |
+| `src/app/page.tsx`, `src/app/landing.module.css`, `src/components/landing` | the public landing page at `/` (Story 10.1): its navigation and its line drawings |
+| `src/app/sign-in` | the start of a sign-in (`google/route.ts`), the clearing of an ended session's cookie (`ended/route.ts`), the Server Actions of the username step and sign-out (`actions.ts`), the sign-in screen (`page.tsx`), the username page, and the allowlist of outcomes `/sign-in` may show (`notice.ts`) |
 | `src/app/auth/google/callback/route.ts` | the Route Handler Google redirects to; it relays the redirect to the backend |
 | `src/app/session/renew/route.ts` | renews the session token when the backend asks for it (`session.renewal_required`) and goes back to the page |
 | `src/app/api/v1/uploads/[[...path]]/route.ts` | the upload relay (Story 1.13): `/api/v1/uploads/**` streamed to the backend (`src/server/backend/upload-relay.ts`) |
@@ -112,7 +113,7 @@ they sit in `src/`.
   Browsers keep `__Host-` (`Secure`) cookies only over HTTPS or on localhost: over plain HTTP on
   another host the choice is silently dropped. Production is reached only through the HTTPS tunnel.
 - **Sign-in with Google (Story 1.9).** The backend alone talks to Google; the frontend relays.
-  - `/` signed out is the sign-in screen: "Continuar com Google" (the one solid pill), links to the
+  - `/sign-in` (`/` until Story 10.1) signed out is the sign-in screen: "Continuar com Google" (the one solid pill), links to the
     two drafts, and the preferences form. The pill is a plain form post to `POST /sign-in/google`
     (a Route Handler, so the browser always navigates in full): it asks the backend for an attempt
     (`POST /api/v1/sign-in/google`), keeps the attempt token in `__Host-gmshield-sign-in` (600 s)
@@ -123,15 +124,15 @@ they sit in `src/`.
   - `GET /auth/google/callback` (a top-level GET, so the `SameSite=Lax` cookie comes along and the
     proxy's same-origin rule, which covers state-changing methods only, lets it through) sends the
     cookie's token with `state`, `code` or `error` to `POST /api/v1/sign-in/google/callback`. A known
-    account: the session token goes into `__Host-gmshield-session` and the visitor lands on `/`, or
-    on the page an ended session left (below). A first sign-in: `/sign-in/username`. Anything else: `/?signIn=<code>`, the attempt cookie
-    cleared. `/` shows only the codes listed in `src/app/sign-in/notice.ts`.
+    account: the session token goes into `__Host-gmshield-session` and the visitor lands on `/questions`, or
+    on the page an ended session left (below). A first sign-in: `/sign-in/username`. Anything else: `/sign-in?signIn=<code>`, the attempt cookie
+    cleared. `/sign-in` shows only the codes listed in `src/app/sign-in/notice.ts`.
   - `/sign-in/username`: the username and the acceptance of the terms and the privacy notice
     (`UsernameForm`, `useActionState`, which also works without JavaScript). A taken or invalid
     username, or unticked terms, come back under the field; an attempt that is over goes back to
     the sign-in screen.
-  - `/` signed in: `GET /api/v1/me` with the session token in `X-Session-Token` gives "Olá,
-    <username>", the preferences form and "Sair", whose action calls `DELETE /api/v1/session` and
+  - `/sign-in` signed in: `GET /api/v1/me` with the session token in `X-Session-Token`, then
+    `/questions`. "Sair" (in the account menu) calls `DELETE /api/v1/session` and
     clears the cookie. An ended session (`session.required`) goes through `GET /sign-in/ended`,
     which clears the stale session cookie and answers 303 to the sign-in screen with "Sua sessão
     terminou.".
@@ -162,7 +163,7 @@ they sit in `src/`.
     `next-router-prefetch`) before the proxy runs, so the proxy goes by `Sec-Fetch-Dest` and
     `Next-Action`, which reach it.
   - Only sign-in and renewal replace a token. When the backend answers `session.renewal_required`
-    (the account's seal version rose), `/` sends the browser to `GET /session/renew?next=/`, which
+    (the account's seal version rose), a page sends the browser to `GET /session/renew?next=<page>`, which
     renews, sets the cookie and goes back; any failure there ends at `/sign-in/ended`.
   - `/sign-in/ended?next=` keeps a safe `next` for an hour in `__Host-gmshield-return`; the next
     sign-in (Google's callback or the username step) lands there and clears it. A `next` that is not
@@ -170,11 +171,11 @@ they sit in `src/`.
     `/auth`, `/api` or `/session/renew` becomes `/`.
   - `/terms` and `/privacy` are short drafts in both languages, headed "Rascunho / Draft"; Epic 10
     replaces them.
-- **The signed-in shell (Story 1.11).** `/` shows the sign-in screen to a signed-out visitor and
+- **The signed-in shell (Story 1.11).** `/sign-in` shows the sign-in screen to a signed-out visitor and
   sends a signed-in one to `/questions`. Every signed-in page lives in the route group
   `src/app/(signed-in)`, whose layout loads the account (`GET /api/v1/me`) and its current campaign
   (`src/server/library.ts`, `GET /api/v1/campaigns/current`) and handles `session.required` and
-  `session.renewal_required` as `/` does. The shell (`src/components/Shell.tsx`) is, in page and Tab
+  `session.renewal_required` as `/sign-in` does. The shell (`src/components/Shell.tsx`) is, in page and Tab
   order, the sidebar, the context bar ("system › campaign"; the campaign only under 768px) and the
   main column (centred, at most `--width-reading`), with a slot for one right panel.
   - The sidebar (`Sidebar.tsx`, a client component; its texts come translated from the server): the
@@ -1395,12 +1396,12 @@ they sit in `src/`.
   `client/unsavedCheck.ts`, `components/artifacts/useUnsavedCheck.ts` and `server/check-relay.ts` with it.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.67.0. The stand-in answers a check of a draft with the same id, and reads it
     done with no level, of no version.
-- **Sign up with a password and confirm the address (Story 8.1 parts A and B, public contracts 1.68.0 and 1.69.0).** `/` asks the backend
+- **Sign up with a password and confirm the address (Story 8.1 parts A and B, public contracts 1.68.0 and 1.69.0).** `/sign-in` asks the backend
   whether password sign-up is open (`signUpOpen`, `GET /api/v1/sign-up`; false when closed, refused or unreachable) and,
   only then, links "Criar conta com e-mail e senha" to `/sign-up`. `/sign-up` shows `SignUpForm` (username, email,
   password with its rules as hints, the terms with both drafts linked, and "Criar conta", the screen's one solid pill),
   then "ou" and "Continuar com Google" (the same plain post to `/sign-in/google`, an outlined pill) and the way back to
-  `/`; while closed it says "O cadastro ainda não está aberto" with no form. `signUpAction` sends what was typed (the
+  `/sign-in`; while closed it says "O cadastro ainda não está aberto" with no form. `signUpAction` sends what was typed (the
   username and the address trimmed, the password as typed) with the interface's language: the same 202 whatever the
   address leads to `/sign-up/sent` ("Confirme seu endereço pelo link que enviamos.", naming no address); a refusal
   comes back under its field (`username_taken`/`username_invalid`, `email_invalid`, `password_too_short`/`_too_long`/
@@ -1410,11 +1411,11 @@ they sit in `src/`.
   refuses with its code. The mail's link opens `/confirm?token=` (`src/app/confirm/page.tsx`), a page that changes
   nothing, so a mail scanner uses nothing up: "Confirme sua conta", the password chosen at sign-up and "Confirmar" (the
   one solid pill, `ConfirmSignUpForm`). A token that is not 43 characters of Base64url goes straight to
-  `/?signIn=request.confirmation_invalid` and never reaches the backend. `confirmSignUpAction` (same-origin) posts
+  `/sign-in?signIn=request.confirmation_invalid` and never reaches the backend. `confirmSignUpAction` (same-origin) posts
   `{token, password}` to `POST /api/v1/sign-up/confirm`: the right password grants the first session, any session the
   browser already had is ended first (`endSession`), the new cookie is set, the return cookie cleared, the layout
   revalidated, and the visitor lands on `/questions`. A wrong password (`request.password_wrong`) comes back under the
-  field and the link stays usable; a bad, expired or used link goes to `/?signIn=request.confirmation_invalid` (a known
+  field and the link stays usable; a bad, expired or used link goes to `/sign-in?signIn=request.confirmation_invalid` (a known
   notice); a closed sign-up to `/sign-up`; anything else stays above the form. `/sign-up` and `/confirm` never renew
   (`NO_RENEWAL_PATHS`) and are never a return path (`safeReturnPath`). Nothing logs a password, a token or an address.
   - The stand-in answers sign-up open, a sign-up with 202 (with a pending, part B below), and a confirmation (token and
@@ -1430,7 +1431,7 @@ they sit in `src/`.
     button and the cookie stays. A successful confirmation clears the cookie. The pending never reaches the page, a URL
     or a log line. `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.69.0; the stand-in answers a sign-up with a fixed pending and a
     resend with 202 and no body.
-- **Sign in with a password (Story 8.2 part A, public contract 1.70.0).** While password sign-up is open, `/` shows
+- **Sign in with a password (Story 8.2 part A, public contract 1.70.0).** While password sign-up is open, `/sign-in` shows
   `PasswordSignInForm` first ("Nome de usuário ou e-mail", "Senha" and "Entrar", the screen's one solid pill; no
   `maxLength`), then "ou" and "Continuar com Google" as an outlined pill, as on `/sign-up`; while closed, Google alone,
   solid, as before. `passwordSignInAction` (same-origin, works without JavaScript) sends `{login, password, language}`
@@ -1439,19 +1440,19 @@ they sit in `src/`.
     sign-up's cookie cleared, the layout revalidated, and the visitor goes to the return path (`__Host-gmshield-return`, then cleared) or `/questions`.
   - `unconfirmed`: its `pending` goes into `__Host-gmshield-pending` (an unusable one clears the cookie) and the visitor
     goes to `/sign-up/sent`, with "Enviar de novo".
-  - `request.account_blocked` (403): `/?signIn=request.account_blocked`, a known notice that says "Esta conta está
+  - `request.account_blocked` (403): `/sign-in?signIn=request.account_blocked`, a known notice that says "Esta conta está
     bloqueada." with a `mailto:` link "Fale conosco: <address>"; Google's relay leads to the same notice.
-  - `request.sign_up_closed`: back to `/`, which then has no form.
+  - `request.sign_up_closed`: back to `/sign-in`, which then has no form.
   - `request.credentials_wrong` (the one answer for every wrong case) or any other failure: the message above the form,
     the login kept and the password typed again.
   - The contact address is the setting `GMSHIELD_CONTACT_EMAIL` (`resenhasecretarpg@gmail.com` by default).
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.70.0. The stand-in signs in any login with the example session; a login that
     holds "pendente" answers `unconfirmed` with the sign-up's pending, "bloqueada" 403 `request.account_blocked`, and
     "errada" 400 `request.credentials_wrong` (only that route's login is read from a body).
-- **Recover a forgotten password (Story 8.3, public contract 1.71.0).** While password sign-up is open, `/` shows
+- **Recover a forgotten password (Story 8.3, public contract 1.71.0).** While password sign-up is open, `/sign-in` shows
   "Esqueci minha senha" under the password form, linking to `/forgot-password`; while closed, no link.
   - `/forgot-password` (`ForgotPasswordForm`: "E-mail" and "Enviar link", the screen's one solid pill, then the way back
-    to `/`; a signed-in visitor goes on to `/questions`; while closed, "A recuperação de senha ainda não está aberta"
+    to `/sign-in`; a signed-in visitor goes on to `/questions`; while closed, "A recuperação de senha ainda não está aberta"
     with no form). `requestRecoveryAction` (same-origin, works without JavaScript) sends `{email, language}` (the
     address trimmed) to `POST /api/v1/password-recovery`: the same 202 whatever the address leads to
     `/forgot-password/sent` ("Se houver uma conta com este endereço, enviamos um link. Ele vale por 30 minutos.",
@@ -1496,7 +1497,7 @@ they sit in `src/`.
     off the allowlist, leaves its cookie alone.
   - Signed out (no session cookie), any signed-in page goes through `/sign-in/return?next=<page>` (`signedOutPath`),
     which keeps a safe page in `__Host-gmshield-return` for an hour (clears it for `/` or an unsafe one) and answers 303
-    to `/` with no notice, so signing in lands back on that page.
+    to `/sign-in` with no notice, so signing in lands back on that page.
   - "Documentos" links to `/terms` and `/privacy`. Usage meters, export (8.6) and deletion (8.7) come with their
     stories.
   - The stand-in reads a password account with nothing chosen, answers a preference change with 204 and a password
@@ -1515,7 +1516,7 @@ they sit in `src/`.
     mail scanners open links) and shows "Confirmar novo e-mail", the one solid pill (`ConfirmEmailForm`), which posts
     the token and the interface's language to `POST /api/v1/account/email/confirm` (`confirmEmailChange`), no session
     needed. Confirmed in a browser signed in: the toast "E-mail alterado.", the layout revalidated, `/account` (which
-    renews the session under the new seal version). Signed out: `/?notice=email_changed`, where the sign-in screen says
+    renews the session under the new seal version). Signed out: `/sign-in?notice=email_changed`, where the sign-in screen says
     "E-mail alterado. Entre com o novo endereço." (only that value is ever shown). A malformed, unknown, expired, used
     or replaced link, or an address taken meanwhile (`email_change_invalid`), shows "Este link não vale mais" with
     "Voltar para a conta"; a backend away says why above the button (the backend may already have used the link up,
@@ -1658,7 +1659,7 @@ they sit in `src/`.
     offers "Desbloquear" and "Manter bloqueada" (`keep`), through `changeAccountAction`. After a keep the row says plain
     "Bloqueada", with no "Ver bloqueio".
   - The audit log says why, until when and the last events (`blockText`; `ItemList` rows take `moments`).
-  - A sign-in refused with `params.until` (password or Google) goes to `/?signIn=request.account_blocked&until=<instant>`,
+  - A sign-in refused with `params.until` (password or Google) goes to `/sign-in?signIn=request.account_blocked&until=<instant>`,
     and `BlockedNotice` says it in the visitor's time zone. Anything but an instant is dropped (`blockedUntil`).
   - The stand-in refuses a login holding "automatica" that way. `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.84.0 (1.85.0 from Story 9.9). Deploy order:
     the backend first, then the frontend.
@@ -1682,6 +1683,20 @@ they sit in `src/`.
   - **Server tab:** the spending card has this month's cost and the ceiling. With a ceiling, it also has the percent used
     (cut, so 99.9% reads 99%) and the level in words.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.86.0. Deploy order: the backend first, then the frontend.
+- **The landing page (Story 10.1).** `/` is public and looks the same in every theme. The sign-in screen moved, unchanged,
+  to `/sign-in`.
+  - Without a session cookie the backend is not asked, so the page shows even when it is down. With one, `GET /api/v1/me`
+    decides: a live session gets "Abrir o GMshield" and "Começar" to `/questions`; `session.renewal_required` renews and
+    comes back; any other answer shows the page as signed out, with no notice. The proxy does not redirect an ended
+    session on `/`, and the language choice there does not either.
+  - An old `/?signIn=…` or `/?notice=…` goes to `/sign-in` with the same query.
+  - A finished sign-in with nowhere to come back to lands on `/questions` (`signedInPath`).
+  - No link is prefetched: reading `/campaigns` ahead while signed out would set the return cookie.
+  - The colours are the `--color-landing-*` roles, the same in every theme; `.page` in `landing.module.css` maps the
+    other roles to them, so the pills, the logo and the focus ring follow.
+  - On a phone the five links are a row under the pill. The list is written twice and CSS shows one, so the Tab key
+    follows the order on the screen.
+  - The texts are in `landing.*`, in pt-BR and en; the contact address is `contactEmail()`.
 - **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
   when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
   false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são

@@ -64,6 +64,12 @@
   --illustrated-warning: #ffc857;
   --illustrated-success: #7bd88f;
 
+  /* Landing page (Story 10.1): the same in every theme */
+  --landing-canvas: #1a1a1a;
+  --landing-text: #ffffff;
+  --landing-cta-solid: #ffffff;
+  --landing-cta-solid-text: #121212;
+
   /* Page pictures are printed paper in every theme (Story 2.7 follow-up): the edge of a cited passage's mark. Each
      theme's --color-passage-mark-edge names it, so the role exists in every theme like the others. */
   --paper-mark-edge: #5c3200;
@@ -180,6 +186,13 @@
   --color-danger-soft: color-mix(in srgb, var(--dark-danger) 16%, transparent);
   --color-warning-soft: color-mix(in srgb, var(--dark-warning) 16%, transparent);
   --color-success-soft: color-mix(in srgb, var(--dark-success) 16%, transparent);
+  /* The landing page (Story 10.1) looks the same in every theme. */
+  --color-landing-canvas: var(--landing-canvas);
+  --color-landing-text: var(--landing-text);
+  --color-landing-cta-solid: var(--landing-cta-solid);
+  --color-landing-cta-solid-text: var(--landing-cta-solid-text);
+  --color-landing-accent: var(--dark-accent);
+  --color-landing-glass: color-mix(in srgb, var(--landing-text) 10%, transparent);
 }
 
 :root[data-theme='light'] {
@@ -218,6 +231,13 @@
   --color-danger-soft: color-mix(in srgb, var(--light-danger) 10%, transparent);
   --color-warning-soft: color-mix(in srgb, var(--light-warning) 12%, transparent);
   --color-success-soft: color-mix(in srgb, var(--light-success) 10%, transparent);
+  /* The landing page (Story 10.1) looks the same in every theme. */
+  --color-landing-canvas: var(--landing-canvas);
+  --color-landing-text: var(--landing-text);
+  --color-landing-cta-solid: var(--landing-cta-solid);
+  --color-landing-cta-solid-text: var(--landing-cta-solid-text);
+  --color-landing-accent: var(--dark-accent);
+  --color-landing-glass: color-mix(in srgb, var(--landing-text) 10%, transparent);
 }
 
 /*
@@ -264,6 +284,13 @@
   --color-danger-soft: color-mix(in srgb, var(--illustrated-danger) 18%, transparent);
   --color-warning-soft: color-mix(in srgb, var(--illustrated-warning) 18%, transparent);
   --color-success-soft: color-mix(in srgb, var(--illustrated-success) 18%, transparent);
+  /* The landing page (Story 10.1) looks the same in every theme. */
+  --color-landing-canvas: var(--landing-canvas);
+  --color-landing-text: var(--landing-text);
+  --color-landing-cta-solid: var(--landing-cta-solid);
+  --color-landing-cta-solid-text: var(--landing-cta-solid-text);
+  --color-landing-accent: var(--dark-accent);
+  --color-landing-glass: color-mix(in srgb, var(--landing-text) 10%, transparent);
 }
 
 /* Without a backdrop blur, the illustration shows through the glass in full detail: more opacity. */

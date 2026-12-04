@@ -7,6 +7,58 @@
     "heading": "GMshield",
     "lead": "Assistente de regras para mestres de RPG de mesa."
   },
+  "landing": {
+    "nav": {
+      "label": "Navegação principal",
+      "home": "Início",
+      "campaigns": "Minhas Campanhas",
+      "how": "Como funciona",
+      "contact": "Contato",
+      "about": "Sobre",
+      "signIn": "Login",
+      "signUp": "Criar Conta",
+      "open": "Abrir o GMshield"
+    },
+    "hero": {
+      "tagline": "Mais tempo para se divertir, menos tempo pesquisando as regras.",
+      "title": "O seu assistente para mesas de RPG.",
+      "start": "Começar"
+    },
+    "intro": {
+      "title": "Simplificando a pesquisa de regras, magias e equipamentos",
+      "text": "Pesquisando através de livros de regra ou cenários que forem disponibilizados por você, nossa IA realiza pesquisas para você de regras e funcionamentos para não precisar perder seu tempo e a imersão dos jogadores procurando-as em livro.",
+      "how": "Como Funciona?"
+    },
+    "how": {
+      "title": "Como funciona",
+      "upload": {
+        "title": "Envie seus livros",
+        "text": "Envie os PDFs dos seus livros e cenários. Nenhum outro usuário os vê."
+      },
+      "campaign": {
+        "title": "Monte a campanha",
+        "text": "Escolha quais livros valem na sua mesa."
+      },
+      "ask": {
+        "title": "Pergunte",
+        "text": "O GMshield responde com base nos seus livros e mostra a página de onde tirou cada resposta."
+      }
+    },
+    "about": {
+      "title": "Sobre",
+      "text": "O GMshield foi feito por um mestre, para mestres. Por padrão, ele responde só com os materiais que você envia, e diz quando eles não falam do assunto."
+    },
+    "contact": {
+      "title": "Contato",
+      "text": "Dúvidas, problemas ou sugestões? Escreva para {address}."
+    },
+    "footer": {
+      "label": "Rodapé",
+      "terms": "Termos de uso",
+      "privacy": "Aviso de privacidade",
+      "contact": "Contato"
+    }
+  },
   "shell": {
     "name": "GMshield",
     "signOut": "Sair",

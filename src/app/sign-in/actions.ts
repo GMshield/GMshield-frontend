@@ -19,12 +19,12 @@ import {
   currentSessionToken,
   currentSignInToken,
   pendingFrom,
-  safeReturnPath,
   sessionCookieFor,
+  signedInPath,
 } from '@/server/session-cookies';
 
 import type { PasswordSignInFormState, UsernameFormState } from './form-state';
-import { homeWithNotice, homeWithProblem } from './notice';
+import { SIGN_IN_PATH, homeWithNotice, homeWithProblem } from './notice';
 
 /**
  * The Server Actions of sign-in (Story 1.9): the username step, password sign-in (Story 8.2) and sign-out. Starting
@@ -34,7 +34,7 @@ import { homeWithNotice, homeWithProblem } from './notice';
 
 /**
  * The username step: the backend creates the account, its first system and campaign named in the interface's
- * language, and a session, and the visitor lands on `/` (which leads on to the shell), or where
+ * language, and a session, and the visitor lands on `/questions`, or where
  * an ended session left off (`__Host-gmshield-return`, then cleared). A taken or invalid username, or
  * unticked terms, come back to the form; an attempt that is over goes back to the sign-in screen.
  */
@@ -52,7 +52,7 @@ export async function completeSignInAction(_previous: UsernameFormState, form: F
   const result = await completeSignIn({ attemptToken, username, termsAccepted, language });
   if (result.ok) {
     const cookie = sessionCookieFor(result.data);
-    const destination = safeReturnPath(jar.get(RETURN_COOKIE)?.value);
+    const destination = signedInPath(jar.get(RETURN_COOKIE)?.value);
     jar.set(SESSION_COOKIE, cookie.value, cookie.options);
     // A new account has chosen nothing yet: its grant carries no preference, and the cookies stay (Story 8.4).
     setPreferenceCookies(jar, result.data);
@@ -74,14 +74,12 @@ export async function completeSignInAction(_previous: UsernameFormState, form: F
   return { username, termsAccepted, error: errorText(result.problem, language), field };
 }
 
-/** Where a signed-in visitor goes when no ended session left a place to return to: the shell's first entry. */
-const SIGNED_IN_HOME = '/questions';
 /** Longer than any login or password the backend accepts, so a cut never turns a wrong value into a right one. */
 const LOGIN_LIMIT = 320;
 const PASSWORD_LIMIT = 1024;
 
 /**
- * "Entrar" with a username or an address and a password on `/` (Story 8.2). The login and the password go to the
+ * "Entrar" with a username or an address and a password on `/sign-in` (Story 8.2). The login and the password go to the
  * backend in a JSON body:
  *
  * - signed in: any session this browser already had is ended first, the new session's cookie is set, a pending sign-up's
@@ -91,7 +89,7 @@ const PASSWORD_LIMIT = 1024;
  *   B), and the visitor goes on to `/sign-up/sent`;
  * - a blocked account: the sign-in screen says so, with the contact address (`?signIn=request.account_blocked`, as after
  *   Google);
- * - a closed sign-up: back to `/`, which then has no password form;
+ * - a closed sign-up: back to `/sign-in`, which then has no password form;
  * - anything else (`request.credentials_wrong`, the one answer for every wrong case, or the backend unavailable): the
  *   message above the form, the login kept and the password typed again.
  *
@@ -112,7 +110,7 @@ export async function passwordSignInAction(_previous: PasswordSignInFormState, f
       await endSession(previous);
     }
     const jar = await cookies();
-    const back = safeReturnPath(jar.get(RETURN_COOKIE)?.value);
+    const back = signedInPath(jar.get(RETURN_COOKIE)?.value);
     const cookie = sessionCookieFor(result.data.session);
     jar.set(SESSION_COOKIE, cookie.value, cookie.options);
     // The account's stored language and theme replace the cookies (Story 8.4); one never chosen leaves its cookie.
@@ -124,7 +122,7 @@ export async function passwordSignInAction(_previous: PasswordSignInFormState, f
     jar.set(PENDING_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     // Another account may have been signed in here: the shell's layout is rendered again for this one.
     revalidatePath('/', 'layout');
-    redirect(back === '/' ? SIGNED_IN_HOME : back);
+    redirect(back);
   }
   if (result.ok && result.data.outcome === 'unconfirmed') {
     const pending = pendingFrom(result.data.pending);
@@ -142,7 +140,7 @@ export async function passwordSignInAction(_previous: PasswordSignInFormState, f
     redirect(homeWithProblem(result.ok ? null : result.problem));
   }
   if (code === 'request.sign_up_closed') {
-    redirect('/');
+    redirect(SIGN_IN_PATH);
   }
   // An answer this frontend cannot read is shown as unexpected.
   return { login, error: errorText(result.ok ? null : result.problem, language) };
@@ -165,5 +163,5 @@ export async function signOutAction(): Promise<void> {
   if (jar.get(RETURN_COOKIE) !== undefined) {
     jar.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
   }
-  redirect('/');
+  redirect(SIGN_IN_PATH);
 }

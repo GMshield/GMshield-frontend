@@ -32,7 +32,7 @@ export default async function ForgotPasswordSentPage() {
               {t('recovery.sentLead')} {t('recovery.sentDetail')}
             </p>
             <p className={styles.actions}>
-              <PillLink href="/">{t('recovery.back')}</PillLink>
+              <PillLink href="/sign-in">{t('recovery.back')}</PillLink>
             </p>
           </div>
         </div>

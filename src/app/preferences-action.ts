@@ -1,13 +1,13 @@
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { problemFields, translator } from '@/messages';
 import { LANGUAGE_COOKIE, PREFERENCE_COOKIE_OPTIONS, THEME_COOKIE, currentPreferences, languageFrom, themeFrom } from '@/preferences';
 import { storePreferences } from '@/server/accounts';
 import { flash } from '@/server/flash';
-import { currentPath, currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
+import { PATH_HEADER, currentPath, currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
 
 /**
  * The Server Action behind PreferencesForm, in the account menu, on the Account page and on the signed-out screens. It
@@ -15,7 +15,8 @@ import { currentPath, currentSessionToken, endedPath, renewPath } from '@/server
  * Next.js then renders the page again with the new cookies. Signed in (Story 8.4), it also stores the choice on the
  * account, so the next sign-in elsewhere gets it; when that fails the cookie stays set and a toast says the choice is
  * kept only in this browser; an ended session goes through `/sign-in/ended` and a risen seal version through
- * `/session/renew`, both back to this page, with the cookie already set. The proxy (src/proxy.ts) and Next.js both refuse a cross-origin POST before it gets here.
+ * `/session/renew`, both back to this page, with the cookie already set (on the landing page an ended session changes
+ * nothing, Story 10.1). The proxy (src/proxy.ts) and Next.js both refuse a cross-origin POST before it gets here.
  */
 export async function savePreferences(form: FormData): Promise<void> {
   const theme = themeFrom(form.get('theme'));
@@ -41,6 +42,10 @@ export async function savePreferences(form: FormData): Promise<void> {
   if (!stored.ok) {
     const { code } = problemFields(stored.problem);
     if (code === 'session.required') {
+      if ((await headers()).get(PATH_HEADER)?.split('?')[0] === '/') {
+        // The landing page treats an ended session as signed out, without a notice: the cookies set above are enough.
+        return;
+      }
       redirect(endedPath(await currentPath()));
     }
     if (code === 'session.renewal_required') {

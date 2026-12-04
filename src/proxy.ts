@@ -15,8 +15,8 @@ import { outgoingTraceparent, parseTraceparent, traceFrom } from '@/server/trace
  *   or action runs, so that it sees the new token, and sets the new cookie on the answer. Only a
  *   document visit or a Server Action renews (see {@link renewsFor}); router fetches and prefetches
  *   pass through unchanged. Another renewal that came first, a backend that does not answer, or one
- *   that refuses for the request rate (Story 9.4) leaves the token as it is; an ended session sends a document visit to `/sign-in/ended` with the path to
- *   come back to, and lets any other request go on to meet the backend's answer itself;
+ *   that refuses for the request rate (Story 9.4) leaves the token as it is; an ended session sends a document visit (but not one to `/`, the
+ *   landing page, Story 10.1) to `/sign-in/ended` with the path to come back to, and lets any other request go on to meet the backend's answer itself;
  * - sets a Content-Security-Policy that allows the site's own origin only (and WebAssembly, for the upload's hash), with a new nonce per
  *   request for the inline scripts and styles Next.js writes (it reads the nonce from the request's
  *   `Content-Security-Policy` header), and lets a form's redirect reach Google's sign-in;
@@ -215,7 +215,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 
   const traceparent = parseTraceparent(incoming) === null ? outgoingTraceparent(trace) : incoming!;
   const renewal = await renewIfDue(request, traceparent, trace.traceId);
-  if (renewal.kind === 'ended' && isDocumentVisit(request)) {
+  // The landing page needs no session: an ended one shows it as signed out, without a notice (Story 10.1).
+  if (renewal.kind === 'ended' && request.nextUrl.pathname !== '/' && isDocumentVisit(request)) {
     const back = `${request.nextUrl.pathname}${request.nextUrl.search}`;
     // Next.js needs an absolute Location on a proxy answer: the same origin as the request, then the path.
     return withCommonHeaders(NextResponse.redirect(new URL(endedPath(back), request.nextUrl), 303), policy);

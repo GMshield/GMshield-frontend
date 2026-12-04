@@ -34,7 +34,7 @@ describe('build guard', () => {
     rmSync(join(ROOT, '.build-guard'), { recursive: true, force: true });
   });
 
-  it('builds the unmodified app, and renders / per request', () => {
+  it('builds the unmodified app, and renders / and /sign-in per request', () => {
     copyApp();
     const { status, signal, error, output } = nextBuild();
     expect(error, output).toBeUndefined();
@@ -42,7 +42,9 @@ describe('build guard', () => {
     expect(status, output).toBe(0);
     // The CSP nonce needs every page rendered per request: none may be prerendered.
     const manifest = JSON.parse(readFileSync(join(SCRATCH, '.next/prerender-manifest.json'), 'utf8')) as { routes: Record<string, unknown> };
-    expect(Object.keys(manifest.routes)).not.toContain('/');
+    for (const path of ['/', '/sign-in']) {
+      expect(Object.keys(manifest.routes)).not.toContain(path);
+    }
   }, 300_000);
 
   // Runs on the build of the test above.
@@ -60,10 +62,14 @@ describe('build guard', () => {
     try {
       await waitUntilServing(origin);
       for (const theme of ['illustrated', 'dark', 'light']) {
-        const html = await (await fetch(`${origin}/`, { headers: { cookie: `__Host-gmshield-theme=${theme}; __Host-gmshield-lang=en` } })).text();
-        expect(html).toMatch(new RegExp(`<html lang="en" data-theme="${theme}"`));
-        expect(html, theme).not.toMatch(/<[^>]+\sstyle=/);
-        expectSameOriginStatic(html, origin);
+        for (const path of ['/', '/sign-in']) {
+          const response = await fetch(`${origin}${path}`, { headers: { cookie: `__Host-gmshield-theme=${theme}; __Host-gmshield-lang=en` } });
+          expect(response.status, path).toBe(200);
+          const html = await response.text();
+          expect(html, path).toMatch(new RegExp(`<html lang="en" data-theme="${theme}"`));
+          expect(html, `${theme} ${path}`).not.toMatch(/<[^>]+\sstyle=/);
+          expectSameOriginStatic(html, origin);
+        }
       }
       const first = await fetch(`${origin}/`, { headers: { 'accept-language': 'en-US' } });
       expect(await first.text()).toContain('<html lang="en" data-theme="illustrated"');
@@ -134,11 +140,11 @@ async function waitUntilServing(origin: string): Promise<void> {
   throw new Error(`${origin} did not start`);
 }
 
-/** Every script, stylesheet, font and image the page names is on the page's own origin. */
+/** Every script, stylesheet, font and image the page names is on the page's own origin; a mail address loads nothing. */
 function expectSameOriginStatic(html: string, origin: string): void {
   const urls = [...html.matchAll(/\s(?:src|href|srcset)="([^"]+)"/g)].map((match) => match[1] ?? '');
   expect(urls.length).toBeGreaterThan(0);
-  for (const url of urls) {
+  for (const url of urls.filter((one) => !one.startsWith('mailto:'))) {
     expect(new URL(url, origin).origin, url).toBe(origin);
   }
 }

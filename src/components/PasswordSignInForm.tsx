@@ -15,7 +15,7 @@ export type PasswordSignInFormProps = {
 };
 
 /**
- * Password sign-in on `/` (Story 8.2): the username or address, the password, and "Entrar", the one solid pill of the
+ * Password sign-in on `/sign-in` (Story 8.2): the username or address, the password, and "Entrar", the one solid pill of the
  * screen. A refusal comes back above the form (one message for every wrong case), with the login kept and the password
  * typed again. Neither field has a `maxLength`, which would cut a pasted value silently. Without JavaScript the form
  * still posts to the Server Action.

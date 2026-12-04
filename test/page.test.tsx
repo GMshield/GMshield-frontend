@@ -15,7 +15,7 @@ vi.mock('next/headers', () => ({
 }));
 
 const { default: RootLayout, generateMetadata } = await import('@/app/layout');
-const { default: HomePage } = await import('@/app/page');
+const { default: SignInPage } = await import('@/app/sign-in/page');
 const { default: NotFound } = await import('@/app/not-found');
 const { default: TermsPage } = await import('@/app/terms/page');
 const { default: PrivacyPage } = await import('@/app/privacy/page');
@@ -32,7 +32,7 @@ async function renderLayout() {
   return html.props;
 }
 
-describe('page (GET /)', () => {
+describe('the layout, the sign-in screen and the public pages', () => {
   afterEach(() => {
     cleanup();
     acceptLanguage = null;
@@ -81,7 +81,7 @@ describe('page (GET /)', () => {
   it('signed out: the sign-in screen with "Continuar com Google" and the preferences form, in the chosen language', async () => {
     acceptLanguage = 'en';
     cookieJar = { '__Host-gmshield-theme': 'dark' };
-    const view = render(await HomePage());
+    const view = render(await SignInPage());
     expect(view.getByRole('heading', { level: 1 }).textContent).toBe(en.home.heading);
     expect(view.getByText(en.home.lead)).toBeTruthy();
     const google = view.getByRole('button', { name: en.signIn.google });
@@ -102,10 +102,10 @@ describe('page (GET /)', () => {
     expect((await generateMetadata()).title).toEqual({ default: en.app.title, template: `%s · ${en.app.title}` });
     cleanup();
     acceptLanguage = null;
-    expect(render(await HomePage()).getByRole('button', { name: ptBR.signIn.google })).toBeTruthy();
+    expect(render(await SignInPage()).getByRole('button', { name: ptBR.signIn.google })).toBeTruthy();
   });
 
-  it('signed in: / sends the visitor to the shell\'s first page, /questions (Story 1.11)', async () => {
+  it('signed in: /sign-in sends the visitor to the shell\'s first page, /questions (Story 1.11)', async () => {
     const calls: string[] = [];
     const backend = createServer((request, response) => {
       calls.push(`${request.method} ${request.url}`);
@@ -118,7 +118,7 @@ describe('page (GET /)', () => {
     vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', 'configured-service-credential-0123456789');
     cookieJar = { '__Host-gmshield-session': 'sessionTokenBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.9999999999' };
     try {
-      await HomePage();
+      await SignInPage();
       expect.unreachable('a signed-in visitor is redirected');
     } catch (error) {
       expect(String((error as { digest?: unknown }).digest)).toContain(';/questions;');
@@ -131,11 +131,11 @@ describe('page (GET /)', () => {
   });
 
   it('shows a known sign-in outcome from the query, and nothing for anything else', async () => {
-    const view = render(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired' }) }));
+    const view = render(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired' }) }));
     expect(view.getByRole('status').textContent).toContain('A tentativa de entrar expirou. Tente de novo.');
     cleanup();
     for (const signIn of ['<script>', 'request.invalid', ['request.sign_in_expired'], undefined]) {
-      const other = render(await HomePage({ searchParams: Promise.resolve({ signIn }) }));
+      const other = render(await SignInPage({ searchParams: Promise.resolve({ signIn }) }));
       expect(other.queryByRole('status'), String(signIn)).toBeNull();
       cleanup();
     }

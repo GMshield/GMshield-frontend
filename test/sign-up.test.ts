@@ -26,7 +26,7 @@ const { INITIAL_SIGN_UP_FORM } = await import('@/app/sign-up/form-state');
 const { resendSignUpAction } = await import('@/app/sign-up/sent/actions');
 const { INITIAL_RESEND_FORM } = await import('@/app/sign-up/sent/form-state');
 const { signInNoticeFrom } = await import('@/app/sign-in/notice');
-const { default: HomePage } = await import('@/app/page');
+const { default: SignInPage } = await import('@/app/sign-in/page');
 const { default: SignUpPage } = await import('@/app/sign-up/page');
 const { default: SignUpSentPage } = await import('@/app/sign-up/sent/page');
 const { renderToStaticMarkup } = await import('react-dom/server');
@@ -246,12 +246,12 @@ describe('the confirmation link (/confirm and confirmSignUpAction)', () => {
     const server = await withBackend({});
     for (const token of [undefined, '', 'short', `${LINK_TOKEN}x`, `${LINK_TOKEN.slice(1)}+`, ['a', 'b']]) {
       expect(await redirectOf(() => ConfirmPage({ searchParams: Promise.resolve({ token }) })), String(token)).toBe(
-        '/?signIn=request.confirmation_invalid',
+        '/sign-in?signIn=request.confirmation_invalid',
       );
     }
     for (const token of [null, '', 'short', `${LINK_TOKEN}x`]) {
       expect(await redirectOf(() => confirmSignUpAction(INITIAL_CONFIRM_FORM, confirmForm(token))), String(token)).toBe(
-        '/?signIn=request.confirmation_invalid',
+        '/sign-in?signIn=request.confirmation_invalid',
       );
     }
     expect(server.calls).toEqual([]);
@@ -312,7 +312,7 @@ describe('the confirmation link (/confirm and confirmSignUpAction)', () => {
   it('a used, expired or unknown link says why on the sign-in screen; a closed sign-up goes to /sign-up; others stay', async () => {
     await withBackend({ 'POST /api/v1/sign-up/confirm': problem(400, 'request.confirmation_invalid') });
     expect(await redirectOf(() => confirmSignUpAction(INITIAL_CONFIRM_FORM, confirmForm(LINK_TOKEN)))).toBe(
-      '/?signIn=request.confirmation_invalid',
+      '/sign-in?signIn=request.confirmation_invalid',
     );
     await withBackend({ 'POST /api/v1/sign-up/confirm': problem(404, 'request.sign_up_closed') });
     expect(await redirectOf(() => confirmSignUpAction(INITIAL_CONFIRM_FORM, confirmForm(LINK_TOKEN)))).toBe('/sign-up');
@@ -326,21 +326,21 @@ describe('the confirmation link (/confirm and confirmSignUpAction)', () => {
 });
 
 describe('the sign-up screens', () => {
-  it('/ links to /sign-up only while sign-up is open', async () => {
+  it('/sign-in links to /sign-up only while sign-up is open', async () => {
     await withBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: true } } });
-    let html = renderToStaticMarkup(await HomePage());
+    let html = renderToStaticMarkup(await SignInPage());
     expect(html).toContain('href="/sign-up"');
     expect(html).toContain('Criar conta com e-mail e senha');
     cookieJar = { '__Host-gmshield-lang': 'en' };
-    html = renderToStaticMarkup(await HomePage());
+    html = renderToStaticMarkup(await SignInPage());
     expect(html).toContain('Create an account with email and password');
     await withBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: false } } });
-    expect(renderToStaticMarkup(await HomePage())).not.toContain('href="/sign-up"');
+    expect(renderToStaticMarkup(await SignInPage())).not.toContain('href="/sign-up"');
   });
 
-  it('/ shows a used or expired link once, from the query', async () => {
+  it('/sign-in shows a used or expired link once, from the query', async () => {
     await withBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: true } } });
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.confirmation_invalid' }) }));
+    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.confirmation_invalid' }) }));
     expect(html).toContain('Este link de confirmação não vale mais.');
   });
 
@@ -354,7 +354,7 @@ describe('the sign-up screens', () => {
     expect(html).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Criar conta</);
     expect(html).toContain('action="/sign-in/google"');
     expect(html).toContain('Continuar com Google');
-    expect(html).toContain('href="/"');
+    expect(html).toContain('href="/sign-in"');
     expect(html).not.toContain('O cadastro ainda não está aberto');
   });
 
@@ -385,6 +385,7 @@ describe('the sign-up screens', () => {
       const html = renderToStaticMarkup(await SignUpPage());
       expect(html).toContain(language === 'en' ? 'Sign-up is not open yet' : 'O cadastro ainda não está aberto');
       expect(html).not.toContain('name="password"');
+      expect(html).toContain('href="/sign-in"');
     }
     captureOutput();
     vi.stubEnv('GMSHIELD_BACKEND_URL', await closedAddress());
@@ -399,7 +400,7 @@ describe('the sign-up screens', () => {
     cookieJar = { '__Host-gmshield-lang': 'en' };
     html = renderToStaticMarkup(await SignUpSentPage());
     expect(html).toContain('Confirm your address with the link we sent.');
-    expect(html).toContain('href="/"');
+    expect(html).toContain('href="/sign-in"');
   });
 
   it('/sign-up/sent opened directly (no pending cookie, or a value that cannot be one): the message without "Enviar de novo"', async () => {

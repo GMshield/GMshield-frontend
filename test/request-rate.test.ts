@@ -39,7 +39,7 @@ vi.mock('react', async (importOriginal) => ({
 const { createElement } = await import('react');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { default: SignedInLayout } = await import('@/app/(signed-in)/layout');
-const { default: HomePage } = await import('@/app/page');
+const { default: SignInPage } = await import('@/app/sign-in/page');
 const { GET: renewRoute } = await import('@/app/session/renew/route');
 const { homeWithProblem } = await import('@/app/sign-in/notice');
 const { errorText } = await import('@/messages');
@@ -349,11 +349,11 @@ describe('the session is kept (Story 9.4)', () => {
     expect(server.calls.filter((call) => call.url === '/api/v1/me')).toHaveLength(1);
   });
 
-  it('"/" refused shows the same and no sign-in', async () => {
+  it('"/sign-in" refused shows the same and no sign-in', async () => {
     await useBackend({ 'GET /api/v1/me': refusal(7) });
     captureOutput();
-    incoming = { 'x-gmshield-path': '/' };
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({}) }));
+    incoming = { 'x-gmshield-path': '/sign-in' };
+    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain('Muitas requisições. Tente de novo em 7 segundos.');
     expect(html).toContain('Tentar de novo');
     expect(html).not.toContain('/sign-in/google');
@@ -384,7 +384,7 @@ describe('the session is kept (Story 9.4)', () => {
     cookieJar = {};
     captureOutput();
     const address = new URL(homeWithProblem(refusal(7).body), 'http://x');
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve(Object.fromEntries(address.searchParams)) }));
+    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve(Object.fromEntries(address.searchParams)) }));
     expect(html).toContain('Muitas requisições. Tente de novo em 7 segundos.');
   });
 });

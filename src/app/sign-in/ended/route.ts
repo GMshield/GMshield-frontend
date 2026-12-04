@@ -13,7 +13,7 @@ import { homeWithNotice } from '../notice';
 export const dynamic = 'force-dynamic';
 
 /**
- * Where a visitor whose session the backend no longer knows is sent (by `/`, the proxy or
+ * Where a visitor whose session the backend no longer knows is sent (by `/sign-in`, the proxy or
  * `/session/renew`): a Server Component cannot clear a cookie, so this clears the stale session cookie
  * and answers 303 to the sign-in screen with "Sua sessão terminou." once, instead of on every visit for
  * the cookie's remaining days. A safe `next` path is kept for an hour in `__Host-gmshield-return`, so that

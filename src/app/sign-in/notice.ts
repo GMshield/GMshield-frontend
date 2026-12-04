@@ -1,8 +1,11 @@
 import { problemFields, type MessagePath } from '@/messages';
 import { rateWaitOf } from '@/request-rate';
 
+/** The sign-in screen's address (Story 10.1; it was `/` before). */
+export const SIGN_IN_PATH = '/sign-in';
+
 /**
- * The sign-in outcomes that travel in the query string of `/` (`?signIn=<code>`) after a redirect. Only
+ * The sign-in outcomes that travel in the query string of `/sign-in` (`?signIn=<code>`) after a redirect. Only
  * these codes are ever shown; anything else in the query is ignored, so the URL cannot put text on the page.
  */
 export const SIGN_IN_NOTICES = [
@@ -68,5 +71,5 @@ export function homeWithProblem(problem: unknown): string {
 }
 
 export function homeWithNotice(notice: SignInNotice): string {
-  return `/?signIn=${encodeURIComponent(notice)}`;
+  return `${SIGN_IN_PATH}?signIn=${encodeURIComponent(notice)}`;
 }
