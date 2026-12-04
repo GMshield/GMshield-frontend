@@ -54,6 +54,7 @@ at least two weeks old that day (hash-wasm 4.13.0 was nine days old, so 4.12.0).
 | `src/app/terms`, `src/app/privacy` | the terms of use and the privacy notice (Story 10.2), both drawn by `LegalText` |
 | `src/app/accept-terms` | the question to an account on an older version of the terms (Story 10.2) |
 | `src/terms.ts` | the version of the texts, a date, and how it is written |
+| `src/components/IncidentNotice.tsx`, `src/app/(signed-in)/administration/incident` | the security-incident line on every signed-in screen, and the administration tab that publishes, mails and withdraws it (Story 10.3) |
 | `src/components` | the base components, each with its CSS Module: `PillButton` (and `SolidPillButton`), `ConfirmationDialog`, `Notice`, `PreferencesForm`, `UsernameForm`; the page parts every page is built from (`PageHeader.tsx`: `PageHeader`, `PageSubtitle`, `Tabs`, `Card`, `EmptyState`, with `Page.module.css`) |
 | `src/components/notifications` | the notifications (usability pass): `NotificationsProvider` (toasts, the flash cookie's reader) and `NotificationCenter` (the bell and its list) |
 | `src/components/AccountMenu.tsx`, `useDisclosure.ts` | the account menu in the bar above the page (the account, theme, language, "Sair"), and the open, Esc and press-outside behaviour it shares with the bell and "Exibição" |
@@ -1694,10 +1695,31 @@ they sit in `src/`.
     and goes on to `next` after accepting. There it can also sign out, read the texts or open `/account`, which then shows
     in `AccountOnly`, with none of the app's navigation. A page already open is asked at its next full load.
   - An unsafe `next` becomes `/questions`. No session, an ended one or one to renew comes back to the question.
-  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.87.0. Deploy order of this story: the backend first, then the frontend.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.87.0 (1.88.0 from Story 10.3). Deploy order of this story: the backend first,
+    then the frontend.
   - A later release that only changes the texts ships the frontend first, then the backend, and does not raise
     `MINIMUM_BACKEND_CONTRACT_VERSION`. The other order would send every account to `/accept-terms` with an old date the
     backend refuses. Until the backend follows, only new sign-ups (and accounts still on an even older version) are refused.
+- **Security-incident notices (Story 10.3, public contract 1.88.0).** An administrator publishes a notice in pt-BR and en;
+  every signed-in account sees it until it is withdrawn.
+  - **Line:** `IncidentNotice` is the first line of the main column, above the other notices, and also in `AccountOnly`.
+    It is one `warning` line, in the interface's language, that cannot be closed. The text is plain text after the words
+    "Incidente de segurança:", never markup or a link, and a long word wraps. As `SpendingNotice`, the layout gives the
+    first reading (`src/server/incident-notice.ts`); the component reads again through the relay
+    `GET /api/v1/incident-notice` on each change of page and when the tab becomes visible. A failed or malformed re-read
+    keeps the line as it was (only an answer replaces it, null included); a failed read by the layout shows no line.
+  - **Administration tab "Aviso de incidente"** (`administration/incident`): with no notice shown, the form (two text
+    areas, "Também enviar por e-mail", "Publicar") and the last notice withdrawn, with "Parado depois de N de M" when its
+    mailing was stopped. With one shown: its texts, its mailing's state (sending, waiting with "Retoma a partir de" (the earliest time it goes on), finished,
+    stopped), sent, failed and total, and "Enviar por e-mail" (when never mailed) and "Retirar", each through
+    `ConfirmationDialog`. Progress is read when the page opens.
+  - The Server Actions refuse an empty text, one over 500 characters (counted as code points, as the backend does) and a
+    line break or other control character beside its field, before calling the backend; Enter adds no line break.
+    `request.notice_published` and `request.notice_not_sendable` come back as text and read the page again.
+  - The audit log names `incident.published`, `incident.mail_started`, `incident.mail_finished` (the system's) and
+    `incident.withdrawn`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.88.0, and a test fails when `contracts/public.json` says another version.
+    Deploy order: the backend first, then the frontend.
 - **The landing page (Story 10.1).** `/` is public and looks the same in every theme. The sign-in screen moved, unchanged,
   to `/sign-in`.
   - Without a session cookie the backend is not asked, so the page shows even when it is down. With one, `GET /api/v1/me`

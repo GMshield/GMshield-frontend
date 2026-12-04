@@ -124,6 +124,9 @@
 // Story 9.10 (contract 1.86.0): there is no spending ceiling (GET /api/v1/spending answers null).
 // Story 10.2 (contract 1.87.0): the example account accepted the current terms (`termsAccepted` true on GET /api/v1/me),
 // and accepting them again (POST /api/v1/account/terms) answers 204 with no body, as declared.
+// Story 10.3 (contract 1.88.0): no security-incident notice is shown (GET /api/v1/incident-notice answers null) and none
+// was ever published (GET /api/v1/administration/incident-notice answers null). Publishing answers a notice shown and
+// never mailed, "Enviar por e-mail" the same notice with its mailing started, and withdrawing answers 204, as declared.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -404,6 +407,16 @@ export const CONVERSATION = {
 /** Story 8.6 part B: the stand-in's data export. */
 const DATA_EXPORT_ID = '0190a0b0-0000-7000-8000-0000000000e1';
 
+/** Story 10.3: a security-incident notice just published, shown and never mailed. */
+const INCIDENT_NOTICE = {
+  id: '019a0000-0000-7000-8000-00000000a103',
+  textPtBr: 'Encontramos um acesso indevido. Troque sua senha.',
+  textEn: 'We found unauthorised access. Change your password.',
+  publishedAt: '2026-12-04T12:00:00Z',
+  withdrawnAt: null,
+  mail: null,
+};
+
 /** Story 9.9: every limit, threshold and the spending ceiling, as the backend starts with them. */
 const SETTINGS = {
   settings: Object.entries({
@@ -489,6 +502,13 @@ export const EXAMPLES = {
     spendingLevel: 'none',
   },
   'GET /api/v1/spending': { ceilingReachedUntil: null },
+  'GET /api/v1/incident-notice': { notice: null },
+  'GET /api/v1/administration/incident-notice': { notice: null },
+  'POST /api/v1/administration/incident-notice': INCIDENT_NOTICE,
+  'POST /api/v1/administration/incident-notice/{noticeId}/mail': {
+    ...INCIDENT_NOTICE,
+    mail: { state: 'sending', total: 2, sent: 0, failed: 0, continuesBy: null, startedAt: '2026-12-04T12:00:00Z', endedAt: null },
+  },
   'GET /api/v1/administration/settings': SETTINGS,
   'PUT /api/v1/administration/settings': SETTINGS,
   'POST /api/v1/sign-up': { pending: SIGN_UP_PENDING },

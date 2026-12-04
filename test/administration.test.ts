@@ -102,6 +102,7 @@ describe('Administration (Story 9.1)', () => {
     expect(links).toEqual([
       ['accounts', false],
       ['limits', false],
+      ['incident', false],
       ['server', false],
       ['audit', true],
     ]);

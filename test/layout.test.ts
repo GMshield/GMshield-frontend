@@ -118,6 +118,7 @@ describe('the signed-in layout (Story 1.11)', () => {
       'GET /api/v1/campaigns/current',
       'GET /api/v1/campaigns?limit=50',
       'GET /api/v1/conversations/current',
+      'GET /api/v1/incident-notice',
       MATERIALS,
       'GET /api/v1/me',
       'GET /api/v1/spending',
@@ -281,6 +282,58 @@ describe('an account on an older version of the terms (Story 10.2)', () => {
   it.each([true, undefined])('is not asked when the backend says %s', async (termsAccepted) => {
     await useBackend({ 'GET /api/v1/me': { status: 200, body: { ...ME.body, termsAccepted } }, 'GET /api/v1/campaigns/current': CAMPAIGN });
     expect(await layoutHtml()).toContain('data-testid="sidebar"');
+  });
+});
+
+describe('the security-incident notice in the layout (Story 10.3)', () => {
+  const INCIDENT = { status: 200, body: { notice: { id: '019a0000-0000-7000-8000-00000000a103', textPtBr: 'Troque sua senha <b>agora</b>.', textEn: 'Change your password now.', publishedAt: '2026-12-04T12:00:00Z' } } };
+  const lines = (html: string) =>
+    [...html.matchAll(/<div ([^>]*)data-status="(\w+)"[^>]*>(.*?)<\/div>/g)].map((match) => [match[2], match[3]!.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim()]);
+
+  it('is the first line of the main column, above the spending notice, as text, with no dismiss control, in both languages', async () => {
+    const server = await useBackend({
+      'GET /api/v1/me': ME,
+      'GET /api/v1/campaigns/current': CAMPAIGN,
+      'GET /api/v1/incident-notice': INCIDENT,
+      'GET /api/v1/spending': { status: 200, body: { ceilingReachedUntil: '2027-01-01T00:00:00Z' } },
+    });
+    let html = await layoutHtml();
+    expect(lines(html).map(([status, text]) => [status, text!.slice(0, 40)])).toEqual([
+      ['warning', 'Atenção Incidente de segurança: Troque s'],
+      ['warning', 'Atenção O teto de gasto com IA deste mês'],
+    ]);
+    expect(html).toContain('Troque sua senha &lt;b&gt;agora&lt;/b&gt;.');
+    expect(html).not.toContain('<b>');
+    expect(html.indexOf('Incidente de segurança')).toBeGreaterThan(html.indexOf('<main'));
+    // Only the spending notice can be dismissed.
+    expect(html.match(/aria-label="Dispensar aviso"/g)).toHaveLength(1);
+    expect(html.indexOf('Incidente de segurança')).toBeLessThan(html.indexOf('Dispensar aviso'));
+    expect(server.calls.find((call) => call.url === '/api/v1/incident-notice')!.headers['x-session-token']).toBe(SESSION);
+    cookieJar['__Host-gmshield-lang'] = 'en';
+    html = await layoutHtml();
+    expect(lines(html)[0]).toEqual(['warning', 'Warning Security incident: Change your password now.']);
+  });
+
+  it.each([
+    ['none shown', { status: 200, body: { notice: null } }],
+    ['no notice field', { status: 200, body: {} }],
+    ['a notice without texts', { status: 200, body: { notice: { id: 'x' } } }],
+    ['a failed read', { status: 500, body: { status: 500, category: 'server', code: 'server.unexpected', params: {} } }],
+  ])('shows no line for %s, and the page renders', async (_case, reply) => {
+    await useBackend({ 'GET /api/v1/me': ME, 'GET /api/v1/campaigns/current': CAMPAIGN, 'GET /api/v1/incident-notice': reply });
+    const html = await layoutHtml();
+    expect(html).not.toContain('Incidente de segurança');
+    expect(html).toContain('<p>page</p>');
+  });
+
+  it('is also shown in the Account-only mode of an account on older terms', async () => {
+    requestHeaders = { 'x-gmshield-path': '/account' };
+    await useBackend({ 'GET /api/v1/me': { status: 200, body: { ...ME.body, termsAccepted: false } }, 'GET /api/v1/campaigns/current': CAMPAIGN, 'GET /api/v1/incident-notice': INCIDENT });
+    const html = await layoutHtml();
+    expect(html).not.toContain('data-testid="sidebar"');
+    expect(lines(html).map(([status, text]) => [status, text!.slice(0, 40)])).toEqual([['warning', 'Atenção Incidente de segurança: Troque s']]);
+    expect(html.indexOf('Incidente de segurança')).toBeLessThan(html.indexOf('<p>page</p>'));
+    expect(html).not.toContain('Dispensar aviso');
   });
 });
 

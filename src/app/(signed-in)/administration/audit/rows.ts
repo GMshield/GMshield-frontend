@@ -23,6 +23,10 @@ const ACTIONS = {
   'account.deletion_replayed': 'accountDeletionReplayed',
   'session.token_reused': 'sessionTokenReused',
   'setting.changed': 'settingChanged',
+  'incident.published': 'incidentPublished',
+  'incident.mail_started': 'incidentMailStarted',
+  'incident.mail_finished': 'incidentMailFinished',
+  'incident.withdrawn': 'incidentWithdrawn',
 } as const;
 type KnownAction = keyof typeof ACTIONS;
 

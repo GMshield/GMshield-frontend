@@ -666,7 +666,8 @@
     "indexingRetryingOne": "Não foi possível preparar {count} trecho para busca; nova tentativa em alguns minutos.",
     "indexingFailed": "Não foi possível preparar {count} trechos para busca.",
     "indexingFailedOne": "Não foi possível preparar {count} trecho para busca.",
-    "ceilingReached": "O teto de gasto com IA deste mês foi atingido: todas as contas usam o modelo leve até {reset} (horário de Brasília), ou até o teto aumentar."
+    "ceilingReached": "O teto de gasto com IA deste mês foi atingido: todas as contas usam o modelo leve até {reset} (horário de Brasília), ou até o teto aumentar.",
+    "incident": "Incidente de segurança:"
   },
   "errors": {
     "categories": {
@@ -740,7 +741,9 @@
         "mail_limit": "Não conseguimos enviar e-mails agora. Tente de novo em {wait}.",
         "last_administrator": "Esta é a última conta administradora. Adicione outra à lista de permissão antes.",
         "account_not_eligible": "Esta conta mudou ou está em um estado que não permite esta ação. Recarregue a página para ver como ela está.",
-        "account_allowlisted": "Esta conta está na lista de permissão. Remova-a da lista antes de bloquear ou excluir."
+        "account_allowlisted": "Esta conta está na lista de permissão. Remova-a da lista antes de bloquear ou excluir.",
+        "notice_published": "Já há um aviso publicado. Retire-o antes de publicar outro.",
+        "notice_not_sendable": "Este aviso já foi enviado por e-mail ou foi retirado."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",
@@ -1594,7 +1597,11 @@
     "accountUnblocked": "Conta desbloqueada.",
     "accountDeleting": "Exclusão da conta iniciada.",
     "accountKept": "Conta mantida bloqueada, sem prazo.",
-    "settingsSaved": "Limites salvos. Valem a partir do próximo pedido."
+    "settingsSaved": "Limites salvos. Valem a partir do próximo pedido.",
+    "incidentPublished": "Aviso publicado. Ele aparece em todas as telas.",
+    "incidentPublishedMailing": "Aviso publicado. O envio por e-mail começou.",
+    "incidentMailing": "Envio por e-mail iniciado.",
+    "incidentWithdrawn": "Aviso retirado."
   },
   "notifications": {
     "title": "Notificações",
@@ -1788,13 +1795,18 @@
       "accountBlockedAutomatically": "Conta bloqueada automaticamente",
       "accountBlockEnded": "Bloqueio automático terminou",
       "accountBlockKept": "Bloqueio mantido sem prazo",
-      "settingChanged": "Limite alterado"
+      "settingChanged": "Limite alterado",
+      "incidentPublished": "Aviso de incidente publicado",
+      "incidentMailStarted": "Envio do aviso de incidente por e-mail iniciado",
+      "incidentMailFinished": "Envio do aviso de incidente por e-mail terminado",
+      "incidentWithdrawn": "Aviso de incidente retirado"
     },
     "tabs": {
       "accounts": "Contas",
       "limits": "Limites",
       "server": "Servidor",
-      "audit": "Registro de auditoria"
+      "audit": "Registro de auditoria",
+      "incident": "Aviso de incidente"
     },
     "accounts": {
       "subtitle": "Quem usa o GMshield e quanto, da conta mais nova à mais antiga. Perguntas e custo são deste mês.",
@@ -1981,6 +1993,52 @@
         "under_file_size": "O armazenamento não pode ser menor que o tamanho de um arquivo.",
         "never_reached": "A quantidade passa dos minutos da janela e nunca seria atingida."
       }
+    },
+    "incident": {
+      "subtitle": "Um aviso sobre um incidente de segurança, no topo de todas as telas de quem entrou, até ser retirado. Ele não pode ser editado: retire-o e publique outro.",
+      "publishHeading": "Publicar um aviso",
+      "textPtBr": "Texto em português",
+      "textEn": "Texto em inglês",
+      "textHint": "De 1 a 500 caracteres, numa linha só. Aparece como texto, sem formatação nem links.",
+      "mail": "Também enviar por e-mail",
+      "mailHint": "Para as contas confirmadas, ativas ou bloqueadas, no idioma de cada uma, aos poucos, dentro do limite diário de e-mails.",
+      "publish": "Publicar",
+      "reasons": {
+        "empty": "Escreva o texto.",
+        "long": "Use no máximo {max} caracteres (agora são {count}).",
+        "line": "Escreva numa linha só, sem quebras de linha.",
+        "invalid": "Escreva de {min} a {max} caracteres, numa linha só."
+      },
+      "currentHeading": "Aviso publicado",
+      "lastHeading": "Último aviso, já retirado",
+      "none": "Nenhum aviso foi publicado.",
+      "publishedAt": "Publicado em",
+      "withdrawnAt": "Retirado em",
+      "inPtBr": "Em português",
+      "inEn": "Em inglês",
+      "mailHeading": "Envio por e-mail",
+      "notMailed": "Não foi enviado por e-mail.",
+      "state": "Situação",
+      "sent": "Enviados",
+      "failed": "Falharam",
+      "total": "Total",
+      "continuesBy": "Retoma a partir de",
+      "states": {
+        "sending": "Enviando",
+        "waiting": "Em pausa: a parte do limite diário para avisos acabou, ou uma entrega falhou e espera para tentar de novo",
+        "finished": "Terminado",
+        "stopped": "Parado depois de {sent} de {total}"
+      },
+      "refresh": "Recarregue a página para ver o andamento.",
+      "sendMail": "Enviar por e-mail",
+      "mailTitle": "Enviar o aviso por e-mail?",
+      "mailConsequence": "O aviso vai para cada conta confirmada, ativa ou bloqueada, no idioma dela, aos poucos, dentro do limite diário de e-mails. Um e-mail enviado não pode ser desfeito.",
+      "mailConfirm": "Enviar",
+      "withdraw": "Retirar",
+      "withdrawTitle": "Retirar o aviso?",
+      "withdrawConsequence": "Ele sai de todas as telas na próxima leitura de cada uma.",
+      "withdrawSendingConsequence": "Ele sai de todas as telas na próxima leitura de cada uma, e os e-mails ainda não enviados não serão mais enviados.",
+      "withdrawConfirm": "Retirar aviso"
     }
   },
   "usage": {

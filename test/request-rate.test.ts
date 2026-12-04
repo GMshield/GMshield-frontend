@@ -140,6 +140,7 @@ describe('the visitor address on every call (Story 9.4)', () => {
     ['campaigns/[id]/sources/[versionId]/pages/[page]', { GET: undefined }],
     ['campaigns/[id]/turns', { POST: { question: 'q' } }],
     ['conversations/current', { GET: undefined }],
+    ['incident-notice', { GET: undefined }],
     ['rule-checks/[id]', { GET: undefined }],
     ['saved-answers', { GET: undefined }],
     ['searches/[id]', { GET: undefined }],

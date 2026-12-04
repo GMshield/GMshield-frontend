@@ -11,9 +11,18 @@ import { Logo } from './Logo';
 
 /**
  * The Account page of an account that has not accepted the current terms (Story 10.2): the name, the way to accept them
- * and "Sair" above it, and nothing of the app's navigation. The toasts are here too, for what the page's actions say.
+ * and "Sair" above it, and nothing of the app's navigation. The toasts are here too, for what the page's actions say. The
+ * notices that every signed-in screen shows (Story 10.3: a security incident) come first in the main column.
  */
-export function AccountOnly({ language, children }: { readonly language: Language; readonly children: ReactNode }) {
+export function AccountOnly({
+  language,
+  notices = [],
+  children,
+}: {
+  readonly language: Language;
+  readonly notices?: readonly ReactNode[];
+  readonly children: ReactNode;
+}) {
   const t = translator(language);
   return (
     <NotificationsProvider language={language}>
@@ -30,6 +39,7 @@ export function AccountOnly({ language, children }: { readonly language: Languag
           </div>
         </header>
         <main id="content" className={styles.main}>
+          {notices}
           <p className={styles.pending}>{t('legal.accept.pending')}</p>
           {children}
         </main>
