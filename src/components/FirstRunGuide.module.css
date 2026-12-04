@@ -1,0 +1,113 @@
+/*
+ * The first-run guidance (Story 10.5): three step cards in the main column, one under the other, and the closing card
+ * once the three are done. A card is the page's card (Page.module.css): text and muted text on the surface, which the
+ * contrast test measures; a done step's mark is the success colour on the surface, also measured there. No width is
+ * fixed, so nothing scrolls sideways at 390px.
+ */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step,
+.finished {
+  display: flex;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4) var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  backdrop-filter: var(--glass-blur);
+}
+
+.finished {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+/* The step's number in a ring, or its check once done. */
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-touch-target);
+  height: var(--space-touch-target);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+  font-weight: var(--font-label-weight);
+}
+
+.step[data-state='done'] .mark {
+  border: 2px solid var(--color-success);
+  color: var(--color-success);
+}
+
+.body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.number {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+}
+
+.heading {
+  margin: 0;
+  font-size: var(--font-section-size);
+  font-weight: var(--font-section-weight);
+  line-height: var(--font-section-line-height);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* A name form: the field (its refusal under it), then "Criar", as every form's action sits under its fields. */
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--width-form);
+}
+
+/* The header's actions are forms (each posts to its Server Action): they sit in a row like the pills they hold. */
+.inline {
+  display: contents;
+}
+
+@media (max-width: 767px) {
+  .step,
+  .finished {
+    padding: var(--space-4);
+  }
+
+  .mark {
+    width: var(--space-8);
+    height: var(--space-8);
+  }
+}

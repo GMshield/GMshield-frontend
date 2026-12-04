@@ -988,6 +988,11 @@
       "confirm": "Delete account",
       "stale": "You signed in more than 10 minutes ago. Sign in again to delete.",
       "signInAgain": "Sign in again"
+    },
+    "firstRun": {
+      "heading": "Getting-started guide",
+      "lead": "The three steps that lead to your first sourced answer: a system, a campaign and a material.",
+      "show": "Show the getting-started guide"
     }
   },
   "confirmEmail": {
@@ -1605,7 +1610,10 @@
     "incidentPublishedMailing": "Notice published. Sending it by email has started.",
     "incidentMailing": "Sending by email started.",
     "incidentWithdrawn": "Notice withdrawn.",
-    "sampleOpened": "Sample library opened."
+    "sampleOpened": "Sample library opened.",
+    "firstRunSkipped": "Getting-started guide closed. You can open it again from Account.",
+    "firstRunDone": "Getting-started guide finished.",
+    "firstRunReopened": "Getting-started guide opened."
   },
   "notifications": {
     "title": "Notifications",
@@ -2085,5 +2093,44 @@
     "noMaterials": "The sample library has no ready material yet.",
     "noRecords": "This type has no record in the sample library yet.",
     "attribution": "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+  },
+  "firstRun": {
+    "title": "Getting started",
+    "lead": "Three steps lead to your first sourced answer: a system, a campaign and a material for GMshield to read.",
+    "openSample": "Open the sample library",
+    "skip": "Skip",
+    "steps": "Steps of the getting-started guide",
+    "stepNumber": "Step {number}",
+    "doneMark": "Done",
+    "system": {
+      "title": "Create a system",
+      "lead": "The game system your rules belong to, such as D&D 5e or Tormenta20. The name can change later.",
+      "name": "System name",
+      "suggested": "Untitled system",
+      "submit": "Create",
+      "done": "System «{name}» created."
+    },
+    "campaign": {
+      "title": "Create a campaign",
+      "lead": "The table you play at. It belongs to the system of step 1 and becomes the current campaign.",
+      "name": "Campaign name",
+      "suggested": "First campaign",
+      "submit": "Create",
+      "done": "Campaign «{name}» created.",
+      "locked": "Available after step 1."
+    },
+    "material": {
+      "title": "Add a material",
+      "lead": "A rulebook, a supplement or your notes. GMshield reads the pages to answer with their source.",
+      "add": "Add a material",
+      "done": "Material «{name}» sent.",
+      "locked": "Available after step 2."
+    },
+    "finished": {
+      "title": "Ready for the first question",
+      "reading": "GMshield is reading the material. The bell, at the top of the page, says when it needs your review.",
+      "accept": "Accept the material in its review: only then do answers use it as a source.",
+      "ask": "Ask the first question"
+    }
   }
 }

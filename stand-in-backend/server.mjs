@@ -129,6 +129,8 @@
 // never mailed, "Enviar por e-mail" the same notice with its mailing started, and withdrawing answers 204, as declared.
 // Story 10.4 (contract 1.89.0): every system and campaign is not the sample library's (`sample` false); opening the
 // sample library chooses the starter campaign, and the sample system's routes read the SRD's one material and Fire Bolt.
+// Story 10.5 (contract 1.90.0): the example account finished its first-run guidance (`firstRun` "done" on GET
+// /api/v1/me), so the conversation screens show no guidance; storing a first-run state answers 204, as any preference.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -445,7 +447,13 @@ const SETTINGS = {
 /** Answers chosen here rather than built from the contract's schemas, by `METHOD template`. */
 export const EXAMPLES = {
   // Story 9.1: an ordinary account, and the audit log an administrator would read.
-  'GET /api/v1/me': { id: '01890a5d-ac96-774b-bcce-b302099a8057', username: 'mestre_ana', administrator: false, termsAccepted: true },
+  'GET /api/v1/me': {
+    id: '01890a5d-ac96-774b-bcce-b302099a8057',
+    username: 'mestre_ana',
+    administrator: false,
+    termsAccepted: true,
+    firstRun: 'done',
+  },
   'GET /api/v1/administration/audit': {
     items: [
       {

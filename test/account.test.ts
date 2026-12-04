@@ -436,12 +436,13 @@ describe('/account (Story 8.4)', () => {
     signedIn({ [THEME_COOKIE]: 'dark' });
     const server = await withBackend({ 'GET /api/v1/account': { status: 200, body: ACCOUNT }, ...EXPORT_ROUTES });
     const html = renderToStaticMarkup(await AccountPage());
-    // The account first; then, side by side, the export card's two reads (Story 8.6 part B) and the use (Story 9.3).
+    // The account first; then, side by side, the export card's two reads (Story 8.6 part B), the use (Story 9.3) and the
+    // first-run state of the "Guia de início" card (Story 10.5).
     expect(server.calls.map((call) => [call.method, call.url])[0]).toEqual(['GET', '/api/v1/account']);
     expect(server.calls.map((call) => [call.method, call.url]).slice(1)).toEqual(
-      expect.arrayContaining([['GET', '/api/v1/account/export'], ['GET', ORIGINALS_URL], ['GET', '/api/v1/account/usage']]),
+      expect.arrayContaining([['GET', '/api/v1/account/export'], ['GET', ORIGINALS_URL], ['GET', '/api/v1/account/usage'], ['GET', '/api/v1/me']]),
     );
-    expect(server.calls).toHaveLength(4);
+    expect(server.calls).toHaveLength(5);
     expect(html).toMatch(/<h1[^>]*>Conta<\/h1>/);
     for (const text of ['mestre_ana', EMAIL, 'Formas de entrar', '>Senha<', 'Plano', 'Comum', 'Senha atual', 'Nova senha', 'De 12 a 128 caracteres.']) {
       expect(html, text).toContain(text);

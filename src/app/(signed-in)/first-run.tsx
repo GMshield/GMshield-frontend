@@ -1,0 +1,78 @@
+import { FirstRunGuide, type FirstRunTexts } from '@/components/FirstRunGuide';
+import { translator, type Language, type Translate } from '@/messages';
+import { requestAccount } from '@/server/accounts';
+import { listCampaigns, listSystems } from '@/server/library';
+import { FILE_STATES, listMaterials } from '@/server/materials';
+
+/**
+ * The first-run guidance of Story 10.5, as the conversation screens (`/questions`, `/questions/new`, `/rules`,
+ * `/rules/new`) show it instead of themselves: only while the account's `firstRun` is `open`. A backend that does not
+ * send `firstRun` (one from before contract 1.90.0), or an account that cannot be read, shows no guidance.
+ *
+ * What is done is read from the account's data, never stored: its newest own system (not the sample library's), its
+ * newest own campaign, and its newest material in any state but discarded. A list that cannot be read counts its step
+ * as not done. The sample library has at most one system and one campaign per account, so two of each are enough to
+ * find one of the account's own.
+ */
+export async function firstRunGuide(token: string, language: Language) {
+  const account = await requestAccount(token);
+  if (!account.ok || account.data.firstRun !== 'open') {
+    return null;
+  }
+  const t = translator(language);
+  const [systems, campaigns, materials] = await Promise.all([
+    listSystems(token, { limit: 2 }),
+    listCampaigns(token, { limit: 2 }),
+    listMaterials(token, FILE_STATES, { limit: 1 }),
+  ]);
+  const system = systems.ok ? systems.data.items.find((item) => !item.sample) : undefined;
+  const campaign = campaigns.ok ? campaigns.data.items.find((item) => !item.sample) : undefined;
+  const material = materials.ok ? materials.data.items[0] : undefined;
+  return (
+    <FirstRunGuide
+      texts={firstRunTexts(t)}
+      system={system === undefined ? null : { id: system.id, done: t('firstRun.system.done', { name: system.name }) }}
+      campaignDone={campaign === undefined ? null : t('firstRun.campaign.done', { name: campaign.name })}
+      materialDone={material === undefined ? null : t('firstRun.material.done', { name: material.name })}
+    />
+  );
+}
+
+function firstRunTexts(t: Translate): FirstRunTexts {
+  return {
+    title: t('firstRun.title'),
+    lead: t('firstRun.lead'),
+    openSample: t('firstRun.openSample'),
+    skip: t('firstRun.skip'),
+    steps: t('firstRun.steps'),
+    stepNumbers: [t('firstRun.stepNumber', { number: 1 }), t('firstRun.stepNumber', { number: 2 }), t('firstRun.stepNumber', { number: 3 })],
+    doneMark: t('firstRun.doneMark'),
+    system: {
+      title: t('firstRun.system.title'),
+      lead: t('firstRun.system.lead'),
+      name: t('firstRun.system.name'),
+      suggested: t('firstRun.system.suggested'),
+      submit: t('firstRun.system.submit'),
+    },
+    campaign: {
+      title: t('firstRun.campaign.title'),
+      lead: t('firstRun.campaign.lead'),
+      name: t('firstRun.campaign.name'),
+      suggested: t('firstRun.campaign.suggested'),
+      submit: t('firstRun.campaign.submit'),
+      locked: t('firstRun.campaign.locked'),
+    },
+    material: {
+      title: t('firstRun.material.title'),
+      lead: t('firstRun.material.lead'),
+      add: t('firstRun.material.add'),
+      locked: t('firstRun.material.locked'),
+    },
+    finished: {
+      title: t('firstRun.finished.title'),
+      reading: t('firstRun.finished.reading'),
+      accept: t('firstRun.finished.accept'),
+      ask: t('firstRun.finished.ask'),
+    },
+  };
+}

@@ -988,6 +988,11 @@
       "confirm": "Excluir conta",
       "stale": "Faz mais de 10 minutos que você entrou. Entre de novo para excluir.",
       "signInAgain": "Entrar de novo"
+    },
+    "firstRun": {
+      "heading": "Guia de início",
+      "lead": "Os três passos que levam à primeira resposta com fonte: um sistema, uma campanha e um material.",
+      "show": "Mostrar o guia de início"
     }
   },
   "confirmEmail": {
@@ -1605,7 +1610,10 @@
     "incidentPublishedMailing": "Aviso publicado. O envio por e-mail começou.",
     "incidentMailing": "Envio por e-mail iniciado.",
     "incidentWithdrawn": "Aviso retirado.",
-    "sampleOpened": "Biblioteca de exemplo aberta."
+    "sampleOpened": "Biblioteca de exemplo aberta.",
+    "firstRunSkipped": "Guia de início fechado. Ele pode ser aberto de novo em Conta.",
+    "firstRunDone": "Guia de início concluído.",
+    "firstRunReopened": "Guia de início aberto."
   },
   "notifications": {
     "title": "Notificações",
@@ -2085,5 +2093,44 @@
     "noMaterials": "A biblioteca de exemplo ainda não tem material pronto.",
     "noRecords": "Este tipo ainda não tem registro na biblioteca de exemplo.",
     "attribution": "Este trabalho inclui material do System Reference Document 5.2.1 (“SRD 5.2.1”) da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2.1 está licenciado sob a Licença Creative Commons Atribuição 4.0 Internacional, disponível em https://creativecommons.org/licenses/by/4.0/legalcode."
+  },
+  "firstRun": {
+    "title": "Primeiros passos",
+    "lead": "Três passos levam à primeira resposta com fonte: um sistema, uma campanha e um material para o GMshield ler.",
+    "openSample": "Abrir a biblioteca de exemplo",
+    "skip": "Pular",
+    "steps": "Passos do guia de início",
+    "stepNumber": "Passo {number}",
+    "doneMark": "Feito",
+    "system": {
+      "title": "Crie um sistema",
+      "lead": "O sistema de jogo das suas regras, como D&D 5e ou Tormenta20. O nome pode mudar depois.",
+      "name": "Nome do sistema",
+      "suggested": "Sistema sem nome",
+      "submit": "Criar",
+      "done": "Sistema «{name}» criado."
+    },
+    "campaign": {
+      "title": "Crie uma campanha",
+      "lead": "A mesa em que você joga. Ela fica no sistema do passo 1 e passa a ser a campanha atual.",
+      "name": "Nome da campanha",
+      "suggested": "Primeira campanha",
+      "submit": "Criar",
+      "done": "Campanha «{name}» criada.",
+      "locked": "Disponível depois do passo 1."
+    },
+    "material": {
+      "title": "Adicione um material",
+      "lead": "Um livro de regras, um suplemento ou suas anotações. O GMshield lê as páginas para responder citando a fonte.",
+      "add": "Adicionar um material",
+      "done": "Material «{name}» enviado.",
+      "locked": "Disponível depois do passo 2."
+    },
+    "finished": {
+      "title": "Pronto para a primeira pergunta",
+      "reading": "O GMshield está lendo o material. O sino, no alto da página, avisa quando ele precisar da sua revisão.",
+      "accept": "Aceite o material na revisão: só depois disso as respostas o usam como fonte.",
+      "ask": "Fazer a primeira pergunta"
+    }
   }
 }

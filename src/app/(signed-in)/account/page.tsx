@@ -6,6 +6,7 @@ import { AccountDeleteCard } from '@/components/AccountDeleteCard';
 import { ChangeEmailForm } from '@/components/ChangeEmailForm';
 import { ChangePasswordForm } from '@/components/ChangePasswordForm';
 import { DataExportCard, type DataExportCardProps } from '@/components/DataExportCard';
+import { FirstRunReopen } from '@/components/FirstRunGuide';
 import { Notice } from '@/components/Notice';
 import { Card, PageHeader, PageSubtitle } from '@/components/PageHeader';
 import { PreferencesForm } from '@/components/PreferencesForm';
@@ -13,7 +14,7 @@ import { UsageCard } from '@/components/UsageCard';
 import { errorText, problemFields, translator } from '@/messages';
 import { DEFAULT_PAGE_SIZE, pageParam } from '@/paging';
 import { currentPreferences } from '@/preferences';
-import { accountDeletionCounts, accountDetails, accountUsage, type AccountDetails } from '@/server/accounts';
+import { accountDeletionCounts, accountDetails, accountUsage, requestAccount, type AccountDetails } from '@/server/accounts';
 import { dataExport, exportFileHref } from '@/server/data-export';
 import { listPage } from '@/server/list-page';
 import { listMaterials, type MaterialState } from '@/server/materials';
@@ -106,6 +107,8 @@ async function exportCard(token: string, page: number): Promise<Pick<DataExportC
  * Story 8.7 adds the "Excluir conta" card after the preferences ({@link AccountDeleteCard}); opened as
  * `?delete=confirm` (back from its fresh sign-in), its confirmation opens at once with the counts, read only then. Story
  * 9.3 adds the use of the account's limits after its details ({@link UsageCard}); when it cannot be read, its card says so.
+ * Story 10.5 adds the "Guia de início" card after the preferences, while the first-run guidance is skipped or done: its
+ * "Mostrar o guia de início" opens it again on Consultas. A backend that does not send the state shows no card.
  */
 export default async function AccountPage({
   searchParams,
@@ -138,10 +141,16 @@ export default async function AccountPage({
   }
   const account = result.ok ? result.data : null;
   const confirming = account !== null && deleting;
-  const [card, counts, usage] =
+  const [card, counts, usage, me] =
     account === null
-      ? [null, null, null]
-      : await Promise.all([exportCard(token, pageParam(query[ORIGINALS_FIELD])), confirming ? deletionCounts(token) : null, accountUsage(token)]);
+      ? [null, null, null, null]
+      : await Promise.all([
+          exportCard(token, pageParam(query[ORIGINALS_FIELD])),
+          confirming ? deletionCounts(token) : null,
+          accountUsage(token),
+          requestAccount(token),
+        ]);
+  const firstRun = me?.ok ? me.data.firstRun : undefined;
   return (
     <>
       <PageHeader title={t('account.title')}>
@@ -199,6 +208,12 @@ export default async function AccountPage({
           <PreferencesForm theme={theme} language={language} />
         </div>
       </Card>
+      {firstRun === 'skipped' || firstRun === 'done' ? (
+        <Card heading={t('account.firstRun.heading')} headingId="account-first-run">
+          <p className={styles.text}>{t('account.firstRun.lead')}</p>
+          <FirstRunReopen label={t('account.firstRun.show')} />
+        </Card>
+      ) : null}
       {account === null ? null : (
         <AccountDeleteCard
           confirm={confirming ? { counts } : undefined}
