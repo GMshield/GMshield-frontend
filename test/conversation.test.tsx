@@ -142,6 +142,8 @@ function view(
     loadPage?: LoadPage;
     recordTypes?: readonly { key: string; name: string }[];
     questionUse?: { value: number; used: number; resetsAt: string | null } | null;
+    attribution?: string;
+    sampleMark?: string;
   } = {},
 ) {
   return render(
@@ -159,6 +161,8 @@ function view(
         loadPage={options.loadPage as never}
         recordTypes={options.recordTypes}
         questionUse={options.questionUse}
+        attribution={options.attribution}
+        sampleMark={options.sampleMark}
       />
       <UploadState />
     </UploadsProvider>,
@@ -4490,5 +4494,91 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
         vi.useRealTimers();
       }
     });
+  });
+});
+
+describe("the sample campaign's sources (Story 10.4)", () => {
+  const ATTRIBUTION = 'Este trabalho inclui material do SRD 5.2.1, disponível em https://www.dndbeyond.com/srd. Licença: https://creativecommons.org/licenses/by/4.0/legalcode.';
+  let load: ReturnType<typeof vi.fn<LoadPage>>;
+
+  beforeEach(() => {
+    streams = [];
+    postQuestion.mockReset();
+    stopTurn.mockReset();
+    stopTurn.mockResolvedValue(true);
+    localStorage.clear();
+    load = vi.fn<LoadPage>(async (_turn, _number, page) => ({
+      page,
+      pageTotal: 4,
+      picture: null,
+      lines: [],
+      text: 'Fire Bolt causa 1d10.',
+      passages: [],
+      outcome: 'read_directly',
+    }));
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  /** A finished answer citing a campaign-tier passage (reference 1, p. 3) and a system-tier one (reference 2, p. 12). */
+  async function answered(): Promise<void> {
+    const stream = await ask('Quanto dano?');
+    stream.emit('delta', { text: 'Um. Dois.' }, 1);
+    stream.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
+    stream.emit('citation', { passageId: PASSAGE_B, offset: 9 }, 3);
+    stream.emit(
+      'done',
+      {
+        silent: false,
+        references: [
+          reference(1, [PASSAGE_A], { tier: 'campaign' }),
+          reference(2, [PASSAGE_B], { materialName: 'SRD_CC_v5.2.1.pdf', sectionPath: [], page: 12, tier: 'system' }),
+        ],
+      },
+      4,
+    );
+  }
+
+  function sources() {
+    return within(screen.getAllByRole('list', { name: 'Fontes' })[0]!);
+  }
+
+  async function open(name: string): Promise<HTMLElement> {
+    await userEvent.setup().click(sources().getByRole('button', { name }));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByText('Fire Bolt causa 1d10.')).toBeTruthy());
+    return dialog;
+  }
+
+  it('marks a system-tier reference "Exemplo" and shows the attribution, its addresses as links, in its source view only', async () => {
+    view({ loadPage: load, attribution: ATTRIBUTION, sampleMark: 'Exemplo' });
+    await answered();
+
+    const items = sources().getAllByRole('listitem');
+    expect(items[0]!.textContent).not.toContain('Exemplo');
+    expect(items[1]!.textContent).toContain('Exemplo');
+    const system = await open('SRD_CC_v5.2.1.pdf, p. 12');
+    expect(within(system).getByText(/SRD 5\.2\.1/)).toBeTruthy();
+    const links = within(system).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://www.dndbeyond.com/srd',
+      'https://creativecommons.org/licenses/by/4.0/legalcode',
+    ]);
+    expect(links.every((link) => !link.hasAttribute('target'))).toBe(true);
+    await userEvent.setup().click(within(system).getByRole('button', { name: 'Fechar a fonte' }));
+
+    const campaign = await open('Livro do Jogador.pdf, Magias › Fire Bolt, p. 3');
+    expect(within(campaign).queryByText(/SRD 5\.2\.1/)).toBeNull();
+  });
+
+  it('shows neither the mark nor the attribution in an ordinary campaign', async () => {
+    view({ loadPage: load });
+    await answered();
+
+    expect(sources().queryByText('Exemplo')).toBeNull();
+    const system = await open('SRD_CC_v5.2.1.pdf, p. 12');
+    expect(within(system).queryByText(/SRD 5\.2\.1/)).toBeNull();
+    expect(within(system).queryAllByRole('link')).toHaveLength(0);
   });
 });

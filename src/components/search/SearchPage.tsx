@@ -29,6 +29,7 @@ import { PillButton } from '../PillButton';
 import { SCOPE_TIERS, scopeTiers, type Scope } from '../scope';
 import { ShellPanel } from '../ShellPanel';
 import { SourceView, type LoadScopePage } from '../SourceView';
+import { SampleMark } from '../SampleAttribution';
 import { TierLabel, tierWord } from '../TierLabel';
 import { searchHref, searchQuery, searchRecordHref } from './search-address';
 import styles from './SearchPage.module.css';
@@ -67,6 +68,8 @@ export type SearchPageProps = {
   readonly language: Language;
   /** Story 10.4: the sample library's attribution, for a sample campaign: shown with a system-tier result's page. */
   readonly attribution?: string;
+  /** Story 10.4: the "Exemplo" mark, for a sample campaign: shown after a system-tier result's pill. */
+  readonly sampleMark?: string;
   /** The current campaign: a search is of its scope. */
   readonly campaignId: string;
   /** The query in the address (`q`), or empty. */
@@ -156,6 +159,7 @@ function placeLine(result: SearchResult, t: ReturnType<typeof translator>): stri
 export function SearchPage({
   language,
   attribution,
+  sampleMark,
   campaignId,
   query,
   searchId,
@@ -414,6 +418,7 @@ export function SearchPage({
         <span className={styles.words}>{result.firstWords}</span>
         <span className={styles.place}>
           <TierLabel tier={result.tier} t={t} />
+          {sampleMark !== undefined && result.tier === 'system' ? <SampleMark label={sampleMark} /> : null}
           <span className={styles.placeLine}>{placeLine(result, t)}</span>
         </span>
       </button>
@@ -433,6 +438,7 @@ export function SearchPage({
           <span className={styles.typeLabel}>{typeName}</span>
           <span className={styles.separator}>{', '}</span>
           <TierLabel tier={result.tier} t={t} />
+          {sampleMark !== undefined && result.tier === 'system' ? <SampleMark label={sampleMark} /> : null}
           <span className={styles.placeLine}>{placeLine(result, t)}</span>
         </span>
       </Link>

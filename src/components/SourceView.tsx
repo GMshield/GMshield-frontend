@@ -10,6 +10,7 @@ import { translator, type Language } from '@/messages';
 import { CloseIcon } from './Icons';
 import { ZoomablePage } from './PageZoom';
 import { PillButton } from './PillButton';
+import { SampleAttribution } from './SampleAttribution';
 import styles from './SourceView.module.css';
 
 /** How a page a turn's reference names is read: the relay's fetcher by default; tests give their own. */
@@ -286,7 +287,11 @@ export function SourceView(props: SourceViewProps) {
         </button>
       </header>
       <div className={styles.body}>{body}</div>
-      {attribution === undefined ? null : <p className={styles.attribution}>{attribution}</p>}
+      {attribution === undefined ? null : (
+        <p className={styles.attribution}>
+          <SampleAttribution text={attribution} />
+        </p>
+      )}
       <footer className={styles.footer}>
         <PillButton ref={previousRef} disabled={page <= 1} onClick={() => move(-1)}>
           {t('pageView.previous')}

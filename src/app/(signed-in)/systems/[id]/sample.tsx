@@ -1,6 +1,7 @@
 import { EmptyState, PageHeader, PageSubtitle, Tabs } from '@/components/PageHeader';
 import { ItemList, type ListRow } from '@/components/ItemList';
 import { Notice } from '@/components/Notice';
+import { SampleAttribution } from '@/components/SampleAttribution';
 import { errorText, translator, type Language, type Translate } from '@/messages';
 import { pageParam, pagingOf } from '@/paging';
 import type { currentViews } from '@/preferences';
@@ -40,13 +41,22 @@ export function sampleRecordRow(record: SampleRecordSummary, t: Translate, syste
   };
 }
 
+/**
+ * The sample library's record types that are not core (Story 10.4), named as they are stored, for a sample campaign's
+ * conversation and search, whose system's own record types hold none of them; none when they cannot be read.
+ */
+export async function sampleNamedTypes(token: string, systemId: string): Promise<{ key: string; name: string }[]> {
+  const system = await getSampleSystem(token, systemId);
+  return system.ok ? system.data.recordTypes.filter((type) => !type.core).map((type) => ({ key: type.key, name: type.name })) : [];
+}
+
 /** The read-only note and the SRD's attribution, under a sample page's header. */
 export function SampleNotes({ t }: { readonly t: Translate }) {
   return (
     <>
       <p className={styles.sampleNote}>{t('sample.readOnly')}</p>
       <p className={styles.sampleNote}>
-        <strong>{t('sample.attributionLabel')}:</strong> {t('sample.attribution')}
+        <strong>{t('sample.attributionLabel')}:</strong> <SampleAttribution text={t('sample.attribution')} />
       </p>
     </>
   );

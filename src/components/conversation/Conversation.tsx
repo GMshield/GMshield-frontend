@@ -261,6 +261,8 @@ export type ConversationProps = {
    * SRD) shows it under the page.
    */
   readonly attribution?: string;
+  /** Story 10.4: the "Exemplo" mark, for a sample campaign: shown after a system-tier reference's pill. */
+  readonly sampleMark?: string;
   readonly campaignId: string;
   readonly hasSources: boolean;
   /** Story 3.10: the sidebar's area the conversation belongs to (Consultas by default). */
@@ -746,6 +748,7 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
 export function Conversation({
   language,
   attribution,
+  sampleMark,
   campaignId,
   hasSources,
   review,
@@ -1885,6 +1888,7 @@ export function Conversation({
                       campaignId={campaignId}
                       t={t}
                       recordTypes={recordTypes}
+                      sampleMark={sampleMark}
                       onOpen={turnId === null ? undefined : (reference, button) => openSource(turnId, reference, button)}
                     />
                   ) : null}

@@ -27,6 +27,7 @@ import { currentSessionToken } from '@/server/session-cookies';
 import type { ListView } from '@/view-cookie';
 
 import { systemRecordTypes } from '../../systems/rows';
+import { SampleNotes } from '../../systems/[id]/sample';
 import styles from '../../systems/systems.module.css';
 import {
   archiveCampaignAction,
@@ -97,6 +98,9 @@ function scopeText(scope: Scope | null, language: Language, t: Translate): strin
  * Story 3.2 part B: "Excluir", a danger pill last in the header ({@link CampaignDeleteAction}), for any campaign
  * (archived, current or the last one), whose confirmation names what goes with the counts the backend gives for this
  * campaign; without them it names what goes in words.
+ *
+ * Story 10.4: the sample campaign shows the read-only note and the SRD's attribution under its header, and no
+ * "Arquivar" ("Renomear" and "Excluir" stay; one archived before shows "Restaurar").
  */
 export default async function CampaignPage({
   params,
@@ -129,6 +133,7 @@ export default async function CampaignPage({
   const partySize = campaign.data.partySize ?? null;
   const partyLevel = campaign.data.partyLevel ?? null;
   const campaignId = campaign.data.id;
+  const sample = campaign.data.sample === true;
   const isCurrent = current.ok && current.data.id === campaignId;
   const here = `/campaigns/${encodeURIComponent(campaignId)}`;
   const type = typeof query.type === 'string' && isRecordTypeKey(query.type) ? query.type : null;
@@ -160,13 +165,16 @@ export default async function CampaignPage({
               <CampaignAction label={t('campaigns.page.use')} variant="solid" fields={{ id: campaignId }} action={chooseCampaignAction} />
             )}
             <PillLink href={`${here}/edit`}>{t('campaigns.page.rename')}</PillLink>
-            <CampaignAction
-              // Keyed by the campaign alone: the refresh after the action keeps the pill, so a refusal's alert stays shown.
-              key={campaignId}
-              label={t(archived ? 'campaigns.page.restore' : 'campaigns.page.archive')}
-              fields={{ id: campaignId, version: String(version), archived: archived ? 'false' : 'true' }}
-              action={archiveCampaignAction}
-            />
+            {/* Story 10.4: the sample campaign is not archived (opening the sample library chooses it again). */}
+            {sample && !archived ? null : (
+              <CampaignAction
+                // Keyed by the campaign alone: the refresh after the action keeps the pill, so a refusal's alert stays shown.
+                key={campaignId}
+                label={t(archived ? 'campaigns.page.restore' : 'campaigns.page.archive')}
+                fields={{ id: campaignId, version: String(version), archived: archived ? 'false' : 'true' }}
+                action={archiveCampaignAction}
+              />
+            )}
             <CampaignDeleteAction
               key={`delete-${campaignId}`}
               id={campaignId}
@@ -178,6 +186,7 @@ export default async function CampaignPage({
         }
       >
         {archived ? <PageSubtitle>{t('campaigns.page.archived')}</PageSubtitle> : null}
+        {sample ? <SampleNotes t={t} /> : null}
         {isCurrent ? (
           <PageSubtitle>
             <span className={styles.badge}>

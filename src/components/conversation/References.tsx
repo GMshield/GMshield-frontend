@@ -13,6 +13,7 @@ import type { Translate } from '@/messages';
 import { typeLabel, type NamedRecordType } from '@/record-types';
 
 import { RecordFields } from '../RecordFields';
+import { SampleMark } from '../SampleAttribution';
 import { TierLabel } from '../TierLabel';
 import styles from './Conversation.module.css';
 
@@ -65,6 +66,8 @@ export type ReferencesProps = {
   readonly onOpen?: (reference: SourceReference, button: HTMLButtonElement) => void;
   /** Story 4.4 part B: the campaign's system's record types, which name a cited record's key; none by default. */
   readonly recordTypes?: readonly NamedRecordType[];
+  /** Story 10.4: the "Exemplo" mark, for a sample campaign: shown after a system-tier reference's pill. */
+  readonly sampleMark?: string;
 };
 
 /**
@@ -84,8 +87,10 @@ export type ReferencesProps = {
  * fields as they were when the answer was written), whose source line is a link to the artifact's page in the
  * conversation's campaign, naming the version cited. It never opens the source view. Story 5.2 part B: once the
  * artifact is deleted, its line is struck through and followed by "fonte removida", with no link.
+ *
+ * Story 10.4: in the sample campaign, a system-tier reference (the SRD) shows the "Exemplo" mark after its pill.
  */
-export function References({ references, campaignId, t, onOpen, recordTypes = [] }: ReferencesProps) {
+export function References({ references, campaignId, t, onOpen, recordTypes = [], sampleMark }: ReferencesProps) {
   return (
     <ol className={styles.references} aria-label={t('conversation.references')}>
       {references.map((reference) => {
@@ -108,7 +113,13 @@ export function References({ references, campaignId, t, onOpen, recordTypes = []
             </button>
           );
         }
-        const tier = reference.tier === undefined ? null : <TierLabel tier={reference.tier} t={t} className={styles.referenceTier} />;
+        const tier =
+          reference.tier === undefined ? null : (
+            <>
+              <TierLabel tier={reference.tier} t={t} className={styles.referenceTier} />
+              {sampleMark !== undefined && reference.tier === 'system' ? <SampleMark label={sampleMark} /> : null}
+            </>
+          );
         if (isRecordReference(reference)) {
           return (
             <li key={reference.number} value={reference.number} className={styles.recordEntry} data-kind="record">
