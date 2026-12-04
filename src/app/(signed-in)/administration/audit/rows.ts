@@ -18,6 +18,7 @@ const ACTIONS = {
   'account.email_changed': 'accountEmailChanged',
   'account.password_changed': 'accountPasswordChanged',
   'account.password_reset': 'accountPasswordReset',
+  'account.terms_accepted': 'accountTermsAccepted',
   'account.deletion_requested': 'accountDeletionRequested',
   'account.deletion_replayed': 'accountDeletionReplayed',
   'session.token_reused': 'sessionTokenReused',

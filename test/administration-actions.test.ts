@@ -299,6 +299,8 @@ describe('the actions on an account (Stories 9.6 and 9.7)', () => {
     expect(actionText('account.blocked_automatically', translator('pt-BR'))).toBe('Conta bloqueada automaticamente');
     expect(actionText('account.block_ended', translator('en'))).not.toContain('account.');
     expect(actionText('account.block_kept', translator('en'))).not.toContain('account.');
+    expect(actionText('account.terms_accepted', translator('pt-BR'))).not.toContain('account.');
+    expect(actionText('account.terms_accepted', translator('en'))).not.toContain('account.');
     expect(Object.keys(en.administration.accounts.block)).toEqual(Object.keys(ptBR.administration.accounts.block));
     expect(Object.keys(en.administration.accounts.actions)).toEqual(Object.keys(ptBR.administration.accounts.actions));
   });

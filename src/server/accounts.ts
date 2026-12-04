@@ -288,6 +288,16 @@ export function storePreferences(sessionToken: string, body: AccountPreferences,
 }
 
 /**
+ * Accepts the terms of use and the privacy notice at the version that was shown (Story 10.2). Unticked is
+ * `request.terms_required`; a version that is no longer the current one is `request.terms_outdated`.
+ */
+export function acceptTerms(sessionToken: string, body: Schemas['AcceptTerms'], options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('account.terms', options, (client) =>
+    client.POST('/api/v1/account/terms', { params: { header: { 'X-Session-Token': sessionToken } }, body }),
+  );
+}
+
+/**
  * Changes the password while signed in (Story 8.4): every session of the account ends and a new one is granted. A Google
  * only account is `request.password_not_set`; a new password the rules refuse, or a wrong current one
  * (`request.current_password_wrong`), changes nothing.

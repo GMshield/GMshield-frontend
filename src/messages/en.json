@@ -700,6 +700,7 @@
         "username_taken": "This username is already in use.",
         "username_invalid": "Use {min} to {max} characters: letters a to z in upper or lower case, digits, \"_\", \".\" and \"-\".",
         "terms_required": "Accept the terms of use and the privacy notice to continue.",
+        "terms_outdated": "The terms of use and the privacy notice have changed. Read them again and accept the current version.",
         "system_name_invalid": "The name needs {min} to {max} characters.",
         "system_edition_invalid": "The edition can have at most {max} characters.",
         "system_description_invalid": "The description can have at most {max} characters.",
@@ -994,25 +995,130 @@
     "changedSignedOut": "Email changed. Sign in with the new address."
   },
   "legal": {
-    "draft": "Rascunho / Draft",
-    "draftNote": "This text is a draft. The reviewed version replaces it before the public launch.",
+    "version": "Version of {date}.",
     "home": "Back to the start",
     "terms": {
       "title": "Terms of use",
-      "p1": "GMshield is a rules assistant for tabletop RPG game masters. You sign in with your Google account and choose a username.",
-      "p2": "Only send GMshield material you have the right to use, such as books you own or openly licensed texts. Each library is seen only by the person who created it.",
-      "p3": "The assistant's answers can contain mistakes. Check the cited source before deciding a rule at the table.",
-      "p4": "The service is under construction: features may change or be unavailable, with no guarantee of availability.",
-      "p5": "You can stop using GMshield whenever you want. An account that abuses the service may be blocked."
+      "sections": {
+        "s1": {
+          "title": "What GMshield is",
+          "text": "An assistant for people who run tabletop RPGs. You send your books, organize your campaigns and ask questions. GMshield is run by Dalton Guimarães."
+        },
+        "s2": {
+          "title": "Your account",
+          "text": "You sign in with your Google account or with an email and password. Keep your password safe and do not lend the account: what is done with it counts as done by you."
+        },
+        "s3": {
+          "title": "What you may send",
+          "text": "Only send material you have the right to use, such as books you bought or openly licensed texts. What you send stays yours. You only allow GMshield to store and read it to answer you."
+        },
+        "s4": {
+          "title": "What is not allowed",
+          "text": "Do not use GMshield to break the law, attack the service, get into someone else's account, get around the usage limits or send files made to cause harm."
+        },
+        "s5": {
+          "title": "The answers",
+          "text": "An artificial intelligence writes the answers, and it can be wrong. Check the cited page before you decide a rule."
+        },
+        "s6": {
+          "title": "Limits",
+          "text": "There are usage limits, and they may change. You see yours on the Account page."
+        },
+        "s7": {
+          "title": "Blocking",
+          "text": "An account that breaks these terms may be blocked or deleted. A block can also be automatic and temporary, when the account goes too far past the limits. If you think it was a mistake, write to {contact}."
+        },
+        "s8": {
+          "title": "No warranty",
+          "text": "GMshield is free and may be unavailable, change or end. Keep a copy of your files. This takes away no right the law gives you."
+        },
+        "s9": {
+          "title": "Leaving",
+          "text": "On the Account page you can export your data and delete the account whenever you want."
+        },
+        "s10": {
+          "title": "Changes",
+          "text": "When these terms change, the date at the top changes and GMshield asks you to accept the new version."
+        },
+        "s11": {
+          "title": "Law",
+          "text": "Brazilian law applies."
+        },
+        "s12": {
+          "title": "Contact",
+          "text": "{contact}."
+        }
+      }
     },
     "privacy": {
       "title": "Privacy notice",
-      "p1": "Of your personal data, GMshield keeps only the username, the email address and the identifier of your Google account, all three encrypted. It also records when you accepted the terms of use and this notice, and which version.",
-      "p2": "Google learns that you use GMshield, because Google confirms your identity when you sign in.",
-      "p3": "The questions you ask the assistant, with the passages of your material used to answer them, are processed by Microsoft's Azure OpenAI.",
-      "p4": "Your material and notes are stored encrypted, and only you see them.",
-      "p5": "Theme, language and session are kept in cookies of your browser that only the server reads. The theme and language you choose while signed in are also kept on your account, so they apply in another browser. There are no advertising or tracking cookies.",
-      "p6": "This draft does not yet describe how long data is kept, how to delete the account, how to get in touch or your rights under the LGPD. The reviewed version will."
+      "sections": {
+        "s1": {
+          "title": "Who looks after your data",
+          "text": "Dalton Guimarães, who runs GMshield. Write to {contact}."
+        },
+        "s2": {
+          "title": "Account data",
+          "text": "We store your username, your email and, depending on how you sign in, the identifier of your Google account or your password. The name, the email and the identifier are encrypted. Of the password we keep only a code that cannot reveal it. We also store the theme and language you chose, and when you accepted these texts and which version."
+        },
+        "s3": {
+          "title": "What your email is for",
+          "text": "Only to sign in, recover the account and get security notices. We send no advertising."
+        },
+        "s4": {
+          "title": "What you create",
+          "text": "We store the files you send and the text taken from them, your campaigns, questions, answers, notes and rolls. The content is encrypted. No other user sees it, and administrators have no screen that shows it."
+        },
+        "s5": {
+          "title": "Usage records",
+          "text": "We store when you last used GMshield, how much you use, the account's blocks and a record of important actions, such as changing the password or the email. To hold back attacks, we count attempts per IP address for a short time (up to 24 hours by default), without storing the address itself."
+        },
+        "s6": {
+          "title": "Artificial intelligence",
+          "text": "Your questions and requests are sent to Microsoft's Azure OpenAI. Earlier messages of the conversation, passages of your material and what you created that helps to answer, such as characters and the party's level, go with them. Passages of books are also sent when GMshield prepares a book, to find rules, spells and items. According to Microsoft, this content does not train the models. It may keep and review a sample to investigate abuse. We never send your username, email or password to the artificial intelligence."
+        },
+        "s7": {
+          "title": "Outside Brazil",
+          "text": "Microsoft may process this content on servers outside Brazil."
+        },
+        "s8": {
+          "title": "Google",
+          "text": "If you sign in with Google, Google learns that you use GMshield. GMshield's emails go out through a Gmail account, so Google also processes them."
+        },
+        "s9": {
+          "title": "Cookies",
+          "text": "Only the necessary ones: session, sign-in, theme, language and your screen preferences. There are no advertising or tracking cookies. The browser also keeps, only on your device, things in progress: text you have not sent yet, uploads and rolls that have not finished, and screen choices."
+        },
+        "s10": {
+          "title": "How long",
+          "text": "As long as the account exists. When you delete the account, your data is removed within 24 hours. Backup copies are deleted within 30 days. After that, only security records and the list of deleted accounts remain, with internal codes, times, actions and reasons for blocks, and no name or email."
+        },
+        "s11": {
+          "title": "Why we may use your data",
+          "text": "To provide the service you asked for, keep it secure and obey the law."
+        },
+        "s12": {
+          "title": "Your rights",
+          "text": "Under the LGPD you can see, correct, take away and delete your data, and ask who it is shared with. On the Account page you export your data and delete the account. If you sign in only with a password, you also change your email there. For anything else, write to {contact}. You can also complain to the ANPD, Brazil's data protection authority."
+        },
+        "s13": {
+          "title": "Incidents",
+          "text": "If a security problem may affect you, we tell you by email and inside GMshield."
+        },
+        "s14": {
+          "title": "Changes",
+          "text": "When this notice changes, the date at the top changes and GMshield asks you to accept the new version."
+        }
+      }
+    },
+    "accept": {
+      "title": "New terms of use and privacy notice",
+      "lead": "The terms of use and the privacy notice have changed. Read both and accept the new version to continue.",
+      "submit": "Accept and continue",
+      "otherwise": "If you do not accept, you can still open the Account page to export your data or delete the account, or sign out.",
+      "account": "Open Account",
+      "pending": "To use the rest of GMshield, read and accept the new version of the terms.",
+      "back": "Read and accept"
     }
   },
   "material": {
@@ -1673,6 +1779,7 @@
       "accountEmailChanged": "Email changed",
       "accountPasswordChanged": "Password changed",
       "accountPasswordReset": "Password reset",
+      "accountTermsAccepted": "Terms accepted",
       "accountDeletionRequested": "Account deletion requested",
       "accountDeletionReplayed": "Account deletion replayed",
       "sessionTokenReused": "Session ended because a token was reused",

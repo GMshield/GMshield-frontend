@@ -7,6 +7,7 @@ import { errorText, problemFields } from '@/messages';
 import { currentPreferences } from '@/preferences';
 import { signUp } from '@/server/accounts';
 import { EXPIRED_COOKIE_OPTIONS, PENDING_COOKIE, PENDING_COOKIE_OPTIONS, pendingFrom } from '@/server/session-cookies';
+import { termsAfter, termsVersionOf } from '@/terms';
 
 import type { SignUpField, SignUpFormState } from './form-state';
 
@@ -19,6 +20,7 @@ const FIELD_OF: Readonly<Record<string, SignUpField>> = {
   'request.password_too_long': 'password',
   'request.password_breached': 'password',
   'request.terms_required': 'terms',
+  'request.terms_outdated': 'terms',
 };
 
 /** Longer than any value the backend accepts, so a cut never turns a refused value into an accepted one. */
@@ -37,7 +39,8 @@ function text(form: FormData, name: string, limit: number, trim: boolean): strin
 /**
  * Password sign-up (Story 8.1): the backend answers the same 202 whatever the address, and the visitor goes on to
  * `/sign-up/sent`. The answer's `pending` is kept first in its `__Host-` cookie, for "Enviar de novo" (part B). A refusal comes back to the form under its field, with the username, the address and the terms kept
- * and the password left out. A closed sign-up goes back to `/sign-up`, which says so. The proxy and Next.js refuse a
+ * and the password left out; terms that changed since the form was opened come back unticked, at the current version
+ * (Story 10.2). A closed sign-up goes back to `/sign-up`, which says so. The proxy and Next.js refuse a
  * cross-origin POST before this runs; nothing here logs what was typed.
  */
 export async function signUpAction(_previous: SignUpFormState, form: FormData): Promise<SignUpFormState> {
@@ -46,9 +49,10 @@ export async function signUpAction(_previous: SignUpFormState, form: FormData): 
   // The password is sent as typed: spaces at its ends are part of it.
   const password = text(form, 'password', PASSWORD_LIMIT, false);
   const termsAccepted = form.get('terms') === 'accepted';
+  const termsVersion = termsVersionOf(form);
   // The mail and the new account's first system and campaign are in the interface's language.
   const { language } = await currentPreferences();
-  const result = await signUp({ username, email, password, termsAccepted, language });
+  const result = await signUp({ username, email, password, termsAccepted, termsVersion, language });
   if (result.ok) {
     const pending = pendingFrom(result.data?.pending);
     const jar = await cookies();
@@ -65,5 +69,5 @@ export async function signUpAction(_previous: SignUpFormState, form: FormData): 
     redirect('/sign-up');
   }
   const field = code !== null && Object.hasOwn(FIELD_OF, code) ? FIELD_OF[code]! : null;
-  return { username, email, termsAccepted, error: errorText(result.problem, language), field };
+  return { username, email, ...termsAfter(code, termsAccepted, termsVersion), error: errorText(result.problem, language), field };
 }

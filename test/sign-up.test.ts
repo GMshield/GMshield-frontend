@@ -30,6 +30,7 @@ const { default: SignInPage } = await import('@/app/sign-in/page');
 const { default: SignUpPage } = await import('@/app/sign-up/page');
 const { default: SignUpSentPage } = await import('@/app/sign-up/sent/page');
 const { renderToStaticMarkup } = await import('react-dom/server');
+const { TERMS_VERSION } = await import('@/terms');
 const { captureOutput } = await import('./support/capture');
 const { closedAddress, startScripted } = await import('./support/servers');
 type Scripted = Awaited<ReturnType<typeof startScripted>>;
@@ -73,11 +74,12 @@ function problem(status: number, code: string, params: Record<string, number> = 
   return { status, body: { type: `urn:gmshield:problem:${code}`, title: 'x', status, category: code.split('.')[0], code, params, traceId: 't' } };
 }
 
-function form(values: { username?: string; email?: string; password?: string; terms?: boolean }): FormData {
+function form(values: { username?: string; email?: string; password?: string; terms?: boolean; termsVersion?: string }): FormData {
   const data = new FormData();
   data.set('username', values.username ?? 'Mestre_Ana');
   data.set('email', values.email ?? 'ana@example.test');
   data.set('password', values.password ?? PASSWORD);
+  data.set('termsVersion', values.termsVersion ?? TERMS_VERSION);
   if (values.terms ?? true) {
     data.set('terms', 'accepted');
   }
@@ -120,7 +122,7 @@ describe('the backend calls (Story 8.1)', () => {
       'POST /api/v1/sign-up/resend': { status: 202 },
     });
     const output = captureOutput();
-    const body = { username: 'Mestre_Ana', email: 'ana@example.test', password: PASSWORD, termsAccepted: true, language: 'en' as const };
+    const body = { username: 'Mestre_Ana', email: 'ana@example.test', password: PASSWORD, termsAccepted: true, termsVersion: TERMS_VERSION, language: 'en' as const };
     expect(await accounts.signUp(body)).toEqual({ ok: true, data: { pending: PENDING } });
     expect(await accounts.confirmSignUp(LINK_TOKEN, PASSWORD)).toEqual({ ok: true, data: GRANT.body });
     expect(await accounts.resendSignUp(PENDING, 'pt-BR')).toMatchObject({ ok: true });
@@ -153,6 +155,7 @@ describe('the sign-up form (signUpAction)', () => {
       email: 'ana@example.test',
       password: ` ${PASSWORD} `,
       termsAccepted: true,
+      termsVersion: TERMS_VERSION,
       language: 'en',
     });
     // The pending is kept for "Enviar de novo" before going on, for the backend's hour.
@@ -192,9 +195,24 @@ describe('the sign-up form (signUpAction)', () => {
     for (const [answer, field, text] of cases) {
       await withBackend({ 'POST /api/v1/sign-up': answer });
       const state = await signUpAction(INITIAL_SIGN_UP_FORM, form({ terms: field !== 'terms' }));
-      expect(state, answer.body.code).toEqual({ username: 'Mestre_Ana', email: 'ana@example.test', termsAccepted: field !== 'terms', error: text, field });
+      expect(state, answer.body.code).toEqual({ username: 'Mestre_Ana', email: 'ana@example.test', termsAccepted: field !== 'terms', termsVersion: TERMS_VERSION, error: text, field });
       expect(JSON.stringify(state)).not.toContain(PASSWORD);
     }
+  });
+
+  it('terms that changed since the form was opened: under the box, unticked, the rest kept, and the current version next (Story 10.2)', async () => {
+    const server = await withBackend({ 'POST /api/v1/sign-up': problem(409, 'request.terms_outdated') });
+    const state = await signUpAction(INITIAL_SIGN_UP_FORM, form({ termsVersion: '2026-11-16-draft' }));
+    expect(JSON.parse(server.calls[0]!.body)).toMatchObject({ termsVersion: '2026-11-16-draft' });
+    expect(state).toEqual({
+      username: 'Mestre_Ana',
+      email: 'ana@example.test',
+      termsAccepted: false,
+      termsVersion: TERMS_VERSION,
+      error: 'Os termos de uso e o aviso de privacidade mudaram. Leia de novo e aceite a versão atual.',
+      field: 'terms',
+    });
+    expect(setCalls).toEqual([]);
   });
 
   it('any other refusal above the form; a closed sign-up back to /sign-up', async () => {

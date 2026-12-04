@@ -30,6 +30,7 @@ const { signInNoticeFrom } = await import('@/app/sign-in/notice');
 const { default: SignInPage } = await import('@/app/sign-in/page');
 const { default: UsernamePage } = await import('@/app/sign-in/username/page');
 const { renderToStaticMarkup } = await import('react-dom/server');
+const { TERMS_VERSION } = await import('@/terms');
 const { captureOutput } = await import('./support/capture');
 const { closedAddress, startScripted } = await import('./support/servers');
 type Scripted = Awaited<ReturnType<typeof startScripted>>;
@@ -293,6 +294,7 @@ describe('the username step (completeSignInAction)', () => {
   function form(username: string, terms: boolean): FormData {
     const data = new FormData();
     data.set('username', username);
+    data.set('termsVersion', TERMS_VERSION);
     if (terms) {
       data.set('terms', 'accepted');
     }
@@ -306,7 +308,7 @@ describe('the username step (completeSignInAction)', () => {
     });
     expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('  Mestre_Ana ', true)))).toBe('/questions');
     // Story 1.11: the interface's language names the account's first system and campaign (pt-BR without a cookie).
-    expect(JSON.parse(server.calls[0]!.body)).toEqual({ attemptToken: ATTEMPT, username: 'Mestre_Ana', termsAccepted: true, language: 'pt-BR' });
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ attemptToken: ATTEMPT, username: 'Mestre_Ana', termsAccepted: true, termsVersion: TERMS_VERSION, language: 'pt-BR' });
     expect(setCalls).toEqual([
       { name: '__Host-gmshield-session', value: expect.stringMatching(SESSION_VALUE), options: { ...COOKIE, maxAge: 604800 } },
       { name: '__Host-gmshield-sign-in', value: '', options: EXPIRED },
@@ -341,6 +343,7 @@ describe('the username step (completeSignInAction)', () => {
     expect(await completeSignInAction(INITIAL_USERNAME_FORM, form('mestre', true))).toEqual({
       username: 'mestre',
       termsAccepted: true,
+      termsVersion: TERMS_VERSION,
       error: 'Este nome de usuário já está em uso.',
       field: 'username',
     });
@@ -352,6 +355,28 @@ describe('the username step (completeSignInAction)', () => {
     await backend?.close();
     await useBackend({ 'POST /api/v1/sign-in/complete': problem(400, 'request.terms_required') });
     expect(await completeSignInAction(INITIAL_USERNAME_FORM, form('mestre', false))).toMatchObject({ field: 'terms', termsAccepted: false });
+    expect(setCalls).toEqual([]);
+  });
+
+  it('terms that changed since the form was opened: under the box, unticked, the username kept, the current version next (Story 10.2)', async () => {
+    cookieJar = { '__Host-gmshield-sign-in': ATTEMPT };
+    const server = await useBackend({ 'POST /api/v1/sign-in/complete': problem(409, 'request.terms_outdated') });
+    const old = form('mestre', true);
+    old.set('termsVersion', '2026-11-16-draft');
+    expect(await completeSignInAction(INITIAL_USERNAME_FORM, old)).toEqual({
+      username: 'mestre',
+      termsAccepted: false,
+      termsVersion: TERMS_VERSION,
+      error: 'Os termos de uso e o aviso de privacidade mudaram. Leia de novo e aceite a versão atual.',
+      field: 'terms',
+    });
+    expect(JSON.parse(server.calls[0]!.body)).toMatchObject({ termsVersion: '2026-11-16-draft' });
+    // A form with no version at all names none, which the backend refuses: never the current one in its place.
+    const bare = new FormData();
+    bare.set('username', 'mestre');
+    bare.set('terms', 'accepted');
+    await completeSignInAction(INITIAL_USERNAME_FORM, bare);
+    expect(JSON.parse(server.calls[1]!.body)).toMatchObject({ termsVersion: '' });
     expect(setCalls).toEqual([]);
   });
 

@@ -22,6 +22,7 @@ import {
   sessionCookieFor,
   signedInPath,
 } from '@/server/session-cookies';
+import { termsAfter, termsVersionOf } from '@/terms';
 
 import type { PasswordSignInFormState, UsernameFormState } from './form-state';
 import { SIGN_IN_PATH, homeWithNotice, homeWithProblem } from './notice';
@@ -36,7 +37,7 @@ import { SIGN_IN_PATH, homeWithNotice, homeWithProblem } from './notice';
  * The username step: the backend creates the account, its first system and campaign named in the interface's
  * language, and a session, and the visitor lands on `/questions`, or where
  * an ended session left off (`__Host-gmshield-return`, then cleared). A taken or invalid username, or
- * unticked terms, come back to the form; an attempt that is over goes back to the sign-in screen.
+ * unticked or outdated terms, come back to the form; an attempt that is over goes back to the sign-in screen.
  */
 export async function completeSignInAction(_previous: UsernameFormState, form: FormData): Promise<UsernameFormState> {
   const jar = await cookies();
@@ -47,9 +48,10 @@ export async function completeSignInAction(_previous: UsernameFormState, form: F
   const typed = form.get('username');
   const username = typeof typed === 'string' ? typed.trim().slice(0, 64) : '';
   const termsAccepted = form.get('terms') === 'accepted';
+  const termsVersion = termsVersionOf(form);
   // The account's first system and campaign are named in the interface's language (Story 1.11).
   const { language } = await currentPreferences();
-  const result = await completeSignIn({ attemptToken, username, termsAccepted, language });
+  const result = await completeSignIn({ attemptToken, username, termsAccepted, termsVersion, language });
   if (result.ok) {
     const cookie = sessionCookieFor(result.data);
     const destination = signedInPath(jar.get(RETURN_COOKIE)?.value);
@@ -66,12 +68,12 @@ export async function completeSignInAction(_previous: UsernameFormState, form: F
     redirect(homeWithNotice('request.sign_in_expired'));
   }
   let field: UsernameFormState['field'] = null;
-  if (code === 'request.terms_required') {
+  if (code === 'request.terms_required' || code === 'request.terms_outdated') {
     field = 'terms';
   } else if (code === 'request.username_taken' || code === 'request.username_invalid') {
     field = 'username';
   }
-  return { username, termsAccepted, error: errorText(result.problem, language), field };
+  return { username, ...termsAfter(code, termsAccepted, termsVersion), error: errorText(result.problem, language), field };
 }
 
 /** Longer than any login or password the backend accepts, so a cut never turns a wrong value into a right one. */

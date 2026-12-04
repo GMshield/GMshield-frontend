@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { AccountOnly } from '@/components/AccountOnly';
 import { IndexingNotice } from '@/components/IndexingNotice';
 import { Notice } from '@/components/Notice';
 import { PendingRollsSync } from '@/components/PendingRollsSync';
@@ -14,7 +15,7 @@ import { requestAccount } from '@/server/accounts';
 import { currentConversation } from '@/server/conversations';
 import { currentCampaign, getCampaignScope, listAllCampaigns, listAllSystems } from '@/server/library';
 import { listMaterials, TRAY_STATES } from '@/server/materials';
-import { currentPath, currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
+import { acceptTermsPath, currentPath, currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
 import { ceilingReachedUntil } from '@/server/spending';
 
 import { SIGN_IN_PATH } from '../sign-in/notice';
@@ -71,12 +72,18 @@ import { systemLabel } from './campaigns/rows';
  *
  * Story 9.10: whether the spending ceiling is reached is read here for every account; {@link SpendingNotice} keeps it
  * current. When it cannot be read there is no such notice.
+ *
+ * Story 10.2: an account on an older version of the terms is asked on `/accept-terms` before any page but Account, which
+ * opens without the shell ({@link AccountOnly}), so that its data can be exported and the account deleted.
  */
 /**
  * The states the upload tray shows (usability pass, 2026-11-21): a file being sent, waiting its turn or being read. One
  * that needs review or failed is no longer "in progress": it waits for the GM, under the bell and in the notice.
  */
 const IN_MOTION: ReadonlySet<string> = new Set(['uploading', 'waiting', 'processing']);
+
+/** The one page an account opens before accepting the terms again (Story 10.2). */
+const ACCOUNT_PATH = '/account';
 
 /** Everything the shell reads, side by side. */
 function layoutReads(token: string) {
@@ -128,6 +135,17 @@ export default async function SignedInLayout({ children }: { readonly children: 
     }
     // The sign-in screen says what happened (it asks the backend again, and keeps the cookie).
     redirect(SIGN_IN_PATH);
+  }
+  // `false` alone: an older backend, which does not say, asks nothing.
+  if (account.data.termsAccepted === false) {
+    if (here.split('?')[0] !== ACCOUNT_PATH) {
+      redirect(acceptTermsPath(here));
+    }
+    return (
+      <RateGate refused={null} language={preferences.language}>
+        <AccountOnly language={preferences.language}>{children}</AccountOnly>
+      </RateGate>
+    );
   }
   const t = translator(preferences.language);
   const notices: ReactNode[] = [<SpendingNotice key="spending" spending={{ until }} language={preferences.language} />];

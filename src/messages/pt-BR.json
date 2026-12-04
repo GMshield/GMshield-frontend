@@ -700,6 +700,7 @@
         "username_taken": "Este nome de usuário já está em uso.",
         "username_invalid": "Use de {min} a {max} caracteres: letras de a a z, maiúsculas ou minúsculas, números, \"_\", \".\" e \"-\".",
         "terms_required": "Aceite os termos de uso e o aviso de privacidade para continuar.",
+        "terms_outdated": "Os termos de uso e o aviso de privacidade mudaram. Leia de novo e aceite a versão atual.",
         "system_name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
         "system_edition_invalid": "A edição pode ter até {max} caracteres.",
         "system_description_invalid": "A descrição pode ter até {max} caracteres.",
@@ -994,25 +995,130 @@
     "changedSignedOut": "E-mail alterado. Entre com o novo endereço."
   },
   "legal": {
-    "draft": "Rascunho / Draft",
-    "draftNote": "Este texto é um rascunho. A versão revisada o substitui antes do lançamento público.",
+    "version": "Versão de {date}.",
     "home": "Voltar ao início",
     "terms": {
       "title": "Termos de uso",
-      "p1": "O GMshield é um assistente de regras para mestres de RPG de mesa. Você entra com a sua conta Google e escolhe um nome de usuário.",
-      "p2": "Envie ao GMshield apenas materiais que você tem o direito de usar, como livros que possui ou textos de licença aberta. Cada biblioteca é vista só por quem a criou.",
-      "p3": "As respostas do assistente podem conter erros. Confira a fonte citada antes de decidir uma regra na mesa.",
-      "p4": "O serviço está em construção: funções podem mudar ou ficar fora do ar, sem garantia de disponibilidade.",
-      "p5": "Você pode deixar de usar o GMshield quando quiser. Uma conta que abuse do serviço pode ser bloqueada."
+      "sections": {
+        "s1": {
+          "title": "O que é o GMshield",
+          "text": "Um assistente para quem mestra RPG de mesa. Você envia seus livros, organiza suas campanhas e faz perguntas. Quem opera o GMshield é Dalton Guimarães."
+        },
+        "s2": {
+          "title": "Sua conta",
+          "text": "Você entra com a sua conta Google ou com email e senha. Guarde a sua senha e não empreste a conta: o que for feito com ela conta como feito por você."
+        },
+        "s3": {
+          "title": "O que você pode enviar",
+          "text": "Só envie materiais que você tem o direito de usar, como livros que comprou ou textos de licença aberta. O que você envia continua sendo seu. Você só permite que o GMshield guarde e leia esse material para responder a você."
+        },
+        "s4": {
+          "title": "O que não pode",
+          "text": "Não use o GMshield para quebrar a lei, atacar o serviço, acessar a conta de outra pessoa, fugir dos limites de uso ou enviar arquivos feitos para causar dano."
+        },
+        "s5": {
+          "title": "As respostas",
+          "text": "Quem escreve as respostas é uma inteligência artificial, e ela pode errar. Confira a página citada antes de decidir uma regra."
+        },
+        "s6": {
+          "title": "Limites",
+          "text": "Há limites de uso, e eles podem mudar. Você vê os seus na página Conta."
+        },
+        "s7": {
+          "title": "Bloqueio",
+          "text": "Uma conta que descumpre estes termos pode ser bloqueada ou apagada. Um bloqueio também pode ser automático e por um tempo, quando a conta passa demais dos limites. Se achar que foi engano, escreva para {contact}."
+        },
+        "s8": {
+          "title": "Sem garantia",
+          "text": "O GMshield é gratuito e pode ficar fora do ar, mudar ou acabar. Guarde uma cópia dos seus arquivos. Isto não tira nenhum direito que a lei dá a você."
+        },
+        "s9": {
+          "title": "Sair",
+          "text": "Na página Conta, você pode exportar seus dados e apagar a conta quando quiser."
+        },
+        "s10": {
+          "title": "Mudanças",
+          "text": "Quando estes termos mudam, a data no topo muda e o GMshield pede que você aceite a nova versão."
+        },
+        "s11": {
+          "title": "Lei",
+          "text": "Vale a lei do Brasil."
+        },
+        "s12": {
+          "title": "Contato",
+          "text": "{contact}."
+        }
+      }
     },
     "privacy": {
       "title": "Aviso de privacidade",
-      "p1": "Dos seus dados pessoais, o GMshield guarda apenas o nome de usuário, o endereço de email e o identificador da sua conta Google, os três criptografados. Guarda também quando você aceitou os termos de uso e este aviso, e em qual versão.",
-      "p2": "O Google fica sabendo que você usa o GMshield, porque é ele quem confirma a sua identidade quando você entra.",
-      "p3": "As perguntas que você faz ao assistente, com os trechos dos seus materiais usados para respondê-las, são processadas pelo Azure OpenAI, da Microsoft.",
-      "p4": "Seus materiais e anotações são guardados criptografados, e só você os vê.",
-      "p5": "Tema, idioma e sessão ficam em cookies do seu navegador que só o servidor lê. O tema e o idioma que você escolhe com a conta aberta também ficam guardados na conta, para valerem em outro navegador. Não há cookies de publicidade nem de rastreamento.",
-      "p6": "Este rascunho ainda não descreve por quanto tempo os dados são guardados, como apagar a conta, como entrar em contato nem os seus direitos pela LGPD. A versão revisada descreverá."
+      "sections": {
+        "s1": {
+          "title": "Quem cuida dos seus dados",
+          "text": "Dalton Guimarães, que opera o GMshield. Fale pelo email {contact}."
+        },
+        "s2": {
+          "title": "Dados da conta",
+          "text": "Guardamos seu nome de usuário, seu email e, conforme o jeito que você entra, o identificador da sua conta Google ou a sua senha. O nome, o email e o identificador ficam criptografados. Da senha guardamos só um código que não permite descobri-la. Guardamos também o tema e o idioma que você escolheu, e quando você aceitou estes textos e qual versão."
+        },
+        "s3": {
+          "title": "Para que serve o seu email",
+          "text": "Só para entrar, recuperar a conta e receber avisos de segurança. Não mandamos propaganda."
+        },
+        "s4": {
+          "title": "O que você cria",
+          "text": "Guardamos os arquivos que você envia e o texto tirado deles, suas campanhas, perguntas, respostas, anotações e rolagens. O conteúdo fica criptografado. Nenhum outro usuário o vê, e os administradores não têm tela para vê-lo."
+        },
+        "s5": {
+          "title": "Registros de uso",
+          "text": "Guardamos a hora do seu último uso, quanto você usa, os bloqueios da conta e um registro de ações importantes, como mudar a senha ou o email. Para conter ataques, contamos tentativas por endereço IP por pouco tempo (até 24 horas, no padrão), sem guardar o endereço em si."
+        },
+        "s6": {
+          "title": "Inteligência artificial",
+          "text": "Suas perguntas e pedidos são enviados ao Azure OpenAI, da Microsoft. Vão junto mensagens anteriores da conversa, trechos dos seus materiais e o que você criou que sirva para responder, como personagens e o nível do grupo. Os trechos dos livros também são enviados quando o GMshield prepara um livro, para achar regras, magias e itens. Segundo a Microsoft, esse conteúdo não treina os modelos. Ela pode guardar e revisar uma amostra para investigar abusos. Nunca enviamos à inteligência artificial seu nome de usuário, seu email ou sua senha."
+        },
+        "s7": {
+          "title": "Fora do Brasil",
+          "text": "A Microsoft pode processar esse conteúdo em servidores fora do Brasil."
+        },
+        "s8": {
+          "title": "Google",
+          "text": "Se você entra com o Google, ele fica sabendo que você usa o GMshield. Os emails do GMshield saem por uma conta do Gmail, então o Google também os processa."
+        },
+        "s9": {
+          "title": "Cookies",
+          "text": "Só os necessários: sessão, entrada, tema, idioma e suas preferências de tela. Não há cookies de propaganda nem de rastreamento. O navegador também guarda, só no seu aparelho, coisas em andamento: textos que você ainda não enviou, envios e rolagens que não terminaram e escolhas de tela."
+        },
+        "s10": {
+          "title": "Por quanto tempo",
+          "text": "Enquanto a conta existir. Quando você apaga a conta, seus dados são removidos em até 24 horas. Cópias de segurança são apagadas em até 30 dias. Depois disso, ficam só registros de segurança e a lista de contas apagadas, com códigos internos, horários, ações e motivos de bloqueio, sem nome nem email."
+        },
+        "s11": {
+          "title": "Por que podemos usar seus dados",
+          "text": "Para prestar o serviço que você pediu, manter a segurança dele e cumprir a lei."
+        },
+        "s12": {
+          "title": "Seus direitos",
+          "text": "Pela LGPD, você pode ver, corrigir, levar e apagar seus dados, e perguntar com quem eles são compartilhados. Na página Conta você exporta os dados e apaga a conta. Se você entra só com senha, também muda o email ali. Para o resto, escreva para {contact}. Você também pode reclamar à ANPD."
+        },
+        "s13": {
+          "title": "Incidentes",
+          "text": "Se um problema de segurança puder afetar você, avisamos por email e dentro do GMshield."
+        },
+        "s14": {
+          "title": "Mudanças",
+          "text": "Quando este aviso muda, a data no topo muda e o GMshield pede que você aceite a nova versão."
+        }
+      }
+    },
+    "accept": {
+      "title": "Novos termos de uso e aviso de privacidade",
+      "lead": "Os termos de uso e o aviso de privacidade mudaram. Leia os dois e aceite a nova versão para continuar.",
+      "submit": "Aceitar e continuar",
+      "otherwise": "Se você não aceitar, ainda pode abrir a página Conta para exportar seus dados ou excluir a conta, ou sair.",
+      "account": "Abrir Conta",
+      "pending": "Para usar o resto do GMshield, leia e aceite a nova versão dos termos.",
+      "back": "Ler e aceitar"
     }
   },
   "material": {
@@ -1673,6 +1779,7 @@
       "accountEmailChanged": "E-mail alterado",
       "accountPasswordChanged": "Senha alterada",
       "accountPasswordReset": "Senha redefinida",
+      "accountTermsAccepted": "Termos aceitos",
       "accountDeletionRequested": "Exclusão da conta pedida",
       "accountDeletionReplayed": "Exclusão da conta refeita",
       "sessionTokenReused": "Sessão encerrada por reúso de um token",
