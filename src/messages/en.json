@@ -7,6 +7,58 @@
     "heading": "GMshield",
     "lead": "A rules assistant for tabletop RPG game masters."
   },
+  "landing": {
+    "nav": {
+      "label": "Main navigation",
+      "home": "Home",
+      "campaigns": "My Campaigns",
+      "how": "How it works",
+      "contact": "Contact",
+      "about": "About",
+      "signIn": "Log in",
+      "signUp": "Create account",
+      "open": "Open GMshield"
+    },
+    "hero": {
+      "tagline": "More time to have fun, less time looking up the rules.",
+      "title": "Your assistant for tabletop RPGs.",
+      "start": "Get started"
+    },
+    "intro": {
+      "title": "Simplifying the search for rules, spells and equipment",
+      "text": "Our AI searches the rulebooks and settings you provide for rules and how they work, so you don't lose time, or your players' immersion, looking for them in a book.",
+      "how": "How does it work?"
+    },
+    "how": {
+      "title": "How it works",
+      "upload": {
+        "title": "Send your books",
+        "text": "Send the PDFs of your books and settings. No other user sees them."
+      },
+      "campaign": {
+        "title": "Set up the campaign",
+        "text": "Choose which books count at your table."
+      },
+      "ask": {
+        "title": "Ask",
+        "text": "GMshield answers from your books and shows the page each answer came from."
+      }
+    },
+    "about": {
+      "title": "About",
+      "text": "GMshield was made by a GM, for GMs. By default, it answers only from the materials you send, and says when they do not cover the subject."
+    },
+    "contact": {
+      "title": "Contact",
+      "text": "Questions, problems or suggestions? Write to {address}."
+    },
+    "footer": {
+      "label": "Footer",
+      "terms": "Terms of use",
+      "privacy": "Privacy notice",
+      "contact": "Contact"
+    }
+  },
   "shell": {
     "name": "GMshield",
     "signOut": "Sign out",

@@ -27,7 +27,7 @@ const { GET: ended } = await import('@/app/sign-in/ended/route');
 const { GET: renewRoute } = await import('@/app/session/renew/route');
 const { INITIAL_PASSWORD_SIGN_IN_FORM, INITIAL_USERNAME_FORM } = await import('@/app/sign-in/form-state');
 const { signInNoticeFrom } = await import('@/app/sign-in/notice');
-const { default: HomePage } = await import('@/app/page');
+const { default: SignInPage } = await import('@/app/sign-in/page');
 const { default: UsernamePage } = await import('@/app/sign-in/username/page');
 const { renderToStaticMarkup } = await import('react-dom/server');
 const { captureOutput } = await import('./support/capture');
@@ -168,11 +168,11 @@ describe('"Continuar com Google" (POST /sign-in/google)', () => {
     await backend?.close();
     await useBackend({ 'POST /api/v1/sign-in/google': { status: 200, body: { attemptToken: ATTEMPT, authorizationUrl: 'https://evil.example/', expiresInSeconds: 600 } } });
     const evil = await start();
-    expect(evil.headers.get('location')).toBe('/?signIn=server.unexpected');
+    expect(evil.headers.get('location')).toBe('/sign-in?signIn=server.unexpected');
     expect(evil.headers.getSetCookie()).toEqual([]);
     await backend?.close();
     await useBackend({ 'POST /api/v1/sign-in/google': problem(503, 'server.unavailable') });
-    expect((await start()).headers.get('location')).toBe('/?signIn=server.unavailable');
+    expect((await start()).headers.get('location')).toBe('/sign-in?signIn=server.unavailable');
   });
 });
 
@@ -185,7 +185,7 @@ describe('a Google sign-in refused for the request rate (Story 9.4)', () => {
     const back = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', { headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` } }));
     for (const response of [await start(), back]) {
       expect(response.status).toBe(303);
-      expect(response.headers.get('location')).toBe('/?signIn=limit.request_rate&wait=7');
+      expect(response.headers.get('location')).toBe('/sign-in?signIn=limit.request_rate&wait=7');
     }
   });
 });
@@ -200,7 +200,7 @@ describe('Google redirect (GET /auth/google/callback)', () => {
     return response.headers.getSetCookie();
   }
 
-  it('a known account: the session cookie, the attempt cookie cleared, and / signed in', async () => {
+  it('a known account: the session cookie, the attempt cookie cleared, and /questions', async () => {
     const server = await useBackend({
       'POST /api/v1/sign-in/google/callback': {
         status: 200,
@@ -209,7 +209,7 @@ describe('Google redirect (GET /auth/google/callback)', () => {
     });
     const response = await relay('?state=the-state&code=the-code');
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe('/');
+    expect(response.headers.get('location')).toBe('/questions');
     const cookies = setCookies(response);
     const session = /^__Host-gmshield-session=([^;]+)\.(\d+); Path=\/; (Expires=[^;]+; )?Max-Age=604800; Secure; HttpOnly; SameSite=lax$/i.exec(
       cookies.find((c) => c.startsWith('__Host-gmshield-session=')) ?? '',
@@ -249,7 +249,7 @@ describe('Google redirect (GET /auth/google/callback)', () => {
     for (const cookie of [null, 'not a token']) {
       const response = await relay('?state=s&code=c', cookie);
       expect(response.status).toBe(303);
-      expect(response.headers.get('location')).toBe('/?signIn=request.sign_in_expired');
+      expect(response.headers.get('location')).toBe('/sign-in?signIn=request.sign_in_expired');
     }
     expect(server.calls).toEqual([]);
   });
@@ -257,18 +257,18 @@ describe('Google redirect (GET /auth/google/callback)', () => {
   it("Google's error or a refusal: the sign-in screen with the backend's code, the attempt cleared", async () => {
     const server = await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(400, 'request.sign_in_refused') });
     const response = await relay('?state=s&error=access_denied');
-    expect(response.headers.get('location')).toBe('/?signIn=request.sign_in_refused');
+    expect(response.headers.get('location')).toBe('/sign-in?signIn=request.sign_in_refused');
     expect(setCookies(response)[0]).toMatch(/^__Host-gmshield-sign-in=; Path=\/; (Expires=[^;]+; )?Max-Age=0; Secure/);
     expect(JSON.parse(server.calls[0]!.body)).toEqual({ attemptToken: ATTEMPT, state: 's', error: 'access_denied', language: 'pt-BR' });
     await backend?.close();
     await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(400, 'request.sign_in_expired') });
-    expect((await relay('?state=s&code=c')).headers.get('location')).toBe('/?signIn=request.sign_in_expired');
+    expect((await relay('?state=s&code=c')).headers.get('location')).toBe('/sign-in?signIn=request.sign_in_expired');
     await backend?.close();
     await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(500, 'integrity.failed') });
-    expect((await relay('?state=s&code=c')).headers.get('location')).toBe('/?signIn=integrity.failed');
+    expect((await relay('?state=s&code=c')).headers.get('location')).toBe('/sign-in?signIn=integrity.failed');
     await backend?.close();
     await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(400, 'request.something_new') });
-    expect((await relay('?state=s&code=c')).headers.get('location')).toBe('/?signIn=server.unexpected');
+    expect((await relay('?state=s&code=c')).headers.get('location')).toBe('/sign-in?signIn=server.unexpected');
   });
 });
 
@@ -299,12 +299,12 @@ describe('the username step (completeSignInAction)', () => {
     return data;
   }
 
-  it('creates the account: the session cookie, the attempt cookie cleared, and /', async () => {
+  it('creates the account: the session cookie, the attempt cookie cleared, and /questions', async () => {
     cookieJar = { '__Host-gmshield-sign-in': ATTEMPT };
     const server = await useBackend({
       'POST /api/v1/sign-in/complete': { status: 200, body: { sessionToken: SESSION, expiresInSeconds: 604800, renewAfterSeconds: 900 } },
     });
-    expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('  Mestre_Ana ', true)))).toBe('/');
+    expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('  Mestre_Ana ', true)))).toBe('/questions');
     // Story 1.11: the interface's language names the account's first system and campaign (pt-BR without a cookie).
     expect(JSON.parse(server.calls[0]!.body)).toEqual({ attemptToken: ATTEMPT, username: 'Mestre_Ana', termsAccepted: true, language: 'pt-BR' });
     expect(setCalls).toEqual([
@@ -319,18 +319,18 @@ describe('the username step (completeSignInAction)', () => {
     const server = await useBackend({
       'POST /api/v1/sign-in/complete': { status: 200, body: { sessionToken: SESSION, expiresInSeconds: 604800, renewAfterSeconds: 900 } },
     });
-    expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('Mestre_Ana', true)))).toBe('/');
+    expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('Mestre_Ana', true)))).toBe('/questions');
     expect(JSON.parse(server.calls[0]!.body)).toMatchObject({ language: 'en' });
   });
 
-  it('clears the return cookie after sign-in even when it leads to / (an unsafe or plain path)', async () => {
+  it('clears the return cookie after sign-in even when it leads nowhere else (an unsafe or plain path)', async () => {
     await useBackend({
       'POST /api/v1/sign-in/complete': { status: 200, body: { sessionToken: SESSION, expiresInSeconds: 604800, renewAfterSeconds: 900 } },
     });
-    for (const stored of ['/', '//evil.example/x']) {
+    for (const stored of ['/', '/?utm=x', '//evil.example/x']) {
       cookieJar = { '__Host-gmshield-sign-in': ATTEMPT, '__Host-gmshield-return': stored };
       setCalls.length = 0;
-      expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('Mestre_Ana', true))), stored).toBe('/');
+      expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('Mestre_Ana', true))), stored).toBe('/questions');
       expect(setCalls.find((call) => call.name === '__Host-gmshield-return'), stored).toEqual({ name: '__Host-gmshield-return', value: '', options: EXPIRED });
     }
   });
@@ -358,10 +358,10 @@ describe('the username step (completeSignInAction)', () => {
   it('an attempt that is over, or no attempt cookie: back to the sign-in screen', async () => {
     cookieJar = { '__Host-gmshield-sign-in': ATTEMPT };
     await useBackend({ 'POST /api/v1/sign-in/complete': problem(400, 'request.sign_in_expired') });
-    expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('mestre', true)))).toBe('/?signIn=request.sign_in_expired');
+    expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('mestre', true)))).toBe('/sign-in?signIn=request.sign_in_expired');
     expect(setCalls).toEqual([{ name: '__Host-gmshield-sign-in', value: '', options: EXPIRED }]);
     cookieJar = {};
-    expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('mestre', true)))).toBe('/?signIn=request.sign_in_expired');
+    expect(await redirectOf(() => completeSignInAction(INITIAL_USERNAME_FORM, form('mestre', true)))).toBe('/sign-in?signIn=request.sign_in_expired');
   });
 });
 
@@ -369,7 +369,7 @@ describe('"Sair" (signOutAction)', () => {
   it('ends the session at the backend, clears the cookie and goes to the sign-in screen', async () => {
     cookieJar = { '__Host-gmshield-session': SESSION };
     const server = await useBackend({ 'DELETE /api/v1/session': { status: 204 } });
-    expect(await redirectOf(() => signOutAction())).toBe('/');
+    expect(await redirectOf(() => signOutAction())).toBe('/sign-in');
     expect(server.calls.map((call) => [call.method, call.url, call.headers['x-session-token']])).toEqual([['DELETE', '/api/v1/session', SESSION]]);
     expect(setCalls).toEqual([{ name: '__Host-gmshield-session', value: '', options: EXPIRED }]);
   });
@@ -386,7 +386,7 @@ describe('"Sair" (signOutAction)', () => {
     captureOutput();
     setTimeout(() => (routes['DELETE /api/v1/session'] = again), 400);
     const started = Date.now();
-    expect(await redirectOf(() => signOutAction())).toBe('/');
+    expect(await redirectOf(() => signOutAction())).toBe('/sign-in');
     expect(Date.now() - started).toBeGreaterThanOrEqual(990);
     expect(server.calls.map((call) => call.headers['x-session-token'])).toEqual([SESSION, SESSION]);
     expect(setCalls).toEqual([{ name: '__Host-gmshield-session', value: '', options: EXPIRED }]);
@@ -398,35 +398,35 @@ describe('"Sair" (signOutAction)', () => {
     vi.stubEnv('GMSHIELD_BACKEND_URL', await closedAddress());
     vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
     const output = captureOutput();
-    expect(await redirectOf(() => signOutAction())).toBe('/');
+    expect(await redirectOf(() => signOutAction())).toBe('/sign-in');
     expect(setCalls).toEqual([{ name: '__Host-gmshield-session', value: '', options: EXPIRED }]);
     expect(JSON.stringify(output.lines())).not.toContain(SESSION);
   });
 });
 
-describe('the home page (/) and the username page', () => {
-  it('signed in: / sends the visitor on to the shell (/questions), with the session sent as X-Session-Token', async () => {
+describe('the sign-in screen (/sign-in) and the username page', () => {
+  it('signed in: /sign-in sends the visitor on to the shell (/questions), with the session sent as X-Session-Token', async () => {
     const server = await useBackend({ 'GET /api/v1/me': { status: 200, body: { username: 'Mestre_Ana' } } });
     cookieJar = { '__Host-gmshield-session': SESSION };
-    expect(await redirectOf(() => HomePage())).toBe('/questions');
+    expect(await redirectOf(() => SignInPage())).toBe('/questions');
     expect(server.calls[0]?.headers['x-session-token']).toBe(SESSION);
   });
 
   it('an ended session: through GET /sign-in/ended, which clears the stale cookie, to "Sua sessão terminou." once', async () => {
     await useBackend({ 'GET /api/v1/me': problem(401, 'session.required') });
     cookieJar = { '__Host-gmshield-session': SESSION };
-    expect(await redirectOf(() => HomePage())).toBe('/sign-in/ended?next=%2F');
+    expect(await redirectOf(() => SignInPage())).toBe('/sign-in/ended?next=%2F');
 
     const response = ended(new NextRequest('http://localhost:3000/sign-in/ended?next=%2F'));
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe('/?signIn=session.required');
+    expect(response.headers.get('location')).toBe('/sign-in?signIn=session.required');
     expect(response.headers.getSetCookie()).toEqual([
       expect.stringMatching(/^__Host-gmshield-session=; Path=\/; (Expires=[^;]+; )?Max-Age=0; Secure; HttpOnly; SameSite=lax$/i),
       expect.stringMatching(/^__Host-gmshield-return=; Path=\/; (Expires=[^;]+; )?Max-Age=0; Secure; HttpOnly; SameSite=lax$/i),
     ]);
-    // Back on / without the cookie: the sign-in screen with the message, and no backend call.
+    // Back on /sign-in without the cookie: the sign-in screen with the message, and no backend call.
     cookieJar = {};
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'session.required' }) }));
+    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'session.required' }) }));
     expect(html).toContain('Sua sessão terminou.');
     expect(html).toContain('Continuar com Google');
   });
@@ -434,14 +434,14 @@ describe('the home page (/) and the username page', () => {
   it('any other failure of /api/v1/me: the sign-in screen saying what happened, the cookie kept', async () => {
     await useBackend({ 'GET /api/v1/me': problem(500, 'integrity.failed') });
     cookieJar = { '__Host-gmshield-session': SESSION };
-    const html = renderToStaticMarkup(await HomePage());
+    const html = renderToStaticMarkup(await SignInPage());
     expect(html).toContain('Estes dados não passaram na verificação de integridade');
     expect(setCalls).toEqual([]);
   });
 
   it('signed out: the sign-in screen, which asks the backend only whether password sign-up is open (Story 8.1)', async () => {
     const server = await useBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: false } } });
-    const html = renderToStaticMarkup(await HomePage());
+    const html = renderToStaticMarkup(await SignInPage());
     expect(html).toContain('Continuar com Google');
     expect(html).not.toContain('href="/sign-up"');
     expect(server.calls.map((call) => `${call.method} ${call.url}`)).toEqual(['GET /api/v1/sign-up']);
@@ -449,7 +449,7 @@ describe('the home page (/) and the username page', () => {
   });
 
   it('the username step needs the attempt cookie', async () => {
-    expect(await redirectOf(() => UsernamePage())).toBe('/?signIn=request.sign_in_expired');
+    expect(await redirectOf(() => UsernamePage())).toBe('/sign-in?signIn=request.sign_in_expired');
     cookieJar = { '__Host-gmshield-sign-in': ATTEMPT };
     const html = renderToStaticMarkup(await UsernamePage());
     expect(html).toContain('Escolha um nome de usuário');
@@ -520,13 +520,13 @@ describe('sessions that rotate and end (Story 1.10)', () => {
     expect(call!.headers.authorization).toBe(`Bearer ${CREDENTIAL}`);
   });
 
-  it('a risen seal version: / goes to /session/renew, which renews and comes back with the new cookie', async () => {
+  it('a risen seal version: /sign-in goes to /session/renew, then /questions; the renewal sets the new cookie and goes back to its next', async () => {
     const server = await useBackend({
       'GET /api/v1/me': problem(401, 'session.renewal_required'),
       'POST /api/v1/session/renewal': GRANT,
     });
     cookieJar = { '__Host-gmshield-session': `${SESSION}.1` };
-    expect(await redirectOf(() => HomePage())).toBe('/session/renew?next=%2F');
+    expect(await redirectOf(() => SignInPage())).toBe('/session/renew?next=%2Fquestions');
 
     const response = await renewRoute(new NextRequest('http://localhost:3000/session/renew?next=%2F', { headers: { cookie: `__Host-gmshield-session=${SESSION}.1` } }));
     expect(response.status).toBe(303);
@@ -546,7 +546,7 @@ describe('sessions that rotate and end (Story 1.10)', () => {
 
   it('an ended session on /x?y: "Sua sessão terminou.", then signing in again lands on /x?y and forgets it', async () => {
     const ending = ended(new NextRequest('http://localhost:3000/sign-in/ended?next=%2Fcampaigns%2F1%3Ftab%3Dnotes'));
-    expect(ending.headers.get('location')).toBe('/?signIn=session.required');
+    expect(ending.headers.get('location')).toBe('/sign-in?signIn=session.required');
     const stored = ending.headers.getSetCookie().map((cookie) => RETURN_SET.exec(cookie)?.[1]).find((value) => value !== undefined);
     expect(decodeURIComponent(stored ?? '')).toBe('/campaigns/1?tab=notes');
 
@@ -575,7 +575,7 @@ describe('sessions that rotate and end (Story 1.10)', () => {
     ]);
   });
 
-  it('an unsafe next or return cookie lands on /', async () => {
+  it('an unsafe next or return cookie lands on /questions', async () => {
     const ending = ended(new NextRequest('http://localhost:3000/sign-in/ended?next=%2F%2Fevil.example'));
     expect(ending.headers.getSetCookie().find((c) => c.startsWith('__Host-gmshield-return='))).toMatch(/Max-Age=0/);
     await useBackend({
@@ -584,11 +584,11 @@ describe('sessions that rotate and end (Story 1.10)', () => {
     const back = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
       headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}; __Host-gmshield-return=${encodeURIComponent('https://evil.example/')}` },
     }));
-    expect(back.headers.get('location')).toBe('/');
+    expect(back.headers.get('location')).toBe('/questions');
   });
 });
 
-describe('password sign-in on / (Story 8.2)', () => {
+describe('password sign-in on /sign-in (Story 8.2)', () => {
   /** A low-entropy phrase, so Gitleaks reads no secret. */
   const PHRASE = ' aaaa bbbb cccc ';
   const OLD_SESSION = 'oldSessionTokenCCCCCCCCCCCCCCCCCCCCCCCCCCCC';
@@ -617,7 +617,7 @@ describe('password sign-in on / (Story 8.2)', () => {
       ['en', 'Sign in', 'Continue with Google'],
     ] as const) {
       cookieJar = { '__Host-gmshield-lang': language };
-      const html = renderToStaticMarkup(await HomePage());
+      const html = renderToStaticMarkup(await SignInPage());
       expect(html).toContain('name="login"');
       expect(html).toMatch(/<input[^>]*autoComplete="username"[^>]*name="login"/);
       expect(html).toMatch(/<input[^>]*type="password"[^>]*autoComplete="current-password"[^>]*name="password"/);
@@ -635,7 +635,7 @@ describe('password sign-in on / (Story 8.2)', () => {
 
   it('while sign-up is closed: no password form, and Google is the one solid pill', async () => {
     await useBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: false } } });
-    const html = renderToStaticMarkup(await HomePage());
+    const html = renderToStaticMarkup(await SignInPage());
     expect(html).not.toContain('name="login"');
     expect(html).not.toContain('name="password"');
     expect(html).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Continuar com Google</);
@@ -712,25 +712,25 @@ describe('password sign-in on / (Story 8.2)', () => {
     expect(setCalls).toEqual([{ name: '__Host-gmshield-pending', value: '', options: EXPIRED }]);
   });
 
-  it('a blocked account, after a password or Google: / says so with a mailto link to the contact address', async () => {
+  it('a blocked account, after a password or Google: /sign-in says so with a mailto link to the contact address', async () => {
     await useBackend({ 'POST /api/v1/sign-in/password': problem(403, 'request.account_blocked'), ...OPEN });
     expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe(
-      '/?signIn=request.account_blocked',
+      '/sign-in?signIn=request.account_blocked',
     );
     expect(setCalls).toEqual([]);
     expect(signInNoticeFrom('request.account_blocked')).toBe('request.account_blocked');
-    let html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked' }) }));
+    let html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked' }) }));
     expect(html).toContain('Esta conta está bloqueada.');
     expect(html).toContain('href="mailto:resenhasecretarpg@gmail.com"');
     expect(html).toContain('Fale conosco: resenhasecretarpg@gmail.com');
     // The address is a setting; in English as well.
     vi.stubEnv('GMSHIELD_CONTACT_EMAIL', 'suporte@gmshield.example');
     cookieJar = { '__Host-gmshield-lang': 'en' };
-    html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked' }) }));
+    html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked' }) }));
     expect(html).toContain('This account is blocked.');
     expect(html).toContain('href="mailto:suporte@gmshield.example"');
     // Another notice has no contact link.
-    html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired' }) }));
+    html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired' }) }));
     expect(html).not.toContain('mailto:');
 
     // Google's relay sends a blocked account to the same notice.
@@ -739,12 +739,12 @@ describe('password sign-in on / (Story 8.2)', () => {
     const response = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
       headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` },
     }));
-    expect(response.headers.get('location')).toBe('/?signIn=request.account_blocked');
+    expect(response.headers.get('location')).toBe('/sign-in?signIn=request.account_blocked');
   });
 
-  it('a block with an end, after a password or Google: / says until when, in both languages; anything but an instant is dropped', async () => {
+  it('a block with an end, after a password or Google: /sign-in says until when, in both languages; anything but an instant is dropped', async () => {
     const until = '2026-12-04T12:30:00.123456Z';
-    const address = `/?signIn=request.account_blocked&until=${encodeURIComponent(until)}`;
+    const address = `/sign-in?signIn=request.account_blocked&until=${encodeURIComponent(until)}`;
     const blocked = problem(403, 'request.account_blocked');
     const refused = { ...blocked, body: { ...blocked.body, params: { until } } };
     await useBackend({ 'POST /api/v1/sign-in/password': refused, 'POST /api/v1/sign-in/google/callback': refused, ...OPEN });
@@ -754,7 +754,7 @@ describe('password sign-in on / (Story 8.2)', () => {
     }));
     expect(response.headers.get('location')).toBe(address);
     const page = async (value: string | string[]) =>
-      renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked', until: value }) }));
+      renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.account_blocked', until: value }) }));
     let html = await page(until);
     expect(html).toContain('Esta conta está bloqueada até 4 de dez., 12:30 UTC.');
     expect(html).toContain('href="mailto:resenhasecretarpg@gmail.com"');
@@ -765,26 +765,26 @@ describe('password sign-in on / (Story 8.2)', () => {
     cookieJar = { '__Host-gmshield-lang': 'en' };
     expect(await page(until)).toMatch(/This account is blocked until Dec 4, 12:30.PM UTC\./);
     // No other notice says it.
-    html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired', until }) }));
+    html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired', until }) }));
     expect(html).not.toContain('12:30');
   });
 
-  it('Google at an address a password account uses, which Google does not host: / says so (Story 8.2 part B)', async () => {
+  it('Google at an address a password account uses, which Google does not host: /sign-in says so (Story 8.2 part B)', async () => {
     await useBackend({ 'POST /api/v1/sign-in/google/callback': problem(409, 'request.address_in_use') });
     const response = await callback(new NextRequest('http://localhost:3000/auth/google/callback?state=s&code=c', {
       headers: { cookie: `__Host-gmshield-sign-in=${ATTEMPT}` },
     }));
-    expect(response.headers.get('location')).toBe('/?signIn=request.address_in_use');
+    expect(response.headers.get('location')).toBe('/sign-in?signIn=request.address_in_use');
     expect(response.headers.getSetCookie()[0]).toMatch(/^__Host-gmshield-sign-in=; Path=\/; (Expires=[^;]+; )?Max-Age=0; Secure/);
     expect(signInNoticeFrom('request.address_in_use')).toBe('request.address_in_use');
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.address_in_use' }) }));
+    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.address_in_use' }) }));
     expect(html).toContain('Já existe uma conta com este endereço. Entre com a senha dela. Se não lembrar dela, ou se não foi você que criou a conta, cadastre-se de novo com este endereço.');
     expect(html).not.toContain('mailto:');
   });
 
-  it('a closed sign-up sends the form back to /, which then has none', async () => {
+  it('a closed sign-up sends the form back to /sign-in, which then has none', async () => {
     await useBackend({ 'POST /api/v1/sign-in/password': problem(404, 'request.sign_up_closed') });
-    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/');
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/sign-in');
     expect(setCalls).toEqual([]);
   });
 });

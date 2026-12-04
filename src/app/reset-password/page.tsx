@@ -74,7 +74,7 @@ export default async function ResetPasswordPage({ searchParams }: { readonly sea
                   <PillLink href="/forgot-password" solid>
                     {t('recovery.requestAgain')}
                   </PillLink>
-                  <PillLink href="/">{t('recovery.back')}</PillLink>
+                  <PillLink href="/sign-in">{t('recovery.back')}</PillLink>
                 </p>
               </>
             ) : null}
@@ -83,7 +83,7 @@ export default async function ResetPasswordPage({ searchParams }: { readonly sea
                 <h1 className={styles.heading}>{t('recovery.closedTitle')}</h1>
                 <p className={styles.lead}>{t('signUp.closedLead')}</p>
                 <p className={styles.actions}>
-                  <PillLink href="/" solid>
+                  <PillLink href="/sign-in" solid>
                     {t('recovery.back')}
                   </PillLink>
                 </p>
@@ -96,7 +96,7 @@ export default async function ResetPasswordPage({ searchParams }: { readonly sea
                   {errorText(view.problem, language)}
                 </p>
                 <p className={styles.actions}>
-                  <PillLink href="/">{t('recovery.back')}</PillLink>
+                  <PillLink href="/sign-in">{t('recovery.back')}</PillLink>
                 </p>
               </>
             ) : null}

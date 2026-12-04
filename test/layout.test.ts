@@ -189,9 +189,9 @@ describe('the signed-in layout (Story 1.11)', () => {
     expect(await redirectOf(() => layoutHtml())).toBe('/session/renew?next=%2Ffiles');
   });
 
-  it('any other failure of the account: the sign-in screen at /, which says what happened', async () => {
+  it('any other failure of the account: the sign-in screen at /sign-in, which says what happened', async () => {
     await useBackend({ 'GET /api/v1/me': problem(500, 'integrity.failed'), 'GET /api/v1/campaigns/current': CAMPAIGN });
-    expect(await redirectOf(() => layoutHtml())).toBe('/');
+    expect(await redirectOf(() => layoutHtml())).toBe('/sign-in');
   });
 
   it('no campaign: the shell says so; a campaign that cannot be loaded: a notice in the main column', async () => {

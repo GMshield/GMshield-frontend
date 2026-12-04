@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { EXPIRED_COOKIE_OPTIONS, RETURN_COOKIE, RETURN_COOKIE_OPTIONS, safeReturnPath } from '@/server/session-cookies';
 
+import { SIGN_IN_PATH } from '../notice';
+
 export const dynamic = 'force-dynamic';
 
 /**
@@ -12,7 +14,7 @@ export const dynamic = 'force-dynamic';
  */
 export function GET(request: NextRequest): NextResponse {
   const next = safeReturnPath(request.nextUrl.searchParams.get('next'));
-  const response = new NextResponse(null, { status: 303, headers: { Location: '/', 'Cache-Control': 'no-store' } });
+  const response = new NextResponse(null, { status: 303, headers: { Location: SIGN_IN_PATH, 'Cache-Control': 'no-store' } });
   if (next === '/') {
     response.cookies.set(RETURN_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
   } else {

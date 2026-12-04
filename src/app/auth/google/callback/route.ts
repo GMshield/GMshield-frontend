@@ -8,8 +8,8 @@ import {
   RETURN_COOKIE,
   SESSION_COOKIE,
   SIGN_IN_COOKIE,
-  safeReturnPath,
   sessionCookieFor,
+  signedInPath,
   tokenFrom,
 } from '@/server/session-cookies';
 
@@ -32,7 +32,7 @@ function parameter(request: NextRequest, name: string): string | undefined {
  * proxy refuses only state-changing methods from elsewhere). It relays the state, the code or Google's
  * error, with the attempt token of the cookie, to the backend, which alone talks to Google:
  *
- * - a known account: the session cookie is set and the visitor lands signed in on `/`, or where an ended
+ * - a known account: the session cookie is set and the visitor lands signed in on `/questions`, or where an ended
  *   session left off (`__Host-gmshield-return`, then cleared);
  * - a first sign-in: on to the username step, keeping the attempt cookie;
  * - anything else: back to the sign-in screen with its message, the attempt cookie cleared.
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
   let response: NextResponse;
   if (result.ok && result.data.outcome === 'signed_in' && result.data.session !== undefined) {
-    response = seeOther(safeReturnPath(request.cookies.get(RETURN_COOKIE)?.value));
+    response = seeOther(signedInPath(request.cookies.get(RETURN_COOKIE)?.value));
     const cookie = sessionCookieFor(result.data.session);
     response.cookies.set(SESSION_COOKIE, cookie.value, cookie.options);
     // The account's stored language and theme replace the cookies (Story 8.4); one never chosen leaves its cookie.

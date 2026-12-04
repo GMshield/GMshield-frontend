@@ -36,7 +36,7 @@ const { changePasswordAction, deleteAccountAction, requestExportAction, startAcc
   '@/app/(signed-in)/account/actions'
 );
 const { INITIAL_CHANGE_PASSWORD_FORM } = await import('@/app/(signed-in)/account/form-state');
-const { default: HomePage } = await import('@/app/page');
+const { default: SignInPage } = await import('@/app/sign-in/page');
 const { default: AccountPage } = await import('@/app/(signed-in)/account/page');
 const { GET: callback } = await import('@/app/auth/google/callback/route');
 const { GET: signedOutReturn } = await import('@/app/sign-in/return/route');
@@ -228,6 +228,17 @@ describe('the preferences (Story 8.4)', () => {
     expect(setCalls.some((call) => call.name === FLASH_COOKIE)).toBe(false);
   });
 
+  it('an ended session on the landing page changes nothing but the cookie, without a notice (Story 10.1)', async () => {
+    signedIn();
+    await withBackend({ 'PATCH /api/v1/account/preferences': problem(401, 'session.required') });
+    for (const path of ['/', '/?utm=x']) {
+      requestPath = path;
+      setCalls = [];
+      await savePreferences(form({ language: 'en' }));
+      expect(setCalls.map((call) => call.name), path).toEqual([LANGUAGE_COOKIE]);
+    }
+  });
+
   it('a risen seal version goes through /session/renew back to the page, the cookie kept', async () => {
     signedIn();
     requestPath = '/systems';
@@ -389,11 +400,11 @@ describe('a signed-out visit to a signed-in page comes back to it after the sign
     return signedOutReturn(new NextRequest(`http://localhost:3000/sign-in/return${query}`));
   }
 
-  it('/sign-in/return keeps a safe page in the return cookie and goes to / with no notice', () => {
+  it('/sign-in/return keeps a safe page in the return cookie and goes to /sign-in with no notice', () => {
     expect(signedOutPath('/account')).toBe('/sign-in/return?next=%2Faccount');
     const response = visit('/account');
     expect(response.status).toBe(303);
-    expect(response.headers.get('location')).toBe('/');
+    expect(response.headers.get('location')).toBe('/sign-in');
     expect(response.headers.get('cache-control')).toBe('no-store');
     const written = response.headers.getSetCookie();
     expect(written).toHaveLength(1);
@@ -403,7 +414,7 @@ describe('a signed-out visit to a signed-in page comes back to it after the sign
   it('/, a missing next or an unsafe one clears the return cookie; the session cookie is never touched', () => {
     for (const next of ['/', null, '//evil.example/x', 'https://evil.example', '/sign-in/ended', '/api/v1/me']) {
       const response = visit(next);
-      expect(response.headers.get('location'), String(next)).toBe('/');
+      expect(response.headers.get('location'), String(next)).toBe('/sign-in');
       const written = response.headers.getSetCookie();
       expect(written, String(next)).toHaveLength(1);
       expect(written[0]).toMatch(/^__Host-gmshield-return=; Path=\/; (Expires=[^;]+; )?Max-Age=0;/i);
@@ -744,7 +755,7 @@ describe('"Excluir conta" starts a fresh sign-in (Story 8.7 part B)', () => {
   it('ends the backend session, expires the cookie, keeps the confirmation to return to, and says why on the sign-in screen', async () => {
     signedIn();
     const server = await withBackend({ 'DELETE /api/v1/session': { status: 204 } });
-    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/?signIn=session.reauthentication_required');
+    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/sign-in?signIn=session.reauthentication_required');
     expect(server.calls.map((call) => [call.method, call.url])).toEqual([['DELETE', '/api/v1/session']]);
     expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
     expect(setCalls.find((call) => call.name === SESSION_COOKIE)).toMatchObject({ value: '', options: { maxAge: 0 } });
@@ -758,14 +769,14 @@ describe('"Excluir conta" starts a fresh sign-in (Story 8.7 part B)', () => {
   it('whatever the backend answers, and without a session too', async () => {
     signedIn();
     await withBackend({ 'DELETE /api/v1/session': problem(503, 'server.unavailable') });
-    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/?signIn=session.reauthentication_required');
+    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/sign-in?signIn=session.reauthentication_required');
     expect(cookieJar[SESSION_COOKIE]).toBe('');
     expect(cookieJar[RETURN]).toBe('/account?delete=confirm');
 
     setCalls = [];
     cookieJar = {};
     const server = await withBackend({});
-    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/?signIn=session.reauthentication_required');
+    expect(await redirectOf(() => startAccountDeletionAction())).toBe('/sign-in?signIn=session.reauthentication_required');
     expect(server.calls).toEqual([]);
     expect(cookieJar[RETURN]).toBe('/account?delete=confirm');
   });
@@ -790,13 +801,13 @@ describe('"Excluir conta" starts a fresh sign-in (Story 8.7 part B)', () => {
 
   it('the sign-in screen says it as a note, not an error; in English too', async () => {
     await withBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: true } } });
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'session.reauthentication_required' }) }));
+    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'session.reauthentication_required' }) }));
     expect(html).toMatch(/data-status="info"[^>]*>(<[^>]+>)*Aviso<\/span><span[^>]*>Entre de novo para confirmar a exclusão da conta\.</);
     expect(html).not.toContain('data-status="danger"');
     expect(html).toContain('Continuar com Google');
 
     cookieJar = { [LANGUAGE_COOKIE]: 'en' };
-    const english = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'session.reauthentication_required' }) }));
+    const english = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'session.reauthentication_required' }) }));
     expect(english).toMatch(/data-status="info"[^>]*>(<[^>]+>)*Note<\/span><span[^>]*>Sign in again to confirm the account deletion\.</);
   });
 });
@@ -815,7 +826,7 @@ describe('"Excluir conta" in the confirmation (Story 8.7 part B)', () => {
   it('204: the session and return cookies expire and the sign-in screen says "Conta excluída."', async () => {
     signedIn({ [RETURN]: '/questions' });
     const server = await withBackend({ 'DELETE /api/v1/account': { status: 204 } });
-    expect(await redirectOf(() => deleteAccountAction())).toBe('/?signIn=account.deleted');
+    expect(await redirectOf(() => deleteAccountAction())).toBe('/sign-in?signIn=account.deleted');
     expect(server.calls.map((call) => [call.method, call.url])).toEqual([['DELETE', '/api/v1/account']]);
     expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
     expect(setCalls.find((call) => call.name === SESSION_COOKIE)).toMatchObject({ value: '', options: { maxAge: 0 } });
@@ -825,10 +836,10 @@ describe('"Excluir conta" in the confirmation (Story 8.7 part B)', () => {
 
     cookieJar = {};
     await withBackend({ 'GET /api/v1/sign-up': { status: 200, body: { open: true } } });
-    const html = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'account.deleted' }) }));
+    const html = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'account.deleted' }) }));
     expect(html).toMatch(/data-status="success"[^>]*>(<[^>]+>)*Pronto<\/span><span[^>]*>Conta excluída\.</);
     cookieJar = { [LANGUAGE_COOKIE]: 'en' };
-    const english = renderToStaticMarkup(await HomePage({ searchParams: Promise.resolve({ signIn: 'account.deleted' }) }));
+    const english = renderToStaticMarkup(await SignInPage({ searchParams: Promise.resolve({ signIn: 'account.deleted' }) }));
     expect(english).toContain('Account deleted.');
   });
 

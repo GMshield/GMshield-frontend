@@ -13,6 +13,8 @@ export type PreferencesFormProps = Preferences & {
    * with their labels spoken and not shown, for the top of the sign-in screen.
    */
   readonly layout?: 'stack' | 'inline';
+  /** The language alone, for the landing page, which looks the same in every theme (Story 10.1). */
+  readonly languageOnly?: boolean;
 };
 
 /**
@@ -24,21 +26,23 @@ export type PreferencesFormProps = Preferences & {
  * name and value, so there is no "Aplicar" step, the other preference is untouched, and it still works without
  * JavaScript. A theme carries an icon beside its name.
  */
-export function PreferencesForm({ theme, language, layout = 'stack' }: PreferencesFormProps) {
+export function PreferencesForm({ theme, language, layout = 'stack', languageOnly = false }: PreferencesFormProps) {
   const t = translator(language);
   return (
     <form action={savePreferences} className={styles.form} data-layout={layout} aria-label={t('preferences.title')}>
-      <fieldset className={styles.group}>
-        <legend className={styles.legend}>{t('preferences.theme')}</legend>
-        <div className={styles.segments}>
-          {THEMES.map((value) => (
-            <button key={value} type="submit" name="theme" value={value} className={styles.segment} aria-pressed={value === theme}>
-              <NamedIcon name={THEME_ICONS[value]} size={18} />
-              {t(`preferences.themes.${value}`)}
-            </button>
-          ))}
-        </div>
-      </fieldset>
+      {languageOnly ? null : (
+        <fieldset className={styles.group}>
+          <legend className={styles.legend}>{t('preferences.theme')}</legend>
+          <div className={styles.segments}>
+            {THEMES.map((value) => (
+              <button key={value} type="submit" name="theme" value={value} className={styles.segment} aria-pressed={value === theme}>
+                <NamedIcon name={THEME_ICONS[value]} size={18} />
+                {t(`preferences.themes.${value}`)}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <fieldset className={styles.group}>
         <legend className={styles.legend}>{t('preferences.language')}</legend>
         <div className={styles.segments}>

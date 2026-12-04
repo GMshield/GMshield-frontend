@@ -17,13 +17,14 @@ import { listMaterials, TRAY_STATES } from '@/server/materials';
 import { currentPath, currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
 import { ceilingReachedUntil } from '@/server/spending';
 
+import { SIGN_IN_PATH } from '../sign-in/notice';
 import { systemLabel } from './campaigns/rows';
 
 /**
  * Every signed-in page (Story 1.11): the shell around it, with the account and its current campaign. Signed out,
- * the sign-in screen at `/`, through `/sign-in/return`, which keeps the page to come back to after signing in
+ * the sign-in screen at `/sign-in`, through `/sign-in/return`, which keeps the page to come back to after signing in
  * (Story 8.4). An ended session goes through `/sign-in/ended` and a seal version that rose through
- * `/session/renew`, both coming back to this page, as `/` does. Any other failure of the account shows on the
+ * `/session/renew`, both coming back to this page. Any other failure of the account shows on the
  * sign-in screen; a current campaign that cannot be loaded shows a notice in the main column.
  *
  * Story 1.14: the upload tray's rows are read here too, so that `router.refresh()` brings fresh ones; when they cannot
@@ -126,7 +127,7 @@ export default async function SignedInLayout({ children }: { readonly children: 
       return <RateGate refused={rateRefusal(wait)} language={preferences.language} />;
     }
     // The sign-in screen says what happened (it asks the backend again, and keeps the cookie).
-    redirect('/');
+    redirect(SIGN_IN_PATH);
   }
   const t = translator(preferences.language);
   const notices: ReactNode[] = [<SpendingNotice key="spending" spending={{ until }} language={preferences.language} />];

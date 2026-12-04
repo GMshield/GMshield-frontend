@@ -339,6 +339,18 @@ describe('proxy: session renewal (Story 1.10)', () => {
     }
   });
 
+  it('an ended session on /, the landing page, is not redirected: the page shows as signed out (Story 10.1)', async () => {
+    const server = await useBackend({ 'POST /api/v1/session/renewal': problem(401, 'session.required') });
+    captureOutput();
+    for (const path of ['/', '/?x=1']) {
+      const response = await proxy(withSession(path, `${OLD}.${now() - 1}`, { headers: DOCUMENT }));
+      expect(response.headers.get('x-middleware-next'), path).toBe('1');
+      expect(response.headers.get('location'), path).toBeNull();
+      expect(response.headers.getSetCookie(), path).toEqual([]);
+    }
+    expect(server.calls).toHaveLength(2);
+  });
+
   it('a browser speculative load (Sec-Purpose or Purpose: prefetch) neither renews nor is redirected', async () => {
     const server = await useBackend({ 'POST /api/v1/session/renewal': problem(401, 'session.required') });
     captureOutput();

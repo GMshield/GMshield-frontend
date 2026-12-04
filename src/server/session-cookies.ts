@@ -142,6 +142,18 @@ export function safeReturnPath(value: unknown): string {
   return `${url.pathname}${url.search}`;
 }
 
+/** Where a signed-in visitor goes when nothing says where else: the shell's first entry (Story 1.11). */
+export const SIGNED_IN_HOME = '/questions';
+
+/**
+ * Where a finished sign-in lands (Story 10.1): the page an ended session left, else {@link SIGNED_IN_HOME}. `/`, with
+ * or without a query, is the landing page, so it never counts as a place to come back to.
+ */
+export function signedInPath(value: unknown): string {
+  const back = safeReturnPath(value);
+  return back.split('?')[0] === '/' ? SIGNED_IN_HOME : back;
+}
+
 /** `/sign-in/ended`, which clears the session cookie and says "Sua sessão terminou.", returning to `next` later. */
 export function endedPath(next: string): string {
   return `/sign-in/ended?next=${encodeURIComponent(safeReturnPath(next))}`;

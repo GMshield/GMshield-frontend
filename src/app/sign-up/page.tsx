@@ -53,7 +53,7 @@ export default async function SignUpPage() {
                 </form>
                 <p className={styles.legal}>
                   {t('signUp.haveAccount')}{' '}
-                  <Link className={styles.inlineLink} href="/">
+                  <Link className={styles.inlineLink} href="/sign-in">
                     {t('signUp.signIn')}
                   </Link>
                 </p>
@@ -63,7 +63,7 @@ export default async function SignUpPage() {
                 <h1 className={styles.heading}>{t('signUp.closedTitle')}</h1>
                 <p className={styles.lead}>{t('signUp.closedLead')}</p>
                 <p className={styles.actions}>
-                  <PillLink href="/" solid>
+                  <PillLink href="/sign-in" solid>
                     {t('signUp.back')}
                   </PillLink>
                 </p>
