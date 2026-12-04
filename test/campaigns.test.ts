@@ -30,6 +30,7 @@ const {
   createCampaignAction,
   deleteCampaignAction,
   openConversationAction,
+  openSampleLibraryAction,
   openSavedAnswerAction,
   renameCampaignAction,
 } = await import('@/app/(signed-in)/campaigns/actions');
@@ -910,5 +911,75 @@ describe("a campaign's party (Story 7.1)", () => {
       field: null,
       saved: false,
     });
+  });
+});
+
+describe('"Abrir a biblioteca de exemplo" (Story 10.4)', () => {
+  const SAMPLE_CAMPAIGN = '0190a0b0-0000-7000-8000-000000000060';
+  const SAMPLE_SYSTEM = '0190a0b0-0000-7000-8000-000000000061';
+
+  it("opens the sample campaign in the account's language, refreshes the layout and goes to the campaign's page", async () => {
+    const server = await useBackend({
+      'POST /api/v1/sample-library': { status: 200, body: { campaignId: SAMPLE_CAMPAIGN, systemId: SAMPLE_SYSTEM } },
+    });
+    cookieJar['__Host-gmshield-lang'] = 'en';
+    expect(await thrownDigest(() => openSampleLibraryAction())).toMatch(new RegExp(`^NEXT_REDIRECT;[a-z]+;/campaigns/${SAMPLE_CAMPAIGN};`));
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ language: 'en' });
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
+  it('a library not set up yet: nothing opens, the page stays and the refusal is said', async () => {
+    const server = await useBackend({ 'POST /api/v1/sample-library': problem(409, 'request.sample_unavailable') });
+    revalidatePath.mockClear();
+    refresh.mockClear();
+    expect(await thrownDigest(() => openSampleLibraryAction())).toBeNull();
+    expect(server.calls).toHaveLength(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(ptBR.errors.codes.request.sample_unavailable).not.toBe('');
+    expect(en.errors.codes.request.sample_unavailable).not.toBe('');
+  });
+
+  it('a new campaign offers no sample system', async () => {
+    const sample = { id: SAMPLE_SYSTEM, name: 'D&D SRD 5.2.1 (exemplo)', edition: '5.2.1', description: null, version: 0, sample: true };
+    await useBackend({ 'GET /api/v1/systems?limit=50': { status: 200, body: { items: [sample, DND] } } });
+    const html = renderToStaticMarkup(await NewCampaignPage({ searchParams: query({ system: SAMPLE_SYSTEM }) }));
+    expect(html).not.toContain(SAMPLE_SYSTEM);
+    expect(html).not.toContain('SRD 5.2.1 (exemplo)');
+    expect(html).toMatch(new RegExp(`<option value="${DND_ID}" selected="">D&amp;D 5.2.1</option>`));
+  });
+
+  it("the sample campaign's page shows the read-only note and the attribution, its addresses as links, and no \"Arquivar\"", async () => {
+    const system = { id: SAMPLE_SYSTEM, name: 'D&D SRD 5.2.1 (exemplo)', edition: '5.2.1', description: null, version: 0, sample: true };
+    const sample = { id: SAMPLE_CAMPAIGN, name: 'Exemplo', system, archived: false, version: 0, sample: true };
+    await useBackend({ [`GET /api/v1/campaigns/${SAMPLE_CAMPAIGN}`]: { status: 200, body: sample }, 'GET /api/v1/campaigns/current': { status: 200, body: sample } });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = renderToStaticMarkup(await CampaignPage({ params: params(SAMPLE_CAMPAIGN), searchParams: query() }));
+
+      expect(html).toContain(messages.sample.readOnly);
+      expect(html).toContain(`${messages.sample.attributionLabel}:`);
+      expect(html).toMatch(/<a[^>]*href="https:\/\/www\.dndbeyond\.com\/srd"[^>]*>https:\/\/www\.dndbeyond\.com\/srd<\/a>/);
+      expect(html).toMatch(/<a[^>]*href="https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/legalcode"/);
+      expect(html).not.toMatch(/<a[^>]*target=/);
+      expect(html).not.toMatch(new RegExp(`<button[^>]*>${messages.campaigns.page.archive}</button>`));
+      expect(html).toContain(`>${messages.campaigns.page.rename}</a>`);
+      expect(html).toContain(`>${messages.campaigns.page.delete}<`);
+    }
+  });
+
+  it('an ordinary campaign\'s page has neither the note nor the attribution', async () => {
+    await useBackend({ [`GET /api/v1/campaigns/${ID}`]: { status: 200, body: THURSDAY }, 'GET /api/v1/campaigns/current': { status: 200, body: FIRST } });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const html = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query() }));
+    expect(html).not.toContain(ptBR.sample.readOnly);
+    expect(html).not.toContain('dndbeyond');
+  });
+
+  it('Minhas Mesas offers it beside "Nova campanha"', async () => {
+    await useBackend({ 'GET /api/v1/campaigns?limit=10': { status: 200, body: { items: [STARTER_ROW], total: 1 } } });
+    const html = renderToStaticMarkup(await CampaignsPage({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain(`>${ptBR.campaigns.openSample}<`);
   });
 });

@@ -55,7 +55,8 @@ function recordBack(campaignId: string, query: Query, t: Translate): { href: str
  * on the ground of that campaign's scope. The way back is the encyclopedia tab, or the artifact that opened it
  * ({@link recordBack}). A record outside the campaign's scope (switched off, not accepted, another account's, unknown
  * or malformed), or a campaign that is not the account's, shows the single "Não encontrado." page; another failure is
- * a notice. It changes nothing: correcting a record stays on its system's page and the search's.
+ * a notice. It changes nothing: correcting a record stays on its system's page and the search's. Story 10.4: in the
+ * sample campaign, the SRD's attribution shows in the source view of its references.
  */
 export default async function CampaignRecordPage({ params, searchParams }: Props) {
   const [{ id, recordId }, query, { language }, token] = await Promise.all([
@@ -68,7 +69,8 @@ export default async function CampaignRecordPage({ params, searchParams }: Props
   const back = recordBack(id, query, t);
   const fromItems = fromOf(query.from) === FROM_ITEMS;
   // The signed-in layout has already sent a visitor without a session to the sign-in screen.
-  const record = await getCampaignRecord(token ?? '', id, recordId);
+  // Story 10.4: the campaign says whether it is the sample one, whose records' sources show the SRD's attribution.
+  const [record, campaign] = await Promise.all([getCampaignRecord(token ?? '', id, recordId), getCampaign(token ?? '', id)]);
   if (!record.ok) {
     notFoundFor(record.problem);
     return (
@@ -80,8 +82,7 @@ export default async function CampaignRecordPage({ params, searchParams }: Props
   }
   const { name, recordType, fields, references } = record.data;
   // The campaign's system's record types name the related artifacts' types (an approved one by its own name).
-  const campaign = (record.data.related ?? []).length === 0 ? null : await getCampaign(token ?? '', id);
-  const types = campaign?.ok ? await systemRecordTypes(token ?? '', campaign.data.system.id) : [];
+  const types = campaign.ok && (record.data.related ?? []).length > 0 ? await systemRecordTypes(token ?? '', campaign.data.system.id) : [];
   const related = (record.data.related ?? []).map((row) => ({
     artifactId: row.artifactId,
     // Opened from the encyclopedia, a related artifact's page leads back there too.
@@ -96,7 +97,12 @@ export default async function CampaignRecordPage({ params, searchParams }: Props
       </PageHeader>
       <RecordFields fields={fields} t={t} />
       <RecordRelated rows={related} heading={t('search.record.related')} label={t('search.record.relatedList')} />
-      <RecordReferences ground={{ kind: 'scope', campaignId: id }} references={references} language={language} />
+      <RecordReferences
+        ground={{ kind: 'scope', campaignId: id }}
+        references={references}
+        language={language}
+        attribution={campaign.ok && campaign.data.sample === true ? t('sample.attribution') : undefined}
+      />
     </>
   );
 }

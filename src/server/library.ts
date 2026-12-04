@@ -465,3 +465,54 @@ export function listTerms(sessionToken: string, id: string, query: TermQuery = {
     client.GET('/api/v1/systems/{id}/terms', { params: { header: session(sessionToken), path: { id }, query } }),
   );
 }
+
+// --- Story 10.4: the sample library (contract 1.89.0)
+
+export type SampleOpened = Schemas['SampleLibraryOpened'];
+export type SampleSystem = Schemas['SampleSystem'];
+export type SampleRecordType = Schemas['SampleRecordType'];
+export type SampleRecordSummary = Schemas['SampleRecordSummary'];
+export type SampleRecordPage = Schemas['SampleRecordPage'];
+export type SampleRecord = Schemas['SampleRecord'];
+
+/**
+ * Opens the sample library (Story 10.4): the first time the backend creates the account's sample system and campaign;
+ * later it chooses that campaign. Either way the campaign is the current one. `request.sample_unavailable` (409) while
+ * the library is not set up, nothing created.
+ */
+export function openSampleLibrary(sessionToken: string, language: 'pt-BR' | 'en', options: CallOptions = {}): Promise<Result<SampleOpened>> {
+  return call('library.sample_open', options, (client) =>
+    client.POST('/api/v1/sample-library', { params: { header: session(sessionToken) }, body: { language } }),
+  );
+}
+
+/** The sample library as the account's sample system shows it: its materials and record types, read-only. */
+export function getSampleSystem(sessionToken: string, id: string, options: CallOptions = {}): Promise<Result<SampleSystem>> {
+  return call('library.sample_system', options, (client) =>
+    client.GET('/api/v1/systems/{id}/sample', { params: { header: session(sessionToken), path: { id } } }),
+  );
+}
+
+/** The sample library's records of one record type, alphabetical by name, a page at a time. */
+export function listSampleRecords(
+  sessionToken: string,
+  id: string,
+  key: string,
+  query: { readonly offset?: number; readonly limit?: number } = {},
+  options: CallOptions = {},
+): Promise<Result<SampleRecordPage>> {
+  return call('library.sample_records', options, (client) =>
+    client.GET('/api/v1/systems/{id}/sample/record-types/{key}/records', {
+      params: { header: session(sessionToken), path: { id, key }, query },
+    }),
+  );
+}
+
+/** One record of the sample library, read-only: its name, record type, fields and references. */
+export function getSampleRecord(sessionToken: string, id: string, recordId: string, options: CallOptions = {}): Promise<Result<SampleRecord>> {
+  return call('library.sample_record', options, (client) =>
+    client.GET('/api/v1/systems/{id}/sample/records/{recordId}', {
+      params: { header: session(sessionToken), path: { id, recordId } },
+    }),
+  );
+}

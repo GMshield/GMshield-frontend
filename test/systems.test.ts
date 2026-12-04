@@ -545,3 +545,99 @@ describe('a system\'s edit page (Story 3.1)', () => {
     expect(revalidatePath).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("the sample library's system and records (Story 10.4)", () => {
+  const SAMPLE = { id: ID, name: 'D&D SRD 5.2.1 (exemplo)', edition: '5.2.1', description: null, version: 0, sample: true };
+  const SPELLS = { key: 'spell', name: 'spell', core: true, records: 1 };
+  const RECORD = '0190a0b0-0000-7000-8000-000000000700';
+  const SAMPLE_SYSTEM = {
+    systemId: ID,
+    campaignId: CAMPAIGN,
+    materials: [{ id: MATERIAL, name: 'SRD_CC_v5.2.1.pdf' }],
+    recordTypes: [SPELLS, { key: 'tabela-de-encontros', name: 'Tabela de encontros', core: false, records: 2 }],
+  };
+  const keyParams = (key: string) => Promise.resolve({ id: ID, key });
+  const recordParams = Promise.resolve({ id: ID, recordId: RECORD });
+
+  it('shows the materials read-only with the attribution, and no "Editar", "Excluir", "Nova campanha" or ontology', async () => {
+    const server = await useBackend({
+      [`GET /api/v1/systems/${ID}`]: { status: 200, body: SAMPLE },
+      [`GET /api/v1/systems/${ID}/sample`]: { status: 200, body: SAMPLE_SYSTEM },
+    });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = renderToStaticMarkup(await SystemPage({ params: params(ID), searchParams: query() }));
+
+      expect(html).toMatch(/<h1[^>]*>D&amp;D SRD 5\.2\.1 \(exemplo\)<\/h1>/);
+      expect(html).toContain(messages.sample.readOnly);
+      expect(html).toContain('Wizards of the Coast LLC');
+      expect(html).toContain('https://creativecommons.org/licenses/by/4.0/legalcode');
+      expect(solids(html)).toEqual([]);
+      expect(html).not.toContain(`>${messages.systems.page.edit}<`);
+      expect(html).not.toContain(`>${messages.campaigns.new}<`);
+      expect(html).not.toContain(`>${messages.systems.page.proposals}<`);
+      expect(linkTo(html, `/systems/${ID}?tab=materials`)).toContain('aria-current="page"');
+      // The material is the sample library's: its row opens nothing.
+      expect(html).toContain('SRD_CC_v5.2.1.pdf');
+      expect(html).not.toContain(`/files/${MATERIAL}`);
+      expect(html).not.toMatch(/<[^>]+\sstyle=/);
+    }
+    // Nothing of the user's own system is read: no campaigns, no deletion counts.
+    expect(new Set(server.calls.map((call) => call.url))).toEqual(new Set([`/api/v1/systems/${ID}`, `/api/v1/systems/${ID}/sample`]));
+  });
+
+  it('the records tab lists the record types, each opening its sample records', async () => {
+    await useBackend({
+      [`GET /api/v1/systems/${ID}`]: { status: 200, body: SAMPLE },
+      [`GET /api/v1/systems/${ID}/sample`]: { status: 200, body: SAMPLE_SYSTEM },
+    });
+    const html = renderToStaticMarkup(await SystemPage({ params: params(ID), searchParams: query('records') }));
+
+    expect(linkTo(html, `/systems/${ID}?tab=records`)).toContain('aria-current="page"');
+    expect(html).toContain(ptBR.systems.recordTypes.spell);
+    expect(html).toContain('Tabela de encontros');
+    expect(linkTo(html, `/systems/${ID}/sample-records/spell`)).not.toBe('');
+    expect(linkTo(html, `/systems/${ID}/sample-records/tabela-de-encontros`)).not.toBe('');
+  });
+
+  it("a type's sample records page each record, and a record reads with no correction and with the attribution", async () => {
+    const { default: SampleRecordsPage } = await import('@/app/(signed-in)/systems/[id]/sample-records/[key]/page');
+    const { default: RecordPage } = await import('@/app/(signed-in)/systems/[id]/records/[recordId]/page');
+    await useBackend({
+      [`GET /api/v1/systems/${ID}`]: { status: 200, body: SAMPLE },
+      [`GET /api/v1/systems/${ID}/sample`]: { status: 200, body: SAMPLE_SYSTEM },
+      [`GET /api/v1/systems/${ID}/sample/record-types/spell/records?limit=10`]: {
+        status: 200,
+        body: { recordType: SPELLS, items: [{ id: RECORD, name: 'Fire Bolt', materialName: 'SRD_CC_v5.2.1.pdf', page: 2 }], total: 1 },
+      },
+      [`GET /api/v1/systems/${ID}/records/${RECORD}`]: problem(404, 'request.not_found'),
+      [`GET /api/v1/systems/${ID}/record-types?limit=50`]: EMPTY,
+      [`GET /api/v1/systems/${ID}/sample/records/${RECORD}`]: {
+        status: 200,
+        body: {
+          id: RECORD,
+          name: 'Fire Bolt',
+          recordType: SPELLS,
+          fields: [{ name: 'Dano', value: '1d10 de fogo' }],
+          references: [
+            { versionId: OTHER, materialId: MATERIAL, materialName: 'SRD_CC_v5.2.1.pdf', sectionPath: ['Spells'], page: 2, passageIds: [STARTER] },
+          ],
+        },
+      },
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    let html = renderToStaticMarkup(await SampleRecordsPage({ params: keyParams('spell'), searchParams: Promise.resolve({}) }));
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${ptBR.systems.recordTypes.spell}</h1>`));
+    expect(linkTo(html, `/systems/${ID}/records/${RECORD}`)).not.toBe('');
+    expect(linkTo(html, `/systems/${ID}?tab=records`)).not.toBe('');
+    expect(html).toContain('Wizards of the Coast LLC');
+
+    html = renderToStaticMarkup(await RecordPage({ params: recordParams }));
+    expect(html).toMatch(/<h1[^>]*>Fire Bolt<\/h1>/);
+    expect(html).toContain('1d10 de fogo');
+    expect(html).toContain('SRD_CC_v5.2.1.pdf, Spells, p. 2');
+    expect(html).toContain(ptBR.sample.readOnly);
+    expect(html).not.toContain(ptBR.systems.records.correct.open);
+    expect(linkTo(html, `/systems/${ID}/sample-records/spell`)).not.toBe('');
+  });
+});

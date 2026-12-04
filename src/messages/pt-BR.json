@@ -105,7 +105,8 @@
       "label": "Buscar nas fontes",
       "placeholder": "Buscar nas fontes",
       "open": "Buscar nas fontes"
-    }
+    },
+    "sampleMark": "Exemplo"
   },
   "placeholder": {
     "questions": "Aqui você vai fazer perguntas sobre os seus livros e ler as respostas com as fontes.",
@@ -327,7 +328,8 @@
       "pages": "Páginas dos materiais: {tier}",
       "noMaterials": "Nenhum material pronto.",
       "stale": "O escopo foi alterado em outro lugar. Os interruptores agora mostram o escopo atual: faça sua alteração de novo."
-    }
+    },
+    "openSample": "Abrir a biblioteca de exemplo"
   },
   "artifacts": {
     "list": "Artefatos desta campanha",
@@ -743,7 +745,8 @@
         "account_not_eligible": "Esta conta mudou ou está em um estado que não permite esta ação. Recarregue a página para ver como ela está.",
         "account_allowlisted": "Esta conta está na lista de permissão. Remova-a da lista antes de bloquear ou excluir.",
         "notice_published": "Já há um aviso publicado. Retire-o antes de publicar outro.",
-        "notice_not_sendable": "Este aviso já foi enviado por e-mail ou foi retirado."
+        "notice_not_sendable": "Este aviso já foi enviado por e-mail ou foi retirado.",
+        "sample_unavailable": "A biblioteca de exemplo ainda não está disponível. Tente de novo mais tarde."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",
@@ -1601,7 +1604,8 @@
     "incidentPublished": "Aviso publicado. Ele aparece em todas as telas.",
     "incidentPublishedMailing": "Aviso publicado. O envio por e-mail começou.",
     "incidentMailing": "Envio por e-mail iniciado.",
-    "incidentWithdrawn": "Aviso retirado."
+    "incidentWithdrawn": "Aviso retirado.",
+    "sampleOpened": "Biblioteca de exemplo aberta."
   },
   "notifications": {
     "title": "Notificações",
@@ -2068,5 +2072,18 @@
       "pages": "O processamento de páginas está suspenso no momento.",
       "questions": "As perguntas estão suspensas no momento."
     }
+  },
+  "sample": {
+    "attributionLabel": "Atribuição",
+    "readOnly": "Biblioteca de exemplo: somente leitura. Nada aqui pode ser alterado ou enviado.",
+    "materials": "Materiais",
+    "records": "Registros",
+    "sections": "Seções da biblioteca de exemplo",
+    "materialList": "Materiais da biblioteca de exemplo",
+    "recordTypeList": "Tipos de registro da biblioteca de exemplo",
+    "recordList": "Registros deste tipo",
+    "noMaterials": "A biblioteca de exemplo ainda não tem material pronto.",
+    "noRecords": "Este tipo ainda não tem registro na biblioteca de exemplo.",
+    "attribution": "Este trabalho inclui material do System Reference Document 5.2.1 (“SRD 5.2.1”) da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2.1 está licenciado sob a Licença Creative Commons Atribuição 4.0 Internacional, disponível em https://creativecommons.org/licenses/by/4.0/legalcode."
   }
 }

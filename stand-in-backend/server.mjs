@@ -127,6 +127,8 @@
 // Story 10.3 (contract 1.88.0): no security-incident notice is shown (GET /api/v1/incident-notice answers null) and none
 // was ever published (GET /api/v1/administration/incident-notice answers null). Publishing answers a notice shown and
 // never mailed, "Enviar por e-mail" the same notice with its mailing started, and withdrawing answers 204, as declared.
+// Story 10.4 (contract 1.89.0): every system and campaign is not the sample library's (`sample` false); opening the
+// sample library chooses the starter campaign, and the sample system's routes read the SRD's one material and Fire Bolt.
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -243,12 +245,18 @@ export const STARTER_SYSTEM = {
   edition: null,
   description: null,
   version: 0,
+  sample: false,
 };
 const STARTER_CAMPAIGN = { id: '0190a0b0-0000-7000-8000-000000000002', name: 'Primeira campanha' };
 /** Story 3.2: the starter campaign as a list row (its system's name and edition) and as one campaign (with its version). */
-const STARTER_ROW = { ...STARTER_CAMPAIGN, system: { id: STARTER_SYSTEM.id, name: STARTER_SYSTEM.name, edition: null }, archived: false };
+const STARTER_ROW = {
+  ...STARTER_CAMPAIGN,
+  system: { id: STARTER_SYSTEM.id, name: STARTER_SYSTEM.name, edition: null },
+  archived: false,
+  sample: false,
+};
 /** Story 7.1: the starter campaign has no party size or level set. */
-const STARTER = { ...STARTER_CAMPAIGN, system: STARTER_SYSTEM, archived: false, version: 0, partySize: null, partyLevel: null };
+const STARTER = { ...STARTER_CAMPAIGN, system: STARTER_SYSTEM, archived: false, version: 0, partySize: null, partyLevel: null, sample: false };
 /** Story 3.3: where the example material belongs, the starter campaign, and the same material moved to its system. */
 const IN_STARTER_CAMPAIGN = { campaign: { ...STARTER_CAMPAIGN, system: { id: STARTER_SYSTEM.id, name: STARTER_SYSTEM.name } }, systems: [] };
 const IN_STARTER_SYSTEM = { campaign: null, systems: [{ id: STARTER_SYSTEM.id, name: STARTER_SYSTEM.name }] };
@@ -573,6 +581,7 @@ export const EXAMPLES = {
     version: 0,
     partySize: null,
     partyLevel: null,
+    sample: false,
   },
   // Story 7.1: a party change answers the starter campaign with 4 players at level 5, version 1.
   'PUT /api/v1/campaigns/{id}/party': { ...STARTER, version: 1, partySize: 4, partyLevel: 5 },
@@ -612,6 +621,7 @@ export const EXAMPLES = {
     edition: '5.2.1',
     description: 'As regras básicas, sem suplementos.',
     version: 0,
+    sample: false,
   },
   'PATCH /api/v1/systems/{id}': { ...STARTER_SYSTEM, version: 1 },
   'GET /api/v1/systems/{id}/deletion': { campaigns: 1, conversations: 1, materials: 0, artifacts: 3 },
@@ -1084,6 +1094,31 @@ EXAMPLES['GET /api/v1/systems/{systemId}/records/{recordId}'] = RECORD;
 // Story 4.3 part B: the same record as a campaign shows it (the search's record result) is set with Story 5.5 part B's
 // related artifacts below.
 /** Story 4.5 (contract 1.40.0): a correction answers the record as stored, its version raised by one. */
+/**
+ * Story 10.4 (contract 1.89.0): the sample library. Opening it chooses the starter campaign (the stand-in keeps no
+ * sample campaign of its own); the sample system, read on any system id, holds the SRD's one material and one spell
+ * type with Fire Bolt, whose record reads as the record above does, read-only.
+ */
+const SAMPLE_SPELLS = { key: 'spell', name: 'spell', core: true, records: 1 };
+EXAMPLES['POST /api/v1/sample-library'] = { campaignId: STARTER_CAMPAIGN.id, systemId: STARTER_SYSTEM.id };
+EXAMPLES['GET /api/v1/systems/{id}/sample'] = {
+  systemId: STARTER_SYSTEM.id,
+  campaignId: STARTER_CAMPAIGN.id,
+  materials: [{ id: '0190a0b0-0000-7000-8000-000000000a01', name: 'SRD_CC_v5.2.1.pdf' }],
+  recordTypes: [SAMPLE_SPELLS],
+};
+EXAMPLES['GET /api/v1/systems/{id}/sample/record-types/{key}/records'] = {
+  recordType: SAMPLE_SPELLS,
+  items: [{ id: RECORD_ID, name: 'Fire Bolt', materialName: 'SRD_CC_v5.2.1.pdf', page: 2 }],
+  total: 1,
+};
+EXAMPLES['GET /api/v1/systems/{id}/sample/records/{recordId}'] = {
+  id: RECORD_ID,
+  name: RECORD.name,
+  recordType: SAMPLE_SPELLS,
+  fields: RECORD.fields,
+  references: RECORD.references.map((reference) => ({ ...reference, materialId: '0190a0b0-0000-7000-8000-000000000a01', materialName: 'SRD_CC_v5.2.1.pdf' })),
+};
 export const CORRECTED_RECORD = { ...RECORD, fields: RECORD.fields.slice(0, 3), version: 1 };
 EXAMPLES['PATCH /api/v1/systems/{systemId}/records/{recordId}'] = CORRECTED_RECORD;
 EXAMPLES['PATCH /api/v1/campaigns/{campaignId}/records/{recordId}'] = CORRECTED_RECORD;

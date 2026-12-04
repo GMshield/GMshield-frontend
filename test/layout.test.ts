@@ -374,6 +374,63 @@ describe('the campaign switcher in the layout (Story 3.2)', () => {
   });
 });
 
+describe("the guided upload's places in the layout (Story 10.4)", () => {
+  it('leaves the current sample campaign and the sample system out of the places and of where an upload starts', async () => {
+    const SAMPLE_SYSTEM = '0190a0b0-0000-7000-8000-000000000050';
+    const SAMPLE_CAMPAIGN = '0190a0b0-0000-7000-8000-000000000051';
+    const OWN_SYSTEM = '0190a0b0-0000-7000-8000-000000000030';
+    const OWN_CAMPAIGN = '0190a0b0-0000-7000-8000-000000000040';
+    const sampleSystem = { id: SAMPLE_SYSTEM, name: 'D&D SRD 5.2.1 (exemplo)', edition: '5.2.1', sample: true };
+    await useBackend({
+      'GET /api/v1/me': ME,
+      'GET /api/v1/campaigns/current': {
+        status: 200,
+        body: { id: SAMPLE_CAMPAIGN, name: 'Exemplo', system: sampleSystem, sample: true, archived: false },
+      },
+      'GET /api/v1/campaigns?limit=50': {
+        status: 200,
+        body: {
+          items: [
+            { id: SAMPLE_CAMPAIGN, name: 'Exemplo', system: sampleSystem, archived: false, sample: true },
+            { id: OWN_CAMPAIGN, name: 'Mesa de quinta', system: { id: OWN_SYSTEM, name: 'D&D', edition: null, sample: false }, archived: false, sample: false },
+          ],
+        },
+      },
+      'GET /api/v1/systems?limit=50': {
+        status: 200,
+        body: {
+          items: [
+            { ...sampleSystem, description: null, version: 0 },
+            { id: OWN_SYSTEM, name: 'D&D', edition: null, description: null, version: 0, sample: false },
+          ],
+        },
+      },
+    });
+    const tree = await SignedInLayout({ children: createElement('p', null, 'page') });
+    const found: unknown[] = [];
+    const visit = (node: unknown): void => {
+      if (Array.isArray(node)) {
+        node.forEach(visit);
+      } else if (typeof node === 'object' && node !== null && 'props' in node) {
+        const element = node as { props: { children?: unknown } & Record<string, unknown> };
+        if ('belonging' in element.props) {
+          found.push(element.props.belonging);
+        }
+        visit(element.props.children);
+      }
+    };
+    visit(tree);
+
+    expect(found).toEqual([
+      {
+        campaigns: [{ id: OWN_CAMPAIGN, name: 'Mesa de quinta', system: { id: OWN_SYSTEM, name: 'D&D' } }],
+        systems: [{ id: OWN_SYSTEM, name: 'D&D' }],
+        current: null,
+      },
+    ]);
+  });
+});
+
 describe("the context bar's scope summary (Story 3.6)", () => {
   const SCOPE = 'GET /api/v1/campaigns/0190a0b0-0000-7000-8000-000000000002/scope';
   const scope = (fields: Record<string, boolean>) => ({
@@ -1848,6 +1905,38 @@ describe("a search's record result, opened in the campaign's context (Story 4.3 
     expect(html).toMatch(/<a[^>]*href="\/search"[^>]*>(<svg.*?<\/svg>)?Busca<\/a>/);
     html = await page({ q: '', s: 'nope', type: 'talento' });
     expect(html).toMatch(/<a[^>]*href="\/search\?type=talento"[^>]*>(<svg.*?<\/svg>)?Busca<\/a>/);
+  });
+
+  it('Story 10.4: a record of the sample campaign is read-only, its references given the attribution; another campaign\'s are not', async () => {
+    const sample = { status: 200, body: { ...CAMPAIGN.body, sample: true } };
+    await useBackend({ [CURRENT]: sample, [RECORD]: { status: 200, body: record } });
+    const html = await page();
+    expect(html).toMatch(/<h1[^>]*>Vorpal Sword<\/h1>/);
+    expect([...html.matchAll(/<dt>([^<]*)<\/dt><dd>([^<]*)<\/dd>/g)]).toHaveLength(2);
+    expect(html).not.toMatch(/<button[^>]*>Corrigir<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*>Excluir<\/button>/);
+    expect(html).toContain('Guia do Mestre.pdf, Itens mágicos, p. 209</button>');
+    const attributions = async (): Promise<unknown[]> => {
+      const tree = await SearchRecordPage({ params: Promise.resolve({ recordId: RECORD_ID }), searchParams: Promise.resolve(query) });
+      const found: unknown[] = [];
+      const visit = (node: unknown): void => {
+        if (Array.isArray(node)) {
+          node.forEach(visit);
+        } else if (typeof node === 'object' && node !== null && 'props' in node) {
+          const element = node as { props: { children?: unknown } & Record<string, unknown> };
+          if ('references' in element.props) {
+            found.push(element.props.attribution);
+          }
+          visit(element.props.children);
+        }
+      };
+      visit(tree);
+      return found;
+    };
+    expect(await attributions()).toEqual([translator('pt-BR')('sample.attribution')]);
+    await backend?.close();
+    await useBackend({ [CURRENT]: CAMPAIGN, [RECORD]: { status: 200, body: record } });
+    expect(await attributions()).toEqual([undefined]);
   });
 
   it('Story 5.5 part B: "Relacionados", before "Fontes", links the campaign\'s related artifacts with their type; none shows nothing', async () => {

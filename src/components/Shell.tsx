@@ -115,6 +115,7 @@ export function Shell({
     current: t('shell.currentMark'),
     all: t('shell.allCampaigns'),
     create: t('shell.newCampaign'),
+    sample: t('shell.sampleMark'),
   };
   const switcher = (placement: 'sidebar' | 'bar') => (
     <CampaignSwitcher

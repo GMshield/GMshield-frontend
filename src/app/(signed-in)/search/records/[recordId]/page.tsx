@@ -42,7 +42,8 @@ type Props = {
  * Story 4.5 part B: "Excluir" beside it asks for confirmation, deletes the record as the campaign shows it and goes back
  * to the search it was opened from with the toast "Registro excluído.". Story 5.5 part B: "Relacionados", before
  * "Fontes", lists the current campaign's artifacts related to the record, each a link to its page; it shows only when
- * there is one.
+ * there is one. Story 10.4: in the sample campaign the record is the sample library's: read-only (no "Corrigir", no
+ * "Excluir"), the SRD's attribution in the source view of its references.
  */
 export default async function SearchRecordPage({ params, searchParams }: Props) {
   const [{ recordId }, query, { language }, token] = await Promise.all([
@@ -73,6 +74,8 @@ export default async function SearchRecordPage({ params, searchParams }: Props) 
     );
   }
   const { name, recordType, fields, references, version } = record.data;
+  // Story 10.4: a record of the sample campaign is the sample library's, read-only, its sources the SRD's.
+  const sample = campaign.data.sample === true;
   // Absent from a backend before contract 1.51.0: none then.
   const related = (record.data.related ?? []).map((row) => ({
     artifactId: row.artifactId,
@@ -85,20 +88,29 @@ export default async function SearchRecordPage({ params, searchParams }: Props) 
       <PageHeader title={name} back={back}>
         <PageSubtitle>{recordTypeName(recordType, t)}</PageSubtitle>
       </PageHeader>
-      <RecordCorrection
-        ground={{ kind: 'campaign', campaignId: campaign.data.id }}
-        recordId={record.data.id}
-        version={version}
-        values={{ name, recordType: recordType.key, fields }}
-        types={typeOptions(types, recordType, t)}
-        texts={correctionTexts(t)}
-        action={correctRecordAction}
-        deletion={{ texts: deletionTexts(t), language, action: deleteRecordAction, after: { back: back.href } }}
-      >
+      {sample ? (
         <RecordFields fields={fields} t={t} />
-      </RecordCorrection>
+      ) : (
+        <RecordCorrection
+          ground={{ kind: 'campaign', campaignId: campaign.data.id }}
+          recordId={record.data.id}
+          version={version}
+          values={{ name, recordType: recordType.key, fields }}
+          types={typeOptions(types, recordType, t)}
+          texts={correctionTexts(t)}
+          action={correctRecordAction}
+          deletion={{ texts: deletionTexts(t), language, action: deleteRecordAction, after: { back: back.href } }}
+        >
+          <RecordFields fields={fields} t={t} />
+        </RecordCorrection>
+      )}
       <RecordRelated rows={related} heading={t('search.record.related')} label={t('search.record.relatedList')} />
-      <RecordReferences ground={{ kind: 'scope', campaignId: campaign.data.id }} references={references} language={language} />
+      <RecordReferences
+        ground={{ kind: 'scope', campaignId: campaign.data.id }}
+        references={references}
+        language={language}
+        attribution={sample ? t('sample.attribution') : undefined}
+      />
     </>
   );
 }

@@ -105,7 +105,8 @@
       "label": "Search the sources",
       "placeholder": "Search the sources",
       "open": "Search the sources"
-    }
+    },
+    "sampleMark": "Sample"
   },
   "placeholder": {
     "questions": "Here you will ask questions about your books and read the answers with their sources.",
@@ -327,7 +328,8 @@
       "pages": "Pages of the materials: {tier}",
       "noMaterials": "No ready material.",
       "stale": "The scope was changed elsewhere. The switches now show the current scope: make your change again."
-    }
+    },
+    "openSample": "Open the sample library"
   },
   "artifacts": {
     "list": "Artifacts of this campaign",
@@ -743,7 +745,8 @@
         "account_not_eligible": "This account changed, or its state does not allow this action. Reload the page to see how it is now.",
         "account_allowlisted": "This account is on the allowlist. Remove it from the list before blocking or deleting it.",
         "notice_published": "A notice is already published. Withdraw it before publishing another one.",
-        "notice_not_sendable": "This notice was already sent by email or has been withdrawn."
+        "notice_not_sendable": "This notice was already sent by email or has been withdrawn.",
+        "sample_unavailable": "The sample library is not available yet. Try again later."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
@@ -1601,7 +1604,8 @@
     "incidentPublished": "Notice published. It appears on every screen.",
     "incidentPublishedMailing": "Notice published. Sending it by email has started.",
     "incidentMailing": "Sending by email started.",
-    "incidentWithdrawn": "Notice withdrawn."
+    "incidentWithdrawn": "Notice withdrawn.",
+    "sampleOpened": "Sample library opened."
   },
   "notifications": {
     "title": "Notifications",
@@ -2068,5 +2072,18 @@
       "pages": "Page processing is suspended at the moment.",
       "questions": "Questions are suspended at the moment."
     }
+  },
+  "sample": {
+    "attributionLabel": "Attribution",
+    "readOnly": "Sample library: read-only. Nothing here can be changed or uploaded.",
+    "materials": "Materials",
+    "records": "Records",
+    "sections": "Sample library sections",
+    "materialList": "Sample library materials",
+    "recordTypeList": "Sample library record types",
+    "recordList": "Records of this type",
+    "noMaterials": "The sample library has no ready material yet.",
+    "noRecords": "This type has no record in the sample library yet.",
+    "attribution": "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
   }
 }

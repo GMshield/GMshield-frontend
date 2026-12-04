@@ -118,11 +118,12 @@ export default async function MaterialPage({
     notFoundFor(material.problem);
     return <Notice status="danger" language={language} message={errorText(material.problem, language)} />;
   }
+  // Story 10.4: the sample library's system and campaign hold no upload, so neither is offered as a place.
   const places = {
     campaigns: campaigns.ok
-      ? campaigns.data.map((item) => ({ id: item.id, name: item.name, system: { id: item.system.id, name: systemLabel(item.system, t) } }))
+      ? campaigns.data.filter((item) => !item.sample).map((item) => ({ id: item.id, name: item.name, system: { id: item.system.id, name: systemLabel(item.system, t) } }))
       : [],
-    systems: systems.ok ? systems.data.map((item) => ({ id: item.id, name: systemLabel(item, t) })) : [],
+    systems: systems.ok ? systems.data.filter((item) => !item.sample).map((item) => ({ id: item.id, name: systemLabel(item, t) })) : [],
     current: null,
   };
   const belongingTexts = messagesFor(language).material.belonging;

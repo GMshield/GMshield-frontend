@@ -33,6 +33,7 @@ import { currentSessionToken } from '@/server/session-cookies';
 
 import { artifactTypeOptions } from './campaigns/[id]/artifacts/texts';
 import { deleteConversationAction, renameConversationAction } from './conversation-actions';
+import { sampleNamedTypes } from './systems/[id]/sample';
 import { systemRecordTypes } from './systems/rows';
 
 /**
@@ -141,10 +142,12 @@ type CampaignReads = {
   readonly named: NamedRecordType[];
   readonly options: EditorTypeOption[];
   readonly partySet: boolean;
+  /** Story 10.4: whether it is the sample library's campaign, whose system-tier sources show the SRD's attribution. */
+  readonly sample: boolean;
 };
 
 /** Nothing read of the campaign: no type named or offered, and the party counted as set (no notice is shown). */
-const NO_CAMPAIGN_READS: CampaignReads = { named: [], options: [], partySet: true };
+const NO_CAMPAIGN_READS: CampaignReads = { named: [], options: [], partySet: true, sample: false };
 
 /**
  * The record types of the campaign's system, read once: those the GM approved (Story 4.4 part B), which name a cited
@@ -162,11 +165,16 @@ async function campaignRecordTypes(
   if (!campaign.ok) {
     return NO_CAMPAIGN_READS;
   }
-  const types = await systemRecordTypes(token, campaign.data.system.id);
+  const [types, sampleTypes] = await Promise.all([
+    systemRecordTypes(token, campaign.data.system.id),
+    // Story 10.4: the sample library's own types name a cited sample record's type.
+    campaign.data.sample ? sampleNamedTypes(token, campaign.data.system.id) : [],
+  ]);
   return {
-    named: types.filter((type) => type.core === null).map((type) => ({ key: type.key, name: type.name })),
+    named: [...types.filter((type) => type.core === null).map((type) => ({ key: type.key, name: type.name })), ...sampleTypes],
     options: artifactTypeOptions(types, t),
     partySet: campaign.data.partySize != null || campaign.data.partyLevel != null,
+    sample: campaign.data.sample,
   };
 }
 
@@ -226,6 +234,8 @@ export async function newConversationPage(area: Area) {
       hasSources={current.data.hasSources}
       review={review}
       recordTypes={recordTypes.named}
+      attribution={recordTypes.sample ? t('sample.attribution') : undefined}
+      sampleMark={recordTypes.sample ? t('shell.sampleMark') : undefined}
       saveTypes={recordTypes.options}
       partySet={recordTypes.partySet}
       questionUse={use}
@@ -307,6 +317,8 @@ export async function openedConversationPage(area: Area, id: string, turn?: stri
           : []
       }
       recordTypes={recordTypes.named}
+      attribution={recordTypes.sample ? t('sample.attribution') : undefined}
+      sampleMark={recordTypes.sample ? t('shell.sampleMark') : undefined}
       saveTypes={recordTypes.options}
       partySet={recordTypes.partySet}
       questionUse={use}

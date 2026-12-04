@@ -9,6 +9,7 @@ import { currentPreferences } from '@/preferences';
 import { currentCampaign, getCampaignScope } from '@/server/library';
 import { currentSessionToken } from '@/server/session-cookies';
 
+import { sampleNamedTypes } from '../systems/[id]/sample';
 import { systemRecordTypes } from '../systems/rows';
 
 /** The page's title (Story 3.9): "Busca". */
@@ -50,10 +51,13 @@ export default async function Search({ searchParams }: { readonly searchParams?:
     );
   }
   // Story 4.4 part B: the campaign's system's record types, which the type filter offers and which name a result.
-  const [scope, recordTypes] = await Promise.all([
+  // Story 10.4: in the sample campaign, the sample library's types that are not core are offered and named too.
+  const [scope, systemTypes, sampleTypes] = await Promise.all([
     getCampaignScope(token ?? '', campaign.data.id),
     systemRecordTypes(token ?? '', campaign.data.system.id),
+    campaign.data.sample ? sampleNamedTypes(token ?? '', campaign.data.system.id) : [],
   ]);
+  const recordTypes = [...systemTypes.map((type) => ({ key: type.key, name: type.name })), ...sampleTypes];
   const address = searchAddressOf(query);
   return (
     <>
@@ -67,9 +71,11 @@ export default async function Search({ searchParams }: { readonly searchParams?:
         tier={address.tier}
         materialId={address.materialId}
         recordType={address.recordType}
-        recordTypes={recordTypes.map((type) => ({ key: type.key, name: type.name }))}
+        recordTypes={recordTypes}
         page={address.page}
         scope={scope.ok ? scope.data : null}
+        attribution={campaign.data.sample ? t('sample.attribution') : undefined}
+        sampleMark={campaign.data.sample ? t('shell.sampleMark') : undefined}
       />
     </>
   );

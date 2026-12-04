@@ -31,6 +31,8 @@ import { deleteSystemAction } from '../actions';
 import { SYSTEM_MATERIAL_STATES, campaignRow, materialRow, mergeTargets, proposalItem, recordTypeRow, termRow, type MergeTargets } from '../rows';
 import styles from '../systems.module.css';
 
+import { sampleSystemPage } from './sample';
+
 const TABS = ['campaigns', 'materials', 'records', 'proposals'] as const;
 type Tab = (typeof TABS)[number];
 /** The tabs that list one thing; "Ontologia" (Story 4.4) lists two, its proposals and its terms. */
@@ -76,6 +78,8 @@ type TabPage =
  * ({@link ProposalList}: approve, rename and approve, merge, reject, each with a toast), paged (`?page=`), then the
  * approved terms with their definition, other names and origin, paged on their own (`?terms=`). Each says in one
  * sentence when it is empty.
+ *
+ * Story 10.4: the account's sample system shows the sample library instead ({@link sampleSystemPage}), read-only.
  */
 export default async function SystemPage({
   params,
@@ -98,6 +102,9 @@ export default async function SystemPage({
   if (!system.ok) {
     notFoundFor(system.problem);
     return <Notice status="danger" language={language} message={errorText(system.problem, language)} dismissible={false} />;
+  }
+  if (system.data.sample) {
+    return sampleSystemPage({ system: system.data, token: token ?? '', language, views, query });
   }
   const { name, edition, description } = system.data;
   const here = `/systems/${encodeURIComponent(system.data.id)}`;

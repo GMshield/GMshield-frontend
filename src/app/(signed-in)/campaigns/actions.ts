@@ -16,6 +16,7 @@ import {
   deleteCampaign,
   getCampaign,
   getCampaignScope,
+  openSampleLibrary,
 } from '@/server/library';
 import { AREAS } from '@/server/conversations';
 import { flash } from '@/server/flash';
@@ -47,6 +48,8 @@ import type {
  * Story 3.6: a press on a scope switch, in the context bar's popover or the campaign page's scope tab.
  *
  * Story 7.1: "Salvar" in the party form of a campaign's overview.
+ *
+ * Story 10.4: "Abrir a biblioteca de exemplo" on Minhas Mesas (Story 10.5 calls the same action).
  */
 
 /** An id as the backend mints it; anything else is an item nowhere. */
@@ -395,4 +398,23 @@ export async function changeScopeAction(previous: ScopeFormState, form: FormData
     return { ...previous, error: errorText(current.problem, language), saved: false };
   }
   return { ...previous, error: errorText(result.problem, language), saved: false };
+}
+
+/**
+ * "Abrir a biblioteca de exemplo" (Story 10.4): the backend creates the account's sample system and campaign the first
+ * time, or chooses that campaign later, in the account's language; the layout is revalidated (the switcher and the
+ * context bar show it), and the campaign's page opens. A refusal (the library not set up yet:
+ * `request.sample_unavailable`) comes back as a toast and the page stays as it was. Story 10.5 reuses it.
+ */
+export async function openSampleLibraryAction(): Promise<void> {
+  const { language } = await currentPreferences();
+  const result = await openSampleLibrary((await currentSessionToken()) ?? '', language);
+  if (!result.ok) {
+    await flash('danger', errorText(result.problem, language));
+    refresh();
+    return;
+  }
+  await flash('success', translator(language)('feedback.sampleOpened'));
+  revalidatePath('/', 'layout');
+  redirect(`/campaigns/${encodeURIComponent(result.data.campaignId)}`);
 }

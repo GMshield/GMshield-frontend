@@ -10,8 +10,10 @@ import { RecordReferences } from '@/components/RecordReferences';
 import { errorText, translator } from '@/messages';
 import { currentPreferences } from '@/preferences';
 import { recordTypeName } from '@/record-types';
-import { getRecord } from '@/server/library';
+import { getRecord, getSampleRecord, getSampleSystem } from '@/server/library';
 import { currentSessionToken } from '@/server/session-cookies';
+
+import { SampleNotes, sampleTypeName } from '../../sample';
 
 /**
  * A record's page (Story 4.3), as its system shows it: its name as the title, under its record type, which is the way
@@ -24,6 +26,10 @@ import { currentSessionToken } from '@/server/session-cookies';
  * goes to its record type's list with the toast "Registro excluído.". A record the system
  * does not show (another owner's, of a version that is not accepted or is superseded, of another system, unknown or
  * malformed) shows the single "Não encontrado." page; another failure is a notice.
+ *
+ * Story 10.4: a record the system does not hold may be the sample library's, read on the account's sample system: it
+ * shows read-only (no "Corrigir", no "Excluir"), with the read-only note and the SRD's attribution under its title, and
+ * its references open on the sample campaign's scope with the attribution in the source view.
  */
 export default async function RecordPage({ params }: { readonly params: Promise<{ readonly id: string; readonly recordId: string }> }) {
   const [{ id, recordId }, { language }, token] = await Promise.all([params, currentPreferences(), currentSessionToken()]);
@@ -31,6 +37,33 @@ export default async function RecordPage({ params }: { readonly params: Promise<
   // The signed-in layout has already sent a visitor without a session to the sign-in screen.
   const [record, types] = await Promise.all([getRecord(token ?? '', id, recordId), systemRecordTypes(token ?? '', id)]);
   if (!record.ok) {
+    const sample = await getSampleRecord(token ?? '', id, recordId);
+    if (sample.ok) {
+      const system = await getSampleSystem(token ?? '', id);
+      const campaignId = system.ok ? system.data.campaignId : null;
+      return (
+        <>
+          <PageHeader
+            title={sample.data.name}
+            back={{
+              href: `/systems/${encodeURIComponent(id)}/sample-records/${encodeURIComponent(sample.data.recordType.key)}`,
+              label: sampleTypeName(sample.data.recordType, t),
+            }}
+          >
+            <SampleNotes t={t} />
+          </PageHeader>
+          <RecordFields fields={sample.data.fields} t={t} />
+          {campaignId ? (
+            <RecordReferences
+              ground={{ kind: 'scope', campaignId }}
+              references={sample.data.references}
+              language={language}
+              attribution={t('sample.attribution')}
+            />
+          ) : null}
+        </>
+      );
+    }
     notFoundFor(record.problem);
     return <Notice status="danger" language={language} message={errorText(record.problem, language)} dismissible={false} />;
   }

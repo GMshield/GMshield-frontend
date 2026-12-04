@@ -689,3 +689,48 @@ describe('the source view on the ground of the current scope (Story 3.9)', () =>
     act(() => undefined);
   });
 });
+
+describe("the sample campaign's results (Story 10.4)", () => {
+  const ATTRIBUTION = 'Este trabalho inclui material do SRD 5.2.1, disponível em https://www.dndbeyond.com/srd. Licença: https://creativecommons.org/licenses/by/4.0/legalcode.';
+
+  /** Result 1 is of the system tier, result 2 of the campaign tier. */
+  async function rows(props: Partial<Parameters<typeof SearchPage>[0]>): Promise<HTMLElement[]> {
+    render(page({ calls: calls([{ ok: true, search: search({ results: [result(1), result(2)] }) }]), ...props }));
+    return within(await screen.findByRole('list', { name: 'Resultados' })).getAllByRole('button');
+  }
+
+  async function open(row: HTMLElement): Promise<HTMLElement> {
+    await userEvent.setup().click(row);
+    const view = await screen.findByRole('dialog');
+    await within(view).findByText(/Fire Bolt causa 1d10/);
+    return view;
+  }
+
+  it('marks a system-tier result "Exemplo" and shows the attribution, its addresses as links, with its page only', async () => {
+    const [system, campaign] = await rows({ attribution: ATTRIBUTION, sampleMark: 'Exemplo' });
+
+    expect(system!.textContent).toContain('Exemplo');
+    expect(campaign!.textContent).not.toContain('Exemplo');
+    const view = await open(system!);
+    expect(within(view).getByText(/SRD 5\.2\.1/)).toBeTruthy();
+    const links = within(view).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://www.dndbeyond.com/srd',
+      'https://creativecommons.org/licenses/by/4.0/legalcode',
+    ]);
+    expect(links.every((link) => !link.hasAttribute('target'))).toBe(true);
+    await userEvent.setup().keyboard('{Escape}');
+
+    const other = await open(campaign!);
+    expect(within(other).queryByText(/SRD 5\.2\.1/)).toBeNull();
+  });
+
+  it('shows neither the mark nor the attribution in an ordinary campaign', async () => {
+    const [system] = await rows({});
+
+    expect(system!.textContent).not.toContain('Exemplo');
+    const view = await open(system!);
+    expect(within(view).queryByText(/SRD 5\.2\.1/)).toBeNull();
+    expect(within(view).queryAllByRole('link')).toHaveLength(0);
+  });
+});

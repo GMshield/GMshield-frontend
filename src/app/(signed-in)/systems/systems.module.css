@@ -222,3 +222,14 @@
     flex-basis: 100%;
   }
 }
+
+/* Story 10.4: the sample library's read-only note and its attribution under the sample system's header, in meta type. */
+.sampleNote {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+  overflow-wrap: anywhere;
+}

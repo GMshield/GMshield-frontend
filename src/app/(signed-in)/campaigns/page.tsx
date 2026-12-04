@@ -1,6 +1,7 @@
 import { EmptyState, PageHeader, Tabs } from '@/components/PageHeader';
 import { ItemList } from '@/components/ItemList';
 import { Notice } from '@/components/Notice';
+import { PillButton } from '@/components/PillButton';
 import { PillLink } from '@/components/PillLink';
 import { errorText, translator } from '@/messages';
 import { currentPreferences, currentViews } from '@/preferences';
@@ -9,6 +10,7 @@ import { listCampaigns } from '@/server/library';
 import { listPage } from '@/server/list-page';
 import { currentSessionToken } from '@/server/session-cookies';
 
+import { openSampleLibraryAction } from './actions';
 import { campaignListRow } from './rows';
 
 /**
@@ -17,6 +19,9 @@ import { campaignListRow } from './rows';
  * ones instead. An empty list says so in one sentence (for campaigns in use, what a campaign holds, with "Nova
  * campanha" the only action). A list that cannot be loaded says why. Third round of the usability pass: the list is
  * paged (`?page=`, within the filter) instead of growing with "Carregar mais".
+ *
+ * Story 10.4: "Abrir a biblioteca de exemplo" beside "Nova campanha" opens the sample library's campaign (created the
+ * first time), or says in a toast that it is not available yet.
  */
 export default async function CampaignsPage({
   searchParams,
@@ -49,9 +54,14 @@ export default async function CampaignsPage({
       <PageHeader
         title={t('shell.entries.campaigns')}
         actions={
-          <PillLink href="/campaigns/new" solid>
-            {t('campaigns.new')}
-          </PillLink>
+          <>
+            <form action={openSampleLibraryAction}>
+              <PillButton type="submit">{t('campaigns.openSample')}</PillButton>
+            </form>
+            <PillLink href="/campaigns/new" solid>
+              {t('campaigns.new')}
+            </PillLink>
+          </>
         }
       />
       {!list.ok || page === null ? (

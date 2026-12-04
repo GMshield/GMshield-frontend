@@ -230,3 +230,14 @@ button.choice:hover {
   background-color: var(--color-hover);
   text-decoration: underline;
 }
+
+/* Story 10.4: the sample library's campaign, marked in words beside its system. */
+.sample {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+}
