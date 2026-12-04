@@ -243,16 +243,22 @@ describe('the guidance on the conversation screens', () => {
     }
   });
 
-  it('step 3 done, the material ready (as after a reopen): the closing card says it is ready, with no review link', async () => {
-    await withBackend({ ...progress(3), [MATERIALS]: page([{ ...material, state: 'ready' }]) });
-    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+  it('step 3 done, the material ready (as after a reopen) or superseded: the card says it is ready, no review link', async () => {
+    for (const state of ['ready', 'superseded']) {
+      const server = await withBackend({ ...progress(3), [MATERIALS]: page([{ ...material, state }]) });
+      for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+        cookieJar['__Host-gmshield-lang'] = language;
+        const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
 
-    expect(html).toContain('O material «Livro do Jogador.pdf» está pronto');
-    expect(html).not.toContain(ptBR.firstRun.finished.reading);
-    expect(html).not.toContain(ptBR.firstRun.finished.accept);
-    expect(html).not.toContain('href="/files/');
-    expect(solids(html)).toEqual([ptBR.firstRun.finished.ask]);
+        expect(html, state).toContain(messages.firstRun.finished.ready.replace('{name}', 'Livro do Jogador.pdf'));
+        expect(html).not.toContain(messages.firstRun.finished.reading);
+        expect(html).not.toContain(messages.firstRun.finished.accept);
+        expect(html).not.toContain('href="/files/');
+        expect(solids(html)).toEqual([messages.firstRun.finished.ask]);
+      }
+      await server.close();
+      backend = undefined;
+    }
   });
 
   it('a failed file does not do step 3: it stays open, says the file failed, and offers the upload again', async () => {
@@ -266,6 +272,29 @@ describe('the guidance on the conversation screens', () => {
       expect(solids(html)).toEqual([messages.firstRun.material.add]);
       expect(html).not.toContain(messages.firstRun.finished.title);
     }
+  });
+
+  it('a failed file is not mentioned while step 3 is locked', async () => {
+    await withBackend({ ...progress(1), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+
+    expect(steps(html)).toEqual(['1:done', '2:open', '3:open']);
+    expect(html).toContain(ptBR.firstRun.material.locked);
+    expect(html).not.toContain('Scan.pdf');
+  });
+
+  it('a counted list that cannot be read names no failed file: a good one may be there', async () => {
+    await withBackend({
+      ...progress(2),
+      [MATERIALS]: problem(503, 'server.unavailable'),
+      [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]),
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+
+    expect(steps(html)).toEqual(['1:done', '2:done', '3:open']);
+    expect(html).not.toContain('Scan.pdf');
   });
 
   it('a failed file beside one that counts: step 3 is done and the failure is not mentioned', async () => {

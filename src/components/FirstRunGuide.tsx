@@ -15,10 +15,12 @@ import type { FirstRunNameState } from '@/app/(signed-in)/first-run-state';
 
 import styles from './FirstRunGuide.module.css';
 import { NamedIcon } from './Icons';
+import { MaterialRefresher } from './MaterialRefresher';
 import { PageHeader, PageSubtitle } from './PageHeader';
 import { PillButton, type PillVariant } from './PillButton';
 import { PillLink } from './PillLink';
 import fields from './SystemForm.module.css';
+import { MOVING_STATES, type MaterialState } from './uploads/types';
 import { useOptionalUploads } from './uploads/UploadsProvider';
 
 /** Every text of the guidance, in the interface's language (the server translates). */
@@ -65,7 +67,7 @@ export type FirstRunGuideProps = {
    * Step 3 done: the sentence naming the newest material in any state but discarded or failed, and what the closing
    * card says of it; null while there is none.
    */
-  readonly material: { readonly done: string; readonly closing: FirstRunClosing } | null;
+  readonly material: { readonly done: string; readonly state: MaterialState; readonly closing: FirstRunClosing } | null;
   /** While step 3 is not done: the sentence saying the newest failed file could not be read; null when none failed. */
   readonly materialFailed: string | null;
 };
@@ -88,16 +90,24 @@ export function FirstRunGuide({ texts, system, campaignDone, material, materialF
   const finishedId = useId();
   const campaignName = useRef<HTMLInputElement>(null);
   const addMaterial = useRef<HTMLButtonElement>(null);
-  // What was done when the page last rendered: only a step done since moves focus, never the page's first load.
-  const before = useRef({ system: campaignOpen, campaign: materialOpen });
+  const closing = useRef<HTMLElement>(null);
+  // What was done when the page last rendered: only a step done since moves focus, never the page's first load. The
+  // furthest step done since wins: the closing card's first control (the review link, or "Fazer a primeira pergunta"),
+  // else step 3's button, else step 2's field (step 3's button when steps 1 and 2 came at once).
+  const before = useRef({ system: campaignOpen, campaign: materialOpen, material: finished });
   useEffect(() => {
-    if (campaignOpen && !before.current.system) {
-      campaignName.current?.focus();
-    } else if (materialOpen && !before.current.campaign) {
-      addMaterial.current?.focus();
+    const was = before.current;
+    before.current = { system: campaignOpen, campaign: materialOpen, material: finished };
+    let target: HTMLElement | null | undefined = null;
+    if (finished && !was.material) {
+      target = closing.current?.querySelector<HTMLElement>('a[href], button');
+    } else if (materialOpen && !was.campaign) {
+      target = addMaterial.current;
+    } else if (campaignOpen && !was.system) {
+      target = campaignName.current ?? addMaterial.current;
     }
-    before.current = { system: campaignOpen, campaign: materialOpen };
-  }, [campaignOpen, materialOpen]);
+    target?.focus();
+  }, [campaignOpen, materialOpen, finished]);
   return (
     <>
       <PageHeader
@@ -142,7 +152,9 @@ export function FirstRunGuide({ texts, system, campaignDone, material, materialF
         </Step>
       </ol>
       {finished ? (
-        <section className={styles.finished} aria-labelledby={finishedId}>
+        <section ref={closing} className={styles.finished} aria-labelledby={finishedId}>
+          {/* While the material moves, the page reads it again every 5 s, so the card follows its state. */}
+          {MOVING_STATES.includes(material.state) ? <MaterialRefresher state={material.state} /> : null}
           <h2 id={finishedId} className={styles.heading}>
             {texts.finished.title}
           </h2>

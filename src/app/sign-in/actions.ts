@@ -34,7 +34,7 @@ import { SIGN_IN_PATH, homeWithNotice, homeWithProblem } from './notice';
  */
 
 /**
- * The username step: the backend creates the account (from contract 1.90.0 alone, with no system or campaign: the
+ * The username step: the backend creates the account (from contract 1.90.0 it creates no system or campaign: the
  * first-run guidance of Story 10.5 offers them) and a session, and the visitor lands on `/questions`, or where
  * an ended session left off (`__Host-gmshield-return`, then cleared). A taken or invalid username, or
  * unticked or outdated terms, come back to the form; an attempt that is over goes back to the sign-in screen.

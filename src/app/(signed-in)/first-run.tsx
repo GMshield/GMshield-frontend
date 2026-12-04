@@ -14,8 +14,9 @@ const COUNTED: readonly MaterialState[] = FILE_STATES.filter((state) => state !=
  *
  * What is done is read from the account's data, never stored: its newest own system (not the sample library's), its
  * newest own campaign, and its newest material in any state but discarded or failed (with none, its newest failed file
- * is named as not read). A list that cannot be read counts its step as not done. The sample library has at most one system and one campaign per account, so two of each are enough to
- * find one of the account's own.
+ * is named as not read). A list that cannot be read counts its step as not done, and names no failed file. The sample
+ * library has at most one system and one campaign per account, so two of each are enough to find one of the account's
+ * own.
  */
 export async function firstRunGuide(token: string, language: Language) {
   const account = await requestAccount(token);
@@ -32,13 +33,18 @@ export async function firstRunGuide(token: string, language: Language) {
   const system = systems.ok ? systems.data.items.find((item) => !item.sample) : undefined;
   const campaign = campaigns.ok ? campaigns.data.items.find((item) => !item.sample) : undefined;
   const material = materials.ok ? materials.data.items[0] : undefined;
-  const failedFile = failed.ok ? failed.data.items[0] : undefined;
+  // A failed file is named only when the counted list was read and is empty: a good file may hide behind a failed read.
+  const failedFile = materials.ok && failed.ok ? failed.data.items[0] : undefined;
   return (
     <FirstRunGuide
       texts={firstRunTexts(t)}
       system={system === undefined ? null : { id: system.id, done: t('firstRun.system.done', { name: system.name }) }}
       campaignDone={campaign === undefined ? null : t('firstRun.campaign.done', { name: campaign.name })}
-      material={material === undefined ? null : { done: t('firstRun.material.done', { name: material.name }), closing: closingOf(material, t) }}
+      material={
+        material === undefined
+          ? null
+          : { done: t('firstRun.material.done', { name: material.name }), state: material.state, closing: closingOf(material, t) }
+      }
       materialFailed={failedFile === undefined ? null : t('firstRun.material.failed', { name: failedFile.name })}
     />
   );
