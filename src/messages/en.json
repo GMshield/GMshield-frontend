@@ -666,7 +666,8 @@
     "indexingRetryingOne": "Could not prepare {count} passage for search; trying again in a few minutes.",
     "indexingFailed": "Could not prepare {count} passages for search.",
     "indexingFailedOne": "Could not prepare {count} passage for search.",
-    "ceilingReached": "This month's AI spending ceiling was reached: every account uses the lightweight model until {reset} (Brasília time), or until the ceiling is raised."
+    "ceilingReached": "This month's AI spending ceiling was reached: every account uses the lightweight model until {reset} (Brasília time), or until the ceiling is raised.",
+    "incident": "Security incident:"
   },
   "errors": {
     "categories": {
@@ -740,7 +741,9 @@
         "mail_limit": "We cannot send emails right now. Try again in {wait}.",
         "last_administrator": "This is the last administrator account. Add another one to the allowlist first.",
         "account_not_eligible": "This account changed, or its state does not allow this action. Reload the page to see how it is now.",
-        "account_allowlisted": "This account is on the allowlist. Remove it from the list before blocking or deleting it."
+        "account_allowlisted": "This account is on the allowlist. Remove it from the list before blocking or deleting it.",
+        "notice_published": "A notice is already published. Withdraw it before publishing another one.",
+        "notice_not_sendable": "This notice was already sent by email or has been withdrawn."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
@@ -1594,7 +1597,11 @@
     "accountUnblocked": "Account unblocked.",
     "accountDeleting": "Account deletion started.",
     "accountKept": "Account kept blocked, with no end date.",
-    "settingsSaved": "Limits saved. They apply from the next request."
+    "settingsSaved": "Limits saved. They apply from the next request.",
+    "incidentPublished": "Notice published. It appears on every screen.",
+    "incidentPublishedMailing": "Notice published. Sending it by email has started.",
+    "incidentMailing": "Sending by email started.",
+    "incidentWithdrawn": "Notice withdrawn."
   },
   "notifications": {
     "title": "Notifications",
@@ -1788,13 +1795,18 @@
       "accountBlockedAutomatically": "Account blocked automatically",
       "accountBlockEnded": "Automatic block ended",
       "accountBlockKept": "Block kept with no end date",
-      "settingChanged": "Limit changed"
+      "settingChanged": "Limit changed",
+      "incidentPublished": "Incident notice published",
+      "incidentMailStarted": "Incident notice mailing started",
+      "incidentMailFinished": "Incident notice mailing finished",
+      "incidentWithdrawn": "Incident notice withdrawn"
     },
     "tabs": {
       "accounts": "Accounts",
       "limits": "Limits",
       "server": "Server",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "incident": "Incident notice"
     },
     "accounts": {
       "subtitle": "Who uses GMshield and how much, newest account first. Questions and cost are for this month.",
@@ -1981,6 +1993,52 @@
         "under_file_size": "The storage cannot be smaller than the size of a file.",
         "never_reached": "The number is more than the minutes of the window and could never be reached."
       }
+    },
+    "incident": {
+      "subtitle": "A notice about a security incident, at the top of every screen of signed-in accounts, until it is withdrawn. It cannot be edited: withdraw it and publish another one.",
+      "publishHeading": "Publish a notice",
+      "textPtBr": "Text in Portuguese",
+      "textEn": "Text in English",
+      "textHint": "1 to 500 characters on a single line. Shown as plain text, with no formatting or links.",
+      "mail": "Also send by email",
+      "mailHint": "To confirmed accounts, active or blocked, in each one's language, a little at a time, within the daily email total.",
+      "publish": "Publish",
+      "reasons": {
+        "empty": "Write the text.",
+        "long": "Use at most {max} characters (it has {count} now).",
+        "line": "Write it on a single line, with no line breaks.",
+        "invalid": "Write {min} to {max} characters on a single line."
+      },
+      "currentHeading": "Published notice",
+      "lastHeading": "Last notice, withdrawn",
+      "none": "No notice has been published.",
+      "publishedAt": "Published",
+      "withdrawnAt": "Withdrawn",
+      "inPtBr": "In Portuguese",
+      "inEn": "In English",
+      "mailHeading": "Sending by email",
+      "notMailed": "Not sent by email.",
+      "state": "Status",
+      "sent": "Sent",
+      "failed": "Failed",
+      "total": "Total",
+      "continuesBy": "Resumes from",
+      "states": {
+        "sending": "Sending",
+        "waiting": "Paused: the notices' share of the daily total is used up, or a delivery failed and waits to try again",
+        "finished": "Finished",
+        "stopped": "Stopped after {sent} of {total}"
+      },
+      "refresh": "Reload the page to see the progress.",
+      "sendMail": "Send by email",
+      "mailTitle": "Send the notice by email?",
+      "mailConsequence": "The notice goes to every confirmed account, active or blocked, in its language, a little at a time, within the daily email total. A sent email cannot be taken back.",
+      "mailConfirm": "Send",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw the notice?",
+      "withdrawConsequence": "It leaves every screen on that screen's next read.",
+      "withdrawSendingConsequence": "It leaves every screen on that screen's next read, and the emails not sent yet will not be sent.",
+      "withdrawConfirm": "Withdraw notice"
     }
   },
   "usage": {

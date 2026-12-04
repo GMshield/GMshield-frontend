@@ -106,3 +106,48 @@ export function changeSettings(
     client.PUT('/api/v1/administration/settings', { params: { header: { 'X-Session-Token': sessionToken } }, body: { settings } }),
   );
 }
+
+export type AdministrationIncidentNotice = components['schemas']['AdministrationIncidentNotice'];
+export type AdministrationIncidentMail = components['schemas']['AdministrationIncidentMail'];
+export type AdministrationIncidentNoticeView = components['schemas']['AdministrationIncidentNoticeView'];
+export type AdministrationIncidentNoticeRequest = components['schemas']['AdministrationIncidentNoticeRequest'];
+
+/** The security-incident notice published last, shown or withdrawn, with its mailing (Story 10.3), refused as {@link listAccounts} is. */
+export function readIncidentNoticeAdministration(sessionToken: string, options: CallOptions = {}): Promise<Result<AdministrationIncidentNoticeView>> {
+  return call('administration.incident', options, (client) =>
+    client.GET('/api/v1/administration/incident-notice', { params: { header: { 'X-Session-Token': sessionToken } } }),
+  );
+}
+
+/**
+ * Publishes a security-incident notice, and with `mail` starts mailing it (Story 10.3). `request.invalid` with `field`
+ * (`textPtBr` or `textEn`), `min` and `max` for a text, `request.notice_published` while another is shown, otherwise
+ * refused as {@link listAccounts} is.
+ */
+export function publishIncidentNotice(
+  sessionToken: string,
+  body: AdministrationIncidentNoticeRequest,
+  options: CallOptions = {},
+): Promise<Result<AdministrationIncidentNotice>> {
+  return call('administration.incident.publish', options, (client) =>
+    client.POST('/api/v1/administration/incident-notice', { params: { header: { 'X-Session-Token': sessionToken } }, body }),
+  );
+}
+
+/** Starts mailing a published notice (Story 10.3); `request.notice_not_sendable` when it was mailed or withdrawn already. */
+export function mailIncidentNotice(sessionToken: string, noticeId: string, options: CallOptions = {}): Promise<Result<AdministrationIncidentNotice>> {
+  return call('administration.incident.mail', options, (client) =>
+    client.POST('/api/v1/administration/incident-notice/{noticeId}/mail', {
+      params: { header: { 'X-Session-Token': sessionToken }, path: { noticeId } },
+    }),
+  );
+}
+
+/** Withdraws a notice, stopping the mails not sent yet (Story 10.3); done also when it was withdrawn already. */
+export function withdrawIncidentNotice(sessionToken: string, noticeId: string, options: CallOptions = {}): Promise<Result<unknown>> {
+  return call('administration.incident.withdraw', options, (client) =>
+    client.DELETE('/api/v1/administration/incident-notice/{noticeId}', {
+      params: { header: { 'X-Session-Token': sessionToken }, path: { noticeId } },
+    }),
+  );
+}

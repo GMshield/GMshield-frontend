@@ -1,0 +1,57 @@
+/* "Aviso de incidente" (Story 10.3): one card under the other; a notice's facts with the label above a long text. */
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* The mailing's figures: state, sent, failed, total and when it goes on, side by side where they fit. */
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+.figures .fact:first-child {
+  grid-column: 1 / -1;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.fact dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+}
+
+.fact dd {
+  max-width: 75ch;
+  margin: 0;
+  font-weight: var(--font-label-weight);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.subheading {
+  margin: var(--space-4) 0 var(--space-3);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+}
+
+.muted {
+  max-width: 60ch;
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-muted);
+}

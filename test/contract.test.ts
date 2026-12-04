@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+
 import { describe, expect, it } from 'vitest';
 
 import { MINIMUM_BACKEND_CONTRACT_VERSION, compareVersions, meetsMinimum, parseVersion } from '@/server/contract';
+
+import { CONTRACT_PATH } from './support/servers';
 
 describe('contract version', () => {
   it('parses major.minor.patch only', () => {
@@ -22,6 +26,8 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Story 10.3: it reads the security-incident notice (`GET /incident-notice`), and administrators publish, mail and
+    // withdraw it (`/administration/incident-notice`), added in 1.88.0.
     // Story 10.2: it names the version of the terms it shows (`termsVersion`), reads whether the account accepted the
     // current one (`Me.termsAccepted`) and accepts it (`POST /account/terms`), added in 1.87.0.
     // Story 9.10: it reads whether the spending ceiling is reached (`GET /spending`), and the ceiling and its level (`GET
@@ -126,9 +132,10 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.87.0');
-    expect(meetsMinimum('1.87.0')).toBe(true);
-    expect(meetsMinimum('1.87.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.88.0');
+    expect(meetsMinimum('1.88.0')).toBe(true);
+    expect(meetsMinimum('1.88.1')).toBe(true);
+    expect(meetsMinimum('1.87.0')).toBe(false);
     expect(meetsMinimum('1.86.0')).toBe(false);
     expect(meetsMinimum('1.84.0')).toBe(false);
     expect(meetsMinimum('1.83.0')).toBe(false);
@@ -218,6 +225,13 @@ describe('contract version', () => {
     expect(meetsMinimum('1.0')).toBe(false);
     expect(meetsMinimum(undefined)).toBe(false);
     expect(meetsMinimum('1.2.0', '1.10.0')).toBe(false);
+  });
+
+  it('requires the version of the committed contract, the backend\'s ContractVersions.PUBLIC_API', () => {
+    // contracts/public.json is the backend's openapi/public.json, copied: a version that differs between the two
+    // repositories, or a minimum left behind, fails here.
+    const contract = JSON.parse(readFileSync(CONTRACT_PATH, 'utf8')) as { info: { version: string } };
+    expect(contract.info.version).toBe(MINIMUM_BACKEND_CONTRACT_VERSION);
   });
 
   it('refuses a malformed minimum', () => {

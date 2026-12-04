@@ -2,7 +2,7 @@ import { Notice } from '@/components/Notice';
 import { PageHeader, PageSubtitle, Tabs } from '@/components/PageHeader';
 import type { Language, Translate } from '@/messages';
 
-const TABS = ['accounts', 'limits', 'server', 'audit'] as const;
+const TABS = ['accounts', 'limits', 'incident', 'server', 'audit'] as const;
 export type AdministrationTab = (typeof TABS)[number];
 
 type Props = {

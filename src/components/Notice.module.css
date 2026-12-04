@@ -68,7 +68,10 @@
 
 .message {
   flex: 1 1 12rem;
+  /* A long word (an address, a link typed as text in an incident notice) wraps instead of scrolling the page sideways. */
+  min-width: 0;
   padding: var(--space-2) 0;
+  overflow-wrap: anywhere;
 }
 
 .link {
