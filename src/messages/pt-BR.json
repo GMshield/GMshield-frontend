@@ -2095,7 +2095,7 @@
     "attribution": "Este trabalho inclui material do System Reference Document 5.2.1 (“SRD 5.2.1”) da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2.1 está licenciado sob a Licença Creative Commons Atribuição 4.0 Internacional, disponível em https://creativecommons.org/licenses/by/4.0/legalcode."
   },
   "firstRun": {
-    "title": "Primeiros passos",
+    "title": "Guia de início",
     "lead": "Três passos levam à primeira resposta com fonte: um sistema, uma campanha e um material para o GMshield ler.",
     "openSample": "Abrir a biblioteca de exemplo",
     "skip": "Pular",
@@ -2124,13 +2124,17 @@
       "lead": "Um livro de regras, um suplemento ou suas anotações. O GMshield lê as páginas para responder citando a fonte.",
       "add": "Adicionar um material",
       "done": "Material «{name}» enviado.",
-      "locked": "Disponível depois do passo 2."
+      "locked": "Disponível depois do passo 2.",
+      "failed": "O arquivo «{name}» não pôde ser lido. Envie outro arquivo para concluir este passo."
     },
     "finished": {
       "title": "Pronto para a primeira pergunta",
       "reading": "O GMshield está lendo o material. O sino, no alto da página, avisa quando ele precisar da sua revisão.",
       "accept": "Aceite o material na revisão: só depois disso as respostas o usam como fonte.",
-      "ask": "Fazer a primeira pergunta"
+      "ask": "Fazer a primeira pergunta",
+      "review": "O material «{name}» precisa da sua revisão: aceite-o para que as respostas o usem como fonte.",
+      "reviewLink": "Revisar «{name}»",
+      "ready": "O material «{name}» está pronto: as respostas já o usam como fonte."
     }
   }
 }

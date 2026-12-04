@@ -55,6 +55,7 @@ at least two weeks old that day (hash-wasm 4.13.0 was nine days old, so 4.12.0).
 | `src/app/accept-terms` | the question to an account on an older version of the terms (Story 10.2) |
 | `src/terms.ts` | the version of the texts, a date, and how it is written |
 | `src/components/IncidentNotice.tsx`, `src/app/(signed-in)/administration/incident` | the security-incident line on every signed-in screen, and the administration tab that publishes, mails and withdraws it (Story 10.3) |
+| `src/components/FirstRunGuide.tsx`, `src/app/(signed-in)/first-run.tsx`, `first-run-actions.ts`, `first-run-state.ts` | the first-run guidance on the conversation screens while the account's `firstRun` is open, its Server Actions, and the Account page's "Guia de início" card that shows it again (Story 10.5) |
 | `src/components` | the base components, each with its CSS Module: `PillButton` (and `SolidPillButton`), `ConfirmationDialog`, `Notice`, `PreferencesForm`, `UsernameForm`; the page parts every page is built from (`PageHeader.tsx`: `PageHeader`, `PageSubtitle`, `Tabs`, `Card`, `EmptyState`, with `Page.module.css`) |
 | `src/components/notifications` | the notifications (usability pass): `NotificationsProvider` (toasts, the flash cookie's reader) and `NotificationCenter` (the bell and its list) |
 | `src/components/AccountMenu.tsx`, `useDisclosure.ts` | the account menu in the bar above the page (the account, theme, language, "Sair"), and the open, Esc and press-outside behaviour it shares with the bell and "Exibição" |

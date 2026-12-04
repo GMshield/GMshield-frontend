@@ -58,7 +58,8 @@ const MATERIAL_ID = '0190a0b0-0000-7000-8000-000000000050';
 const ME = 'GET /api/v1/me';
 const SYSTEMS = 'GET /api/v1/systems?limit=2';
 const CAMPAIGNS = 'GET /api/v1/campaigns?limit=2';
-const MATERIALS = `GET /api/v1/materials?${FILE_STATES.map((state) => `state=${state}`).join('&')}&limit=1`;
+const MATERIALS = `GET /api/v1/materials?${FILE_STATES.filter((state) => state !== 'failed').map((state) => `state=${state}`).join('&')}&limit=1`;
+const FAILED = 'GET /api/v1/materials?state=failed&limit=1';
 const PREFERENCES = 'PATCH /api/v1/account/preferences';
 const SAMPLE = 'POST /api/v1/sample-library';
 
@@ -76,6 +77,7 @@ const campaign = (id: string, name: string, sample = false) => ({
   sample,
 });
 const material = { id: MATERIAL_ID, name: 'Livro do Jogador.pdf', state: 'processing' };
+const FAILED_ID = '0190a0b0-0000-7000-8000-000000000051';
 
 let backend: Scripted | undefined;
 async function withBackend(routes: Parameters<typeof startScripted>[0]): Promise<Scripted> {
@@ -227,6 +229,54 @@ describe('the guidance on the conversation screens', () => {
     }
   });
 
+  it('step 3 done, the material to review: the closing card says so and links to its review', async () => {
+    await withBackend({ ...progress(3), [MATERIALS]: page([{ ...material, state: 'needs_review' }]) });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+
+      expect(steps(html)).toEqual(['1:done', '2:done', '3:done']);
+      expect(html).toContain(messages.firstRun.finished.review.replace('{name}', 'Livro do Jogador.pdf'));
+      expect(html).toMatch(new RegExp(`<a[^>]*href="/files/${MATERIAL_ID}"[^>]*>${messages.firstRun.finished.reviewLink.replace('{name}', 'Livro do Jogador.pdf')}</a>`));
+      expect(html).not.toContain(messages.firstRun.finished.reading);
+      expect(solids(html)).toEqual([messages.firstRun.finished.ask]);
+    }
+  });
+
+  it('step 3 done, the material ready (as after a reopen): the closing card says it is ready, with no review link', async () => {
+    await withBackend({ ...progress(3), [MATERIALS]: page([{ ...material, state: 'ready' }]) });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+
+    expect(html).toContain('O material «Livro do Jogador.pdf» está pronto');
+    expect(html).not.toContain(ptBR.firstRun.finished.reading);
+    expect(html).not.toContain(ptBR.firstRun.finished.accept);
+    expect(html).not.toContain('href="/files/');
+    expect(solids(html)).toEqual([ptBR.firstRun.finished.ask]);
+  });
+
+  it('a failed file does not do step 3: it stays open, says the file failed, and offers the upload again', async () => {
+    await withBackend({ ...progress(2), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+
+      expect(steps(html)).toEqual(['1:done', '2:done', '3:open']);
+      expect(html).toContain(messages.firstRun.material.failed.replace('{name}', 'Scan.pdf'));
+      expect(solids(html)).toEqual([messages.firstRun.material.add]);
+      expect(html).not.toContain(messages.firstRun.finished.title);
+    }
+  });
+
+  it('a failed file beside one that counts: step 3 is done and the failure is not mentioned', async () => {
+    await withBackend({ ...progress(3), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+
+    expect(steps(html)).toEqual(['1:done', '2:done', '3:done']);
+    expect(html).not.toContain('Scan.pdf');
+  });
+
   it('a list that cannot be read leaves its step not done', async () => {
     await withBackend({ [ME]: me('open'), [SYSTEMS]: problem(503, 'server.unavailable') });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
@@ -364,6 +414,19 @@ describe('finish, skip, sample and reopen', () => {
     expect(JSON.parse(server.calls[1]!.body)).toEqual({ firstRun: 'skipped' });
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
     expect(flashed()).toEqual({ status: 'success', message: en.feedback.sampleOpened });
+  });
+
+  it('sample: opened, but skipped cannot be stored: a danger toast, and the new question opens anyway', async () => {
+    const server = await withBackend({
+      [SAMPLE]: { status: 200, body: { campaignId: SAMPLE_CAMPAIGN, systemId: SAMPLE_SYSTEM } },
+      [PREFERENCES]: problem(503, 'server.unavailable'),
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+
+    expect(await thrownDigest(() => openSampleFromFirstRunAction())).toMatch(/^NEXT_REDIRECT;[a-z]+;\/questions\/new;/);
+    expect(calls(server)).toEqual([SAMPLE, PREFERENCES]);
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+    expect(flashed()).toEqual({ status: 'danger', message: ptBR.errors.codes.server.unavailable });
   });
 
   it('sample: a library not set up yet is the 10.4 toast, nothing is stored and the guidance stays', async () => {

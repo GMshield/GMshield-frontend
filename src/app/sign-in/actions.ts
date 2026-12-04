@@ -34,8 +34,8 @@ import { SIGN_IN_PATH, homeWithNotice, homeWithProblem } from './notice';
  */
 
 /**
- * The username step: the backend creates the account, its first system and campaign named in the interface's
- * language, and a session, and the visitor lands on `/questions`, or where
+ * The username step: the backend creates the account (from contract 1.90.0 alone, with no system or campaign: the
+ * first-run guidance of Story 10.5 offers them) and a session, and the visitor lands on `/questions`, or where
  * an ended session left off (`__Host-gmshield-return`, then cleared). A taken or invalid username, or
  * unticked or outdated terms, come back to the form; an attempt that is over goes back to the sign-in screen.
  */
@@ -49,7 +49,7 @@ export async function completeSignInAction(_previous: UsernameFormState, form: F
   const username = typeof typed === 'string' ? typed.trim().slice(0, 64) : '';
   const termsAccepted = form.get('terms') === 'accepted';
   const termsVersion = termsVersionOf(form);
-  // The account's first system and campaign are named in the interface's language (Story 1.11).
+  // The interface's language is still sent; from contract 1.90.0 it names nothing (Story 10.5).
   const { language } = await currentPreferences();
   const result = await completeSignIn({ attemptToken, username, termsAccepted, termsVersion, language });
   if (result.ok) {

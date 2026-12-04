@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState, useId, type ReactNode } from 'react';
+import { useActionState, useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import { useFormStatus } from 'react-dom';
 
 import {
@@ -17,6 +17,7 @@ import styles from './FirstRunGuide.module.css';
 import { NamedIcon } from './Icons';
 import { PageHeader, PageSubtitle } from './PageHeader';
 import { PillButton, type PillVariant } from './PillButton';
+import { PillLink } from './PillLink';
 import fields from './SystemForm.module.css';
 import { useOptionalUploads } from './uploads/UploadsProvider';
 
@@ -42,7 +43,16 @@ export type FirstRunTexts = {
     readonly locked: string;
   };
   readonly material: { readonly title: string; readonly lead: string; readonly add: string; readonly locked: string };
-  readonly finished: { readonly title: string; readonly reading: string; readonly accept: string; readonly ask: string };
+  readonly finished: { readonly title: string; readonly ask: string };
+};
+
+/**
+ * What the closing card says of the newest material that counts: being read (its lines say the bell tells when it
+ * needs review, and that it must be accepted), to review (with the link to its review), or ready.
+ */
+export type FirstRunClosing = {
+  readonly lines: readonly string[];
+  readonly review: { readonly href: string; readonly label: string } | null;
 };
 
 export type FirstRunGuideProps = {
@@ -51,8 +61,13 @@ export type FirstRunGuideProps = {
   readonly system: { readonly id: string; readonly done: string } | null;
   /** Step 2 done: the sentence naming the account's own newest campaign; null while there is none. */
   readonly campaignDone: string | null;
-  /** Step 3 done: the sentence naming the newest material (any state but discarded); null while there is none. */
-  readonly materialDone: string | null;
+  /**
+   * Step 3 done: the sentence naming the newest material in any state but discarded or failed, and what the closing
+   * card says of it; null while there is none.
+   */
+  readonly material: { readonly done: string; readonly closing: FirstRunClosing } | null;
+  /** While step 3 is not done: the sentence saying the newest failed file could not be read; null when none failed. */
+  readonly materialFailed: string | null;
 };
 
 /**
@@ -61,15 +76,28 @@ export type FirstRunGuideProps = {
  * system, create a campaign of it, add a material. What is done comes from the account's data, so a system created on
  * the Systems page counts too; a done step says so with the item's name. A step is enabled once the one before it is
  * done; the active step's action is the screen's one solid pill. Steps 1 and 2 are name forms with the suggested name
- * kept or changed; a refusal shows under the field. Step 3 opens the guided upload, which refreshes the page once the
- * file is sent. With the three done, a closing card says the material is being read and must be accepted, and "Fazer a
- * primeira pergunta" ends the guidance.
+ * kept or changed; a refusal shows under the field, and once one is created focus moves to the next step's control.
+ * Step 3 opens the guided upload, which refreshes the page once the file is sent; a file that failed leaves it open and
+ * says so. With the three done, a closing card follows the material's state (being read, to review, ready), and "Fazer
+ * a primeira pergunta" ends the guidance.
  */
-export function FirstRunGuide({ texts, system, campaignDone, materialDone }: FirstRunGuideProps) {
+export function FirstRunGuide({ texts, system, campaignDone, material, materialFailed }: FirstRunGuideProps) {
   const campaignOpen = system !== null;
   const materialOpen = campaignOpen && campaignDone !== null;
-  const finished = materialOpen && materialDone !== null;
+  const finished = materialOpen && material !== null;
   const finishedId = useId();
+  const campaignName = useRef<HTMLInputElement>(null);
+  const addMaterial = useRef<HTMLButtonElement>(null);
+  // What was done when the page last rendered: only a step done since moves focus, never the page's first load.
+  const before = useRef({ system: campaignOpen, campaign: materialOpen });
+  useEffect(() => {
+    if (campaignOpen && !before.current.system) {
+      campaignName.current?.focus();
+    } else if (materialOpen && !before.current.campaign) {
+      addMaterial.current?.focus();
+    }
+    before.current = { system: campaignOpen, campaign: materialOpen };
+  }, [campaignOpen, materialOpen]);
   return (
     <>
       <PageHeader
@@ -103,12 +131,14 @@ export function FirstRunGuide({ texts, system, campaignDone, materialDone }: Fir
               submit={texts.campaign.submit}
               action={createFirstCampaignAction}
               systemId={system.id}
+              inputRef={campaignName}
             />
           )}
         </Step>
-        <Step number={3} label={texts.stepNumbers[2]} title={texts.material.title} doneMark={texts.doneMark} done={materialDone}>
+        <Step number={3} label={texts.stepNumbers[2]} title={texts.material.title} doneMark={texts.doneMark} done={material?.done ?? null}>
           <p className={styles.muted}>{texts.material.lead}</p>
-          {materialOpen ? <AddMaterial label={texts.material.add} /> : <p className={styles.muted}>{texts.material.locked}</p>}
+          {materialOpen && materialFailed !== null ? <p className={styles.failed}>{materialFailed}</p> : null}
+          {materialOpen ? <AddMaterial label={texts.material.add} buttonRef={addMaterial} /> : <p className={styles.muted}>{texts.material.locked}</p>}
         </Step>
       </ol>
       {finished ? (
@@ -116,8 +146,12 @@ export function FirstRunGuide({ texts, system, campaignDone, materialDone }: Fir
           <h2 id={finishedId} className={styles.heading}>
             {texts.finished.title}
           </h2>
-          <p className={styles.text}>{texts.finished.reading}</p>
-          <p className={styles.text}>{texts.finished.accept}</p>
+          {material?.closing.lines.map((line) => (
+            <p key={line} className={styles.text}>
+              {line}
+            </p>
+          ))}
+          {material?.closing.review == null ? null : <PillLink href={material.closing.review.href}>{material.closing.review.label}</PillLink>}
           <form action={finishFirstRunAction}>
             <Submit variant="solid">{texts.finished.ask}</Submit>
           </form>
@@ -177,12 +211,14 @@ function NameForm({
   submit,
   action,
   systemId,
+  inputRef,
 }: {
   readonly label: string;
   readonly suggested: string;
   readonly submit: string;
   readonly action: (previous: FirstRunNameState, form: FormData) => Promise<FirstRunNameState>;
   readonly systemId?: string;
+  readonly inputRef?: Ref<HTMLInputElement>;
 }) {
   const [state, formAction, pending] = useActionState(action, { name: suggested, error: null, serial: 0 });
   const base = useId();
@@ -197,6 +233,7 @@ function NameForm({
         {/* No maxLength: the backend counts code points after trimming, and its field problem decides. */}
         <input
           key={state.serial}
+          ref={inputRef}
           id={`${base}-name`}
           name="name"
           className={fields.input}
@@ -220,10 +257,10 @@ function NameForm({
 }
 
 /** Step 3: "Adicionar um material" opens the guided upload, as the sidebar's "Adicionar Arquivo" does. */
-function AddMaterial({ label }: { readonly label: string }) {
+function AddMaterial({ label, buttonRef }: { readonly label: string; readonly buttonRef?: Ref<HTMLButtonElement> }) {
   const uploads = useOptionalUploads();
   return (
-    <PillButton variant="solid" aria-haspopup="dialog" disabled={uploads === null} onClick={() => uploads?.openUpload()}>
+    <PillButton ref={buttonRef} variant="solid" aria-haspopup="dialog" disabled={uploads === null} onClick={() => uploads?.openUpload()}>
       {label}
     </PillButton>
   );

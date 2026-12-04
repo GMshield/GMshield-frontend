@@ -79,6 +79,14 @@
   overflow-wrap: anywhere;
 }
 
+/* Step 3: the newest file could not be read (Story 10.5 review): the error colour on the surface, which is measured. */
+.failed {
+  margin: 0;
+  color: var(--color-danger);
+  font-weight: var(--font-label-weight);
+  overflow-wrap: anywhere;
+}
+
 .muted {
   margin: 0;
   color: var(--color-text-muted);
