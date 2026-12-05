@@ -13,6 +13,18 @@ test_target = "test"         # Dockerfile stage that runs the unit tests
 path = "/"
 openapi = ""                 # the frontend publishes no OpenAPI document
 
+# Story 10.8 part B: the develop scan reaches the signed-in pages. ZAP sends the stand-in backend's session cookie
+# on every request (the stand-in accepts any token and its /api/v1/me has the terms accepted); its renew-after,
+# 4102444800, is in 2100, so the proxy never renews it. Not a credential: the stand-in's fixed example session.
+# GET check_path with it must answer 200 (no redirect to sign-in) before and after the scan. Staging only.
+# keep_out: the signed-out entry pages redirect a signed-in visitor, so they go without the cookie and the scan
+# still covers the sign-in, sign-up, password-recovery and confirmation forms.
+[dast.sign_in]
+kind = "header"
+header = "Cookie: __Host-gmshield-session=example-session-token.4102444800"
+check_path = "/account"
+keep_out = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/confirm", "/confirm-email"]
+
 [deploy]
 host_port = 0                  # no host port: only the tunnel on gmshield-edge will reach it (launch)
 # Story 1.6 (AD-14): gmshield-edge first (the health probe joins it), gmshield-app to reach the backend
