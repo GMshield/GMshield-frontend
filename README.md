@@ -1963,7 +1963,8 @@ git-ignored `.env.local`).
 
 | Setting | Meaning |
 |---|---|
-| `GMSHIELD_BACKEND_URL` | the backend's address, `http` or `https` (required outside test mode) |
+| `GMSHIELD_BACKEND_URL` | the backend's address, `http` or `https` (required outside test mode). An `https` address (L9 part A; production: `https://gmshield-backend:8443`) is verified by Node, chain and host name; the private authority's certificate reaches Node through `NODE_EXTRA_CA_CERTS`, below |
+| `NODE_EXTRA_CA_CERTS` | Node's own setting, read once at start: the file of the private authority's certificate, `/run/gmshield/certs/ca.crt`, set by the pipeline contract. Without it an `https` backend is not trusted: every call fails and `/api/health` answers 503 (`health.backend_unreachable` with the certificate error's code) |
 | `GMSHIELD_FRONTEND_CREDENTIAL` | the service credential sent as `Authorization: Bearer` on every backend call (required outside test mode, secret): 32 to 512 characters of `A-Z a-z 0-9 . _ ~ + / = -`, the same value as the backend's, written by GMshield-pipeline's `deploy/data-credentials.sh` into `frontend.env` |
 | `GMSHIELD_MODE` | unset, or `test` |
 | `GMSHIELD_CONTACT_EMAIL` | optional, any mode: the address a blocked account is told to write to (Story 8.2), one plain address (`A-Z a-z 0-9 . _ + -`, "@", a dotted domain); `resenhasecretarpg@gmail.com` when unset |
@@ -2030,9 +2031,16 @@ Reports for every run are kept by the pipeline; see [GMshield-pipeline](https://
 ## Pipeline contract
 
 In production (Story 1.6) the frontend publishes no host port and joins the internal networks
-`gmshield-edge` and `gmshield-app` only, so it has no internet; it reaches the backend over HTTP at
-`http://gmshield-backend:8080` (`GMSHIELD_BACKEND_URL` in `~/gmshield-ci/secrets/frontend.env`). It
-runs as 10001 with a read-only root filesystem and every capability dropped.
+`gmshield-edge` and `gmshield-app` only, so it has no internet; it reaches the backend at
+`GMSHIELD_BACKEND_URL` (`~/gmshield-ci/secrets/frontend.env`): `http://gmshield-backend:8080` until the deployed
+backend serves HTTPS, then (L9 part A) GMshield-pipeline's `deploy/data-credentials.sh` moves it to
+`https://gmshield-backend:8443`. For that the contract sets `certs = true` (the folder
+`~/gmshield-ci/certs/frontend/`, which holds `ca.crt` only, read-only at `/run/gmshield/certs`) and
+`NODE_EXTRA_CA_CERTS=/run/gmshield/certs/ca.crt`: Node adds the private authority to the ones it trusts and verifies
+the backend's leaf, chain and host name, on every call, relay and health check. Issue the folder on the server
+(`deploy/certs.sh issue`) before the first release that carries `certs = true`: without it the deploy is refused and
+production stays as it was. A frontend that does not trust the backend's leaf answers 503 on `/api/health`, so its
+deploy rolls back. It runs as 10001 with a read-only root filesystem and every capability dropped.
 
 The pipeline reads [`.gmshield/pipeline.toml`](.gmshield/pipeline.toml) and builds the multi-stage
 `Dockerfile`: `test` runs the lint, type check, unit tests and `next build`; `test-reports` holds
