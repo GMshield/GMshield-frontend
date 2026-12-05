@@ -47,14 +47,17 @@ describe('the dice (Story 6.3)', () => {
   it('20,000 real draws per die from crypto.getRandomValues stay within 1 to S and cover every face', () => {
     const random = vi.spyOn(Math, 'random');
     for (const sides of DICE) {
+      // One check per die, not four per draw: 560,000 expect calls ran past the 10 s timeout on a loaded runner.
       const seen = new Set<number>();
+      const outside: number[] = [];
       for (let draw = 0; draw < 20_000; draw += 1) {
         const face = drawDie(sides);
-        expect(Number.isInteger(face)).toBe(true);
-        expect(face).toBeGreaterThanOrEqual(1);
-        expect(face).toBeLessThanOrEqual(sides);
+        if (!Number.isInteger(face) || face < 1 || face > sides) {
+          outside.push(face);
+        }
         seen.add(face);
       }
+      expect(outside).toEqual([]);
       expect(seen.size).toBe(sides);
     }
     expect(random).not.toHaveBeenCalled();

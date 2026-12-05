@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -89,7 +89,8 @@ describe("a campaign overview's party (Story 7.1)", () => {
 
     expect(action).toHaveBeenCalledOnce();
     expect(within(section).queryByRole('form')).toBeNull();
-    expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Alterar' }));
+    // Focus moves in an effect once the save's answer is committed: wait for it, as a loaded runner can be slower.
+    await waitFor(() => expect(document.activeElement).toBe(within(section).getByRole('button', { name: 'Alterar' })));
   });
 
   it('a refusal stays beside its field with what was typed; the form stays open', async () => {
