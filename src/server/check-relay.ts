@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { NextRequest } from 'next/server';
 
-import { isSameOrigin } from '@/proxy';
+import { isAllowedHost, isSameOrigin, misdirected, withOriginHeaders } from '@/proxy';
 
 import { callOptions, type CallOptions, type Result } from './accounts';
 import { isId, relayProblem } from './conversations';
@@ -51,6 +51,10 @@ export function isContent(content: unknown): content is string | null | undefine
 
 /** The id of the route's path, or the refusal that answers the request before the backend is reached. */
 async function admitted(request: NextRequest, context: Context, traceId: string): Promise<{ id: string; token: string } | Response> {
+  // The proxy has answered this already; the check stays here so the relay never trusts the host on its own.
+  if (!isAllowedHost(request)) {
+    return misdirected(request, 'server.checks', traceId);
+  }
   if (!isSameOrigin(request)) {
     return relayProblem(403, 'request', 'request.cross_origin', 'Cross-origin request refused', traceId);
   }
@@ -79,6 +83,15 @@ export async function relayCheckStart<B>(
   bodyOf: (body: unknown) => B | null,
   start: (token: string, campaignId: string, body: B, options: CallOptions) => Promise<Result<unknown>>,
 ): Promise<Response> {
+  return withOriginHeaders(await checkStart(request, context, bodyOf, start), request);
+}
+
+async function checkStart<B>(
+  request: NextRequest,
+  context: Context,
+  bodyOf: (body: unknown) => B | null,
+  start: (token: string, campaignId: string, body: B, options: CallOptions) => Promise<Result<unknown>>,
+): Promise<Response> {
   const { traceId } = traceFrom(request.headers.get('traceparent'));
   const admission = await admitted(request, context, traceId);
   if (admission instanceof Response) {
@@ -99,6 +112,14 @@ export async function relayCheckStart<B>(
 
 /** The check of the route's path, read. */
 export async function relayCheckRead(
+  request: NextRequest,
+  context: Context,
+  read: (token: string, checkId: string, options: CallOptions) => Promise<Result<unknown>>,
+): Promise<Response> {
+  return withOriginHeaders(await checkRead(request, context, read), request);
+}
+
+async function checkRead(
   request: NextRequest,
   context: Context,
   read: (token: string, checkId: string, options: CallOptions) => Promise<Result<unknown>>,

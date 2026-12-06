@@ -55,7 +55,8 @@ describe('build guard', () => {
     const port = await freePort();
     const server = spawn(process.execPath, [join(standalone, 'server.js')], {
       cwd: standalone,
-      env: { ...process.env, NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', GMSHIELD_BACKEND_URL: 'http://backend.invalid:8080', GMSHIELD_FRONTEND_CREDENTIAL: 'build-guard-credential-0123456789abcdef' },
+      // A runtime GMSHIELD_BUILT_AT is ignored: `next build` wrote its own time into the code (security.txt, F13).
+      env: { ...process.env, NODE_ENV: 'production', PORT: String(port), HOSTNAME: '127.0.0.1', GMSHIELD_BACKEND_URL: 'http://backend.invalid:8080', GMSHIELD_FRONTEND_CREDENTIAL: 'build-guard-credential-0123456789abcdef', GMSHIELD_BUILT_AT: '2000-01-01T00:00:00Z' },
       stdio: 'ignore',
     });
     const origin = `http://127.0.0.1:${port}`;
@@ -99,6 +100,15 @@ describe('build guard', () => {
       const ausente = await fetch(`${origin}/nope`);
       expect(ausente.status).toBe(404);
       expect(await ausente.text()).toContain('Não encontrado.');
+
+      // security.txt expires 365 days after this build, whose time `next build` fixed (F13).
+      const securityTxt = await fetch(`${origin}/.well-known/security.txt`);
+      expect(securityTxt.status).toBe(200);
+      expect(securityTxt.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      const expires = /^Expires: (.+)$/m.exec(await securityTxt.text())?.[1];
+      const days = (Date.parse(expires ?? '') - Date.now()) / (24 * 60 * 60 * 1000);
+      expect(days, expires).toBeGreaterThan(364);
+      expect(days, expires).toBeLessThanOrEqual(365);
     } finally {
       server.kill();
     }
