@@ -1999,6 +1999,24 @@ Story 1.4 makes the pipeline start the frontend in test mode beside it, the pipe
 frontend without `GMSHIELD_MODE` or `GMSHIELD_BACKEND_URL`, so the start is refused (exit 78) and
 the staging stage fails, as the backend's does.
 
+### Secret as a file
+
+Security report F17 part A. The frontend's one secret, `GMSHIELD_FRONTEND_CREDENTIAL`, may also come as a file of that
+name in the fixed folder `/run/gmshield/secrets`, beside `/run/gmshield/certs`. Without the folder nothing changes. Any
+other file in it is ignored.
+
+- The value is the file's whole content (UTF-8) with one trailing line end (`\n` or `\r\n`) removed. It then meets
+  the same checks and trimming as the same value from the environment; an empty or blank file counts as unset
+  (`setting.missing`).
+- Refused at start, naming the setting and never a value or a file's content: the name both in the environment (not
+  blank) and in a file (`setting.environment_and_file`); a file that cannot be read, is not a regular file (a
+  directory, a link to nothing) or is larger than 64 KiB, or is not UTF-8 (`setting.file_unusable`). Test mode beside
+  the file is refused as beside the variable (`mode.test_with_production_secret`).
+- The file is read once per process (`currentSettings()` keeps it), so a changed file takes effect only after a
+  restart. Its value is never written into `process.env`, so no child process inherits it.
+
+The pipeline does not mount the folder yet (F17 part B): until then the credential comes from `frontend.env`.
+
 ## Build and run
 
 With Node.js 26.13.0:
