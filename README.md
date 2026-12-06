@@ -89,7 +89,10 @@ they sit in `src/`.
 - **Proxy.** Every answer except Next.js's static files (`/_next/static`, `/_next/image` and
   `/favicon.ico`) and the upload relay (`/api/v1/uploads`, below), which the proxy's matcher skips, carries `Cache-Control: no-store`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, a `Permissions-Policy` that
-  turns off camera, microphone and geolocation, and a Content-Security-Policy that
+  turns off camera, microphone and geolocation, `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Resource-Policy: same-origin` (security report F13; Google's sign-in is a full-page redirect, which
+  needs no opener), `Strict-Transport-Security: max-age=15552000` (6 months, no `includeSubDomains`, no `preload`)
+  only when the first `X-Forwarded-Proto` value is `https`, never over plain HTTP, and a Content-Security-Policy that
   allows the site's own origin only, with a new nonce per request for the inline scripts and
   styles of Next.js and `'wasm-unsafe-eval'` on scripts, which allows compiling WebAssembly (the upload's
   whole-file hash, hash-wasm) and no JavaScript eval (`frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`,
@@ -97,9 +100,18 @@ they sit in `src/`.
   redirect to Google). POST, PUT, PATCH and DELETE are refused with the 403 problem detail
   `request.cross_origin` unless `Origin` is the site's own origin, or, without `Origin`,
   `Sec-Fetch-Site` is `same-origin`. Behind a proxy that ends TLS, `X-Forwarded-Proto` gives the
-  scheme of the site's origin. The proxy also renews the session token (below), and names the
+  scheme of the site's origin. Before all of this, when `GMSHIELD_ALLOWED_HOSTS` is set (Settings) and the
+  frontend is not in test mode, a request whose `Host` is not in it gets the 421 problem detail
+  `request.misdirected`, so the site's origin is never built from a host the site does not serve; the upload relay,
+  a turn's event stream and the check relays answer the same 421 themselves, and `isSameOrigin` is false for such a
+  host. The proxy also renews the session token (below), and names the
   requested path in the request header `x-gmshield-path` (replacing any value the browser sent),
   which the signed-in layout reads to come back to the same page after a session ends.
+- **security.txt.** `GET /.well-known/security.txt` (RFC 9116, F13) answers `text/plain; charset=utf-8`:
+  `Contact: mailto:` the `GMSHIELD_CONTACT_EMAIL` address, `Expires` 365 days after `next build` (its time is written
+  into the code as `GMSHIELD_BUILT_AT` by `next.config.ts`, never read at the request), `Preferred-Languages: en, pt`,
+  and `Canonical: https://<host>/.well-known/security.txt` only when the first entry of `GMSHIELD_ALLOWED_HOSTS` is
+  a public host name without a port. An image older than a year serves an expired file: release it again.
 - **Health.** `GET /api/health` answers 200 `{"status":"UP"}` only when the backend's
   `/api/v1/version` is at least `MINIMUM_BACKEND_CONTRACT_VERSION` (`src/server/contract.ts`), and
   503 `{"status":"DOWN"}` otherwise or when the backend does not answer within 2 seconds.
@@ -1968,6 +1980,7 @@ git-ignored `.env.local`).
 | `GMSHIELD_FRONTEND_CREDENTIAL` | the service credential sent as `Authorization: Bearer` on every backend call (required outside test mode, secret): 32 to 512 characters of `A-Z a-z 0-9 . _ ~ + / = -`, the same value as the backend's, written by GMshield-pipeline's `deploy/data-credentials.sh` into `frontend.env` |
 | `GMSHIELD_MODE` | unset, or `test` |
 | `GMSHIELD_CONTACT_EMAIL` | optional, any mode: the address a blocked account is told to write to (Story 8.2), one plain address (`A-Z a-z 0-9 . _ + -`, "@", a dotted domain); `resenhasecretarpg@gmail.com` when unset |
+| `GMSHIELD_ALLOWED_HOSTS` | optional, any mode (security report F13): the comma-separated `host[:port]` values the frontend answers, compared case-insensitively and exactly with the request's `Host` (the port counts: `localhost:3000` does not allow `localhost:3001`). Outside test mode any other `Host` gets 421 `request.misdirected`; test mode ignores it. A malformed entry (empty, a space, a scheme, a path, a port outside 1 to 65535 or with a leading zero) refuses the start. Unset (the default, and the pipeline's contract until the public domain exists) answers every host. At launch (LAUNCH-READINESS D4 step 4, in `.gmshield/pipeline.toml` `[deploy] env`): `app.<domain>,gmshield-frontend:3000,localhost:3000`, which keeps the deploy probe, the monitor, passive ZAP and Dalton's tunnel working. The first entry becomes `security.txt`'s `Canonical` when it is a dotted name without a port, so it must be the public host |
 | `GMSHIELD_CLIENT_ADDRESS_HEADER` | optional, any mode (Story 8.5): the name of the incoming header that holds the visitor's IP address as a trusted proxy in front of the frontend sets it, such as `cf-connecting-ip` once the Cloudflare tunnel ships; read in lower case, letters, digits and "-", never a header the frontend forwards or sets (`x-client-address`, `authorization`, `cookie`, `host`...). A literal IP in it goes to the backend as `x-client-address`. Unset (the default) sends no address, and the backend's per-address limits stay off; only set it where every request passes that proxy, or a browser could choose its own address |
 
 `GMSHIELD_MODE=test` is set only by the pipeline, never in `.gmshield/pipeline.toml`. It needs no

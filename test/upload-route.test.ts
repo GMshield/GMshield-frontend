@@ -55,6 +55,42 @@ describe('upload route', () => {
     expect(scripted.calls).toHaveLength(0);
   });
 
+  it('answers 421 to a host the site does not serve, for every method, without reaching the backend (F13)', async () => {
+    const scripted = await backendAnswering({ 'PATCH /api/v1/uploads/abc': { status: 204 }, 'HEAD /api/v1/uploads/abc': { status: 200 } });
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', 'localhost:3000');
+    const output = captureOutput();
+    for (const method of ['PATCH', 'HEAD'] as const) {
+      const answer = await route[method](
+        request(method, '/api/v1/uploads/abc', { host: 'localhost:3001', origin: 'http://localhost:3001', 'tus-resumable': '1.0.0' }),
+        context(['abc']),
+      );
+      expect(answer.status, method).toBe(421);
+    }
+    const posted = await route.POST(
+      request('POST', '/api/v1/uploads', { host: 'evil.example', origin: 'http://evil.example', 'x-forwarded-proto': 'https' }),
+      context(),
+    );
+    expect(posted.status).toBe(421);
+    expect(posted.headers.get('strict-transport-security')).toBe('max-age=15552000');
+    expect(posted.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect((await posted.json()).code).toBe('request.misdirected');
+    expect(scripted.calls).toHaveLength(0);
+    expect(output.raw()).not.toContain('evil.example');
+  });
+
+  it('gives its answers the proxy\'s F13 headers: COOP and CORP, and HSTS over HTTPS only', async () => {
+    await backendAnswering({ 'HEAD /api/v1/uploads/abc': { status: 200 } });
+    captureOutput();
+    const plain = await route.HEAD(request('HEAD', '/api/v1/uploads/abc', { 'tus-resumable': '1.0.0' }), context(['abc']));
+    expect(plain.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(plain.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(plain.headers.get('strict-transport-security')).toBeNull();
+    const https = await route.HEAD(request('HEAD', '/api/v1/uploads/abc', { 'tus-resumable': '1.0.0', 'x-forwarded-proto': 'https' }), context(['abc']));
+    expect(https.status).toBe(plain.status);
+    expect(https.headers.get('strict-transport-security')).toBe('max-age=15552000');
+    expect(https.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('sends the session cookie as X-Session-Token on a same-origin creation', async () => {
     const scripted = await backendAnswering({ 'POST /api/v1/uploads': { status: 201 } });
     captureOutput();

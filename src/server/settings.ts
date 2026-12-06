@@ -16,6 +16,11 @@ import 'server-only';
  *   the Cloudflare tunnel ships. The frontend copies a literal IP from it into `x-client-address` for the backend's
  *   guard. Unset (the default) sends no address, and the backend's per-address counters stay off. It may not name a
  *   header the frontend forwards or sets itself ({@link RESERVED_HEADERS}).
+ * - In any mode, `GMSHIELD_ALLOWED_HOSTS` (optional, security report F13): the comma-separated `host[:port]` values the
+ *   frontend answers, compared case-insensitively and exactly with the request's `Host` header. Outside test mode any
+ *   other `Host` is answered 421 `request.misdirected` ({@link enforcedHosts}); test mode ignores it. Unset (the
+ *   default) answers every host. Its first entry, when it is a public host name without a port, is the site's canonical
+ *   host (`security.txt`).
  *
  * A refusal names settings and never holds a value.
  */
@@ -58,6 +63,15 @@ export const RESERVED_HEADERS: readonly string[] = [
 /** A header name in lower case: letters, digits and "-", as proxies name theirs. */
 const HEADER_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const HEADER_NAME_MAX_LENGTH = 64;
+
+/** The hosts the frontend answers (security report F13); see the list at the top. */
+export const ALLOWED_HOSTS = 'GMSHIELD_ALLOWED_HOSTS';
+/**
+ * One `host[:port]` in lower case: DNS labels of letters, digits and inner "-", dot-separated, then an optional port
+ * without leading zeros (a browser never sends `:03000`, so such an entry would never match).
+ */
+const HOST_ENTRY = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*(?::([1-9]\d{0,4}))?$/;
+const HOST_ENTRY_MAX_LENGTH = 259;
 
 /** 32 to 512 characters a header can carry; the pipeline writes 64 hex characters. */
 const CREDENTIAL = /^[A-Za-z0-9._~+/=-]{32,512}$/;
@@ -107,6 +121,67 @@ function isHttpUrl(value: string): boolean {
   }
 }
 
+function isHostEntry(entry: string): boolean {
+  const match = entry.length <= HOST_ENTRY_MAX_LENGTH ? HOST_ENTRY.exec(entry) : null;
+  if (match === null) {
+    return false;
+  }
+  const port = match[1];
+  return port === undefined || (Number(port) >= 1 && Number(port) <= 65535);
+}
+
+/** `GMSHIELD_ALLOWED_HOSTS` read: null when unset, else every entry in lower case; a malformed entry refuses. */
+export function allowedHostsFrom(environment: Environment): readonly string[] | null {
+  const value = environment[ALLOWED_HOSTS];
+  if (!present(value)) {
+    return null;
+  }
+  const entries = value.split(',').map((entry) => entry.trim().toLowerCase());
+  if (!entries.every(isHostEntry)) {
+    throw new SettingsRefused('setting.invalid', [ALLOWED_HOSTS]);
+  }
+  return entries;
+}
+
+let hostListRead: { readonly value: string | undefined; readonly hosts: readonly string[] | null } | undefined;
+
+/**
+ * The one reading of `GMSHIELD_ALLOWED_HOSTS` that requests use (F13), parsed once per value: null when unset, else its
+ * entries in order. The start-up check refuses a malformed value; should one still be read, it gives an empty list, so
+ * every host is refused (421) rather than every request failing.
+ */
+export function allowedHosts(environment: Environment = process.env): readonly string[] | null {
+  const value = environment[ALLOWED_HOSTS];
+  if (hostListRead?.value !== value || hostListRead === undefined) {
+    let hosts: readonly string[] | null;
+    try {
+      hosts = allowedHostsFrom(environment);
+    } catch {
+      hosts = [];
+    }
+    hostListRead = { value, hosts };
+  }
+  return hostListRead.hosts;
+}
+
+/**
+ * The hosts a request may name (F13), read on their own so that the proxy needs no other setting: null answers every
+ * host, when `GMSHIELD_ALLOWED_HOSTS` is unset or in test mode.
+ */
+export function enforcedHosts(environment: Environment = process.env): readonly string[] | null {
+  return environment[MODE] === TEST_MODE ? null : allowedHosts(environment);
+}
+
+/** `GMSHIELD_CONTACT_EMAIL` read on its own: the default when unset; one that is not a plain address refuses. */
+export function contactEmailFrom(environment: Environment): string {
+  const contact = environment[CONTACT_EMAIL];
+  const address = present(contact) ? contact.trim() : DEFAULT_CONTACT_EMAIL;
+  if (!ADDRESS.test(address)) {
+    throw new SettingsRefused('setting.invalid', [CONTACT_EMAIL]);
+  }
+  return address;
+}
+
 /** The settings, or a {@link SettingsRefused} that names what is wrong. */
 export function checkSettings(environment: Environment): Settings {
   const mode = environment[MODE];
@@ -134,11 +209,7 @@ export function checkSettings(environment: Environment): Settings {
   if (!CREDENTIAL.test(frontendCredential) || (!testMode && frontendCredential === TEST_MODE_FRONTEND_CREDENTIAL)) {
     throw new SettingsRefused('setting.invalid', [FRONTEND_CREDENTIAL]);
   }
-  const contact = environment[CONTACT_EMAIL];
-  const contactEmail = present(contact) ? contact.trim() : DEFAULT_CONTACT_EMAIL;
-  if (!ADDRESS.test(contactEmail)) {
-    throw new SettingsRefused('setting.invalid', [CONTACT_EMAIL]);
-  }
+  const contactEmail = contactEmailFrom(environment);
   const addressHeader = environment[CLIENT_ADDRESS_HEADER];
   const clientAddressHeader = present(addressHeader) ? addressHeader.trim().toLowerCase() : null;
   if (
@@ -147,6 +218,8 @@ export function checkSettings(environment: Environment): Settings {
   ) {
     throw new SettingsRefused('setting.invalid', [CLIENT_ADDRESS_HEADER]);
   }
+  // Checked here so that a malformed value refuses the start; requests read it through allowedHosts().
+  allowedHostsFrom(environment);
   return { testMode, backendUrl: withoutTrailingSlashes(backendUrl), frontendCredential, contactEmail, clientAddressHeader };
 }
 
@@ -156,12 +229,13 @@ export function currentSettings(): Settings {
 }
 
 /**
- * The contact address a blocked account is shown (Story 8.2). The start-up check has refused a start with an invalid
- * one; where the settings cannot be read at all (a page rendered alone in a test), the default.
+ * The contact address a blocked account is shown (Story 8.2) and `security.txt` names (F13), read on its own so that
+ * another setting cannot change it. The start-up check has refused a start with an invalid one; should one still be
+ * read, the default.
  */
 export function contactEmail(): string {
   try {
-    return currentSettings().contactEmail;
+    return contactEmailFrom(process.env);
   } catch {
     return DEFAULT_CONTACT_EMAIL;
   }

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StoredTurn } from '@/client/conversation';
 import { relayTurnEvents, type StreamRequest } from '@/server/conversations';
 
+import { captureOutput } from './support/capture';
 import { closedAddress, startScripted, type Scripted } from './support/servers';
 
 const CREDENTIAL = 'configured-service-credential-0123456789';
@@ -135,10 +136,35 @@ describe('the turn event stream relay (Story 2.4)', () => {
     });
     const relayed = await GET(request, { params: Promise.resolve({ id: TURN }) });
     expect(relayed.status).toBe(200);
+    // The proxy does not run here: the route gives the stream the F13 headers itself, HSTS only over HTTPS.
+    expect(relayed.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(relayed.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(relayed.headers.get('strict-transport-security')).toBeNull();
+    expect(relayed.headers.get('content-type')).toContain('text/event-stream');
     expect(live.seen[0]!.url).toBe(`/api/v1/turns/${TURN}/events`);
     expect(live.seen[0]!.headers['last-event-id']).toBe('8');
     controller.abort();
     await relayed.body?.cancel().catch(() => undefined);
+  });
+
+  it('answers 421 to a host the site does not serve, before the origin or the backend (F13)', async () => {
+    scripted = await startScripted({});
+    vi.stubEnv('GMSHIELD_BACKEND_URL', scripted.url);
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', 'app.gmshield.example');
+    const { NextRequest } = await import('next/server');
+    const { GET } = await import('@/app/api/v1/turns/[id]/events/route');
+    const output = captureOutput();
+    const request = new NextRequest(`http://evil.example/api/v1/turns/${TURN}/events`, {
+      headers: { host: 'evil.example', origin: 'http://evil.example', cookie: `__Host-gmshield-session=${SESSION}.4102444800` },
+    });
+    const refused = await GET(request, { params: Promise.resolve({ id: TURN }) });
+    expect(refused.status).toBe(421);
+    expect(refused.headers.get('content-type')).toBe('application/problem+json');
+    expect(refused.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(await refused.json()).toMatchObject({ status: 421, code: 'request.misdirected' });
+    expect(scripted.calls).toEqual([]);
+    expect(output.raw()).not.toContain('evil.example');
+    vi.restoreAllMocks();
   });
 
   it('aborts the backend request when the browser leaves', async () => {
@@ -1147,9 +1173,14 @@ describe('the rule check relays (Story 7.5 part B)', () => {
     expect(await started.json()).toEqual({ id: CHECK });
     expect(JSON.parse(backend.calls[0]!.body)).toEqual(rule);
     expect(backend.calls[0]!.headers['x-session-token']).toBe(SESSION);
-    const answered = await read({ origin: 'http://gm.test', cookie });
+    expect(started.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(started.headers.get('strict-transport-security')).toBeNull();
+    const answered = await read({ origin: 'https://gm.test', cookie, 'x-forwarded-proto': 'https' });
     expect(answered.status).toBe(200);
     expect(answered.headers.get('cache-control')).toBe('no-store');
+    expect(answered.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(answered.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(answered.headers.get('strict-transport-security')).toBe('max-age=15552000');
     expect(await answered.json()).toEqual(READ);
     expect(backend.calls[1]!.headers['x-session-token']).toBe(SESSION);
   });
@@ -1160,6 +1191,19 @@ describe('the rule check relays (Story 7.5 part B)', () => {
     const refused = await read({ origin: 'http://gm.test', cookie });
     expect(refused.status).toBe(404);
     expect(await refused.json()).toMatchObject({ code: 'request.not_found' });
+  });
+
+  it('answers 421 to a host the site does not serve, before anything else (F13)', async () => {
+    const backend = await useBackend({});
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', 'app.gmshield.example');
+    const output = captureOutput();
+    const started = await start(JSON.stringify({ name: 'Regra', fields: [] }), { origin: 'http://gm.test', cookie });
+    expect(started.status).toBe(421);
+    expect(await started.json()).toMatchObject({ code: 'request.misdirected' });
+    expect((await read({ origin: 'http://gm.test', cookie })).status).toBe(421);
+    expect(backend.calls).toEqual([]);
+    expect(output.raw()).not.toContain('gm.test');
+    vi.restoreAllMocks();
   });
 
   it('refuses another origin, an id that is not one, no session and a malformed body without reaching the backend', async () => {

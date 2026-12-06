@@ -6,7 +6,10 @@ import {
   SettingsRefused,
   TEST_MODE_BACKEND_URL,
   TEST_MODE_FRONTEND_CREDENTIAL,
+  allowedHosts,
   checkSettings,
+  contactEmail,
+  enforcedHosts,
 } from '@/server/settings';
 import { FORWARDED_HEADERS } from '@/server/backend/client';
 import { REFUSED_EXIT_STATUS, checkStartup } from '@/server/startup';
@@ -70,6 +73,43 @@ describe('settings', () => {
       expect(refused.settings).toEqual(['GMSHIELD_CLIENT_ADDRESS_HEADER']);
     }
     expect(RESERVED_HEADERS).toEqual(expect.arrayContaining([...FORWARDED_HEADERS, 'authorization', 'x-client-address']));
+  });
+
+  it('reads the hosts the frontend answers (F13): in lower case and in order, every host when unset', () => {
+    expect(allowedHosts({ GMSHIELD_ALLOWED_HOSTS: ' ' })).toBeNull();
+    expect(allowedHosts({ GMSHIELD_ALLOWED_HOSTS: 'App.GMshield.example, gmshield-frontend:3000,localhost:3000' }))
+      .toEqual(['app.gmshield.example', 'gmshield-frontend:3000', 'localhost:3000']);
+    expect(allowedHosts({ GMSHIELD_ALLOWED_HOSTS: '127.0.0.1:65535' })).toEqual(['127.0.0.1:65535']);
+    expect(checkSettings({ ...PRODUCTION, GMSHIELD_ALLOWED_HOSTS: 'localhost:3000' }).testMode).toBe(false);
+    // Test mode checks it too, but does not enforce it.
+    expect(checkSettings({ GMSHIELD_MODE: 'test', GMSHIELD_ALLOWED_HOSTS: 'app:3000' }).testMode).toBe(true);
+    expect(enforcedHosts({ GMSHIELD_MODE: 'test', GMSHIELD_ALLOWED_HOSTS: 'app:3000' })).toBeNull();
+    expect(enforcedHosts({ GMSHIELD_ALLOWED_HOSTS: 'app:3000' })).toEqual(['app:3000']);
+    expect(enforcedHosts({})).toBeNull();
+  });
+
+  it('refuses a malformed host entry, naming the setting and never its value', () => {
+    for (const value of [' ,a b', 'a b', 'app.example,', ',app.example', 'app.example,,x', 'https://app.example', 'app.example/', 'app.example:0',
+      'app.example:65536', 'app.example:', 'app:03000', 'app:00080', ':3000', 'app_example', '-app.example', 'app-.example', 'app..example', 'secret-host.example:3000:1',
+      '[::1]:3000', 'ação.example', `${'a'.repeat(64)}.example`]) {
+      const refused = refusal({ ...PRODUCTION, GMSHIELD_ALLOWED_HOSTS: value });
+      expect(refused.reason, value).toBe('setting.invalid');
+      expect(refused.settings).toEqual(['GMSHIELD_ALLOWED_HOSTS']);
+      expect(refused.message).not.toContain('secret-host');
+    }
+    // Read by a request all the same, a malformed value refuses every host, never an error.
+    expect(enforcedHosts({ GMSHIELD_ALLOWED_HOSTS: ' ,a b' })).toEqual([]);
+    expect(allowedHosts({ GMSHIELD_ALLOWED_HOSTS: 'app:03000' })).toEqual([]);
+  });
+
+  it('reads the contact address on its own: another malformed setting does not change it (F13)', () => {
+    vi.stubEnv('GMSHIELD_CONTACT_EMAIL', 'security@gmshield.example');
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', ' ,a b');
+    vi.stubEnv('GMSHIELD_BACKEND_URL', '');
+    expect(contactEmail()).toBe('security@gmshield.example');
+    vi.stubEnv('GMSHIELD_CONTACT_EMAIL', 'not an address');
+    expect(contactEmail()).toBe(DEFAULT_CONTACT_EMAIL);
+    vi.unstubAllEnvs();
   });
 
   it('refuses a start outside test mode without GMSHIELD_BACKEND_URL or GMSHIELD_FRONTEND_CREDENTIAL, naming them', () => {
@@ -160,6 +200,15 @@ describe('start-up check (Missing setting)', () => {
     expect(output.raw()).toContain('GMSHIELD_BACKEND_URL');
     expect(output.raw()).not.toContain('hunter2');
     expect(output.raw()).not.toContain(CREDENTIAL);
+  });
+
+  it('refuses the start with a malformed GMSHIELD_ALLOWED_HOSTS, naming the setting and printing no value (F13)', () => {
+    const output = captureOutput();
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    checkStartup({ ...PRODUCTION, GMSHIELD_ALLOWED_HOSTS: ' ,a b' });
+    expect(exit).toHaveBeenCalledWith(REFUSED_EXIT_STATUS);
+    expect(output.lines()[0]).toMatchObject({ event: 'startup.refused', reason: 'setting.invalid', settings: ['GMSHIELD_ALLOWED_HOSTS'] });
+    expect(output.raw()).not.toContain('a b');
   });
 
   it('lets a valid start through', () => {
