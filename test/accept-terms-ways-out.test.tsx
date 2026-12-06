@@ -2,7 +2,13 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Story 10.2: the ways out of an account on an older version of the terms, and the toasts of its Account page. */
-const signOut = vi.hoisted(() => vi.fn(async () => undefined));
+/** F19: what `localStorage` held when the sign-out action ran. */
+const storedAtSignOut = vi.hoisted(() => ({ keys: null as string[] | null }));
+const signOut = vi.hoisted(() =>
+  vi.fn(async () => {
+    storedAtSignOut.keys = Object.keys(globalThis.localStorage);
+  }),
+);
 const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }));
 vi.mock('@/app/sign-in/actions', () => ({ signOutAction: signOut }));
 vi.mock('@/app/accept-terms/actions', () => ({ acceptTermsAction: async () => undefined }));
@@ -55,6 +61,19 @@ describe('the ways out of an account on an older version of the terms (Story 10.
     render(await AcceptTermsPage());
     await clickSair();
     expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('F19: "Sair" on the acceptance page removes the drafts, modes and save cards before the sign-out runs', async () => {
+    localStorage.clear();
+    localStorage.setItem('gmshield:draft:c1:new:questions', 'Pergunta');
+    localStorage.setItem('gmshield:mode:c1:new:questions', 'draft');
+    localStorage.setItem('gmshield:save:t1', '{}');
+    localStorage.setItem('gmshield:rolls:a1:s1', '[]');
+    storedAtSignOut.keys = null;
+    render(await AcceptTermsPage());
+    await clickSair();
+    expect(storedAtSignOut.keys).toEqual(['gmshield:rolls:a1:s1']);
+    localStorage.clear();
   });
 
   it('"Sair" on its Account page signs out', async () => {

@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 
-import { signOutAction } from '@/app/sign-in/actions';
 import { translator, type Language } from '@/messages';
 
 import styles from './AccountOnly.module.css';
 import { NotificationsProvider } from './notifications/NotificationsProvider';
 import { PillButton } from './PillButton';
 import { PillLink } from './PillLink';
+import { SignOutForm } from './SignOutForm';
 import { Logo } from './Logo';
 
 /**
@@ -33,9 +33,9 @@ export function AccountOnly({
             <PillLink href="/accept-terms" prefetch={false}>
               {t('legal.accept.back')}
             </PillLink>
-            <form action={signOutAction} className={styles.form}>
+            <SignOutForm className={styles.form}>
               <PillButton type="submit">{t('shell.signOut')}</PillButton>
-            </form>
+            </SignOutForm>
           </div>
         </header>
         <main id="content" className={styles.main}>

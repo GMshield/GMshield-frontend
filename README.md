@@ -337,8 +337,11 @@ they sit in `src/`.
   - The composer is a 48px pill textarea: Enter sends, Shift+Enter adds a line, and it grows to six lines (its `rows`
     by line count, and `field-sizing: content` where the browser has it; no style attribute). The send button is a
     48px outlined circle with an arrow, spoken "Enviar". The draft is kept per campaign in `localStorage`
-    (`gmshield:draft:<campaignId>`, every access in try/catch) and cleared on send. Under 768px the composer stays
-    pinned at the bottom (sticky) and answers use the body size.
+    (`gmshield:draft:<campaignId>`, every access in try/catch) and cleared on send. The unsent drafts, composer modes
+    and unsaved save cards (`gmshield:draft:*`, `gmshield:mode:*`, `gmshield:save:*`, `src/client/browser-drafts.ts`)
+    leave the browser when "Sair" is pressed (`SignOutForm`, before the Server Action) and when the sign-in screen or the
+    landing page shows without a session cookie (`ClearBrowserDrafts`, F19); the pending rolls (`gmshield:rolls:*`) stay. Under 768px the composer stays pinned at the bottom
+    (sticky) and answers use the body size.
   - On send the question shows at once in `--color-text-muted` with "Procurando nas fontes…" (no spinner). The browser
     posts it to `POST /api/v1/campaigns/{id}/turns` of this site (`postQuestion`, `src/client/conversation.ts`; the
     only `fetch` outside `src/server`, to a relative `/api/v1/` path, which `test/boundaries.test.ts` allows), whose

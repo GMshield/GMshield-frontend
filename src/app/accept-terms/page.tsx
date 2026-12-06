@@ -6,6 +6,7 @@ import { PillButton } from '@/components/PillButton';
 import { PillLink } from '@/components/PillLink';
 import { PreferencesForm } from '@/components/PreferencesForm';
 import { RateGate } from '@/components/RateGate';
+import { SignOutForm } from '@/components/SignOutForm';
 import { problemFields, translator } from '@/messages';
 import { currentPreferences } from '@/preferences';
 import { rateRefusal, rateWaitOf } from '@/request-rate';
@@ -13,7 +14,6 @@ import { currentAccount } from '@/server/accounts';
 import { acceptTermsPath, currentSessionToken, endedPath, renewPath, safeReturnPath, signedInPath, signedOutPath } from '@/server/session-cookies';
 
 import styles from '../page.module.css';
-import { signOutAction } from '../sign-in/actions';
 import { SIGN_IN_PATH } from '../sign-in/notice';
 import { acceptTermsAction } from './actions';
 
@@ -75,9 +75,9 @@ export default async function AcceptTermsPage({
               <PillLink href="/account" prefetch={false}>
                 {t('legal.accept.account')}
               </PillLink>
-              <form action={signOutAction}>
+              <SignOutForm>
                 <PillButton type="submit">{t('shell.signOut')}</PillButton>
-              </form>
+              </SignOutForm>
             </div>
           </div>
         </div>

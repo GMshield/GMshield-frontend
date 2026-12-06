@@ -21,6 +21,15 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined, set: () => undefined }),
 }));
 
+/** F19: what `localStorage` held when the sign-out action ran. */
+const storedAtSignOut = vi.hoisted(() => ({ keys: null as string[] | null }));
+const signOut = vi.hoisted(() =>
+  vi.fn(async () => {
+    storedAtSignOut.keys = Object.keys(globalThis.localStorage);
+  }),
+);
+vi.mock('@/app/sign-in/actions', () => ({ signOutAction: signOut }));
+
 // Story 1.14: the browser upload module, reduced to what the shell hands it.
 type StartUpload = (file: File, options: { metadata?: Record<string, string> }) => { done: Promise<never>; abort: () => Promise<void> };
 const startUpload = vi.fn<StartUpload>(() => ({ done: new Promise<never>(() => undefined), abort: async () => undefined }));
@@ -340,6 +349,22 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(link()).toBeNull();
     view.rerender(shell());
     expect(link()).toBeNull();
+  });
+
+  it('F19: the account menu\'s "Sair" removes the drafts, modes and save cards before the sign-out runs', async () => {
+    const user = userEvent.setup();
+    localStorage.clear();
+    localStorage.setItem('gmshield:draft:c1:new:questions', 'Pergunta');
+    localStorage.setItem('gmshield:mode:c1:new:questions', 'draft');
+    localStorage.setItem('gmshield:save:t1', '{}');
+    localStorage.setItem('gmshield:rolls:a1:s1', '[]');
+    storedAtSignOut.keys = null;
+    render(shell());
+    await user.click(screen.getByRole('button', { name: 'Conta de Mestre_Ana' }));
+    await user.click(within(screen.getByRole('group', { name: ptBR.shell.accountMenu })).getByRole('button', { name: 'Sair' }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(storedAtSignOut.keys).toEqual(['gmshield:rolls:a1:s1']);
+    localStorage.clear();
   });
 
   // Usability pass (2026-11-21): the account, the theme, the language and "Sair" are in the bar above the page.
