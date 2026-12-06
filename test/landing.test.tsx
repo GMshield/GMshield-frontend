@@ -228,6 +228,32 @@ describe('the landing page (/, Story 10.1)', () => {
     }
   });
 
+  it('F19: with no session cookie, the drafts, modes and save cards left in the browser go; the rolls stay', async () => {
+    await startBackend();
+    localStorage.clear();
+    localStorage.setItem('gmshield:draft:c1:new:questions', 'Pergunta');
+    localStorage.setItem('gmshield:mode:c1:new:questions', 'draft');
+    localStorage.setItem('gmshield:save:t1', '{}');
+    localStorage.setItem('gmshield:rolls:a1:s1', '[]');
+    expectSignedOut(render(await LandingPage()));
+    expect(Object.keys(localStorage)).toEqual(['gmshield:rolls:a1:s1']);
+    localStorage.clear();
+  });
+
+  it('F19: with a session cookie, the drafts stay, whether the account was read or the backend failed', async () => {
+    captureOutput();
+    for (const reply of [{ status: 200, body: { username: 'Mestre_Ana' } }, problem(500, 'server.unexpected')]) {
+      await startBackend(reply);
+      localStorage.clear();
+      localStorage.setItem('gmshield:draft:c1:new:questions', 'Pergunta');
+      signedIn();
+      render(await LandingPage());
+      expect(localStorage.getItem('gmshield:draft:c1:new:questions'), String(reply.status)).toBe('Pergunta');
+      cleanup();
+    }
+    localStorage.clear();
+  });
+
   it('prefetches no page, signed out or signed in', async () => {
     await startBackend({ status: 200, body: { username: 'Mestre_Ana' } });
     for (const [session, paths] of [

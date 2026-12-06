@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 
+import { DRAFT_PREFIX, MODE_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
 import {
   MODEL_TIER,
   defaultName,
@@ -60,23 +61,8 @@ import { SaveConfirmation, SaveContentField, SavedLink, saveFieldOf, saveRefusal
 
 /** The most lines the composer grows to; past them it scrolls. */
 export const COMPOSER_MAX_LINES = 6;
-/**
- * Where the unsent question of a campaign is kept in this browser (Story 2.4); from Story 3.10 one per conversation:
- * `<campaign>:<conversation>`, or `<campaign>:new:<area>` before a new conversation has its id.
- */
-export const DRAFT_PREFIX = 'gmshield:draft:';
-
-/**
- * Where the composer's mode (Story 5.3 part A: "Perguntar" or "Criar rascunho") is kept in this browser, beside the
- * unsent text: the same key after this prefix as the draft's ({@link draftKey}).
- */
-export const MODE_PREFIX = 'gmshield:mode:';
-
-/**
- * Story 5.4 part A: where a draft's save card keeps what the GM changed and did not save yet (its name, type and
- * content), in this browser, per turn: this prefix, then the turn's id. Cleared once the draft is saved or declined.
- */
-export const SAVE_PREFIX = 'gmshield:save:';
+/** The keys of what the GM wrote and did not send or save (F19: cleared when nobody is signed in here). */
+export { DRAFT_PREFIX, MODE_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
 
 /** The key of a conversation's draft after {@link DRAFT_PREFIX} (Story 3.10). */
 export function draftKey(campaignId: string, conversationId: string | null, area: Area): string {

@@ -3,7 +3,6 @@ import type { ReactNode } from 'react';
 import { changeScopeAction, chooseCampaignAction, openSavedAnswerAction } from '@/app/(signed-in)/campaigns/actions';
 import { createImageSetAction, dropSetImageAction, replaceSetImageAction } from '@/app/(signed-in)/image-set-actions';
 import { fileLimitAction } from '@/app/(signed-in)/upload-limit-action';
-import { signOutAction } from '@/app/sign-in/actions';
 import { translator } from '@/messages';
 import type { Preferences } from '@/preferences';
 import type { SidebarState } from '@/sidebar-cookie';
@@ -28,6 +27,7 @@ import styles from './Shell.module.css';
 import { ShellFrame } from './ShellPanel';
 import { ADD_FILE, SIDEBAR_ENTRIES, type EntryKey } from './shell-entries';
 import { Sidebar } from './Sidebar';
+import { SignOutForm } from './SignOutForm';
 import { NO_PLACES, type Belonging, type Material } from './uploads/types';
 import { uploadTexts } from './uploads/upload-texts';
 import { UploadsProvider } from './uploads/UploadsProvider';
@@ -202,12 +202,12 @@ export function Shell({
                         </p>
                       ) : null}
                       <PreferencesForm theme={preferences.theme} language={preferences.language} />
-                      <form action={signOutAction} className={accountStyles.signOut}>
+                      <SignOutForm className={accountStyles.signOut}>
                         <PillButton type="submit">
                           <NamedIcon name="signOut" size={18} />
                           {t('shell.signOut')}
                         </PillButton>
-                      </form>
+                      </SignOutForm>
                     </AccountMenu>
                   </div>
                 </div>

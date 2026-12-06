@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { ClearBrowserDrafts } from '@/components/ClearBrowserDrafts';
 import { Logo } from '@/components/Logo';
 import { PillLink } from '@/components/PillLink';
 import { PreferencesForm } from '@/components/PreferencesForm';
@@ -35,20 +36,20 @@ function oldNoticeLink(query: Query): string | null {
 }
 
 /**
- * Whether a live session is here. Without a session cookie the backend is not asked. A seal version that rose renews the
- * session and comes back; any other failure (an ended session, the backend down, a rate refusal) counts as signed out,
- * and nothing is said here.
+ * Whether a live session is here, and whether there is no session cookie at all (F19: then the GM's unsent drafts go).
+ * Without a session cookie the backend is not asked. A seal version that rose renews the session and comes back; any
+ * other failure (an ended session, the backend down, a rate refusal) counts as signed out, and nothing is said here.
  */
-async function isSignedIn(): Promise<boolean> {
+async function sessionHere(): Promise<{ readonly signedIn: boolean; readonly noCookie: boolean }> {
   const token = await currentSessionToken();
   if (token === null) {
-    return false;
+    return { signedIn: false, noCookie: true };
   }
   const account = await currentAccount(token);
   if (!account.ok && problemFields(account.problem).code === 'session.renewal_required') {
     redirect(renewPath('/'));
   }
-  return account.ok;
+  return { signedIn: account.ok, noCookie: false };
 }
 
 /**
@@ -61,12 +62,14 @@ export default async function LandingPage({ searchParams }: { readonly searchPar
   if (moved !== null) {
     redirect(moved);
   }
-  const [{ theme, language }, signedIn] = await Promise.all([currentPreferences(), isSignedIn()]);
+  const [{ theme, language }, { signedIn, noCookie }] = await Promise.all([currentPreferences(), sessionHere()]);
   const t = translator(language);
   const address = contactEmail();
   const [beforeAddress, afterAddress] = messagesFor(language).landing.contact.text.split('{address}');
   return (
     <div className={styles.page} id="top">
+      {/* F19: no session cookie here, so nobody is signed in in this browser. */}
+      {noCookie ? <ClearBrowserDrafts /> : null}
       <header className={styles.hero}>
         <LandingNav signedIn={signedIn} language={language} />
         <div className={styles.welcome}>

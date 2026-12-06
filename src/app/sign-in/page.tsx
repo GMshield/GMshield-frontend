@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { BlockedNotice } from '@/components/BlockedNotice';
+import { ClearBrowserDrafts } from '@/components/ClearBrowserDrafts';
 import { LogoMark } from '@/components/Logo';
 import { Notice } from '@/components/Notice';
 import { PasswordSignInForm } from '@/components/PasswordSignInForm';
@@ -76,6 +77,7 @@ export default async function SignInPage({ searchParams }: { readonly searchPara
       emailChanged={query.notice === EMAIL_CHANGED}
       signUp={await signUpOpen()}
       contact={contactEmail()}
+      clearDrafts={token === null}
     />
   );
 }
@@ -88,6 +90,7 @@ function SignInScreen({
   emailChanged,
   signUp,
   contact,
+  clearDrafts,
 }: {
   readonly preferences: Preferences;
   readonly notice: SignInNotice | null;
@@ -100,10 +103,16 @@ function SignInScreen({
   /** Whether password sign-up is open: then the password form, with "Entrar" as the one solid pill, comes first. */
   readonly signUp: boolean;
   readonly contact: string;
+  /**
+   * F19: whether this browser holds no session cookie, so nobody is signed in here and the GM's unsent drafts go. Not
+   * when a cookie is there but the account could not be read (the backend down): that GM may still be signed in.
+   */
+  readonly clearDrafts: boolean;
 }) {
   const t = translator(preferences.language);
   return (
     <>
+      {clearDrafts ? <ClearBrowserDrafts /> : null}
       {/* The theme and the language: settings of the screen, at its top right, apart from signing in. */}
       <header className={styles.top}>
         <PreferencesForm theme={preferences.theme} language={preferences.language} layout="inline" />
