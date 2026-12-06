@@ -1,5 +1,8 @@
 import 'server-only';
 
+import { closeSync, lstatSync, openSync, readSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
 /**
  * The frontend's settings, read from the environment and checked before anything starts.
  *
@@ -22,6 +25,14 @@ import 'server-only';
  *   default) answers every host. Its first entry, when it is a public host name without a port, is the site's canonical
  *   host (`security.txt`).
  *
+ * Security report F17 part A: the production secret `GMSHIELD_FRONTEND_CREDENTIAL` ({@link FILE_SECRETS}) may also come as
+ * a file named after it in {@link SECRETS_DIR}. The value is the file's whole content (UTF-8) with one trailing line end
+ * removed, then checked and used exactly as the same value from the environment; an empty file counts as unset. Any other
+ * file in the folder is ignored, and without the folder nothing changes. Refused, by name: a name both in the environment
+ * (not blank) and in a file (`setting.environment_and_file`); a listed file that cannot be read, is not a regular file,
+ * is larger than 64 KiB or is not UTF-8, a link to nothing included (`setting.file_unusable`); test mode beside a secret
+ * file, as beside the variable. A value from a file is never written into `process.env`, so no child process inherits it.
+ *
  * A refusal names settings and never holds a value.
  */
 export const MODE = 'GMSHIELD_MODE';
@@ -33,6 +44,12 @@ export const FRONTEND_CREDENTIAL = 'GMSHIELD_FRONTEND_CREDENTIAL';
 export const TEST_MODE_BACKEND_URL = 'http://stand-in-backend:8080'; // NOSONAR: test-mode address
 /** Test mode only: the backend's fixed test-mode credential (application-test-mode.yaml). Public, never a secret. */
 export const TEST_MODE_FRONTEND_CREDENTIAL = 'gmshield-test-mode-frontend-credential-not-a-secret'; // NOSONAR: public test value
+
+/** F17 part A: where the pipeline will mount the frontend's secrets (read-only), beside the certificates. Fixed. */
+export const SECRETS_DIR = '/run/gmshield/secrets';
+/** The secrets read from that folder; any other file there is ignored. */
+export const FILE_SECRETS: readonly string[] = [FRONTEND_CREDENTIAL];
+export const MAX_SECRET_FILE_BYTES = 64 * 1024;
 
 /** Where a blocked account can write (Story 8.2). Not a secret: it is shown to every blocked visitor. */
 export const CONTACT_EMAIL = 'GMSHIELD_CONTACT_EMAIL';
@@ -85,7 +102,13 @@ export type Settings = {
   readonly clientAddressHeader: string | null;
 };
 
-export type RefusalReason = 'mode.unknown' | 'setting.missing' | 'setting.invalid' | 'mode.test_with_production_secret';
+export type RefusalReason =
+  | 'mode.unknown'
+  | 'setting.missing'
+  | 'setting.invalid'
+  | 'mode.test_with_production_secret'
+  | 'setting.environment_and_file'
+  | 'setting.file_unusable';
 
 export class SettingsRefused extends Error {
   constructor(
@@ -128,6 +151,125 @@ function isHostEntry(entry: string): boolean {
   }
   const port = match[1];
   return port === undefined || (Number(port) >= 1 && Number(port) <= 65535);
+}
+
+/** The text without one trailing `\r\n` or `\n`; any other trailing character stays. */
+function withoutOneLineEnd(text: string): string {
+  if (text.endsWith('\r\n')) {
+    return text.slice(0, -2);
+  }
+  return text.endsWith('\n') ? text.slice(0, -1) : text;
+}
+
+/** A listed secret file that is there but cannot be used. Carries nothing: neither a path nor a value. */
+class UnusableSecretFile extends Error {}
+
+function errorCode(error: unknown): unknown {
+  return typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
+}
+
+/** The file's value, or null when there is no such file (or no folder); throws when it is there but cannot be used. */
+function secretFile(path: string): string | null {
+  let status;
+  try {
+    status = statSync(path);
+  } catch (error) {
+    if (errorCode(error) === 'ENOENT') {
+      // A link to nothing is there but cannot be read.
+      let link = false;
+      try {
+        link = lstatSync(path).isSymbolicLink();
+      } catch {
+        link = false;
+      }
+      if (link) {
+        throw new UnusableSecretFile();
+      }
+      return null;
+    }
+    throw new UnusableSecretFile();
+  }
+  if (!status.isFile() || status.size > MAX_SECRET_FILE_BYTES) {
+    throw new UnusableSecretFile();
+  }
+  // At most one byte past the limit is read, whatever the file holds by then.
+  const buffer = Buffer.alloc(MAX_SECRET_FILE_BYTES + 1);
+  try {
+    const descriptor = openSync(path, 'r');
+    let length = 0;
+    try {
+      let read = -1;
+      while (read !== 0 && length < buffer.length) {
+        read = readSync(descriptor, buffer, length, buffer.length - length, null);
+        length += read;
+      }
+    } finally {
+      closeSync(descriptor);
+    }
+    if (length > MAX_SECRET_FILE_BYTES) {
+      throw new UnusableSecretFile();
+    }
+    // ignoreBOM keeps a leading byte-order mark in the value, as the backend and the worker do.
+    return withoutOneLineEnd(new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buffer.subarray(0, length)));
+  } finally {
+    buffer.fill(0);
+  }
+}
+
+/**
+ * The values of {@link FILE_SECRETS} given as files in `folder` (not empty or blank), or a {@link SettingsRefused} that names the
+ * settings: a file that cannot be used, or a name also set (not blank) in the environment.
+ */
+export function secretFilesFrom(environment: Environment, folder: string = SECRETS_DIR): Readonly<Record<string, string>> {
+  const values: Record<string, string> = {};
+  const unusable: string[] = [];
+  const twice: string[] = [];
+  for (const name of FILE_SECRETS) {
+    let value: string | null;
+    try {
+      value = secretFile(join(folder, name));
+    } catch {
+      // The cause is never kept: it could name the path, never a value, but a refusal names settings only.
+      unusable.push(name);
+      continue;
+    }
+    if (value === null || value.trim() === '') {
+      continue; // empty or blank: unset, as a blank variable is
+    }
+    if (present(environment[name])) {
+      twice.push(name);
+    } else {
+      values[name] = value;
+    }
+  }
+  if (unusable.length > 0) {
+    throw new SettingsRefused('setting.file_unusable', unusable);
+  }
+  if (twice.length > 0) {
+    throw new SettingsRefused('setting.environment_and_file', twice);
+  }
+  return values;
+}
+
+/**
+ * A copy of the environment with the secrets given as files added ({@link secretFilesFrom}); the environment itself is
+ * never changed.
+ */
+export function withSecretFiles(environment: Environment, folder: string = SECRETS_DIR): Environment {
+  return { ...environment, ...secretFilesFrom(environment, folder) };
+}
+
+let secretFilesRead: { readonly folder: string; readonly values: Readonly<Record<string, string>> } | undefined;
+
+/**
+ * The secrets of this process given as files in `folder`, read once per folder (the start-up check has refused a start
+ * they do not allow). A changed file is seen only after a restart.
+ */
+function processSecretFiles(folder: string): Readonly<Record<string, string>> {
+  if (secretFilesRead?.folder !== folder) {
+    secretFilesRead = { folder, values: secretFilesFrom(process.env, folder) };
+  }
+  return secretFilesRead.values;
 }
 
 /** `GMSHIELD_ALLOWED_HOSTS` read: null when unset, else every entry in lower case; a malformed entry refuses. */
@@ -223,9 +365,13 @@ export function checkSettings(environment: Environment): Settings {
   return { testMode, backendUrl: withoutTrailingSlashes(backendUrl), frontendCredential, contactEmail, clientAddressHeader };
 }
 
-/** The settings of this process. The start-up check has already refused a start without them. */
-export function currentSettings(): Settings {
-  return checkSettings(process.env);
+/**
+ * The settings of this process, from its environment and its secret files in `folder` (read once; tests give theirs). The
+ * start-up check has already refused a start without them.
+ */
+export function currentSettings(folder: string = SECRETS_DIR): Settings {
+  const files = processSecretFiles(folder);
+  return checkSettings(Object.keys(files).length === 0 ? process.env : { ...process.env, ...files });
 }
 
 /**
