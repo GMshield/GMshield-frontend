@@ -1,0 +1,18 @@
+/* Story 10.4: the attribution's addresses, underlined in the text colour (4.5:1 or better on every theme). */
+.link {
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Story 10.4: the "Exemplo" mark after a system-tier source of the sample campaign, as the campaign switcher's. */
+.mark {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+  white-space: nowrap;
+}

@@ -273,6 +273,58 @@ describe('contrast (WCAG 2.1 AA, 4.5:1)', () => {
     }
   });
 
+  it('printed ink under the selection on a page picture: still 4.5:1 on white and on yellowed paper, in every theme', () => {
+    // 2026-11-23: the selection on a page picture is a translucent blue over the paper (the text layer is invisible),
+    // so what the GM reads while selecting is the printed ink over the paper under that blue.
+    const ink = hex('#111111');
+    const papers: [string, Rgb][] = [['white paper', [255, 255, 255]], ['yellowed paper', hex('#a29570')]];
+    for (const theme of THEMES) {
+      for (const [name, paper] of papers) {
+        expect(ratio(ink, over(role(theme, 'page-selection'), paper)), `${theme}: ink on selected ${name}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
+  it('the landing page (Story 10.1): the same colours in every theme, 4.5:1 on its flat page and on its solid pill', () => {
+    const names = ['canvas', 'text', 'cta-solid', 'cta-solid-text', 'accent', 'glass'].map((name) => `--color-landing-${name}`);
+    for (const name of names) {
+      expect(new Set(THEMES.map((theme) => ROLES.get(theme)?.get(name))).size, name).toBe(1);
+    }
+    const colour = (name: string) => opaque(role('dark', `landing-${name}`));
+    const page = colour('canvas');
+    const glass = over(role('dark', 'landing-glass'), page);
+    expect(ratio(colour('text'), page)).toBeGreaterThanOrEqual(AA);
+    expect(ratio(colour('text'), glass)).toBeGreaterThanOrEqual(AA);
+    // Hovered, the glass is laid over itself.
+    expect(ratio(colour('text'), over(role('dark', 'landing-glass'), glass))).toBeGreaterThanOrEqual(AA);
+    expect(ratio(colour('cta-solid-text'), colour('cta-solid'))).toBeGreaterThanOrEqual(AA);
+    expect(ratio(colour('accent'), page)).toBeGreaterThanOrEqual(NON_TEXT);
+    expect(PRIMITIVES.get('--landing-canvas')).toBe('#1a1a1a');
+  });
+
+  it('the landing page hero (Story 10.1): white text on the picture at full brightness, and on the glass over it', async () => {
+    const { data, info } = await sharp(BACKDROP).flatten({ background: '#1a0a05' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const text = opaque(role('dark', 'landing-text'));
+    const glass = role('dark', 'landing-glass');
+    let readable = 0;
+    let worstUnderGlass = Number.POSITIVE_INFINITY;
+    for (let y = 0; y < info.height; y += 1) {
+      for (let x = 0; x < info.width; x += 1) {
+        const i = (y * info.width + x) * 3;
+        const pixel: Rgb = [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0];
+        readable += ratio(text, pixel) >= AA ? 1 : 0;
+        // The navigation lies over the picture's top fifth: the dark ceiling, above every torch.
+        if (y < info.height / 5) {
+          worstUnderGlass = Math.min(worstUnderGlass, ratio(text, over(glass, pixel)));
+        }
+      }
+    }
+    // All but the flames.
+    expect(readable / (info.width * info.height)).toBeGreaterThan(0.99);
+    expect(worstUnderGlass).toBeGreaterThanOrEqual(AA);
+    expect(readFileSync(join(ROOT, 'src/app/landing.module.css'), 'utf8')).toMatch(/background-image: url\('\.\/assets\/backdrop\.webp'\);\s*background-position: 50% 0;/);
+  });
+
   it('sharp loads (it measures the backdrop)', async () => {
     const { info } = await sharp({ create: { width: 2, height: 2, channels: 3, background: '#ffffff' } }).raw().toBuffer({ resolveWithObject: true });
     expect(info.width).toBe(2);
@@ -353,6 +405,9 @@ describe('stylesheets', () => {
       ['components/Notice.module.css', '.link'],
       ['components/PreferencesForm.module.css', '.segment'],
       ['app/page.module.css', '.link'],
+      // Story 10.1: the landing page.
+      ['components/landing/LandingNav.module.css', '.link'],
+      ['app/landing.module.css', '.footerLink'],
       // Story 1.11: the shell's controls.
       ['components/Sidebar.module.css', '.entry'],
       ['components/Sidebar.module.css', '.add'],

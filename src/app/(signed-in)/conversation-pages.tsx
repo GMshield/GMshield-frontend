@@ -9,7 +9,9 @@ import { EmptyState, PageHeader } from '@/components/PageHeader';
 import { PillLink } from '@/components/PillLink';
 import { errorText, problemFields, translator, type Language, type Translate } from '@/messages';
 import { currentPreferences, currentViews } from '@/preferences';
+import type { LimitUse } from '@/limits';
 import { pageParam } from '@/paging';
+import { accountUsage } from '@/server/accounts';
 import {
   conversationDeletion,
   conversationTurns,
@@ -19,12 +21,21 @@ import {
   listConversations,
   type Area,
   type ConversationSummary,
+  type StoredTurn,
 } from '@/server/conversations';
+import { typeLabel, type NamedRecordType } from '@/record-types';
+import type { EditorTypeOption } from '@/components/RecordFieldsEditor';
+import { getArtifact } from '@/server/artifacts';
+import { getCampaign } from '@/server/library';
 import { listPage } from '@/server/list-page';
 import { listMaterials } from '@/server/materials';
 import { currentSessionToken } from '@/server/session-cookies';
 
+import { artifactTypeOptions } from './campaigns/[id]/artifacts/texts';
 import { deleteConversationAction, renameConversationAction } from './conversation-actions';
+import { firstRunGuide } from './first-run';
+import { sampleNamedTypes } from './systems/[id]/sample';
+import { systemRecordTypes } from './systems/rows';
 
 /**
  * The pages of the two conversation areas, Consultas (`/questions`) and Criação de Regras (`/rules`) (Story 3.10): the
@@ -58,10 +69,15 @@ export function conversationListRow(conversation: ConversationSummary, area: Are
  * An area's list (Story 3.10): its title and "Nova conversa" (the one solid pill), then the current campaign's
  * conversations of the area, the most recently asked first, paged (`?page=`) with the "Exibição" menu. An empty list
  * says so in one sentence, with "Nova conversa". With no campaign, the sentence says one is needed and links to a new
- * campaign. A list that cannot be loaded says why.
+ * campaign. A list that cannot be loaded says why. Story 10.5: while the account's first run is open, the first-run
+ * guidance takes the page instead.
  */
 export async function conversationListPage(area: Area, searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>) {
   const [query, { language }, views, token] = await Promise.all([searchParams, currentPreferences(), currentViews(), currentSessionToken()]);
+  const guide = await firstRunGuide(token ?? '', language);
+  if (guide !== null) {
+    return guide;
+  }
   const t = translator(language);
   const newConversation = (
     <PillLink href={`/${area}/new`} solid>
@@ -127,15 +143,94 @@ async function reviewLink(token: string): Promise<{ readonly href: string; reado
   return newest === undefined ? null : { href: `/files/${encodeURIComponent(newest.id)}`, name: newest.name };
 }
 
+/** What the conversation reads of its campaign (`campaignRecordTypes`). */
+type CampaignReads = {
+  readonly named: NamedRecordType[];
+  readonly options: EditorTypeOption[];
+  readonly partySet: boolean;
+  /** Story 10.4: whether it is the sample library's campaign, whose system-tier sources show the SRD's attribution. */
+  readonly sample: boolean;
+};
+
+/** Nothing read of the campaign: no type named or offered, and the party counted as set (no notice is shown). */
+const NO_CAMPAIGN_READS: CampaignReads = { named: [], options: [], partySet: true, sample: false };
+
+/**
+ * The record types of the campaign's system, read once: those the GM approved (Story 4.4 part B), which name a cited
+ * record's key (a core key needs none: the interface translates it); and (Story 5.4 part A) every core and approved type,
+ * named as here, which a draft's save card offers. None when the campaign or the list cannot be read: a key then shows
+ * as it is, and the card offers no type. Story 7.3: whether the campaign's party is set (a size or a level), which a
+ * draft asked on the page shows the notice by.
+ */
+async function campaignRecordTypes(
+  token: string,
+  campaignId: string,
+  t: Translate,
+): Promise<CampaignReads> {
+  const campaign = await getCampaign(token, campaignId);
+  if (!campaign.ok) {
+    return NO_CAMPAIGN_READS;
+  }
+  const [types, sampleTypes] = await Promise.all([
+    systemRecordTypes(token, campaign.data.system.id),
+    // Story 10.4: the sample library's own types name a cited sample record's type.
+    campaign.data.sample ? sampleNamedTypes(token, campaign.data.system.id) : [],
+  ]);
+  return {
+    named: [...types.filter((type) => type.core === null).map((type) => ({ key: type.key, name: type.name })), ...sampleTypes],
+    options: artifactTypeOptions(types, t),
+    partySet: campaign.data.partySize != null || campaign.data.partyLevel != null,
+    sample: campaign.data.sample,
+  };
+}
+
+/**
+ * Story 5.4 part A: the names of the artifacts the stored drafts were saved as, by id, for their links ("Salvo como
+ * artefato: «name»"); one that cannot be read is left out (its link then says only "Salvo como artefato").
+ */
+async function savedArtifactNames(token: string, campaignId: string, turns: readonly StoredTurn[]): Promise<Record<string, string>> {
+  const ids = turns.flatMap((turn) => (turn.saving?.state === 'saved' && turn.saving.artifactId ? [turn.saving.artifactId] : []));
+  const read = await Promise.all(ids.map((id) => getArtifact(token, campaignId, id)));
+  const names: Record<string, string> = {};
+  read.forEach((artifact, index) => {
+    if (artifact.ok) {
+      names[ids[index]!] = artifact.data.name;
+    }
+  });
+  return names;
+}
+
+/**
+ * Story 9.3: the account's questions of the day, for the composer; null for an account without limits, and when they
+ * cannot be read (the backend then decides).
+ */
+async function questionUse(token: string): Promise<LimitUse | null> {
+  const usage = await accountUsage(token);
+  return usage.ok && !usage.data.unlimited ? usage.data.questions : null;
+}
+
 /**
  * A new conversation of the area (Story 3.10): the current campaign's conversation screen with nothing asked yet (the
  * area's intro and examples, the cursor in the composer); its first question makes the conversation, which can then be
  * deleted (Story 3.10 part B; its dialog in words, as no count was read). With no campaign the composer is disabled with
- * the reason (Story 3.2).
+ * the reason (Story 3.2). Story 10.5: while the account's first run is open, the first-run guidance takes the page
+ * instead.
  */
 export async function newConversationPage(area: Area) {
   const [{ language }, token] = await Promise.all([currentPreferences(), currentSessionToken()]);
-  const [current, review] = await Promise.all([currentConversation(token ?? ''), reviewLink(token ?? '')]);
+  const guide = await firstRunGuide(token ?? '', language);
+  if (guide !== null) {
+    return guide;
+  }
+  const t = translator(language);
+  // Story 4.4 part B: the campaign's record types are read as soon as its id is known, beside the other reads.
+  const reading = currentConversation(token ?? '');
+  const [current, review, recordTypes, use] = await Promise.all([
+    reading,
+    reviewLink(token ?? ''),
+    reading.then((found) => (found.ok ? campaignRecordTypes(token ?? '', found.data.campaignId, t) : NO_CAMPAIGN_READS)),
+    questionUse(token ?? ''),
+  ]);
   if (!current.ok && problemFields(current.problem).code === 'request.not_found') {
     return <NoCampaignConversation language={language} area={area} />;
   }
@@ -149,6 +244,12 @@ export async function newConversationPage(area: Area) {
       campaignId={current.data.campaignId}
       hasSources={current.data.hasSources}
       review={review}
+      recordTypes={recordTypes.named}
+      attribution={recordTypes.sample ? t('sample.attribution') : undefined}
+      sampleMark={recordTypes.sample ? t('shell.sampleMark') : undefined}
+      saveTypes={recordTypes.options}
+      partySet={recordTypes.partySet}
+      questionUse={use}
       area={area}
       deleteAction={deleteConversationAction}
     />
@@ -159,21 +260,33 @@ export async function newConversationPage(area: Area) {
  * An opened conversation (Story 3.10): its stored turns with their answers and references, and the composer, which
  * continues it. Another account's id, an unknown one or a malformed one is the single "Não encontrado." page; a
  * conversation of the other area opens under its own area's address. Story 3.10 part B: how many questions its deletion
- * takes is read with it, for "Excluir"'s dialog; a count that cannot be read leaves the dialog in words. Story 3.12: a
+ * takes is read with it, for "Excluir"'s dialog; a count that cannot be read leaves the dialog in words. Story 5.4 part
+ * B: so are the artifacts saved from it, named with their record type's label, which the dialog lists to tick (none
+ * when the read failed: the plain dialog, which keeps them all). Story 3.12: a
  * `turn` (the `?turn=` of a saved item's "Ir") opens it scrolled to that answer, with focus on it; anything that is not
  * an id is ignored, and a turn not among those loaded leaves it at its last turn.
  */
 export async function openedConversationPage(area: Area, id: string, turn?: string | string[]) {
   const [{ language }, token] = await Promise.all([currentPreferences(), currentSessionToken()]);
+  const t = translator(language);
   if (!isId(id)) {
     notFoundFor({ code: 'request.not_found' });
   }
-  const [conversation, turns, current, review, deletion] = await Promise.all([
-    getConversation(token ?? '', id),
-    conversationTurns(token ?? '', id),
+  // Story 4.4 part B: the campaign's record types are read as soon as the conversation names its campaign.
+  const opened = getConversation(token ?? '', id);
+  const storedTurns = conversationTurns(token ?? '', id);
+  const [conversation, turns, current, review, deletion, recordTypes, savedNames, use] = await Promise.all([
+    opened,
+    storedTurns,
     currentConversation(token ?? ''),
     reviewLink(token ?? ''),
     conversationDeletion(token ?? '', id),
+    opened.then((found) => (found.ok ? campaignRecordTypes(token ?? '', found.data.campaignId, t) : NO_CAMPAIGN_READS)),
+    // Story 5.4 part A: the saved drafts' artifacts, named for their links.
+    Promise.all([opened, storedTurns]).then(([found, read]) =>
+      found.ok && read.ok ? savedArtifactNames(token ?? '', found.data.campaignId, read.data.items) : {},
+    ),
+    questionUse(token ?? ''),
   ]);
   if (!conversation.ok) {
     notFoundFor(conversation.problem);
@@ -203,6 +316,24 @@ export async function openedConversationPage(area: Area, id: string, turn?: stri
       stored={turns.data.items}
       questions={deletion.ok ? deletion.data.questions : null}
       deleteAction={deleteConversationAction}
+      deleteArtifacts={
+        deletion.ok
+          ? deletion.data.artifacts.map((artifact) => ({
+              id: artifact.id,
+              name: artifact.name,
+              typeLabel: typeLabel(artifact.recordType, recordTypes.named, t),
+              overrides: artifact.overrides,
+              shared: artifact.shared,
+            }))
+          : []
+      }
+      recordTypes={recordTypes.named}
+      attribution={recordTypes.sample ? t('sample.attribution') : undefined}
+      sampleMark={recordTypes.sample ? t('shell.sampleMark') : undefined}
+      saveTypes={recordTypes.options}
+      partySet={recordTypes.partySet}
+      questionUse={use}
+      savedNames={savedNames}
     />
   );
 }

@@ -38,6 +38,7 @@ const LABELS = {
   current: ptBR.shell.currentMark,
   all: ptBR.shell.allCampaigns,
   create: ptBR.shell.newCampaign,
+  sample: ptBR.shell.sampleMark,
 };
 
 /** An action that records what was posted and answers what it is told, one answer per call. */
@@ -59,6 +60,30 @@ afterEach(() => {
 });
 
 describe('the campaign switcher (Story 3.2)', () => {
+  it('marks the sample library\'s campaign "Exemplo" in words (Story 10.4), and no other', async () => {
+    const user = userEvent.setup();
+    const { action } = recorder([]);
+    const SAMPLE = '0190a0b0-0000-7000-8000-000000000050';
+    render(
+      <CampaignSwitcher
+        labels={LABELS}
+        current={{ id: FIRST, name: 'Primeira campanha' }}
+        campaigns={[...CAMPAIGNS, { id: SAMPLE, name: 'Campanha de exemplo', system: 'D&D SRD 5.2.1 (exemplo)', sample: true }]}
+        placement="sidebar"
+        action={action}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Primeira campanha' }));
+    const items = within(screen.getByRole('list', { name: 'Suas campanhas' })).getAllByRole('listitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      'Mesa de quintaD&D 5.2.1',
+      'Primeira campanhaSistema sem nomeatual',
+      'Campanha de exemploD&D SRD 5.2.1 (exemplo)Exemplo',
+    ]);
+    expect(ptBR.shell.sampleMark).toBe('Exemplo');
+    expect(en.shell.sampleMark).toBe('Sample');
+  });
+
   it('opens a list of the campaigns in use with their system, the current one marked in words, then the two links', async () => {
     const user = userEvent.setup();
     const { action } = recorder([]);

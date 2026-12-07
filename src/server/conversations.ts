@@ -1,6 +1,9 @@
 import 'server-only';
 
+import { rateWaitOf } from '../request-rate';
+
 import { call, type CallOptions, type Result } from './accounts';
+import { addClientAddress } from './backend/client';
 import type { components } from './backend/generated/public';
 import { errorType } from './health';
 import { logEvent } from './log';
@@ -16,7 +19,8 @@ import { outgoingTraceparent, traceFrom } from './trace';
  * same list), one conversation with its stored turns,
  * its rename, and a question that continues a conversation or starts one in an area; from Story 3.10 part B what goes
  * with a conversation and its deletion; from Story 3.11 a turn's dismissal and its undo; from Story 3.12 a turn's
- * bookmark, its removal and the account's saved answers. The backend takes the owner from
+ * bookmark, its removal and the account's saved answers; from Story 5.4 part A a draft saved as an artifact, its save
+ * declined and offered again. The backend takes the owner from
  * the session token alone; another owner's campaign or turn answers `request.not_found`. Nothing here logs a question
  * or an answer's text.
  */
@@ -40,14 +44,24 @@ export type ConversationTurns = Schemas['ConversationTurns'];
 export type ConversationChange = Schemas['ConversationChange'];
 /** Story 3.10 part B: what goes with a conversation if it is deleted (its questions). */
 export type ConversationDeletion = Schemas['ConversationDeletion'];
+export type ConversationDeletionArtifact = Schemas['ConversationDeletionArtifact'];
+/** Story 5.4 part A: what a draft is saved as, and the artifact it becomes. */
+export type SavedDraft = Schemas['SavedDraft'];
+export type SavedArtifact = Schemas['Artifact'];
 /** Story 3.12: a saved answer, and a page of them. */
 export type SavedAnswer = Schemas['SavedAnswer'];
 export type SavedAnswerPage = Schemas['SavedAnswerPage'];
 /** The areas of the sidebar a conversation belongs to (Story 3.10). */
 export const AREAS = ['questions', 'rules'] as const;
 export type Area = (typeof AREAS)[number];
-/** Where a question goes (Story 3.10): a conversation to continue, or the area of a new one. */
-export type QuestionTarget = { readonly conversationId?: string; readonly area?: Area };
+/** What the GM asks for in a turn (Story 5.3 part A): a question (the default), or a draft. */
+export const TURN_KINDS = ['question', 'draft'] as const;
+export type TurnKind = (typeof TURN_KINDS)[number];
+/**
+ * Where a question goes (Story 3.10): a conversation to continue, or the area of a new one. Story 5.3 part A: and what it
+ * asks for (`kind`; absent: a question).
+ */
+export type QuestionTarget = { readonly conversationId?: string; readonly area?: Area; readonly kind?: TurnKind };
 
 /** A campaign or turn id as the backend mints it (a UUID); anything else is one nowhere. */
 const ID = /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
@@ -67,7 +81,8 @@ export function currentConversation(sessionToken: string, options: CallOptions =
 
 /**
  * Records a question on the campaign: the turn, its conversation and its language. Story 3.10: in the conversation
- * `target` names, or in a new one of its area; with neither, the campaign's latest questions conversation.
+ * `target` names, or in a new one of its area; with neither, the campaign's latest questions conversation. Story 5.3
+ * part A: with the target's `kind` when it has one.
  */
 export function askQuestion(
   sessionToken: string,
@@ -79,7 +94,12 @@ export function askQuestion(
   return call('conversations.ask', options, (client) =>
     client.POST('/api/v1/campaigns/{campaignId}/turns', {
       params: { header: { 'X-Session-Token': sessionToken }, path: { campaignId } },
-      body: { question, ...(target.conversationId === undefined ? {} : { conversationId: target.conversationId }), ...(target.area === undefined ? {} : { area: target.area }) },
+      body: {
+        question,
+        ...(target.conversationId === undefined ? {} : { conversationId: target.conversationId }),
+        ...(target.area === undefined ? {} : { area: target.area }),
+        ...(target.kind === undefined ? {} : { kind: target.kind }),
+      },
     }),
   );
 }
@@ -138,7 +158,10 @@ export function renameConversation(
   );
 }
 
-/** What goes with one of the account's conversations if it is deleted (Story 3.10 part B); `request.not_found` otherwise. */
+/**
+ * What goes with one of the account's conversations if it is deleted (Story 3.10 part B): its questions, and (Story 5.4
+ * part B) the artifacts saved from it that are not being deleted, oldest first; `request.not_found` otherwise.
+ */
 export function conversationDeletion(
   sessionToken: string,
   conversationId: string,
@@ -153,12 +176,21 @@ export function conversationDeletion(
 
 /**
  * Deletes one of the account's conversations with its questions, answers and references (Story 3.10 part B; 202, no
- * body: the removal runs in the backend); `request.not_found` for any other id, one already deleted included.
+ * body: the removal runs in the backend); `request.not_found` for any other id, one already deleted included. From Story
+ * 5.4 part B the artifacts saved from it among `artifactIds` (0 to 64; none keeps them all) go with it, in the same
+ * request (`POST /api/v1/conversations/{id}/deletion`); an id that is not one of them is ignored by the backend, and a
+ * malformed list is `request.invalid` on `artifactIds`.
  */
-export function deleteConversation(sessionToken: string, conversationId: string, options: CallOptions = {}): Promise<Result<undefined>> {
+export function deleteConversation(
+  sessionToken: string,
+  conversationId: string,
+  artifactIds: readonly string[] = [],
+  options: CallOptions = {},
+): Promise<Result<undefined>> {
   return call('conversations.delete', options, (client) =>
-    client.DELETE('/api/v1/conversations/{conversationId}', {
+    client.POST('/api/v1/conversations/{conversationId}/deletion', {
       params: { header: { 'X-Session-Token': sessionToken }, path: { conversationId } },
+      body: { artifactIds: [...artifactIds] },
     }),
   );
 }
@@ -209,6 +241,38 @@ export function bookmarkTurn(sessionToken: string, turnId: string, options: Call
 export function unbookmarkTurn(sessionToken: string, turnId: string, options: CallOptions = {}): Promise<Result<undefined>> {
   return call('conversations.unbookmark', options, (client) =>
     client.DELETE('/api/v1/turns/{turnId}/bookmark', { params: { header: { 'X-Session-Token': sessionToken }, path: { turnId } } }),
+  );
+}
+
+/**
+ * Saves a done draft as an artifact of its conversation's campaign (Story 5.4 part A): 201 with the artifact;
+ * `request.invalid` naming the field outside its limits (`recordType`, `name`, `content`),
+ * `conversation.turn_not_saveable` for a turn that is not offered, `conversation.turn_saved` for one saved already, and
+ * `request.not_found` for a turn that is not the account's or is of a conversation being deleted.
+ */
+export function saveDraft(sessionToken: string, turnId: string, body: SavedDraft, options: CallOptions = {}): Promise<Result<SavedArtifact>> {
+  return call('conversations.save_draft', options, (client) =>
+    client.POST('/api/v1/turns/{turnId}/artifact', {
+      params: { header: { 'X-Session-Token': sessionToken }, path: { turnId } },
+      body,
+    }),
+  );
+}
+
+/**
+ * "Agora não" on a draft's save confirmation (Story 5.4 part A): 204, also for a draft declined already;
+ * `conversation.turn_not_saveable` and `conversation.turn_saved` as {@link saveDraft}, not found as above.
+ */
+export function declineDraftSave(sessionToken: string, turnId: string, options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('conversations.save_decline', options, (client) =>
+    client.PUT('/api/v1/turns/{turnId}/save-decline', { params: { header: { 'X-Session-Token': sessionToken }, path: { turnId } } }),
+  );
+}
+
+/** "Salvar como artefato" (Story 5.4 part A): the draft offered again; 204, also for one offered already. */
+export function reopenDraftSave(sessionToken: string, turnId: string, options: CallOptions = {}): Promise<Result<undefined>> {
+  return call('conversations.save_reopen', options, (client) =>
+    client.DELETE('/api/v1/turns/{turnId}/save-decline', { params: { header: { 'X-Session-Token': sessionToken }, path: { turnId } } }),
   );
 }
 
@@ -329,6 +393,14 @@ export type StreamRelayOptions = {
   readonly baseUrl?: string;
 };
 
+const TOO_MANY_REQUESTS = 429;
+const STREAM_HEADERS = {
+  'Content-Type': EVENT_STREAM,
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+  'X-Accel-Buffering': 'no',
+} as const;
+
 /**
  * Relays `GET /api/v1/turns/{id}/events` to the backend and its event stream back, never buffered.
  *
@@ -338,7 +410,9 @@ export type StreamRelayOptions = {
  *   `Last-Event-ID` go to the backend: the request's header, or else its `lastEventId` query (Story 2.6), each only
  *   when it is a sequence. There is no time limit: the stream lives as long as the answer. When the browser
  *   leaves, the backend request is aborted (the backend never stops the answer for that).
- * - The answer goes back with its status and only its content type, `no-store`, `nosniff` and `X-Accel-Buffering: no`.
+ * - Refused for the request rate (Story 9.4), the stream is empty and says how long the browser waits before it opens
+ *   it again, after the last event it has.
+ * - Any other answer goes back with its status and only its content type, `no-store`, `nosniff` and `X-Accel-Buffering: no`.
  */
 export async function relayTurnEvents(request: StreamRequest, turnId: string, options: StreamRelayOptions = {}): Promise<Response> {
   const trace = traceFrom(request.headers.get('traceparent'));
@@ -356,6 +430,7 @@ export async function relayTurnEvents(request: StreamRequest, turnId: string, op
     traceparent: outgoingTraceparent(trace),
     accept: EVENT_STREAM,
   });
+  addClientAddress(headers, request.headers);
   if (request.sessionToken !== null) {
     headers.set('x-session-token', request.sessionToken);
   }
@@ -377,14 +452,17 @@ export async function relayTurnEvents(request: StreamRequest, turnId: string, op
     return relayProblem(503, 'server', 'server.unavailable', 'Service unavailable', trace.traceId);
   }
   logEvent('INFO', UNIT, 'turn_events.relayed', trace.traceId, { backendStatus: answer.status });
+  const wait = answer.status === TOO_MANY_REQUESTS ? rateWaitOf(await answer.clone().json().catch(() => null)) : null;
+  if (wait !== null) {
+    // An EventSource gives up on a 429 and never sees its headers: an empty stream tells it when to come back.
+    return new Response(`retry: ${wait * 1000}\n\n`, { status: 200, headers: STREAM_HEADERS });
+  }
   const streaming = answer.ok && (answer.headers.get('content-type') ?? '').startsWith(EVENT_STREAM);
   return new Response(answer.body, {
     status: answer.status,
     headers: {
+      ...STREAM_HEADERS,
       'Content-Type': streaming ? EVENT_STREAM : PROBLEM,
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Accel-Buffering': 'no',
     },
   });
 }

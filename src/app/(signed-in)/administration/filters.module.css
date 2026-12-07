@@ -1,0 +1,49 @@
+/* The filters of the pages of Administração (Story 9.1): bordered fields, as in every form, on one line where they fit. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-4);
+  min-width: 0;
+  margin: 0;
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.label {
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+}
+
+.input {
+  width: 14rem;
+  min-width: 0;
+  min-height: var(--space-touch-target);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-field);
+  background-color: var(--color-field);
+  color: var(--color-text);
+  font: inherit;
+  transition: border-color var(--motion-fade) ease-out;
+}
+
+.input:hover {
+  border-color: var(--color-text);
+}
+
+@media (max-width: 767px) {
+  .field {
+    width: 100%;
+  }
+
+  .input {
+    flex: 1;
+  }
+}

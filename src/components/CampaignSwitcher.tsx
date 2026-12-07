@@ -9,8 +9,8 @@ import { CAMPAIGN_ACTION_START, type CampaignActionState } from '@/app/(signed-i
 import styles from './CampaignSwitcher.module.css';
 import { NamedIcon } from './Icons';
 
-/** A campaign the switcher offers: its id, its name and its system's words. */
-export type SwitcherCampaign = { readonly id: string; readonly name: string; readonly system: string };
+/** A campaign the switcher offers: its id, its name, its system's words and (Story 10.4) whether it is the sample one. */
+export type SwitcherCampaign = { readonly id: string; readonly name: string; readonly system: string; readonly sample?: boolean };
 
 export type CampaignSwitcherLabels = {
   /** The words for no current campaign: the button's text then. */
@@ -25,6 +25,8 @@ export type CampaignSwitcherLabels = {
   readonly all: string;
   /** "Nova campanha". */
   readonly create: string;
+  /** "Exemplo": the mark of the sample library's campaign (Story 10.4). */
+  readonly sample: string;
 };
 
 export type CampaignSwitcherProps = {
@@ -107,6 +109,7 @@ export function CampaignSwitcher({ labels, current, campaigns, placement, action
                 <>
                   <span className={styles.name}>{campaign.name}</span>
                   <span className={styles.system}>{campaign.system}</span>
+                  {campaign.sample === true ? <span className={styles.sample}>{labels.sample}</span> : null}
                   {isCurrent ? (
                     <span className={styles.mark}>
                       <NamedIcon name="check" size={14} />

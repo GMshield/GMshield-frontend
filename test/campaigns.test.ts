@@ -24,11 +24,13 @@ const { default: CampaignPage } = await import('@/app/(signed-in)/campaigns/[id]
 const { default: RenameCampaignPage } = await import('@/app/(signed-in)/campaigns/[id]/edit/page');
 const {
   archiveCampaignAction,
+  changePartyAction,
   changeScopeAction,
   chooseCampaignAction,
   createCampaignAction,
   deleteCampaignAction,
   openConversationAction,
+  openSampleLibraryAction,
   openSavedAnswerAction,
   renameCampaignAction,
 } = await import('@/app/(signed-in)/campaigns/actions');
@@ -36,6 +38,7 @@ const ptBR = (await import('@/messages/pt-BR.json')).default;
 const en = (await import('@/messages/en.json')).default;
 const { startScripted } = await import('./support/servers');
 type ScopeFormState = import('@/components/ScopeControls').ScopeFormState;
+const { NO_PARTY_ANSWER } = await import('@/app/(signed-in)/campaigns/form-state');
 type Scripted = Awaited<ReturnType<typeof startScripted>>;
 
 const SESSION = 'sessionTokenBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
@@ -189,7 +192,7 @@ describe('Minhas Mesas (Story 3.2)', () => {
     cookieJar['__Host-gmshield-lang'] = 'en';
     html = renderToStaticMarkup(await CampaignsPage({ searchParams: query({ archived: 'true' }) }));
     expect(html).toContain('No archived campaign.');
-    expect(ptBR.campaigns.empty).toBe('Uma campanha reúne as conversas e os materiais de uma mesa de jogo.');
+    expect(ptBR.campaigns.empty).toBe('Uma campanha reúne as conversas, os materiais e os artefatos de uma mesa de jogo.');
   });
 
   it('a long list is paged within its filter: the page links keep "Arquivadas", and each page is one call', async () => {
@@ -326,6 +329,10 @@ describe('a campaign page (Story 3.2)', () => {
       expect(linkTo(html, `/campaigns/${ID}?tab=overview`)).toContain('aria-current="page"');
       expect(linkTo(html, `/campaigns/${ID}?tab=scope`)).not.toContain('aria-current');
       expect(linkTo(html, `/campaigns/${ID}?tab=conversations`)).not.toContain('aria-current');
+      // Story 7.2: the item encyclopedia is the last tab.
+      expect(linkTo(html, `/campaigns/${ID}?tab=items`)).not.toContain('aria-current');
+      expect(html).toContain(`>${messages.campaigns.page.items}</a>`);
+      expect(html.lastIndexOf('?tab=items"')).toBeGreaterThan(html.lastIndexOf('?tab=artifacts"'));
       expect(html).toMatch(new RegExp(`<a[^>]*href="/systems/${DND_ID}"[^>]*>D&amp;D 5.2.1</a>`));
       expect(html).not.toContain(messages.campaigns.page.archived);
       expect(html).not.toContain(messages.campaigns.page.isCurrent);
@@ -566,7 +573,7 @@ describe('deleting a campaign (Story 3.2 part B)', () => {
     const routes: Record<string, { status: number; body: unknown }> = {
       [`GET /api/v1/campaigns/${ID}`]: { status: 200, body: THURSDAY },
       'GET /api/v1/campaigns/current': { status: 200, body: FIRST },
-      [`GET /api/v1/campaigns/${ID}/deletion`]: { status: 200, body: { conversations: 1, materials: 2 } },
+      [`GET /api/v1/campaigns/${ID}/deletion`]: { status: 200, body: { conversations: 1, materials: 2, artifacts: 3 } },
     };
     const server = await useBackend(routes);
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
@@ -576,7 +583,7 @@ describe('deleting a campaign (Story 3.2 part B)', () => {
       expect(html).toMatch(pill);
       expect(html).toMatch(new RegExp(`<button[^>]*aria-haspopup="dialog"[^>]*>${messages.campaigns.page.delete}</button>`));
       // The dialog is rendered closed, already naming the counts of this campaign.
-      expect(html).toContain(language === 'en' ? 'Going with it: 1 conversation and 2 materials of this campaign.' : 'Vão junto: 1 conversa e 2 materiais desta campanha.');
+      expect(html).toContain(language === 'en' ? 'Going with it: 1 conversation, 2 materials and 3 artifacts of this campaign.' : 'Vão junto: 1 conversa, 2 materiais e 3 artefatos desta campanha.');
       expect(html.indexOf(`>${messages.campaigns.page.archive}</button>`)).toBeLessThan(html.indexOf(`>${messages.campaigns.page.delete}</button>`));
       expect(solids(html)).toEqual([messages.campaigns.page.use]);
     }
@@ -596,7 +603,7 @@ describe('deleting a campaign (Story 3.2 part B)', () => {
       [`GET /api/v1/campaigns/${ID}/deletion`]: problem(503, 'backend.unavailable'),
     });
     const html = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query() }));
-    expect(html).toContain('Vão junto as conversas e os materiais desta campanha. Isso não pode ser desfeito.');
+    expect(html).toContain('Vão junto as conversas, os materiais e os artefatos desta campanha. Isso não pode ser desfeito.');
     expect(html).toMatch(/<button[^>]*data-variant="danger"[^>]*>Excluir<\/button>/);
   });
 
@@ -774,5 +781,205 @@ describe("a campaign's scope (Story 3.6)", () => {
     missing.delete('otherTier');
     expect((await changeScopeAction(NO_SCOPE_ANSWER, missing)).error).toBe('O pedido não é válido.');
     expect(server.calls).toEqual([]);
+  });
+});
+
+describe("a campaign's party (Story 7.1)", () => {
+  const PUT = `PUT /api/v1/campaigns/${ID}/party`;
+  const GET = `GET /api/v1/campaigns/${ID}`;
+  const party = (fields: Record<string, string>) => form({ id: ID, version: '2', size: '', level: '', ...fields });
+  const rows = (html: string) =>
+    [...html.matchAll(/<dt>([^<]*)<\/dt><dd[^>]*>([^<]*)<\/dd>/g)].map((match) => [match[1], match[2]]);
+
+  it('matrix row "Not set": both rows read "Não definido" with the sentence on what they are for, and "Alterar", in both languages', async () => {
+    await useBackend({ [GET]: { status: 200, body: { ...THURSDAY, partySize: null, partyLevel: null } }, 'GET /api/v1/campaigns/current': { status: 200, body: FIRST } });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query() }));
+      expect(rows(html)).toEqual(
+        expect.arrayContaining([
+          [messages.campaigns.page.partySize, messages.campaigns.page.notSet],
+          [messages.campaigns.page.partyLevel, messages.campaigns.page.notSet],
+        ]),
+      );
+      expect(html).toContain(messages.campaigns.page.partyPurpose);
+      expect(html).toMatch(new RegExp(`<section[^>]*aria-label="${messages.campaigns.party.label}"`));
+      expect(html).toMatch(new RegExp(`<button[^>]*>${messages.campaigns.party.change}</button>`));
+    }
+  });
+
+  it('matrix rows "Set" and "High level": the rows show the values, with no sentence; another tab shows neither', async () => {
+    const routes: Record<string, { status: number; body: unknown }> = {
+      [GET]: { status: 200, body: { ...THURSDAY, partySize: 4, partyLevel: 40 } },
+      'GET /api/v1/campaigns/current': { status: 200, body: FIRST },
+    };
+    await useBackend(routes);
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const html = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query() }));
+    expect(rows(html)).toEqual(expect.arrayContaining([['Jogadores', '4'], ['Nível do grupo', '40']]));
+    expect(html).not.toContain(ptBR.campaigns.page.partyPurpose);
+    expect(html).not.toContain(ptBR.campaigns.page.notSet);
+    // One value set still says what they are for.
+    routes[GET] = { status: 200, body: { ...THURSDAY, partySize: 4, partyLevel: null } };
+    const one = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query() }));
+    expect(rows(one)).toEqual(expect.arrayContaining([['Jogadores', '4'], ['Nível do grupo', 'Não definido']]));
+    expect(one).toContain(ptBR.campaigns.page.partyPurpose);
+    const scope = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query({ tab: 'scope' }) }));
+    expect(scope).not.toContain(ptBR.campaigns.page.partySize);
+    expect(scope).not.toContain(`aria-label="${ptBR.campaigns.party.label}"`);
+  });
+
+  it('matrix row "Set": the values go on the version read, the toast says when it applies, and the page is refreshed', async () => {
+    const saved = { ...THURSDAY, version: 3, partySize: 4, partyLevel: 5 };
+    const server = await useBackend({ [PUT]: { status: 200, body: saved } });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const answer = await changePartyAction(NO_PARTY_ANSWER, party({ size: '4', level: ' 5 ' }));
+    expect(answer).toEqual({ version: 3, size: 4, level: 5, error: null, field: null, stale: false, saved: true, serial: 1 });
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ version: 2, size: 4, level: 5 });
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
+  it('matrix row "Clear one": an empty field is sent as null', async () => {
+    const server = await useBackend({ [PUT]: { status: 200, body: { ...THURSDAY, version: 3, partySize: 4, partyLevel: null } } });
+    const answer = await changePartyAction(NO_PARTY_ANSWER, party({ size: '4' }));
+    expect(answer).toMatchObject({ saved: true, size: 4, level: null });
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ version: 2, size: 4, level: null });
+  });
+
+  it('matrix row "Invalid": the backend\'s refusal stays beside its field, in both languages', async () => {
+    const routes: Record<string, { status: number; body: unknown }> = { [PUT]: problem(400, 'request.party_size_invalid', { min: 1, max: 20 }) };
+    const server = await useBackend(routes);
+    for (const [language, text] of [['pt-BR', 'Informe um número inteiro de 1 a 20.'], ['en', 'Enter a whole number from 1 to 20.']] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const answer = await changePartyAction(NO_PARTY_ANSWER, party({ size: '21', level: '5' }));
+      expect(answer).toMatchObject({ error: text, field: 'size', saved: false, stale: false });
+    }
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ version: 2, size: 21, level: 5 });
+    routes[PUT] = problem(400, 'request.party_level_invalid', { min: 1, max: 999 });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    expect(await changePartyAction(NO_PARTY_ANSWER, party({ level: '1000' }))).toMatchObject({
+      error: 'Informe um número inteiro de 1 a 999.',
+      field: 'level',
+    });
+    expect(JSON.parse(server.calls.at(-1)!.body)).toEqual({ version: 2, size: null, level: 1000 });
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('a value that is not digits only is refused beside its field before the backend is called; a malformed form never reaches it', async () => {
+    const server = await useBackend({});
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    expect(await changePartyAction(NO_PARTY_ANSWER, party({ size: 'x' }))).toMatchObject({
+      error: 'Informe um número inteiro de 1 a 20.',
+      field: 'size',
+      serial: 1,
+    });
+    expect(await changePartyAction(NO_PARTY_ANSWER, party({ size: '4', level: '-1' }))).toMatchObject({
+      error: 'Informe um número inteiro de 1 a 999.',
+      field: 'level',
+    });
+    // A decimal, whole or not, is refused too: "1.000" (one thousand in pt-BR) is never saved as 1.
+    for (const level of ['1.000', '2,5', '4.0']) {
+      expect(await changePartyAction(NO_PARTY_ANSWER, party({ level }))).toMatchObject({ error: 'Informe um número inteiro de 1 a 999.', field: 'level' });
+    }
+    for (const size of ['4.0', '20,0']) {
+      expect(await changePartyAction(NO_PARTY_ANSWER, party({ size }))).toMatchObject({ error: 'Informe um número inteiro de 1 a 20.', field: 'size' });
+    }
+    for (const fields of [{ id: '../x' }, { version: '-1' }, { version: 'x' }] as Record<string, string>[]) {
+      expect(await changePartyAction(NO_PARTY_ANSWER, party(fields))).toMatchObject({ error: 'O pedido não é válido.', field: null });
+    }
+    expect(server.calls).toEqual([]);
+  });
+
+  it('matrix row "Stale": the campaign is read again, its values and version come back with the stale line, nothing saved', async () => {
+    const server = await useBackend({
+      [PUT]: problem(409, 'request.stale_version'),
+      [GET]: { status: 200, body: { ...THURSDAY, version: 6, partySize: 3, partyLevel: 12 } },
+    });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const answer = await changePartyAction(NO_PARTY_ANSWER, party({ size: '4', level: '5' }));
+    expect(answer).toEqual({ version: 6, size: 3, level: 12, error: ptBR.campaigns.party.stale, field: null, stale: true, saved: false, serial: 1 });
+    expect(calls(server)).toEqual([PUT, GET]);
+    cookieJar['__Host-gmshield-lang'] = 'en';
+    expect((await changePartyAction(NO_PARTY_ANSWER, party({ size: '4' }))).error).toBe(en.campaigns.party.stale);
+  });
+
+  it('matrix row "Cross-owner": request.not_found comes back as its text under the form', async () => {
+    await useBackend({ [PUT]: problem(404, 'request.not_found') });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    expect(await changePartyAction(NO_PARTY_ANSWER, party({ size: '4' }))).toMatchObject({
+      error: ptBR.errors.codes.request.not_found,
+      field: null,
+      saved: false,
+    });
+  });
+});
+
+describe('"Abrir a biblioteca de exemplo" (Story 10.4)', () => {
+  const SAMPLE_CAMPAIGN = '0190a0b0-0000-7000-8000-000000000060';
+  const SAMPLE_SYSTEM = '0190a0b0-0000-7000-8000-000000000061';
+
+  it("opens the sample campaign in the account's language, refreshes the layout and goes to the campaign's page", async () => {
+    const server = await useBackend({
+      'POST /api/v1/sample-library': { status: 200, body: { campaignId: SAMPLE_CAMPAIGN, systemId: SAMPLE_SYSTEM } },
+    });
+    cookieJar['__Host-gmshield-lang'] = 'en';
+    expect(await thrownDigest(() => openSampleLibraryAction())).toMatch(new RegExp(`^NEXT_REDIRECT;[a-z]+;/campaigns/${SAMPLE_CAMPAIGN};`));
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ language: 'en' });
+    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
+  });
+
+  it('a library not set up yet: nothing opens, the page stays and the refusal is said', async () => {
+    const server = await useBackend({ 'POST /api/v1/sample-library': problem(409, 'request.sample_unavailable') });
+    revalidatePath.mockClear();
+    refresh.mockClear();
+    expect(await thrownDigest(() => openSampleLibraryAction())).toBeNull();
+    expect(server.calls).toHaveLength(1);
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(ptBR.errors.codes.request.sample_unavailable).not.toBe('');
+    expect(en.errors.codes.request.sample_unavailable).not.toBe('');
+  });
+
+  it('a new campaign offers no sample system', async () => {
+    const sample = { id: SAMPLE_SYSTEM, name: 'D&D SRD 5.2.1 (exemplo)', edition: '5.2.1', description: null, version: 0, sample: true };
+    await useBackend({ 'GET /api/v1/systems?limit=50': { status: 200, body: { items: [sample, DND] } } });
+    const html = renderToStaticMarkup(await NewCampaignPage({ searchParams: query({ system: SAMPLE_SYSTEM }) }));
+    expect(html).not.toContain(SAMPLE_SYSTEM);
+    expect(html).not.toContain('SRD 5.2.1 (exemplo)');
+    expect(html).toMatch(new RegExp(`<option value="${DND_ID}" selected="">D&amp;D 5.2.1</option>`));
+  });
+
+  it("the sample campaign's page shows the read-only note and the attribution, its addresses as links, and no \"Arquivar\"", async () => {
+    const system = { id: SAMPLE_SYSTEM, name: 'D&D SRD 5.2.1 (exemplo)', edition: '5.2.1', description: null, version: 0, sample: true };
+    const sample = { id: SAMPLE_CAMPAIGN, name: 'Exemplo', system, archived: false, version: 0, sample: true };
+    await useBackend({ [`GET /api/v1/campaigns/${SAMPLE_CAMPAIGN}`]: { status: 200, body: sample }, 'GET /api/v1/campaigns/current': { status: 200, body: sample } });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = renderToStaticMarkup(await CampaignPage({ params: params(SAMPLE_CAMPAIGN), searchParams: query() }));
+
+      expect(html).toContain(messages.sample.readOnly);
+      expect(html).toContain(`${messages.sample.attributionLabel}:`);
+      expect(html).toMatch(/<a[^>]*href="https:\/\/www\.dndbeyond\.com\/srd"[^>]*>https:\/\/www\.dndbeyond\.com\/srd<\/a>/);
+      expect(html).toMatch(/<a[^>]*href="https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/legalcode"/);
+      expect(html).not.toMatch(/<a[^>]*target=/);
+      expect(html).not.toMatch(new RegExp(`<button[^>]*>${messages.campaigns.page.archive}</button>`));
+      expect(html).toContain(`>${messages.campaigns.page.rename}</a>`);
+      expect(html).toContain(`>${messages.campaigns.page.delete}<`);
+    }
+  });
+
+  it('an ordinary campaign\'s page has neither the note nor the attribution', async () => {
+    await useBackend({ [`GET /api/v1/campaigns/${ID}`]: { status: 200, body: THURSDAY }, 'GET /api/v1/campaigns/current': { status: 200, body: FIRST } });
+    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
+    const html = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query() }));
+    expect(html).not.toContain(ptBR.sample.readOnly);
+    expect(html).not.toContain('dndbeyond');
+  });
+
+  it('Minhas Mesas offers it beside "Nova campanha"', async () => {
+    await useBackend({ 'GET /api/v1/campaigns?limit=10': { status: 200, body: { items: [STARTER_ROW], total: 1 } } });
+    const html = renderToStaticMarkup(await CampaignsPage({ searchParams: Promise.resolve({}) }));
+    expect(html).toContain(`>${ptBR.campaigns.openSample}<`);
   });
 });

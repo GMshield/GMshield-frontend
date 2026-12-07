@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type KeyboardEvent, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode, type SyntheticEvent } from 'react';
 
 import { messagesFor, type Language } from '@/messages';
 
@@ -22,6 +22,25 @@ export type ConfirmationDialogProps = {
   readonly onConfirm: () => void;
   /** Called by the cancel button and by Esc. */
   readonly onCancel: () => void;
+  /**
+   * Story 5.4 part B: more of the dialog, under the consequence and above the buttons (a conversation's saved artifacts,
+   * to tick). Its controls are inside the Tab trap; focus still opens on the cancel button.
+   */
+  readonly children?: ReactNode;
+  /**
+   * Story 5.7 part B: the confirmation cannot be pressed yet (nothing is ticked). It says so with `aria-disabled` and
+   * ignores presses, so it stays inside the Tab trap. Absent: it can always be pressed.
+   */
+  readonly confirmDisabled?: boolean;
+  /**
+   * Story 5.7 part B: what the confirmation does. `danger` (the default) removes something and is filled in the danger
+   * colour; `solid` is a confirmation that removes nothing (an export), filled in the text colour.
+   */
+  readonly confirmTone?: 'danger' | 'solid';
+  /** Story 9.8: another thing the dialog may do, between the way out and the confirmation. */
+  readonly secondary?: { readonly label: string; readonly onClick: () => void };
+  /** Story 5.7 part B: the id of what describes the confirmation (why it is unavailable, what it covers). */
+  readonly confirmDescribedBy?: string;
 };
 
 /**
@@ -38,6 +57,11 @@ export function ConfirmationDialog({
   language,
   onConfirm,
   onCancel,
+  children,
+  confirmDisabled = false,
+  confirmTone = 'danger',
+  confirmDescribedBy,
+  secondary,
 }: ConfirmationDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -95,11 +119,23 @@ export function ConfirmationDialog({
       <p id={consequenceId} className={styles.consequence}>
         {consequence}
       </p>
+      {children === undefined || children === null ? null : <div className={styles.more}>{children}</div>}
       <div className={styles.actions}>
         <PillButton ref={cancelRef} onClick={onCancel}>
           {cancelLabel ?? messagesFor(language).dialog.cancel}
         </PillButton>
-        <PillButton variant="danger" className={styles.confirm} onClick={onConfirm}>
+        {secondary === undefined ? null : <PillButton onClick={secondary.onClick}>{secondary.label}</PillButton>}
+        <PillButton
+          variant={confirmTone}
+          className={confirmTone === 'danger' ? styles.confirm : undefined}
+          aria-disabled={confirmDisabled || undefined}
+          aria-describedby={confirmDescribedBy}
+          onClick={() => {
+            if (!confirmDisabled) {
+              onConfirm();
+            }
+          }}
+        >
           {confirmLabel}
         </PillButton>
       </div>

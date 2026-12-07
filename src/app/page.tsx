@@ -1,93 +1,169 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
-import { LogoMark } from '@/components/Logo';
-import { Notice } from '@/components/Notice';
-import { SolidPillButton } from '@/components/PillButton';
+import { ClearBrowserDrafts } from '@/components/ClearBrowserDrafts';
+import { Logo } from '@/components/Logo';
+import { PillLink } from '@/components/PillLink';
 import { PreferencesForm } from '@/components/PreferencesForm';
-import { errorText, problemFields, translator, type Language } from '@/messages';
-import { currentPreferences, type Preferences } from '@/preferences';
+import { Dots, OpenBook, Sword } from '@/components/landing/Drawings';
+import { LandingNav } from '@/components/landing/LandingNav';
+import { messagesFor, problemFields, translator } from '@/messages';
+import { currentPreferences } from '@/preferences';
 import { currentAccount } from '@/server/accounts';
-import { currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
+import { SIGNED_IN_HOME, currentSessionToken, renewPath } from '@/server/session-cookies';
+import { contactEmail } from '@/server/settings';
 
-import styles from './page.module.css';
-import { signInNoticeFor, signInNoticeFrom, type SignInNotice } from './sign-in/notice';
+import styles from './landing.module.css';
+import { SIGN_IN_PATH } from './sign-in/notice';
 
-type SearchParams = Promise<Readonly<Record<string, string | string[] | undefined>>>;
+type Query = Readonly<Record<string, string | string[] | undefined>>;
 
-/** This page's path, where an ended or renewed session comes back to. */
-const HOME = '/';
+/** The steps of "Como funciona", in order. */
+const STEPS = ['upload', 'campaign', 'ask'] as const;
 
-/** Where a signed-in visitor goes from `/`: the first entry of the shell (Story 1.11). */
-const SIGNED_IN_HOME = '/questions';
+/** An address from before Story 10.1, when `/` was the sign-in screen and showed its notices: the same query there. */
+function oldNoticeLink(query: Query): string | null {
+  if (query.signIn === undefined && query.notice === undefined) {
+    return null;
+  }
+  const same = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    for (const one of value === undefined ? [] : [value].flat()) {
+      same.append(name, one);
+    }
+  }
+  return `${SIGN_IN_PATH}?${same}`;
+}
 
 /**
- * `/`. Signed out, the sign-in screen: "Continuar com Google" and the preferences form. Signed in, the shell's
- * first page. A sign-in outcome that a redirect put in `?signIn=` is shown only when it is one of the known
- * codes.
+ * Whether a live session is here, and whether there is no session cookie at all (F19: then the GM's unsent drafts go).
+ * Without a session cookie the backend is not asked. A seal version that rose renews the session and comes back; any
+ * other failure (an ended session, the backend down, a rate refusal) counts as signed out, and nothing is said here.
  */
-export default async function HomePage({ searchParams }: { readonly searchParams?: SearchParams } = {}) {
-  const preferences = await currentPreferences();
-  const query = (await searchParams) ?? {};
-  let notice: SignInNotice | null = signInNoticeFrom(query.signIn);
+async function sessionHere(): Promise<{ readonly signedIn: boolean; readonly noCookie: boolean }> {
   const token = await currentSessionToken();
-  if (token !== null) {
-    const account = await currentAccount(token);
-    if (account.ok) {
-      redirect(SIGNED_IN_HOME);
-    }
-    const { code } = problemFields(account.problem);
-    if (code === 'session.required') {
-      // An ended session: the stale cookie goes, then the sign-in screen says so once, and comes back here.
-      redirect(endedPath(HOME));
-    }
-    if (code === 'session.renewal_required') {
-      // The account's seal version rose (Story 1.10): renew the token, then load this page again.
-      redirect(renewPath(HOME));
-    }
-    // Any other failure says what happened.
-    notice = signInNoticeFor(code);
+  if (token === null) {
+    return { signedIn: false, noCookie: true };
   }
-  return <SignInScreen preferences={preferences} notice={notice} />;
+  const account = await currentAccount(token);
+  if (!account.ok && problemFields(account.problem).code === 'session.renewal_required') {
+    redirect(renewPath('/'));
+  }
+  return { signedIn: account.ok, noCookie: false };
 }
 
-function SignInScreen({ preferences, notice }: { readonly preferences: Preferences; readonly notice: SignInNotice | null }) {
-  const t = translator(preferences.language);
+/**
+ * `/`, the public landing page (Story 10.1): what GMshield is, how it works, about and contact, for anyone. It looks the
+ * same in every theme. Signed in, "Começar" and the one button of the navigation go to `/questions`. The sign-in screen,
+ * here until then, is at `/sign-in`.
+ */
+export default async function LandingPage({ searchParams }: { readonly searchParams?: Promise<Query> } = {}) {
+  const moved = oldNoticeLink((await searchParams) ?? {});
+  if (moved !== null) {
+    redirect(moved);
+  }
+  const [{ theme, language }, { signedIn, noCookie }] = await Promise.all([currentPreferences(), sessionHere()]);
+  const t = translator(language);
+  const address = contactEmail();
+  const [beforeAddress, afterAddress] = messagesFor(language).landing.contact.text.split('{address}');
   return (
-    <>
-      {/* The theme and the language: settings of the screen, at its top right, apart from signing in. */}
-      <header className={styles.top}>
-        <PreferencesForm theme={preferences.theme} language={preferences.language} layout="inline" />
+    <div className={styles.page} id="top">
+      {/* F19: no session cookie here, so nobody is signed in in this browser. */}
+      {noCookie ? <ClearBrowserDrafts /> : null}
+      <header className={styles.hero}>
+        <LandingNav signedIn={signedIn} language={language} />
+        <div className={styles.welcome}>
+          <p className={styles.tagline}>{t('landing.hero.tagline')}</p>
+          <h1 className={styles.title}>{t('landing.hero.title')}</h1>
+          <p className={styles.start}>
+            <PillLink href={signedIn ? SIGNED_IN_HOME : '/sign-up'} prefetch={false}>
+              {t('landing.hero.start')}
+            </PillLink>
+          </p>
+        </div>
       </header>
       <main className={styles.main}>
-        <div className={styles.entry}>
-          {notice === null ? null : <SignInNoticeLine notice={notice} language={preferences.language} />}
-          <div className={styles.card}>
-            <LogoMark className={styles.mark} />
-            <h1 className={styles.heading}>{t('home.heading')}</h1>
-            <p className={styles.lead}>{t('home.lead')}</p>
-            {/* A plain post answered with a 303: the browser always navigates in full to Google. */}
-            <form method="post" action="/sign-in/google" className={styles.signIn} aria-label={t('signIn.title')}>
-              <SolidPillButton type="submit">{t('signIn.google')}</SolidPillButton>
-              <p className={styles.legal}>
-                {t('signIn.legal')}{' '}
-                <Link className={styles.inlineLink} href="/terms">
-                  {t('signIn.terms')}
-                </Link>
-                {' · '}
-                <Link className={styles.inlineLink} href="/privacy">
-                  {t('signIn.privacy')}
-                </Link>
-              </p>
-            </form>
+        <section className={styles.intro} aria-labelledby="intro-title">
+          <div className={styles.drawings} data-side="left">
+            <Sword className={styles.sword} />
+            <Dots className={styles.dots} />
           </div>
-        </div>
+          <div className={styles.introText}>
+            <h2 className={styles.heading} id="intro-title">
+              {t('landing.intro.title')}
+            </h2>
+            <p className={styles.paragraph}>{t('landing.intro.text')}</p>
+            <p className={styles.start}>
+              <PillLink href="#how-it-works" prefetch={false}>
+                {t('landing.intro.how')}
+              </PillLink>
+            </p>
+          </div>
+          <div className={styles.drawings} data-side="right">
+            <OpenBook className={styles.book} />
+            <Dots className={styles.dots} />
+          </div>
+        </section>
+        <section className={styles.section} id="how-it-works" aria-labelledby="how-title">
+          <h2 className={styles.heading} id="how-title">
+            {t('landing.how.title')}
+          </h2>
+          <ol className={styles.steps}>
+            {STEPS.map((step, index) => (
+              <li key={step} className={styles.step}>
+                <span className={styles.number} aria-hidden="true">
+                  {index + 1}
+                </span>
+                <h3 className={styles.stepTitle}>{t(`landing.how.${step}.title`)}</h3>
+                <p className={styles.stepText}>{t(`landing.how.${step}.text`)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+        <section className={styles.section} id="about" aria-labelledby="about-title">
+          <h2 className={styles.heading} id="about-title">
+            {t('landing.about.title')}
+          </h2>
+          <p className={styles.paragraph}>{t('landing.about.text')}</p>
+        </section>
+        <section className={styles.section} id="contact" aria-labelledby="contact-title">
+          <h2 className={styles.heading} id="contact-title">
+            {t('landing.contact.title')}
+          </h2>
+          <p className={styles.paragraph}>
+            {beforeAddress}
+            <a className={styles.address} href={`mailto:${address}`}>
+              {address}
+            </a>
+            {afterAddress}
+          </p>
+        </section>
       </main>
-    </>
+      <footer className={styles.footer}>
+        <div className={styles.footerRow}>
+          <Logo name={t('app.title')} />
+          <nav aria-label={t('landing.footer.label')}>
+            <ul className={styles.footerLinks}>
+              <li>
+                <Link className={styles.footerLink} href="/terms" prefetch={false}>
+                  {t('landing.footer.terms')}
+                </Link>
+              </li>
+              <li>
+                <Link className={styles.footerLink} href="/privacy" prefetch={false}>
+                  {t('landing.footer.privacy')}
+                </Link>
+              </li>
+              <li>
+                <a className={styles.footerLink} href="#contact">
+                  {t('landing.footer.contact')}
+                </a>
+              </li>
+            </ul>
+          </nav>
+          <PreferencesForm theme={theme} language={language} layout="inline" languageOnly />
+        </div>
+      </footer>
+    </div>
   );
-}
-
-function SignInNoticeLine({ notice, language }: { readonly notice: SignInNotice; readonly language: Language }) {
-  const [category] = notice.split('.');
-  return <Notice status="danger" language={language} message={errorText({ category, code: notice }, language)} />;
 }

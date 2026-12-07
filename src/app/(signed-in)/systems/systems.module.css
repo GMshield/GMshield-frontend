@@ -82,6 +82,19 @@
   overflow-wrap: anywhere;
 }
 
+/*
+ * Story 7.1: every row the same height. A link in a value (the system) keeps its full touch target, but its negative
+ * block margins give back what that target adds beyond one line, so its row is no taller than a row of plain text.
+ */
+.detail dd .inlineLink {
+  margin-block: calc((1lh - var(--space-touch-target)) / 2);
+}
+
+/* Story 7.1: a value the GM has not set ("Não definido") reads muted, as the field names do. */
+.detail .unset {
+  color: var(--color-text-muted);
+}
+
 @media (max-width: 767px) {
   .details {
     grid-template-columns: minmax(0, 1fr);
@@ -134,4 +147,89 @@
   font-size: var(--font-body-size);
   font-weight: var(--font-label-weight);
   line-height: var(--font-body-line-height);
+}
+
+/* Story 4.3: the rule that closes a record's fields, before its source references. */
+.rule {
+  inline-size: 100%;
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--color-border);
+}
+
+/* Story 4.4: the "Ontologia" tab: the pending proposals, then the approved terms, each under its heading. */
+.ontology {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionHeading {
+  margin: 0;
+  font-size: var(--font-section-size);
+  font-weight: var(--font-section-weight);
+  line-height: var(--font-section-line-height);
+}
+
+/* A tab's own action above its list (Story 5.1: "Novo artefato" on a campaign's artifacts tab). */
+.tabActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+/*
+ * Story 7.2: the item encyclopedia's name filter, in its list's toolbar: a label, a bordered search field and "Filtrar"
+ * on one line, the field taking the room left; on a phone the label sits above the field and "Filtrar".
+ */
+.itemFilter {
+  display: flex;
+  flex: 1 1 22rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  margin: 0;
+}
+
+.itemFilterLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
+  white-space: nowrap;
+}
+
+.itemFilterInput {
+  flex: 1 1 12rem;
+  min-width: 0;
+  min-height: var(--space-touch-target);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-field);
+  background-color: var(--color-field);
+  color: var(--color-text);
+  font: inherit;
+  transition: border-color var(--motion-fade) ease-out;
+}
+
+.itemFilterInput:hover {
+  border-color: var(--color-text);
+}
+
+/* A phone: the label on its own line, then the field and "Filtrar" side by side. */
+@media (max-width: 767px) {
+  .itemFilterLabel {
+    flex-basis: 100%;
+  }
+}
+
+/* Story 10.4: the sample library's read-only note and its attribution under the sample system's header, in meta type. */
+.sampleNote {
+  max-width: 70ch;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+  overflow-wrap: anywhere;
 }

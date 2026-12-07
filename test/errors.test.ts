@@ -5,7 +5,7 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined }),
 }));
 
-const { LANGUAGES, errorText, failureText, interpolate, messagesFor, problemFields, translator } = await import('@/messages');
+const { LANGUAGES, errorText, failureText, interpolate, messagesFor, problemFields, translator, waitText } = await import('@/messages');
 const { notFoundFor } = await import('@/app/not-found');
 const en = (await import('@/messages/en.json')).default;
 const ptBR = (await import('@/messages/pt-BR.json')).default;
@@ -17,23 +17,45 @@ const ptBR = (await import('@/messages/pt-BR.json')).default;
 // review actions (Story 1.20, MaterialProblems.java), and the systems (Story 3.1, LibraryProblems.java), and a scope
 // change naming a material in none of the campaign's tiers (Story 3.5, CampaignScopes.java; shown from Story 3.6), and a
 // dismissal of an answer still being written (Story 3.11, ConversationProblems.java), and a bookmark of an answer that
-// is not done (Story 3.12).
+// is not done (Story 3.12), and a core record type renamed or removed and a record type's name (Story 4.1,
+// KnowledgeProblems.java), and a party value out of its range (Story 7.1, LibraryProblems.java).
 const BACKEND_CODES = {
   request: ['invalid', 'not_found', 'method_not_allowed', 'not_acceptable', 'too_large', 'unsupported_media_type', 'rejected', 'cross_origin',
     'sign_in_expired', 'sign_in_refused', 'username_taken', 'username_invalid', 'terms_required',
+    // Story 10.2: the version of the terms that was shown is no longer the current one.
+    'terms_outdated',
     'system_name_invalid', 'system_edition_invalid', 'system_description_invalid', 'system_name_taken', 'campaign_name_invalid',
-    'campaign_name_taken', 'stale_version'],
+    'campaign_name_taken', 'stale_version', 'party_size_invalid', 'party_level_invalid',
+    // Story 8.1: password sign-up and its confirmation link.
+    'email_invalid', 'password_too_short', 'password_too_long', 'password_breached', 'confirmation_invalid', 'sign_up_closed',
+    'password_wrong', 'account_unconfirmed',
+    // Story 8.1 part B: "Enviar de novo" with a pending sign-up that expired.
+    'pending_invalid',
+    // Story 8.2: password sign-in's one answer for every wrong case, and a blocked account.
+    'credentials_wrong', 'account_blocked',
+    // Story 8.2 part B: a Google sign-in at an address Google does not host, where a password account is.
+    'address_in_use',
+    // Story 8.3: a recovery link that is malformed, unknown, expired, used or older than a reset.
+    'recovery_invalid',
+    // Story 8.4: a wrong current password, a Google-only account's password change, and a preference not offered.
+    'current_password_wrong', 'password_not_set', 'preference_invalid',
+    // Story 8.4 part B: the same address again, a link that cannot be used, and an address Google manages.
+    'email_unchanged', 'email_change_invalid', 'email_managed_by_google',
+    // Story 8.5: too many failures or requests (sign-in, the current password, sign-up, recovery), and the day total of
+    // mails; both with params.retryAfterSeconds.
+    'too_many_attempts', 'mail_limit'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],
   service: ['unauthenticated'],
   upload: ['tus_version', 'too_large', 'format_refused', 'busy', 'part_checksum_mismatch', 'offset_conflict', 'incomplete',
     'file_checksum_mismatch', 'expired', 'metadata_invalid', 'set_too_large', 'image_not_failed'],
-  ingestion: ['password_required', 'file_unreadable', 'too_many_steps'],
+  ingestion: ['password_required', 'file_unreadable', 'too_many_steps', 'page_limit'],
   page: ['ground_unknown'],
   material: ['action_unavailable', 'version_in_progress', 'not_ready'],
   scope: ['material_unknown'],
   conversation: ['turn_running', 'turn_not_done'],
+  ontology: ['core_record_type', 'record_type_name_invalid', 'record_type_name_taken', 'record_type_in_use'],
 } as const;
 
 function leaves(value: unknown): string[] {
@@ -41,6 +63,25 @@ function leaves(value: unknown): string[] {
 }
 
 describe('error texts', () => {
+  it('says how long to wait in minutes, and in hours above 90 minutes (Story 8.5)', () => {
+    const tooMany = (seconds: unknown, language: 'pt-BR' | 'en', code = 'request.too_many_attempts') =>
+      errorText({ status: 429, category: 'request', code, params: { retryAfterSeconds: seconds } }, language);
+    expect(tooMany(1, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 1 minuto.');
+    expect(tooMany(60, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 1 minuto.');
+    expect(tooMany(61, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 2 minutos.');
+    expect(tooMany(120, 'en')).toBe('Too many attempts. Try again in 2 minutes.');
+    expect(tooMany(90 * 60, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 90 minutos.');
+    expect(tooMany(90 * 60 + 1, 'pt-BR')).toBe('Muitas tentativas. Tente de novo em 2 horas.');
+    expect(tooMany(3 * 3600, 'pt-BR', 'request.mail_limit')).toBe('Não conseguimos enviar e-mails agora. Tente de novo em 3 horas.');
+    expect(tooMany(2.5 * 3600, 'en', 'request.mail_limit')).toBe('We cannot send emails right now. Try again in 3 hours.');
+    expect(tooMany(24 * 3600, 'en')).toBe('Too many attempts. Try again in 24 hours.');
+    expect(waitText(3600, 'en')).toBe('60 minutes');
+    // Without a usable wait, the request category's text: never an unfilled placeholder.
+    for (const seconds of [undefined, 0, -5, 'soon', Number.NaN]) {
+      expect(tooMany(seconds, 'pt-BR')).toBe(ptBR.errors.categories.request);
+    }
+  });
+
   it('known code: the text for that code', () => {
     expect(errorText({ category: 'integrity', code: 'integrity.failed' }, 'en')).toBe(en.errors.codes.integrity.failed);
     expect(errorText({ category: 'integrity', code: 'integrity.failed' }, 'pt-BR')).toBe(ptBR.errors.codes.integrity.failed);
@@ -53,12 +94,36 @@ describe('error texts', () => {
       for (const [category, reasons] of Object.entries(BACKEND_CODES)) {
         for (const reason of reasons) {
           expect(codes[category]?.[reason], `${language} ${category}.${reason}`).toBeTruthy();
-          const params = { min: 3, max: 24 };
-          const expected = (codes[category]?.[reason] ?? '').replace('{min}', '3').replace('{max}', '24');
+          const params = { min: 3, max: 24, retryAfterSeconds: 120 };
+          const expected = (codes[category]?.[reason] ?? '')
+            .replace('{min}', '3')
+            .replace('{max}', '24')
+            .replace('{wait}', waitText(120, language));
           expect(errorText({ category, code: `${category}.${reason}`, params }, language)).toBe(expected);
         }
       }
     }
+  });
+
+  it('Story 9.3: a limit refusal says its value, its use and its reset in Brasília time, in both languages', () => {
+    const said = (reason: string, params: Record<string, unknown>, language: 'pt-BR' | 'en') =>
+      errorText({ category: 'limit', code: `limit.${reason}`, params: { limit: reason, ...params } }, language);
+    const size = { value: 104857600, used: 104857601 };
+    expect(said('file_size', size, 'pt-BR')).toBe('Este arquivo passa do limite de 100 MB por arquivo da sua conta.');
+    expect(said('file_size', size, 'en')).toBe("This file is over your account's limit of 100 MB per file.");
+    const storage = said('storage', { value: 500 * 1024 ** 2, used: 450 * 1024 ** 2 }, 'pt-BR');
+    expect(storage).toContain('500 MB');
+    expect(storage).toContain('450 MB em uso');
+    const reset = { resetsAt: '2027-01-01T03:00:00Z' };
+    expect(said('pages', { value: 500, used: 480, ...reset }, 'pt-BR')).toMatch(/500 páginas por mês.*480 já usadas.*1 de jan\., 00:00/);
+    expect(said('questions', { value: 50, used: 50, retryAfterSeconds: 60, ...reset }, 'pt-BR')).toMatch(/50 perguntas por dia.*1 de jan\., 00:00/);
+    expect(said('questions', { value: 50, used: 50, ...reset }, 'en')).toMatch(/50 questions per day.*Jan 1, 00:00/);
+    // The server, not a limit: no number.
+    expect(said('server_storage', { value: 85, used: 91 }, 'pt-BR')).toMatch(/^O servidor .*Não é um limite da sua conta/);
+    expect(said('account_unreadable', {}, 'pt-BR')).toContain('Não foi possível conferir os limites');
+    // Without its numbers, the category's words and no placeholder.
+    expect(said('questions', {}, 'pt-BR')).toBe('Um limite da sua conta foi atingido.');
+    expect(said('pages', { value: 500, used: 480, resetsAt: 'amanhã' }, 'en')).toBe('A limit of your account has been reached.');
   });
 
   it("unknown code: the category's text", () => {

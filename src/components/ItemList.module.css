@@ -136,6 +136,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Story 7.2: an entry's tier pill, before its name on the same line. */
+.tier {
+  margin-inline-end: var(--space-2);
+}
+
 /* A row with a name alone: the name sits in the middle of the row. */
 .row:not(:has(.detail)) .label {
   grid-row: 1 / 3;
@@ -296,4 +301,11 @@
       'lead state';
     grid-template-columns: auto minmax(0, 1fr);
   }
+}
+
+/* Story 9.8: each line an entry has under its detail, whole on any width. */
+.moments {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

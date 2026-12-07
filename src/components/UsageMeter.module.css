@@ -1,0 +1,71 @@
+/* The usage meter (Story 9.3, DESIGN.md): label and "used of limit", a 4px bar, the reset time muted. */
+.meter {
+  --meter-fill: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}
+
+.meter[data-level='warning'] {
+  --meter-fill: var(--color-warning);
+}
+
+.meter[data-level='reached'] {
+  --meter-fill: var(--color-danger);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-4);
+  margin: 0;
+}
+
+.label {
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-body-line-height);
+}
+
+.amount {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+.word {
+  color: var(--meter-fill);
+}
+
+.bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+  color: var(--meter-fill);
+  appearance: none;
+}
+
+.bar::-webkit-progress-bar {
+  background-color: color-mix(in srgb, var(--color-text) 20%, transparent);
+}
+
+.bar::-webkit-progress-value {
+  background-color: var(--meter-fill);
+}
+
+.bar::-moz-progress-bar {
+  background-color: var(--meter-fill);
+}
+
+.reset {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  line-height: var(--font-body-line-height);
+}

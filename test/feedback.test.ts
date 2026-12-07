@@ -33,7 +33,10 @@ const { default: FilesPage } = await import('@/app/(signed-in)/files/page');
 const { previewPageAction } = await import('@/app/(signed-in)/files/actions');
 const { deleteMaterialAction, materialAction, removeVersionAction } = await import('@/app/(signed-in)/files/[id]/actions');
 const { createSystemAction, deleteSystemAction } = await import('@/app/(signed-in)/systems/actions');
-const { archiveCampaignAction, chooseCampaignAction, openSavedAnswerAction } = await import('@/app/(signed-in)/campaigns/actions');
+const { archiveCampaignAction, changePartyAction, chooseCampaignAction, openSavedAnswerAction } = await import(
+  '@/app/(signed-in)/campaigns/actions'
+);
+const { NO_PARTY_ANSWER } = await import('@/app/(signed-in)/campaigns/form-state');
 const { fileRow, previewOf } = await import('@/app/(signed-in)/files/rows');
 const { translator } = await import('@/messages');
 const { startScripted } = await import('./support/servers');
@@ -140,6 +143,22 @@ describe('what an action says once it has succeeded', () => {
     expect(flashed()?.flash?.message).toBe('«Mesa de sexta» is the current campaign.');
   });
 
+  it('Story 7.1: saving the party says it applies from the next question, in both languages; a refusal says nothing', async () => {
+    const campaign = { id: ID, name: 'A Coroa Partida', system: { id: ID, name: 'D&D', edition: null, description: null, version: 0 }, archived: false, version: 1, partySize: 4, partyLevel: 5 };
+    const routes: Record<string, { status: number; body: unknown }> = { [`PUT /api/v1/campaigns/${ID}/party`]: { status: 200, body: campaign } };
+    await useBackend(routes);
+    const fields = { id: ID, version: '0', size: '4', level: '5' };
+    await changePartyAction(NO_PARTY_ANSWER, form(fields));
+    expect(flashed()?.flash).toEqual({ status: 'success', message: 'Grupo salvo. Vale a partir da próxima pergunta.' });
+    cookieJar['__Host-gmshield-lang'] = 'en';
+    await changePartyAction(NO_PARTY_ANSWER, form(fields));
+    expect(flashed()?.flash?.message).toBe('Party saved. It applies from the next question.');
+    setCalls = [];
+    routes[`PUT /api/v1/campaigns/${ID}/party`] = { status: 409, body: { type: 'x', title: 'x', status: 409, category: 'request', code: 'request.stale_version', params: {}, traceId: 't' } };
+    await changePartyAction(NO_PARTY_ANSWER, form(fields));
+    expect(flashed()).toBeNull();
+  });
+
   it('Story 3.12: "Ir" on a saved answer of another campaign names the campaign it switched to, in both languages', async () => {
     const campaign = { id: ID, name: 'A Coroa Partida', system: { id: ID, name: 'D&D', edition: null, description: null, version: 0 }, archived: false, version: 0 };
     await useBackend({ 'PUT /api/v1/campaigns/current': { status: 200, body: campaign } });
@@ -207,14 +226,14 @@ describe('the view cookie', () => {
     expect(viewsFrom('files:list:compact:1:20').files.size).toBe(20);
     // A layout off the allowlist, and a list that does not exist: the default stays.
     expect(views.campaigns).toEqual(DEFAULT_VIEW);
-    expect(Object.keys(views).sort()).toEqual(['campaigns', 'conversations', 'files', 'systems']);
+    expect(Object.keys(views).sort()).toEqual(['accounts', 'artifacts', 'audit', 'campaigns', 'conversations', 'files', 'items', 'notes', 'recordTypes', 'records', 'shields', 'systems', 'terms']);
     expect(viewsFrom(viewsValue(views))).toEqual(views);
   });
 
   it('is written for a year with the __Host- attributes, and read back from document.cookie', () => {
     const views = { ...DEFAULT_VIEWS, files: { layout: 'grid', density: 'comfortable', previews: true, size: 20 } } as const;
     const line = viewCookieLine(views);
-    expect(line).toBe(`${VIEW_COOKIE}=files:grid:comfortable:1:20|campaigns:list:comfortable:1:10|systems:list:comfortable:1:10|conversations:list:comfortable:1:10; Path=/; Max-Age=31536000; Secure; SameSite=Lax`);
+    expect(line).toBe(`${VIEW_COOKIE}=files:grid:comfortable:1:20|campaigns:list:comfortable:1:10|systems:list:comfortable:1:10|conversations:list:comfortable:1:10|recordTypes:list:comfortable:1:10|records:list:comfortable:1:10|terms:list:comfortable:1:10|artifacts:list:comfortable:1:10|shields:list:comfortable:1:10|notes:list:comfortable:1:10|items:list:comfortable:1:10|audit:list:comfortable:1:10|accounts:list:comfortable:1:10; Path=/; Max-Age=31536000; Secure; SameSite=Lax`);
     expect(viewsIn(`a=b; ${line.split(';')[0]}`)).toEqual(views);
     expect(viewsIn('a=b')).toEqual(DEFAULT_VIEWS);
   });
@@ -286,7 +305,7 @@ describe('the state filters of "Meus Arquivos"', () => {
 describe('thumbnails and previews', () => {
   const t = translator('pt-BR');
   const material = (state: string, pages?: { done: number; total: number }) =>
-    ({ id: MATERIAL, name: 'Livro.pdf', state, actions: [], version: 0, belonging: NOWHERE, serving: null, superseded: [], ...(pages === undefined ? {} : { pages }) }) as Parameters<typeof previewOf>[0];
+    ({ id: MATERIAL, name: 'Livro.pdf', state, actions: [], version: 0, belonging: NOWHERE, serving: null, superseded: [], original: null, ...(pages === undefined ? {} : { pages }) }) as Parameters<typeof previewOf>[0];
 
   it('a material shows its first page once it needs review or is ready and has pages, never before', () => {
     const picture = `/api/v1/materials/${MATERIAL}/pages/1/picture?ground=review`;

@@ -7,6 +7,58 @@
     "heading": "GMshield",
     "lead": "A rules assistant for tabletop RPG game masters."
   },
+  "landing": {
+    "nav": {
+      "label": "Main navigation",
+      "home": "Home",
+      "campaigns": "My Campaigns",
+      "how": "How it works",
+      "contact": "Contact",
+      "about": "About",
+      "signIn": "Log in",
+      "signUp": "Create account",
+      "open": "Open GMshield"
+    },
+    "hero": {
+      "tagline": "More time to have fun, less time looking up the rules.",
+      "title": "Your assistant for tabletop RPGs.",
+      "start": "Get started"
+    },
+    "intro": {
+      "title": "Simplifying the search for rules, spells and equipment",
+      "text": "Our AI searches the rulebooks and settings you provide for rules and how they work, so you don't lose time, or your players' immersion, looking for them in a book.",
+      "how": "How does it work?"
+    },
+    "how": {
+      "title": "How it works",
+      "upload": {
+        "title": "Send your books",
+        "text": "Send the PDFs of your books and settings. No other user sees them."
+      },
+      "campaign": {
+        "title": "Set up the campaign",
+        "text": "Choose which books count at your table."
+      },
+      "ask": {
+        "title": "Ask",
+        "text": "GMshield answers from your books and shows the page each answer came from."
+      }
+    },
+    "about": {
+      "title": "About",
+      "text": "GMshield was made by a GM, for GMs. By default, it answers only from the materials you send, and says when they do not cover the subject."
+    },
+    "contact": {
+      "title": "Contact",
+      "text": "Questions, problems or suggestions? Write to {address}."
+    },
+    "footer": {
+      "label": "Footer",
+      "terms": "Terms of use",
+      "privacy": "Privacy notice",
+      "contact": "Contact"
+    }
+  },
   "shell": {
     "name": "GMshield",
     "signOut": "Sign out",
@@ -32,6 +84,9 @@
     },
     "account": "Account of {username}",
     "accountMenu": "Account and preferences",
+    "accountPage": "Account",
+    "administration": "Administration",
+    "administrationNeedsGoogle": "To administer, sign in with Google.",
     "signedInLabel": "Signed in as",
     "home": "GMshield, go to Questions",
     "skip": "Skip to content",
@@ -41,6 +96,7 @@
       "campaign": "Campaign",
       "system": "System",
       "other": "Other",
+      "custom": "Custom",
       "none": "No sources",
       "modelOff": "model knowledge off",
       "modelOn": "model knowledge on",
@@ -50,14 +106,14 @@
       "label": "Search the sources",
       "placeholder": "Search the sources",
       "open": "Search the sources"
-    }
+    },
+    "sampleMark": "Sample"
   },
   "placeholder": {
     "questions": "Here you will ask questions about your books and read the answers with their sources.",
     "rules": "Here you will write your own rules and content, by hand or with an agent.",
     "campaigns": "Here you will see and organise your campaigns.",
     "systems": "Here you will see and organise your game systems.",
-    "characters": "Here you will keep the characters of your campaigns.",
     "files": "Here you will see the files you have sent and the state of each one."
   },
   "systems": {
@@ -82,22 +138,108 @@
       "sections": "System sections",
       "campaigns": "Campaigns",
       "materials": "Materials",
+      "records": "Records",
+      "proposals": "Ontology",
       "campaignList": "Campaigns of this system",
       "materialList": "Materials of this system",
+      "recordTypeList": "Record types of this system",
+      "proposalList": "Ontology proposals of this system",
+      "termList": "Approved terms of this system",
+      "pending": "Pending proposals",
+      "terms": "Approved terms",
       "noCampaigns": "This system has no campaigns yet.",
-      "noMaterials": "No material belongs to this system or its campaigns."
+      "noMaterials": "No material belongs to this system or its campaigns.",
+      "noRecordTypes": "This system has no record types yet.",
+      "noProposals": "No ontology proposals yet. When a material proposes record types or terms, they show up here for you to approve or reject.",
+      "noTerms": "No approved terms yet. A term appears here once you approve a term proposal.",
+      "recordsOne": "1 record",
+      "recordsOther": "{count} records"
+    },
+    "recordTypes": {
+      "rule": "Rule",
+      "spell": "Spell",
+      "item": "Item",
+      "creature": "Creature",
+      "character_sheet": "Character sheet",
+      "encounter": "Encounter",
+      "dungeon": "Dungeon",
+      "note": "Note"
+    },
+    "records": {
+      "list": "Records of this type",
+      "empty": "Records appear here once a material of this system or of its campaigns is accepted.",
+      "from": "{material}, p. {page}",
+      "fields": "Fields",
+      "references": "Sources",
+      "correct": {
+        "open": "Correct",
+        "form": "Correct «{name}»",
+        "name": "Name",
+        "type": "Record type",
+        "fields": "Fields",
+        "fieldName": "Field",
+        "fieldValue": "Value",
+        "fieldNameOf": "Name of field {number}",
+        "fieldValueOf": "Value of field {number}",
+        "noFields": "This record has no fields.",
+        "addField": "Add field",
+        "removeField": "Remove field",
+        "removeFieldOf": "Remove field {number}",
+        "save": "Save",
+        "cancel": "Cancel",
+        "stale": "This item changed in another tab.",
+        "viewCurrent": "See the current version",
+        "keepMine": "Keep mine as a new version",
+        "toast": "Record corrected."
+      },
+      "delete": {
+        "open": "Delete",
+        "title": "Delete «{name}»?",
+        "consequence": "The record leaves the lists, the counts and the search now, and the answers as soon as the index is updated. Answers already given stay as they are. This cannot be undone.",
+        "confirm": "Delete record",
+        "toast": "Record deleted."
+      }
     },
     "delete": {
       "title": "Delete this system?",
-      "consequence": "Going with it: {campaigns}, {conversations} and {materials}. This cannot be undone.",
-      "unknown": "Going with it: this system's campaigns, their conversations and the materials linked only to it. This cannot be undone.",
+      "consequence": "Going with it: {campaigns}, {conversations}, {materials} and {artifacts}. This cannot be undone.",
+      "unknown": "Going with it: this system's campaigns, their conversations and artifacts, and the materials linked only to it. This cannot be undone.",
       "campaignsOne": "1 campaign",
       "campaignsOther": "{count} campaigns",
       "conversationsOne": "1 conversation",
       "conversationsOther": "{count} conversations",
       "materialsOne": "1 material linked only to it",
       "materialsOther": "{count} materials linked only to it",
+      "artifactsOne": "1 artifact",
+      "artifactsOther": "{count} artifacts",
       "confirm": "Delete system"
+    },
+    "proposals": {
+      "kind": {
+        "record_type": "Record type",
+        "term": "Term"
+      },
+      "from": "From {material}",
+      "fromIn": "From {material}, in {system}",
+      "materialRemoved": "material removed",
+      "example": "«{quote}», p. {page}",
+      "examples": "Examples from the material",
+      "definition": "Definition:",
+      "approve": "Approve",
+      "rename": "Rename",
+      "renameLabel": "New name for «{name}»",
+      "approveAs": "Approve as",
+      "merge": "Merge",
+      "mergeLabel": "Merge «{name}» into",
+      "mergeInto": "Merge",
+      "noTerms": "This system has no terms to merge into yet. Approve a term first.",
+      "reject": "Reject",
+      "cancel": "Cancel",
+      "stale": "This item changed in another tab.",
+      "viewCurrent": "See the current version",
+      "actions": "Decide on «{name}»",
+      "heading": "Ontology proposals",
+      "aliases": "Also called: {aliases}"
     }
   },
   "campaigns": {
@@ -107,7 +249,7 @@
     "filters": "Which campaigns",
     "inUse": "In use",
     "archived": "Archived",
-    "empty": "A campaign holds the conversations and materials of one game table.",
+    "empty": "A campaign holds the conversations, materials and artifacts of one game table.",
     "emptyArchived": "No archived campaign.",
     "systemEdition": "{name} {edition}",
     "form": {
@@ -133,7 +275,10 @@
       "sections": "Campaign sections",
       "overview": "Overview",
       "scope": "Scope",
+      "shields": "Shields",
       "conversations": "Conversations",
+      "artifacts": "Artifacts",
+      "items": "Item encyclopedia",
       "name": "Name",
       "system": "System",
       "state": "State",
@@ -142,16 +287,34 @@
       "conversationsOther": "{count} conversations",
       "open": "Open",
       "restoreToOpen": "Restore the campaign to open the conversation.",
-      "noConversation": "This campaign has no conversations yet."
+      "noConversation": "This campaign has no conversations yet.",
+      "partySize": "Players",
+      "partyLevel": "Party level",
+      "notSet": "Not set",
+      "partyPurpose": "The number of players and the party level are used to fit loot and encounters to the group."
+    },
+    "party": {
+      "label": "Party",
+      "change": "Change",
+      "formLabel": "Campaign's party",
+      "size": "Players",
+      "level": "Party level",
+      "emptyHint": "From 1 to 20. Leave empty to leave it unset.",
+      "levelHint": "Most systems go from 1 to 20; supplements may go beyond.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "stale": "This campaign's party was changed elsewhere. The fields now show the current values: make your change again and save."
     },
     "delete": {
       "title": "Delete this campaign?",
-      "consequence": "Going with it: {conversations} and {materials} of this campaign. This cannot be undone.",
-      "unknown": "Going with it: this campaign's conversations and materials. This cannot be undone.",
+      "consequence": "Going with it: {conversations}, {materials} and {artifacts} of this campaign. This cannot be undone.",
+      "unknown": "Going with it: this campaign's conversations, materials and artifacts. This cannot be undone.",
       "conversationsOne": "1 conversation",
       "conversationsOther": "{count} conversations",
       "materialsOne": "1 material",
       "materialsOther": "{count} materials",
+      "artifactsOne": "1 artifact",
+      "artifactsOther": "{count} artifacts",
       "confirm": "Delete campaign"
     },
     "scope": {
@@ -166,7 +329,306 @@
       "pages": "Pages of the materials: {tier}",
       "noMaterials": "No ready material.",
       "stale": "The scope was changed elsewhere. The switches now show the current scope: make your change again."
+    },
+    "openSample": "Open the sample library"
+  },
+  "artifacts": {
+    "list": "Artifacts of this campaign",
+    "new": "New artifact",
+    "empty": "This campaign has no artifacts yet, such as the characters, items or notes you write.",
+    "types": "Record types",
+    "all": "All",
+    "form": {
+      "title": "New artifact",
+      "content": "Content",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "edit": {
+      "open": "Edit",
+      "form": "Edit «{name}»",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "It applies from the next question.",
+      "offline": "No connection"
+    },
+    "errors": {
+      "name": "The name needs {min} to {max} characters.",
+      "recordType": "Choose a record type of this campaign's system.",
+      "fields": "An artifact can have up to {max} fields.",
+      "fieldName": "The field's name needs {min} to {max} characters.",
+      "fieldValue": "The field's value needs {min} to {max} characters.",
+      "content": "The content can have up to {max} characters."
+    },
+    "page": {
+      "content": "Content",
+      "sources": "Sources",
+      "noSources": "No sources: this artifact was written by hand.",
+      "conversation": "Open the conversation it came from",
+      "citedVersion": "You are viewing version {version}, cited in an answer.",
+      "olderVersion": "You are viewing version {version}."
+    },
+    "versions": {
+      "title": "Versions",
+      "list": "Versions of this artifact",
+      "row": "Version {number} · {name} · {date}",
+      "current": "current",
+      "restore": "Restore",
+      "restoreOf": "Restore version {number}",
+      "viewCurrent": "See the current version",
+      "restoreAnyway": "Restore version {number} anyway",
+      "typeGone": "This version's record type no longer exists in this campaign's system."
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete «{name}»?",
+      "consequence": "Every version of this artifact goes with it. Answers that cited it show «source removed». This cannot be undone.",
+      "consequenceShared": "Every version of this artifact goes with it. It also leaves: {campaigns}. Answers that cited it show «source removed». This cannot be undone.",
+      "confirm": "Delete artifact",
+      "cancel": "Cancel"
+    },
+    "override": {
+      "title": "Override",
+      "none": "Overrides no record.",
+      "open": "Override a record",
+      "replaces": "In this campaign, it overrides:",
+      "removed": "This record left the campaign's scope or was deleted: the override has no effect.",
+      "remove": "Remove override",
+      "dialogTitle": "Override a record",
+      "dialogIntro": "In this campaign, answers read this artifact in place of the record you pick, which follows as an alternative under «System».",
+      "type": "Record type",
+      "filter": "Filter by name",
+      "list": "System records",
+      "empty": "No record of this type in this campaign's system.",
+      "emptyFiltered": "No record with that name.",
+      "loading": "Loading records…",
+      "pages": "Record pages",
+      "confirm": "Override",
+      "cancel": "Cancel",
+      "pick": "Pick a record from the list.",
+      "taken": "Another artifact of this campaign already overrides that record.",
+      "target": "That record cannot be overridden: pick another from the list."
+    },
+    "ruleCheck": {
+      "title": "Conflicts",
+      "intro": "Compare this rule with the rules in scope in this campaign.",
+      "start": "Check for conflicts",
+      "again": "Check again",
+      "pending": "Checking the rules in scope…",
+      "none": "No rule in scope contradicts this one.",
+      "list": "Conflicting rules",
+      "conflict": "conflict",
+      "override": "Mark as override",
+      "overrideOf": "Mark this rule as overriding “{name}”",
+      "edit": "Edit",
+      "editOf": "Edit this rule, in conflict with “{name}”",
+      "saveAnyway": "Save anyway",
+      "overrideTarget": "That record can no longer be overridden.",
+      "saveAnywayOf": "Save this rule anyway, despite the conflict with “{name}”",
+      "timeout": "The check is still running; its result appears on the artifact's page after saving.",
+      "checkedVersion": "Checked on version {version}. The rule has changed since.",
+      "notRule": "Only a rule can be checked against the rules in scope.",
+      "failed": {
+        "unavailable": "The AI service is unavailable right now. Check again in a moment.",
+        "refused": "The AI provider declined this check.",
+        "truncated": "The check grew too long and did not finish.",
+        "other": "The check did not finish."
+      }
+    },
+    "balanceCheck": {
+      "title": "Balance",
+      "intro": "Compare this content with the content of the same level in scope in this campaign.",
+      "start": "Check balance",
+      "again": "Check again",
+      "pending": "Comparing with content of the same level…",
+      "level": "Level: {level}",
+      "values": "Compared values",
+      "verdict": {
+        "within": "within",
+        "above": "above",
+        "below": "below"
+      },
+      "compared": "Compared with",
+      "tooFew": "There are fewer than three records of the same level in scope, so there is no verdict.",
+      "noLevel": "The sources in scope give no level or tier for this content.",
+      "noValues": "None of this content's values appear in the records compared.",
+      "continues": "The check is still running; its result appears on the artifact's page after saving.",
+      "checkedVersion": "Checked on version {version}. The content has changed since.",
+      "notOffered": "A balance check is not offered for this record type.",
+      "failed": {
+        "unavailable": "The AI service is unavailable right now. Check again in a moment.",
+        "refused": "The AI provider declined this check.",
+        "truncated": "The check grew too long and did not finish.",
+        "other": "The check did not finish."
+      }
+    },
+    "relations": {
+      "title": "Related",
+      "none": "Not related to any record.",
+      "list": "Related records",
+      "open": "Relate a record",
+      "removed": "out of the campaign's scope or deleted",
+      "remove": "Remove",
+      "removeLabel": "Remove the relation with {name}",
+      "artifact": "Artifact of this campaign",
+      "dialogTitle": "Relate a record",
+      "dialogIntro": "Pick a record of this campaign's scope or another of its artifacts. The relation shows on both pages.",
+      "type": "Record type",
+      "filter": "Filter by name",
+      "records": "Records and artifacts",
+      "empty": "No record of this type in this campaign's scope.",
+      "emptyFiltered": "No record with that name.",
+      "loading": "Loading records…",
+      "pages": "Record pages",
+      "confirm": "Relate",
+      "cancel": "Cancel",
+      "pick": "Pick a record from the list.",
+      "target": "That record cannot be related: pick another from the list.",
+      "full": "This artifact, or the other one, has 50 relations already: remove one first."
+    },
+    "share": {
+      "title": "Sharing",
+      "intro": "Tick the other campaigns of this system that use this artifact. In those campaigns, it counts as system material and is cited under «System». It stays one artifact: it is edited only here.",
+      "legend": "Campaigns of the system with this artifact",
+      "none": "This system has no other campaign to share this artifact with.",
+      "newCampaign": "New campaign",
+      "archived": "Archived",
+      "save": "Save",
+      "target": "One of the ticked campaigns can no longer take this artifact. Reload the page and try again.",
+      "sharedFrom": "Shared from the campaign {campaign}.",
+      "openIn": "Open in the campaign {campaign}",
+      "listedFrom": "Shared from {campaign}"
+    },
+    "export": {
+      "action": "Export",
+      "menu": "Export formats",
+      "pdf": "PDF",
+      "txt": "Text (TXT)",
+      "markdown": "Markdown",
+      "jpg": "Image (JPG)",
+      "done": "Export ready: {file}.",
+      "notFound": "This artifact can no longer be exported: it was deleted or is no longer shared with this campaign.",
+      "tooLarge": "This artifact is too long to export as PDF or JPG. Export it as TXT or Markdown.",
+      "busy": "Other exports are being made right now. Try again in a moment.",
+      "file": "artifact",
+      "files": "artifacts",
+      "notFoundSeveral": "One of the chosen artifacts can no longer be exported: it was deleted or is no longer shared with this campaign.",
+      "tooLargeSeveral": "The chosen artifacts come to more than 200 pages, too long for PDF or JPG. Choose fewer artifacts, or export them as TXT or Markdown.",
+      "title": "Export artifacts",
+      "consequence": "The ticked artifacts go into one file, in the list's order.",
+      "legend": "Artifacts on this page",
+      "controls": "Quick choice",
+      "selectAll": "Select all",
+      "clear": "Clear selection",
+      "row": "{name}, {detail}",
+      "formatLegend": "Format",
+      "zipNote": "As JPG, several artifacts come as one zip file, with one image for each.",
+      "tickNone": "Tick at least one artifact to export.",
+      "tickedOne": "1 of {total} ticked",
+      "tickedOther": "{count} of {total} ticked"
     }
+  },
+  "shields": {
+    "defaultName": "GM's Shield",
+    "list": "This campaign's Shields",
+    "new": "New Shield",
+    "rename": "Rename",
+    "empty": "This Shield has no notes yet.",
+    "form": {
+      "newTitle": "New Shield",
+      "renameTitle": "Rename Shield",
+      "name": "Name",
+      "create": "Create Shield",
+      "save": "Save",
+      "cancel": "Cancel",
+      "stale": "This Shield was changed elsewhere. The field now shows its current name: make your change again and save."
+    },
+    "delete": {
+      "action": "Delete",
+      "title": "Delete «{name}»?",
+      "empty": "The Shield is empty.",
+      "consequence": "Going with it: {notes} and {rolls} of this Shield. This cannot be undone.",
+      "unknown": "Going with it: this Shield's notes and rolls. This cannot be undone.",
+      "notesOne": "1 note",
+      "notesOther": "{count} notes",
+      "rollsOne": "1 roll",
+      "rollsOther": "{count} rolls",
+      "last": "A campaign needs at least one Shield.",
+      "confirm": "Delete Shield"
+    },
+    "notes": {
+      "new": "New note",
+      "list": "This Shield's notes",
+      "inShield": "In the Shield «{name}»",
+      "move": {
+        "open": "Move",
+        "to": "Move to",
+        "submit": "Move",
+        "none": "This campaign has no other Shield.",
+        "cancel": "Cancel"
+      },
+      "form": {
+        "title": "New note",
+        "name": "Title",
+        "content": "Text",
+        "save": "Save note",
+        "cancel": "Cancel"
+      },
+      "errors": {
+        "name": "The title needs {min} to {max} characters.",
+        "content": "The text can have up to {max} characters."
+      }
+    },
+    "dice": {
+      "title": "Dice",
+      "formula": "Formula",
+      "roll": "Roll",
+      "invalid": "Use the format 2d6+3.",
+      "sentence": "{formula}: {dice}, total {total}",
+      "die": "Roll one die",
+      "label": "Label",
+      "log": "Rolls",
+      "empty": "No rolls yet.",
+      "unsaved": "not saved yet",
+      "failed": "could not be saved",
+      "remove": "Remove the {formula} roll of {time}",
+      "more": "Show more",
+      "moreFailed": "More rolls could not be loaded.",
+      "loadFailed": "The saved rolls could not be loaded. New rolls still work and are saved.",
+      "clear": "Clear rolls",
+      "clearTitle": "Clear {rolls}?",
+      "clearConsequence": "They leave the log on every device. This cannot be undone.",
+      "clearConfirm": "Clear rolls",
+      "cleared": "Rolls cleared.",
+      "clearFailed": "The rolls could not be cleared. Try again.",
+      "rollsOne": "1 roll",
+      "rollsOther": "{count} rolls",
+      "offline": "No connection. Rolls will be saved when it returns."
+    }
+  },
+  "items": {
+    "list": "Items of this campaign",
+    "filter": "Filter by name",
+    "apply": "Filter",
+    "clear": "Clear filter",
+    "scope": "in this campaign's scope ({tiers})",
+    "scopeUnread": "in this campaign's scope",
+    "empty": "No items {scope}; the books' items and the ones you save show up here.",
+    "noMatch": "No item matching “{query}” {scope}.",
+    "source": "{material}, p. {page}",
+    "by": "by {username}",
+    "replaces": "Replaces {name}",
+    "record": {
+      "backArtifact": "Artifact"
+    }
+  },
+  "characters": {
+    "list": "Character sheets of {campaign}",
+    "campaign": "Campaign {name}",
+    "noCampaign": "Choose a campaign to see its character sheets.",
+    "campaigns": "See campaigns",
+    "empty": "This campaign has no character sheets yet.",
+    "new": "New sheet"
   },
   "files": {
     "list": "Your files",
@@ -197,7 +659,8 @@
     "status": {
       "danger": "Error",
       "warning": "Warning",
-      "success": "Done"
+      "success": "Done",
+      "info": "Note"
     },
     "dismiss": "Dismiss notice",
     "indexing": "Preparing your sources for search: {remaining} passages left",
@@ -205,7 +668,9 @@
     "indexingRetrying": "Could not prepare {count} passages for search; trying again in a few minutes.",
     "indexingRetryingOne": "Could not prepare {count} passage for search; trying again in a few minutes.",
     "indexingFailed": "Could not prepare {count} passages for search.",
-    "indexingFailedOne": "Could not prepare {count} passage for search."
+    "indexingFailedOne": "Could not prepare {count} passage for search.",
+    "ceilingReached": "This month's AI spending ceiling was reached: every account uses the lightweight model until {reset} (Brasília time), or until the ceiling is raised.",
+    "incident": "Security incident:"
   },
   "errors": {
     "categories": {
@@ -219,7 +684,10 @@
       "page": "This page could not be shown.",
       "material": "The action on the material could not be done.",
       "scope": "The scope could not be changed.",
-      "conversation": "The action on the conversation could not be done."
+      "conversation": "The action on the conversation could not be done.",
+      "ontology": "The system's vocabulary could not be changed.",
+      "record": "The record could not be corrected.",
+      "limit": "A limit of your account has been reached."
     },
     "codes": {
       "request": {
@@ -236,14 +704,50 @@
         "username_taken": "This username is already in use.",
         "username_invalid": "Use {min} to {max} characters: letters a to z in upper or lower case, digits, \"_\", \".\" and \"-\".",
         "terms_required": "Accept the terms of use and the privacy notice to continue.",
+        "terms_outdated": "The terms of use and the privacy notice have changed. Read them again and accept the current version.",
         "system_name_invalid": "The name needs {min} to {max} characters.",
         "system_edition_invalid": "The edition can have at most {max} characters.",
         "system_description_invalid": "The description can have at most {max} characters.",
         "system_name_taken": "You already have a system with this name and edition.",
         "campaign_name_invalid": "The name needs {min} to {max} characters.",
         "campaign_name_taken": "This system already has a campaign with this name, perhaps an archived one.",
+        "shield_name_invalid": "The name needs {min} to {max} characters.",
+        "shield_name_taken": "This campaign already has a Shield with this name.",
+        "last_shield": "A campaign needs at least one Shield.",
+        "roll_invalid": "This roll could not be saved: its formula, dice, label (up to {labelMax} characters) or time do not match.",
+        "roll_key_taken": "This roll is already saved in another Shield.",
         "stale_version": "This was changed elsewhere. Reload the page to see the current version.",
-        "conversation_name_invalid": "The name needs {min} to {max} characters."
+        "conversation_name_invalid": "The name needs {min} to {max} characters.",
+        "note_type_fixed": "A note in a Shield stays a note: its type cannot change.",
+        "party_size_invalid": "Enter a whole number from {min} to {max}.",
+        "party_level_invalid": "Enter a whole number from {min} to {max}.",
+        "email_invalid": "Enter a valid email address.",
+        "password_too_short": "The password needs at least {min} characters.",
+        "password_too_long": "The password can have up to {max} characters.",
+        "password_breached": "This password appears in known breaches. Choose another one.",
+        "confirmation_invalid": "This confirmation link is no longer valid. It expires after 24 hours and works once.",
+        "recovery_invalid": "This recovery link is no longer valid. It lasts 30 minutes and works once.",
+        "sign_up_closed": "Sign-up is not open yet.",
+        "pending_invalid": "This request has expired. Sign up again.",
+        "password_wrong": "This is not the password you chose when you signed up. If you do not remember it, sign up again with the same address: that sets a new password and sends a new link.",
+        "account_unconfirmed": "Confirm your address with the link we sent.",
+        "credentials_wrong": "The username, email or password is wrong.",
+        "account_blocked": "This account is blocked.",
+        "address_in_use": "An account already uses this address. Sign in with its password. If you do not remember it, or you did not create that account, sign up again with this address.",
+        "current_password_wrong": "The current password is wrong.",
+        "password_not_set": "This account signs in with Google and has no password.",
+        "preference_invalid": "This preference does not exist.",
+        "email_unchanged": "This is already the account's email.",
+        "email_change_invalid": "This email change link is no longer valid. It lasts 24 hours and works once.",
+        "email_managed_by_google": "This account uses the address of your Google account, which changes only there.",
+        "too_many_attempts": "Too many attempts. Try again in {wait}.",
+        "mail_limit": "We cannot send emails right now. Try again in {wait}.",
+        "last_administrator": "This is the last administrator account. Add another one to the allowlist first.",
+        "account_not_eligible": "This account changed, or its state does not allow this action. Reload the page to see how it is now.",
+        "account_allowlisted": "This account is on the allowlist. Remove it from the list before blocking or deleting it.",
+        "notice_published": "A notice is already published. Withdraw it before publishing another one.",
+        "notice_not_sendable": "This notice was already sent by email or has been withdrawn.",
+        "sample_unavailable": "The sample library is not available yet. Try again later."
       },
       "server": {
         "unexpected": "Something went wrong on the server. Try again in a moment.",
@@ -255,7 +759,8 @@
       "session": {
         "required": "Your session has ended.",
         "renewal_required": "Your session needs to be renewed. Try again.",
-        "already_renewed": "Your session was just renewed. Try again."
+        "already_renewed": "Your session was just renewed. Try again.",
+        "reauthentication_required": "You signed in more than 10 minutes ago. Sign in again to continue."
       },
       "service": {
         "unauthenticated": "GMshield did not recognise this call to the server. Try again in a moment."
@@ -277,7 +782,8 @@
       "ingestion": {
         "password_required": "This PDF is protected by a password. Remove the password and send the file again.",
         "file_unreadable": "This file could not be read as a PDF. Check that it opens, then send it again.",
-        "too_many_steps": "Processing this file needs more steps than its pages allow."
+        "too_many_steps": "Processing this file needs more steps than its pages allow.",
+        "page_limit": "This material went over your account's page limit for the month."
       },
       "page": {
         "ground_unknown": "This page cannot be opened from here."
@@ -294,7 +800,34 @@
       },
       "conversation": {
         "turn_running": "This answer is still being written. Wait for it to finish before dismissing it.",
-        "turn_not_done": "Only a finished answer can be saved."
+        "turn_not_done": "Only a finished answer can be saved.",
+        "turn_not_saveable": "Only a finished draft, neither stopped nor without sources, can be saved as an artifact.",
+        "turn_saved": "This draft was already saved as an artifact."
+      },
+      "ontology": {
+        "core_record_type": "The core record types are the same in every system and cannot be renamed or removed.",
+        "record_type_name_invalid": "The name must have {min} to {max} characters.",
+        "record_type_name_taken": "This system already has a record type with this name.",
+        "record_type_in_use": "This record type is used by records or artifacts and cannot be removed.",
+        "name_taken": "This system already has a record type, a term or a core type with this name.",
+        "name_invalid": "The name must have {min} to {max} characters.",
+        "merge_target_invalid": "Choose an item of this system of the same kind as the proposal."
+      },
+      "record": {
+        "name_invalid": "The name must have {min} to {max} characters.",
+        "fields_invalid": "A record can have up to {max} fields.",
+        "field_name_invalid": "The field's name must have {min} to {max} characters.",
+        "field_value_invalid": "The field's value must have {min} to {max} characters.",
+        "type_invalid": "Choose one of this system's record types."
+      },
+      "limit": {
+        "file_size": "This file is over your account's limit of {value} per file.",
+        "storage": "This upload does not fit your account's limit of {value} of materials ({used} in use). Delete a material to free space.",
+        "pages": "This material does not fit your account's limit of {value} pages per month ({used} already used). The limit resets on {reset} (Brasília time).",
+        "questions": "You have reached the limit of {value} questions per day. It resets on {reset} (Brasília time).",
+        "server_storage": "The server is almost out of space and takes no new files right now. This is not a limit of your account. Try again later.",
+        "account_unreadable": "Your account's limits could not be checked, so nothing was done. Try again in a moment.",
+        "request_rate": "Too many requests. Try again in {wait}."
       }
     }
   },
@@ -303,7 +836,19 @@
     "google": "Continue with Google",
     "legal": "If you continue, you read the terms of use and the privacy notice before the account is created.",
     "terms": "Terms of use",
-    "privacy": "Privacy notice"
+    "privacy": "Privacy notice",
+    "signUp": "Create an account with email and password",
+    "login": "Username or email",
+    "password": "Password",
+    "submit": "Sign in",
+    "or": "or",
+    "contact": "Contact us: {address}",
+    "forgot": "I forgot my password",
+    "notices": {
+      "reauthenticate": "Sign in again to confirm the account deletion.",
+      "deleted": "Account deleted."
+    },
+    "blockedUntil": "This account is blocked until {until}."
   },
   "username": {
     "title": "Choose a username",
@@ -314,26 +859,279 @@
     "readPrivacy": "Read the privacy notice",
     "submit": "Create account"
   },
+  "signUp": {
+    "title": "Create account",
+    "lead": "Create your account with a username, your email and a password. We send a link to confirm the address.",
+    "username": "Username",
+    "usernameHint": "3 to 24 characters: letters a to z, digits, \"_\", \".\" and \"-\".",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "12 to 128 characters. Passwords known from breaches are not accepted.",
+    "terms": "I have read and accept the terms of use and the privacy notice.",
+    "readTerms": "Read the terms of use",
+    "readPrivacy": "Read the privacy notice",
+    "submit": "Create account",
+    "or": "or",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in",
+    "closedTitle": "Sign-up is not open yet",
+    "closedLead": "For now, sign in with your Google account.",
+    "sentTitle": "Confirm your address",
+    "sentLead": "Confirm your address with the link we sent.",
+    "sentDetail": "The link lasts 24 hours and works once. If the email does not arrive, check the spam folder.",
+    "resend": "Send again",
+    "resent": "We sent the link again.",
+    "pendingExpired": "This request has expired.",
+    "signUpAgain": "Sign up again.",
+    "back": "Back to sign-in"
+  },
+  "confirm": {
+    "title": "Confirm your account",
+    "lead": "Type the password you chose when you signed up to activate the account.",
+    "password": "Password",
+    "submit": "Confirm"
+  },
+  "recovery": {
+    "forgotTitle": "I forgot my password",
+    "forgotLead": "Enter the email of your account. We send a link for you to set a new password.",
+    "email": "Email",
+    "send": "Send link",
+    "sentTitle": "Check your email",
+    "sentLead": "If there is an account with this address, we sent a link. It lasts 30 minutes.",
+    "sentDetail": "The link works once. If the email does not arrive, check the spam folder.",
+    "resetTitle": "New password",
+    "resetLead": "Choose a new password. Saving it ends every session of the account and signs you in with the new password.",
+    "password": "New password",
+    "submit": "Save password",
+    "invalidTitle": "This link is no longer valid",
+    "invalidLead": "A recovery link lasts 30 minutes and works once. Ask for another one to set a new password.",
+    "requestAgain": "Ask for another link",
+    "closedTitle": "Password recovery is not open yet",
+    "unavailableTitle": "This link could not be opened",
+    "back": "Back to sign-in"
+  },
+  "account": {
+    "title": "Account",
+    "lead": "Your sign-in details and preferences.",
+    "details": "Account details",
+    "username": "Username",
+    "email": "Email",
+    "methods": {
+      "label": "Ways to sign in",
+      "password": "Password",
+      "google": "Google",
+      "both": "Password and Google"
+    },
+    "tier": "Plan",
+    "tiers": {
+      "ordinary": "Standard",
+      "allowlisted": "Allowlisted"
+    },
+    "password": "Password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "savePassword": "Save password",
+    "passwordChanged": "Password changed.",
+    "googleOnly": "This account signs in with Google. It has no password to change.",
+    "preferences": "Preferences",
+    "preferencesNotStored": "The preference applies in this browser, but it was not saved to the account. Try again in a moment.",
+    "legal": "Documents",
+    "emailHeading": "Email",
+    "emailLead": "The new address takes effect only once you open the link we send to it.",
+    "newEmail": "New email",
+    "sendEmailLink": "Send link",
+    "emailLinkSent": "We sent a link to the new address. It is valid for 24 hours.",
+    "emailLinkSentDetail": "Until you open the link, the account keeps its current address. If the email does not arrive, check the spam folder.",
+    "emailAdministrator": "The address of an administrator account does not change here. To change it, take the account off the allowlist first.",
+    "emailGoogle": "This address comes from your Google account and changes only there.",
+    "emailChanged": "Email changed.",
+    "export": {
+      "heading": "Export data",
+      "lead": "A copy of everything you keep here: your account details, the systems and campaigns, the artifacts with every version, the conversations, the records you corrected, the list of materials and the dice rolls, in one ZIP file.",
+      "prepare": "Prepare export",
+      "preparing": "Preparing the export. This page updates itself when it is ready.",
+      "download": "Download export",
+      "downloadLabel": "Download export (ZIP, {size})",
+      "downloading": "Downloading the export… it is removed from the server when the download finishes.",
+      "downloadAgain": "Did the download fail? Download again",
+      "removed": "The export was removed from the server. If the download did not finish, prepare another one.",
+      "until": "Available until {time}. It is deleted after its first complete download.",
+      "failed": "The export could not be prepared.",
+      "retry": "Try again",
+      "requested": "Export being prepared.",
+      "originals": "Originals of your materials",
+      "originalsLead": "The original files are not in the ZIP. Download each one here or from its material's page.",
+      "originalsEmpty": "No material has an original to download.",
+      "originalsList": "Materials with an original",
+      "originalLabel": "Download the original of {name}"
+    },
+    "delete": {
+      "heading": "Delete account",
+      "lead": "The account and everything in it are erased for good, within 24 hours: systems, campaigns, materials, artifacts, conversations and dice rolls. There is no undo.",
+      "exportFirst": "To keep a copy of your data, prepare the export above first.",
+      "reauthenticateLead": "First you sign in again, with your password or with Google.",
+      "start": "Delete account",
+      "title": "Delete account?",
+      "consequence": "Going with it, for good: {items}. Everything is erased within 24 hours and there is no undo.",
+      "unknown": "Going with it, for good: all your systems, campaigns, materials, artifacts, conversations and dice rolls. Everything is erased within 24 hours and there is no undo.",
+      "empty": "The account holds nothing yet. It is erased within 24 hours and there is no undo.",
+      "systemsOne": "1 system",
+      "systemsOther": "{count} systems",
+      "campaignsOne": "1 campaign",
+      "campaignsOther": "{count} campaigns",
+      "materialsOne": "1 material",
+      "materialsOther": "{count} materials",
+      "artifactsOne": "1 artifact",
+      "artifactsOther": "{count} artifacts",
+      "conversationsOne": "1 conversation",
+      "conversationsOther": "{count} conversations",
+      "rollsOne": "1 dice roll",
+      "rollsOther": "{count} dice rolls",
+      "confirm": "Delete account",
+      "stale": "You signed in more than 10 minutes ago. Sign in again to delete.",
+      "signInAgain": "Sign in again"
+    },
+    "firstRun": {
+      "heading": "Getting-started guide",
+      "lead": "The three steps that lead to your first sourced answer: a system, a campaign and a material.",
+      "show": "Show the getting-started guide"
+    }
+  },
+  "confirmEmail": {
+    "title": "Confirm the new email",
+    "lead": "Once confirmed, the account uses this address to sign in, recover the password and receive notices. The previous address gets a notice.",
+    "submit": "Confirm new email",
+    "invalidTitle": "This link is no longer valid",
+    "invalidLead": "An email change link lasts 24 hours and works once. It stops working when you ask for another or change the account. Ask for another on your account.",
+    "unavailableTitle": "This link could not be opened",
+    "back": "Back to the account",
+    "changedSignedOut": "Email changed. Sign in with the new address."
+  },
   "legal": {
-    "draft": "Rascunho / Draft",
-    "draftNote": "This text is a draft. The reviewed version replaces it before the public launch.",
+    "version": "Version of {date}.",
     "home": "Back to the start",
     "terms": {
       "title": "Terms of use",
-      "p1": "GMshield is a rules assistant for tabletop RPG game masters. You sign in with your Google account and choose a username.",
-      "p2": "Only send GMshield material you have the right to use, such as books you own or openly licensed texts. Each library is seen only by the person who created it.",
-      "p3": "The assistant's answers can contain mistakes. Check the cited source before deciding a rule at the table.",
-      "p4": "The service is under construction: features may change or be unavailable, with no guarantee of availability.",
-      "p5": "You can stop using GMshield whenever you want. An account that abuses the service may be blocked."
+      "sections": {
+        "s1": {
+          "title": "What GMshield is",
+          "text": "An assistant for people who run tabletop RPGs. You send your books, organize your campaigns and ask questions. GMshield is run by Dalton Guimarães."
+        },
+        "s2": {
+          "title": "Your account",
+          "text": "You sign in with your Google account or with an email and password. Keep your password safe and do not lend the account: what is done with it counts as done by you."
+        },
+        "s3": {
+          "title": "What you may send",
+          "text": "Only send material you have the right to use, such as books you bought or openly licensed texts. What you send stays yours. You only allow GMshield to store and read it to answer you."
+        },
+        "s4": {
+          "title": "What is not allowed",
+          "text": "Do not use GMshield to break the law, attack the service, get into someone else's account, get around the usage limits or send files made to cause harm."
+        },
+        "s5": {
+          "title": "The answers",
+          "text": "An artificial intelligence writes the answers, and it can be wrong. Check the cited page before you decide a rule."
+        },
+        "s6": {
+          "title": "Limits",
+          "text": "There are usage limits, and they may change. You see yours on the Account page."
+        },
+        "s7": {
+          "title": "Blocking",
+          "text": "An account that breaks these terms may be blocked or deleted. A block can also be automatic and temporary, when the account goes too far past the limits. If you think it was a mistake, write to {contact}."
+        },
+        "s8": {
+          "title": "No warranty",
+          "text": "GMshield is free and may be unavailable, change or end. Keep a copy of your files. This takes away no right the law gives you."
+        },
+        "s9": {
+          "title": "Leaving",
+          "text": "On the Account page you can export your data and delete the account whenever you want."
+        },
+        "s10": {
+          "title": "Changes",
+          "text": "When these terms change, the date at the top changes and GMshield asks you to accept the new version."
+        },
+        "s11": {
+          "title": "Law",
+          "text": "Brazilian law applies."
+        },
+        "s12": {
+          "title": "Contact",
+          "text": "{contact}."
+        }
+      }
     },
     "privacy": {
       "title": "Privacy notice",
-      "p1": "Of your personal data, GMshield keeps only the username, the email address and the identifier of your Google account, all three encrypted. It also records when you accepted the terms of use and this notice, and which version.",
-      "p2": "Google learns that you use GMshield, because Google confirms your identity when you sign in.",
-      "p3": "The questions you ask the assistant, with the passages of your material used to answer them, are processed by Microsoft's Azure OpenAI.",
-      "p4": "Your material and notes are stored encrypted, and only you see them.",
-      "p5": "Theme, language and session are kept in cookies of your browser that only the server reads. There are no advertising or tracking cookies.",
-      "p6": "This draft does not yet describe how long data is kept, how to delete the account, how to get in touch or your rights under the LGPD. The reviewed version will."
+      "sections": {
+        "s1": {
+          "title": "Who looks after your data",
+          "text": "Dalton Guimarães, who runs GMshield. Write to {contact}."
+        },
+        "s2": {
+          "title": "Account data",
+          "text": "We store your username, your email and, depending on how you sign in, the identifier of your Google account or your password. The name, the email and the identifier are encrypted. Of the password we keep only a code that cannot reveal it. We also store the theme and language you chose, and when you accepted these texts and which version."
+        },
+        "s3": {
+          "title": "What your email is for",
+          "text": "Only to sign in, recover the account and get security notices. We send no advertising."
+        },
+        "s4": {
+          "title": "What you create",
+          "text": "We store the files you send and the text taken from them, your campaigns, questions, answers, notes and rolls. The content is encrypted. No other user sees it, and administrators have no screen that shows it."
+        },
+        "s5": {
+          "title": "Usage records",
+          "text": "We store when you last used GMshield, how much you use, the account's blocks and a record of important actions, such as changing the password or the email. To hold back attacks, we count attempts per IP address for a short time (up to 24 hours by default), without storing the address itself."
+        },
+        "s6": {
+          "title": "Artificial intelligence",
+          "text": "Your questions and requests are sent to Microsoft's Azure OpenAI. Earlier messages of the conversation, passages of your material and what you created that helps to answer, such as characters and the party's level, go with them. Passages of books are also sent when GMshield prepares a book, to find rules, spells and items. According to Microsoft, this content does not train the models. It may keep and review a sample to investigate abuse. We never send your username, email or password to the artificial intelligence."
+        },
+        "s7": {
+          "title": "Outside Brazil",
+          "text": "Microsoft may process this content on servers outside Brazil."
+        },
+        "s8": {
+          "title": "Google",
+          "text": "If you sign in with Google, Google learns that you use GMshield. GMshield's emails go out through a Gmail account, so Google also processes them."
+        },
+        "s9": {
+          "title": "Cookies",
+          "text": "Only the necessary ones: session, sign-in, theme, language and your screen preferences. There are no advertising or tracking cookies. The browser also keeps, only on your device, things in progress: text you have not sent yet, uploads and rolls that have not finished, and screen choices."
+        },
+        "s10": {
+          "title": "How long",
+          "text": "As long as the account exists. When you delete the account, your data is removed within 24 hours. Backup copies are deleted within 30 days. After that, only security records and the list of deleted accounts remain, with internal codes, times, actions and reasons for blocks, and no name or email."
+        },
+        "s11": {
+          "title": "Why we may use your data",
+          "text": "To provide the service you asked for, keep it secure and obey the law."
+        },
+        "s12": {
+          "title": "Your rights",
+          "text": "Under the LGPD you can see, correct, take away and delete your data, and ask who it is shared with. On the Account page you export your data and delete the account. If you sign in only with a password, you also change your email there. For anything else, write to {contact}. You can also complain to the ANPD, Brazil's data protection authority."
+        },
+        "s13": {
+          "title": "Incidents",
+          "text": "If a security problem may affect you, we tell you by email and inside GMshield."
+        },
+        "s14": {
+          "title": "Changes",
+          "text": "When this notice changes, the date at the top changes and GMshield asks you to accept the new version."
+        }
+      }
+    },
+    "accept": {
+      "title": "New terms of use and privacy notice",
+      "lead": "The terms of use and the privacy notice have changed. Read both and accept the new version to continue.",
+      "submit": "Accept and continue",
+      "otherwise": "If you do not accept, you can still open the Account page to export your data or delete the account, or sign out.",
+      "account": "Open Account",
+      "pending": "To use the rest of GMshield, read and accept the new version of the terms.",
+      "back": "Read and accept"
     }
   },
   "material": {
@@ -384,8 +1182,14 @@
         "outline_empty": {
           "one": "No section was found in the text.",
           "other": "No section was found in the text."
+        },
+        "records_unread": {
+          "one": "The records of 1 page could not be read; its passages were kept.",
+          "other": "The records of {count} pages could not be read; their passages were kept."
         }
-      }
+      },
+      "records": "Records found",
+      "recordsNone": "No records."
     },
     "actions": {
       "label": "Actions",
@@ -413,6 +1217,15 @@
       "pagesOne": "1 page read",
       "pagesOther": "{count} pages read",
       "confirm": "Delete file"
+    },
+    "original": {
+      "action": "Download original",
+      "label": "Download original ({format}, {size})",
+      "format": {
+        "pdf": "PDF",
+        "txt": "text",
+        "markdown": "Markdown"
+      }
     },
     "superseded": {
       "label": "Previous versions",
@@ -458,6 +1271,12 @@
       "cancel": "Cancel",
       "saved": "It applies from the next question.",
       "stale": "This file was changed elsewhere. The choice now shows where it belongs: make your change again and save."
+    },
+    "pageLimit": {
+      "suspended": "Page processing is suspended at the moment, so this material was not processed.",
+      "over": "This material has {pages} pages and does not fit the limit of {value} pages per month ({used} already used). The limit resets on {reset} (Brasília time).",
+      "fits": "This material has {pages} pages and did not fit the limit of {value} pages per month. It fits now ({used} used): try again. The limit resets on {reset} (Brasília time).",
+      "never": "This material has {pages} pages, more than the limit of {value} pages per month allows in any month. Split the file into smaller parts and upload them. The limit resets on {reset} (Brasília time)."
     }
   },
   "upload": {
@@ -471,7 +1290,7 @@
       "send": "Send",
       "files": {
         "question": "Which files do you want to add?",
-        "lead": "Each file becomes a material of its own, and several photos can become the pages of one material. PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP or HEIC, up to 2 GB each.",
+        "lead": "Each file becomes a material of its own, and several photos can become the pages of one material. PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP or HEIC, up to {limit} each.",
         "choose": "Choose files",
         "checking": "Checking {name}.",
         "none": "No file chosen yet.",
@@ -482,14 +1301,16 @@
         "refused": {
           "empty": "{name} is empty, so it will not be sent.",
           "too_large": "{name} is larger than 2 GB, the most GMshield accepts, so it will not be sent.",
-          "format": "{name} is in a format GMshield does not accept, so it will not be sent. Use PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP or HEIC."
+          "format": "{name} is in a format GMshield does not accept, so it will not be sent. Use PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP or HEIC.",
+          "limit": "{name} will not be sent. Limit per file for your account: {limit}."
         },
         "drop": "Drag your files here, or",
         "dropNow": "Drop to add",
         "chosen": "Chosen files",
         "replaceQuestion": "What is the new version?",
         "replaceLead": "Choose one file, or the photos that become the pages of the new version. It is read and reviewed like a new file, and the current version stays in use until you accept the new one.",
-        "replaceOne": "Choose a single file, or photos only."
+        "replaceOne": "Choose a single file, or photos only.",
+        "maximum": "2 GB"
       },
       "set": {
         "question": "What are the {count} photos?",
@@ -621,17 +1442,34 @@
     "noText": "No text was extracted from this page.",
     "unopened": "This page could not be opened. The report lists it as unreadable.",
     "citedPassage": "cited passage",
-    "loadFailed": "This page could not be loaded."
+    "loadFailed": "This page could not be loaded.",
+    "fullScreen": "Full screen",
+    "leaveFullScreen": "Exit full screen",
+    "zoom": "Zoom",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomFit": "{percent}, fit the page"
   },
   "conversation": {
     "turns": "Questions and answers",
+    "outline": {
+      "title": "In this conversation",
+      "count": "{count} questions"
+    },
     "question": "Question",
     "answer": "Answer",
     "composer": {
       "label": "Your question",
       "placeholder": "Ask about the campaign's rules",
+      "draftPlaceholder": "Describe what the agent should write, or an idea to express in the system's mechanics",
       "send": "Send"
     },
+    "mode": {
+      "label": "Mode",
+      "question": "Ask",
+      "draft": "Create a draft"
+    },
+    "draftLabel": "Draft",
     "searching": "Searching the sources…",
     "answering": "Answering…",
     "answerIn": "Answer in {language}",
@@ -644,9 +1482,14 @@
     "modelSource": "From model knowledge, no source.",
     "offer": "Widen the sources or turn on model knowledge",
     "openScope": "Open the scope",
+    "partyMissing": {
+      "text": "This campaign's party is not set, so loot and encounters are not fitted to it.",
+      "link": "Open the overview"
+    },
     "references": "Sources",
     "citation": "source",
     "sourceRemoved": "source removed",
+    "artifactSource": "Campaign artifact, version {version}",
     "page": "p. {page}",
     "stop": "Stop",
     "stopped": "Stopped",
@@ -690,7 +1533,25 @@
         "three": "What house rules does this campaign have?"
       }
     },
-    "rename": "Rename"
+    "rename": "Rename",
+    "save": {
+      "title": "Save as an artifact?",
+      "name": "Name",
+      "type": "Record type",
+      "noType": "Choose a type",
+      "editContent": "Edit content",
+      "content": "Draft content",
+      "save": "Save",
+      "decline": "Not now",
+      "saveAs": "Save as artifact",
+      "saved": "Saved as artifact: «{name}»",
+      "savedPlain": "Saved as artifact",
+      "offered": "You can save this draft as an artifact: the card is right below it.",
+      "declined": "Draft not saved. «Save as artifact» stays under it.",
+      "reopened": "Save card opened again."
+    },
+    "limitReached": "You have asked all of today's questions. Your text stays here until you can send again. Times are in Brasília time.",
+    "questionsSuspended": "Questions are suspended at the moment. Your text stays here until you can send again."
   },
   "feedback": {
     "systemCreated": "System «{name}» created.",
@@ -714,7 +1575,47 @@
     "uploadFailed": "The upload of «{name}» failed.",
     "viewSaved": "Display saved in this browser.",
     "conversationRenamed": "Conversation renamed to «{name}».",
-    "conversationDeleted": "Conversation «{name}» deleted."
+    "conversationDeleted": "Conversation «{name}» deleted.",
+    "proposal": {
+      "typeApproved": "Record type «{name}» approved.",
+      "termApproved": "Term «{name}» approved.",
+      "merged": "«{name}» merged.",
+      "rejected": "«{name}» rejected. This material will not propose it again."
+    },
+    "artifactSaved": "Artifact saved.",
+    "artifactUpdated": "Artifact updated.",
+    "artifactRestored": "Version {number} restored.",
+    "artifactDeleted": "Artifact «{name}» deleted.",
+    "artifactOverrideSet": "Override saved.",
+    "artifactOverrideRemoved": "Override removed.",
+    "ruleCheckStarted": "Conflict check started.",
+    "balanceCheckStarted": "Balance check started.",
+    "artifactRelationSet": "Relation saved.",
+    "artifactRelationRemoved": "Relation removed.",
+    "artifactShared": "Sharing saved.",
+    "shieldCreated": "Shield «{name}» created.",
+    "shieldRenamed": "Shield renamed to «{name}».",
+    "shieldDeleted": "Shield deleted.",
+    "noteCreated": "Note «{name}» created.",
+    "noteMoved": "Note «{name}» moved.",
+    "partySaved": "Party saved.",
+    "allowlistAdded": "Account added to the allowlist.",
+    "allowlistRemoved": "Account removed from the allowlist.",
+    "allowlistLeft": "You left the allowlist.",
+    "accountNotChanged": "The change was not made. Try again.",
+    "accountBlocked": "Account blocked.",
+    "accountUnblocked": "Account unblocked.",
+    "accountDeleting": "Account deletion started.",
+    "accountKept": "Account kept blocked, with no end date.",
+    "settingsSaved": "Limits saved. They apply from the next request.",
+    "incidentPublished": "Notice published. It appears on every screen.",
+    "incidentPublishedMailing": "Notice published. Sending it by email has started.",
+    "incidentMailing": "Sending by email started.",
+    "incidentWithdrawn": "Notice withdrawn.",
+    "sampleOpened": "Sample library opened.",
+    "firstRunSkipped": "Getting-started guide closed. You can open it again from Account.",
+    "firstRunDone": "Getting-started guide finished.",
+    "firstRunReopened": "Getting-started guide opened."
   },
   "notifications": {
     "title": "Notifications",
@@ -799,6 +1700,8 @@
     "allTiers": "All",
     "material": "Material",
     "allMaterials": "All materials",
+    "type": "Type",
+    "allTypes": "All types",
     "empty": "Nothing found for “{query}” in {scope}.",
     "emptyFiltered": "{scope}, only {filter}",
     "start": "Write what you are looking for and press Enter.",
@@ -807,7 +1710,11 @@
     "retry": "Try again",
     "notFound": "Not found.",
     "noCampaign": "Choose or create a campaign to search its sources.",
-    "newCampaign": "New campaign"
+    "newCampaign": "New campaign",
+    "record": {
+      "related": "Related",
+      "relatedList": "Related artifacts"
+    }
   },
   "conversations": {
     "new": "New conversation",
@@ -832,6 +1739,22 @@
       "consequenceOne": "Going with it: 1 question and its answer. This cannot be undone.",
       "consequenceOther": "Going with it: {count} questions and their answers. This cannot be undone.",
       "unknown": "Going with it: this conversation's questions and their answers. This cannot be undone.",
+      "consequenceOneWithArtifacts": "Going with it: 1 question and its answer, and {artifacts}. This cannot be undone.",
+      "consequenceOtherWithArtifacts": "Going with it: {count} questions and their answers, and {artifacts}. This cannot be undone.",
+      "unknownWithArtifacts": "Going with it: this conversation's questions and their answers, and {artifacts}. This cannot be undone.",
+      "artifactsOne": "1 saved artifact",
+      "artifactsOther": "{count} saved artifacts",
+      "artifactsLegend": "Artifacts saved from this conversation",
+      "artifactsHint": "The ticked ones are deleted with the conversation. The others stay in the campaign.",
+      "artifactsControls": "Quick choice",
+      "keepAll": "Keep all",
+      "selectAll": "Select all",
+      "artifactRow": "{name}, {type}",
+      "artifactOverrides": "Overrides a record",
+      "artifactRowOverrides": "{name}, {type}, overrides a record",
+      "artifactShared": "Shared",
+      "artifactRowShared": "{name}, {type}, shared",
+      "artifactRowBoth": "{name}, {type}, overrides a record, shared",
       "confirm": "Delete conversation"
     }
   },
@@ -848,5 +1771,372 @@
     "retry": "Try again",
     "pages": "Pages of the saved items",
     "separator": " › "
+  },
+  "administration": {
+    "title": "Administration",
+    "subtitle": "What happened to the accounts and the limits, newest first. Nothing here can be changed or deleted.",
+    "list": "Audit entries",
+    "empty": "No entries yet. Actions on accounts and limits appear here.",
+    "none": "No entries match these filters.",
+    "clear": "Clear filters",
+    "action": "Action",
+    "allActions": "All actions",
+    "account": "Account",
+    "accountPlaceholder": "Username",
+    "apply": "Filter",
+    "filters": "Filters",
+    "detail": "Who: {who} · Account: {account}",
+    "deleted": "Deleted account",
+    "system": "System",
+    "installation": "Installation",
+    "unrecorded": "Not recorded",
+    "noAccount": "—",
+    "allowlistedAtInstallation": "Account added to the allowlist at installation",
+    "actions": {
+      "accountAllowlisted": "Account added to the allowlist",
+      "accountAllowlistRemoved": "Account removed from the allowlist",
+      "accountConfirmed": "Account confirmed",
+      "accountGoogleLinked": "Google account linked",
+      "accountEmailChanged": "Email changed",
+      "accountPasswordChanged": "Password changed",
+      "accountPasswordReset": "Password reset",
+      "accountTermsAccepted": "Terms accepted",
+      "accountDeletionRequested": "Account deletion requested",
+      "accountDeletionReplayed": "Account deletion replayed",
+      "sessionTokenReused": "Session ended because a token was reused",
+      "accountBlocked": "Account blocked",
+      "accountUnblocked": "Account unblocked",
+      "accountBlockedAutomatically": "Account blocked automatically",
+      "accountBlockEnded": "Automatic block ended",
+      "accountBlockKept": "Block kept with no end date",
+      "settingChanged": "Limit changed",
+      "incidentPublished": "Incident notice published",
+      "incidentMailStarted": "Incident notice mailing started",
+      "incidentMailFinished": "Incident notice mailing finished",
+      "incidentWithdrawn": "Incident notice withdrawn"
+    },
+    "tabs": {
+      "accounts": "Accounts",
+      "limits": "Limits",
+      "server": "Server",
+      "audit": "Audit log",
+      "incident": "Incident notice"
+    },
+    "accounts": {
+      "subtitle": "Who uses GMshield and how much, newest account first. Questions and cost are for this month.",
+      "list": "Accounts",
+      "empty": "No accounts yet.",
+      "none": "No accounts match these filters.",
+      "allTiers": "All tiers",
+      "allStates": "All states",
+      "unreadable": "Unreadable account",
+      "noUsername": "No username",
+      "columns": {
+        "username": "Account",
+        "tier": "Tier",
+        "state": "State",
+        "created": "Created",
+        "lastActivity": "Last activity",
+        "storage": "Materials",
+        "questions": "Questions this month",
+        "cost": "AI cost this month",
+        "actions": "Actions"
+      },
+      "states": {
+        "active": "Active",
+        "unconfirmed": "Unconfirmed",
+        "blocked": "Blocked",
+        "deleting": "Being deleted"
+      },
+      "actions": {
+        "menu": "Actions",
+        "add": "Add to allowlist",
+        "addTitle": "Add «{name}» to the allowlist?",
+        "addConsequence": "The account becomes an administrator, with the full model and no preset limits.",
+        "addConfirm": "Add",
+        "remove": "Remove from allowlist",
+        "removeTitle": "Remove «{name}» from the allowlist?",
+        "removeConsequence": "The account loses Administration and gets the limits and model of standard accounts.",
+        "removeSelfConsequence": "This is your own account: you lose Administration and get the limits and model of standard accounts.",
+        "removeConfirm": "Remove",
+        "block": "Block",
+        "blockTitle": "Block «{name}»?",
+        "blockConsequence": "The account is signed out everywhere and can only sign in again once unblocked: the block has no end date. Its library stays as it is, and what was already running finishes.",
+        "blockConfirm": "Block",
+        "unblock": "Unblock",
+        "unblockTitle": "Unblock «{name}»?",
+        "unblockConsequence": "The account can sign in again and finds its library as it was. Sessions from before do not come back.",
+        "unblockConfirm": "Unblock",
+        "delete": "Delete account",
+        "deleteTitle": "Delete the account «{name}»?",
+        "deleteConsequence": "The account is signed out everywhere, and it and everything in it are erased for good, within 24 hours. There is no undo.",
+        "deleteConfirm": "Delete account",
+        "signInAgain": "Sign in again",
+        "viewBlock": "View block",
+        "keep": "Keep blocked"
+      },
+      "blockedAutomatically": "blocked (automatic)",
+      "block": {
+        "title": "Block of «{name}»",
+        "close": "Close",
+        "started": "Blocked on",
+        "ends": "Ends on",
+        "timeLeft": "Time left",
+        "left": "{hours} h {minutes} min",
+        "over": "The time is over; the account is released in moments.",
+        "events": "Last events",
+        "reasons": {
+          "limit": "The account tried to pass its limits {count} times.",
+          "upload": "The account sent {count} rejected files.",
+          "rate": "The account went over its request rate in {count} different minutes.",
+          "other": "The account was blocked for {count} events."
+        },
+        "limits": {
+          "file_size": "file size",
+          "storage": "storage",
+          "pages": "pages this month",
+          "questions": "questions today"
+        }
+      }
+    },
+    "server": {
+      "subtitle": "How the server is right now. Reload the page to read it again.",
+      "jobs": "Material processing",
+      "waiting": "Waiting",
+      "running": "Running",
+      "failed": "Failed in the last 7 days",
+      "disk": "Disk",
+      "memory": "Memory",
+      "used": "In use",
+      "usedPercent": "{used} ({percent}%)",
+      "total": "Total",
+      "cost": "AI spending",
+      "thisMonth": "This month",
+      "ceiling": "Ceiling",
+      "ceilingUsed": "Used of the ceiling",
+      "ceilingLevel": "Status",
+      "ceilingLevels": {
+        "normal": "Under 80% of the ceiling",
+        "warning": "80% of the ceiling or more",
+        "reached": "Ceiling reached"
+      },
+      "unreadable": "This could not be read right now."
+    },
+    "spending": {
+      "warning": "This month's AI spending has reached {percent} of its ceiling: {cost} of {ceiling}.",
+      "reached": "This month's AI spending has reached its ceiling: {cost} of {ceiling} ({percent})."
+    },
+    "lastLimit": "The last one was: {limit}.",
+    "blockedUntil": "Blocked until:",
+    "lastEvents": "Last events:",
+    "settingChange": "{setting}: from {old} to {new}",
+    "limits": {
+      "subtitle": "The limits of ordinary accounts, when an account is blocked by itself, and the AI spending ceiling. A change applies from the next request.",
+      "save": "Save",
+      "nothing": "No value was changed.",
+      "default": "Default: {value}",
+      "noCeiling": "no ceiling",
+      "ceilingHint": "Leave it empty for no ceiling.",
+      "zeroHint": "With 0, everything is refused.",
+      "stale": "Another administrator changed this value to {value}. What you typed was not saved: check it and save again.",
+      "groups": {
+        "limits": "Limits of ordinary accounts",
+        "blocks": "Automatic blocks",
+        "ceiling": "AI spending ceiling"
+      },
+      "notes": {
+        "limits": "Lowering a limit deletes nothing that already exists.",
+        "blocks": "The account is blocked for 24 hours when it reaches the number within the window.",
+        "ceiling": "Per month, in US dollars, for the whole installation."
+      },
+      "names": {
+        "file_size": "Size of each file",
+        "storage": "Storage per account",
+        "pages": "Pages per month",
+        "questions": "Questions per day",
+        "limit_count": "Attempts to pass a limit",
+        "limit_window": "Window of the attempts",
+        "upload_count": "Rejected files",
+        "upload_window": "Window of the rejected files",
+        "rate_count": "Minutes with too many requests",
+        "rate_window": "Window of the minutes with too many requests",
+        "spending_ceiling": "Ceiling per month"
+      },
+      "units": {
+        "size": "MB",
+        "minutes": "minutes",
+        "money": "US$",
+        "pages": "pages",
+        "questions": "questions",
+        "events": "attempts",
+        "files": "files",
+        "rateMinutes": "minutes"
+      },
+      "amounts": {
+        "minutes": {
+          "one": "{count} minute",
+          "other": "{count} minutes"
+        },
+        "pages": {
+          "one": "{count} page",
+          "other": "{count} pages"
+        },
+        "questions": {
+          "one": "{count} question",
+          "other": "{count} questions"
+        },
+        "events": {
+          "one": "{count} attempt",
+          "other": "{count} attempts"
+        },
+        "files": {
+          "one": "{count} file",
+          "other": "{count} files"
+        },
+        "rateMinutes": {
+          "one": "{count} minute",
+          "other": "{count} minutes"
+        }
+      },
+      "reasons": {
+        "not_whole": "Type a whole number.",
+        "not_money": "Type an amount in dollars, with at most two decimals.",
+        "too_small": "The minimum is {least}.",
+        "too_large": "The maximum is {most}.",
+        "over_storage": "A file cannot be larger than the account's storage.",
+        "under_file_size": "The storage cannot be smaller than the size of a file.",
+        "never_reached": "The number is more than the minutes of the window and could never be reached."
+      }
+    },
+    "incident": {
+      "subtitle": "A notice about a security incident, at the top of every screen of signed-in accounts, until it is withdrawn. It cannot be edited: withdraw it and publish another one.",
+      "publishHeading": "Publish a notice",
+      "textPtBr": "Text in Portuguese",
+      "textEn": "Text in English",
+      "textHint": "1 to 500 characters on a single line. Shown as plain text, with no formatting or links.",
+      "mail": "Also send by email",
+      "mailHint": "To confirmed accounts, active or blocked, in each one's language, a little at a time, within the daily email total.",
+      "publish": "Publish",
+      "reasons": {
+        "empty": "Write the text.",
+        "long": "Use at most {max} characters (it has {count} now).",
+        "line": "Write it on a single line, with no line breaks.",
+        "invalid": "Write {min} to {max} characters on a single line."
+      },
+      "currentHeading": "Published notice",
+      "lastHeading": "Last notice, withdrawn",
+      "none": "No notice has been published.",
+      "publishedAt": "Published",
+      "withdrawnAt": "Withdrawn",
+      "inPtBr": "In Portuguese",
+      "inEn": "In English",
+      "mailHeading": "Sending by email",
+      "notMailed": "Not sent by email.",
+      "state": "Status",
+      "sent": "Sent",
+      "failed": "Failed",
+      "total": "Total",
+      "continuesBy": "Resumes from",
+      "states": {
+        "sending": "Sending",
+        "waiting": "Paused: the notices' share of the daily total is used up, or a delivery failed and waits to try again",
+        "finished": "Finished",
+        "stopped": "Stopped after {sent} of {total}"
+      },
+      "refresh": "Reload the page to see the progress.",
+      "sendMail": "Send by email",
+      "mailTitle": "Send the notice by email?",
+      "mailConsequence": "The notice goes to every confirmed account, active or blocked, in its language, a little at a time, within the daily email total. A sent email cannot be taken back.",
+      "mailConfirm": "Send",
+      "withdraw": "Withdraw",
+      "withdrawTitle": "Withdraw the notice?",
+      "withdrawConsequence": "It leaves every screen on that screen's next read.",
+      "withdrawSendingConsequence": "It leaves every screen on that screen's next read, and the emails not sent yet will not be sent.",
+      "withdrawConfirm": "Withdraw notice"
+    }
+  },
+  "usage": {
+    "heading": "Usage and limits",
+    "unavailable": "Your account's usage is not available right now. Try again in a moment.",
+    "unlimited": "No limits",
+    "upTo": "up to {value}",
+    "resets": "Resets on {reset}",
+    "zone": "Times are in Brasília time.",
+    "labels": {
+      "fileSize": "Size of each file",
+      "storage": "Materials stored",
+      "pages": "Pages processed this month",
+      "questions": "Questions today"
+    },
+    "amounts": {
+      "storage": "{used} of {value}",
+      "pages": "{used} of {value} pages",
+      "questions": "{used} of {value} questions"
+    },
+    "levels": {
+      "warning": "Near the limit",
+      "reached": "Limit reached"
+    },
+    "suspendedWord": "Suspended",
+    "suspended": {
+      "pages": "Page processing is suspended at the moment.",
+      "questions": "Questions are suspended at the moment."
+    }
+  },
+  "sample": {
+    "attributionLabel": "Attribution",
+    "readOnly": "Sample library: read-only. Nothing here can be changed or uploaded.",
+    "materials": "Materials",
+    "records": "Records",
+    "sections": "Sample library sections",
+    "materialList": "Sample library materials",
+    "recordTypeList": "Sample library record types",
+    "recordList": "Records of this type",
+    "noMaterials": "The sample library has no ready material yet.",
+    "noRecords": "This type has no record in the sample library yet.",
+    "attribution": "This work includes material from the System Reference Document 5.2.1 (“SRD 5.2.1”) by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode."
+  },
+  "firstRun": {
+    "title": "Getting-started guide",
+    "lead": "Three steps lead to your first sourced answer: a system, a campaign and a material for GMshield to read.",
+    "openSample": "Open the sample library",
+    "skip": "Skip",
+    "steps": "Steps of the getting-started guide",
+    "stepNumber": "Step {number}",
+    "doneMark": "Done",
+    "system": {
+      "title": "Create a system",
+      "lead": "The game system your rules belong to, such as D&D 5e or Tormenta20. The name can change later.",
+      "name": "System name",
+      "suggested": "Untitled system",
+      "submit": "Create",
+      "done": "System «{name}» created."
+    },
+    "campaign": {
+      "title": "Create a campaign",
+      "lead": "The table you play at. It belongs to the system of step 1 and becomes the current campaign.",
+      "name": "Campaign name",
+      "suggested": "First campaign",
+      "submit": "Create",
+      "done": "Campaign «{name}» created.",
+      "locked": "Available after step 1."
+    },
+    "material": {
+      "title": "Add a material",
+      "lead": "A rulebook, a supplement or your notes. GMshield reads the pages to answer with their source.",
+      "add": "Add a material",
+      "done": "Material «{name}» sent.",
+      "locked": "Available after step 2.",
+      "failed": "The file «{name}» could not be read. Send another file to finish this step."
+    },
+    "finished": {
+      "title": "Ready for the first question",
+      "reading": "GMshield is reading the material. The bell, at the top of the page, says when it needs your review.",
+      "accept": "Accept the material in its review: only then do answers use it as a source.",
+      "ask": "Ask the first question",
+      "review": "The material «{name}» needs your review: accept it so that answers use it as a source.",
+      "reviewLink": "Review «{name}»",
+      "ready": "The material «{name}» is ready: answers already use it as a source."
+    }
   }
 }

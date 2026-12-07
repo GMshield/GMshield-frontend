@@ -6,7 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { NO_PLACES } from '@/components/uploads/types';
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }), usePathname: () => '/questions' }));
+const navigation = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: navigation.refresh }), usePathname: () => '/questions' }));
 
 type Ask = (campaignId: string, question: string) => Promise<unknown>;
 const postQuestion = vi.fn<Ask>();
@@ -15,15 +16,51 @@ type SetDismissal = typeof import('@/client/conversation').setDismissal;
 const setDismissal = vi.fn<SetDismissal>();
 type SetBookmark = typeof import('@/client/conversation').setBookmark;
 const setBookmark = vi.fn<SetBookmark>();
+type SaveDraft = typeof import('@/client/conversation').saveDraft;
+const saveDraft = vi.fn<SaveDraft>();
+type SetSaveDecline = typeof import('@/client/conversation').setSaveDecline;
+const setSaveDecline = vi.fn<SetSaveDecline>();
+type StartRuleCheck = typeof import('@/client/ruleCheck').startRuleCheck;
+const startRuleCheck = vi.fn<StartRuleCheck>();
+type ReadRuleCheck = typeof import('@/client/ruleCheck').readRuleCheck;
+const readRuleCheck = vi.fn<ReadRuleCheck>();
+vi.mock('@/client/ruleCheck', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/ruleCheck')>()),
+  startRuleCheck,
+  readRuleCheck,
+  RULE_CHECK_CALLS: {
+    start: (...args: Parameters<StartRuleCheck>) => startRuleCheck(...args),
+    read: (...args: Parameters<ReadRuleCheck>) => readRuleCheck(...args),
+  },
+}));
+// Story 7.6 part B: a card of an offered type checks its balance; unless a test says otherwise the start is refused as
+// the relay's "unavailable" (as a fetch outside a browser is), so a save sends no check.
+type StartBalanceCheck = typeof import('@/client/balanceCheck').startBalanceCheck;
+const BALANCE_UNAVAILABLE = { ok: false, status: 503, problem: { status: 503, category: 'server', code: 'server.unavailable', params: {} } } as const;
+const startBalanceCheck = vi.fn<StartBalanceCheck>(async () => BALANCE_UNAVAILABLE);
+type ReadBalanceCheck = typeof import('@/client/balanceCheck').readBalanceCheck;
+const readBalanceCheck = vi.fn<ReadBalanceCheck>();
+vi.mock('@/client/balanceCheck', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/client/balanceCheck')>()),
+  startBalanceCheck,
+  readBalanceCheck,
+  BALANCE_CHECK_CALLS: {
+    start: (...args: Parameters<StartBalanceCheck>) => startBalanceCheck(...args),
+    read: (...args: Parameters<ReadBalanceCheck>) => readBalanceCheck(...args),
+  },
+}));
 vi.mock('@/client/conversation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/client/conversation')>()),
   postQuestion,
   stopTurn,
   setDismissal,
   setBookmark,
+  saveDraft,
+  setSaveDecline,
 }));
 
-const { Conversation, DRAFT_PREFIX, RECONNECT_GIVE_UP_MS, UNDO_MS } = await import('@/components/conversation/Conversation');
+const { Conversation, DRAFT_PREFIX, MODE_PREFIX, RECONNECT_GIVE_UP_MS, SAVE_PREFIX, UNDO_MS } = await import('@/components/conversation/Conversation');
+const { NotificationsProvider } = await import('@/components/notifications/NotificationsProvider');
 const { UploadsProvider, useUploads } = await import('@/components/uploads/UploadsProvider');
 const { uploadTexts } = await import('@/components/uploads/upload-texts');
 const { errorText } = await import('@/messages');
@@ -38,7 +75,7 @@ const PASSAGE_C = '0190a0b0-0000-7000-8000-00000000000c';
 
 /** A source reference as the done event carries it (Story 2.5). */
 function reference(number: number, passageIds: string[], more: Record<string, unknown> = {}) {
-  return { number, materialName: 'Livro do Jogador.pdf', sectionPath: ['Magias', 'Fire Bolt'], page: 3, passageIds, removed: false, ...more };
+  return { number, kind: 'passage' as const, materialName: 'Livro do Jogador.pdf', sectionPath: ['Magias', 'Fire Bolt'], page: 3, passageIds, removed: false, ...more };
 }
 
 /** A done event with one reference of `passageIds`. */
@@ -98,7 +135,16 @@ function UploadState() {
 type LoadPage = (turnId: string, number: number, page: number, signal: AbortSignal) => Promise<unknown>;
 
 function view(
-  options: { language?: 'pt-BR' | 'en'; hasSources?: boolean; review?: { href: string; name: string } | null; loadPage?: LoadPage } = {},
+  options: {
+    language?: 'pt-BR' | 'en';
+    hasSources?: boolean;
+    review?: { href: string; name: string } | null;
+    loadPage?: LoadPage;
+    recordTypes?: readonly { key: string; name: string }[];
+    questionUse?: { value: number; used: number; resetsAt: string | null } | null;
+    attribution?: string;
+    sampleMark?: string;
+  } = {},
 ) {
   return render(
     <UploadsProvider texts={uploadTexts(options.language ?? 'pt-BR')} belonging={NO_PLACES} urlStorage={memoryStorage()}>
@@ -113,6 +159,10 @@ function view(
           return stream as unknown as EventSource;
         }}
         loadPage={options.loadPage as never}
+        recordTypes={options.recordTypes}
+        questionUse={options.questionUse}
+        attribution={options.attribution}
+        sampleMark={options.sampleMark}
       />
       <UploadState />
     </UploadsProvider>,
@@ -120,7 +170,12 @@ function view(
 }
 
 function composer(): HTMLTextAreaElement {
-  return screen.getByRole('textbox') as HTMLTextAreaElement;
+  // Story 5.4 part A: a draft's save card has fields of its own; the composer is the one under the turns.
+  const field = document.getElementById('conversation-question');
+  if (!(field instanceof HTMLTextAreaElement)) {
+    throw new Error('no composer');
+  }
+  return field;
 }
 
 /** The turns as the screen shows them (the live region repeats some of their words): the first list on the page. */
@@ -395,6 +450,91 @@ describe('the conversation (Story 2.4)', () => {
     await waitFor(() => expect(turns().getByText('O pedido não é válido.')).toBeTruthy());
     expect(screen.queryByText('Procurando nas fontes…')).toBeNull();
     expect(streams).toHaveLength(0);
+  });
+
+  describe('the questions of the day (Story 9.3)', () => {
+    const LIMIT_SAID = 'Você já fez todas as perguntas de hoje. Seu texto fica guardado aqui até você poder enviar de novo. Os horários são de Brasília.';
+    const inAnHour = () => new Date(Date.now() + 3_600_000).toISOString();
+    const limit = () => screen.queryByTestId('conversation-limit');
+
+    it('at the limit the composer stays, disabled with its text kept, under the meter; examples and send are off', async () => {
+      window.localStorage.setItem(`${DRAFT_PREFIX}${CAMPAIGN}:new:questions`, 'Minha pergunta');
+      view({ questionUse: { value: 50, used: 50, resetsAt: inAnHour() } });
+      expect(composer().disabled).toBe(true);
+      await waitFor(() => expect(composer().value).toBe('Minha pergunta'));
+      const examples = screen.getByRole('list', { name: 'Exemplos de perguntas' });
+      expect(within(examples).getAllByRole('button').every((button) => (button as HTMLButtonElement).disabled)).toBe(true);
+      expect(composer().getAttribute('aria-describedby')).toBe('conversation-limit');
+      expect(limit()?.textContent).toContain('50 de 50 perguntas');
+      expect(limit()?.textContent).toContain('Limite atingido');
+      expect(limit()?.textContent).toContain('Zera em');
+      expect((screen.getByRole('button', { name: 'Enviar' }) as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.submit(composer().form!);
+      fireEvent.keyDown(composer(), { key: 'Enter' });
+      expect(postQuestion).not.toHaveBeenCalled();
+    });
+
+    it('with the questions stopped (a limit of 0) it says so, with no reset and nothing about questions already asked', async () => {
+      const stopped = 'As perguntas estão suspensas no momento. Seu texto fica guardado aqui até você poder enviar de novo.';
+      view({ questionUse: { value: 0, used: 0, resetsAt: inAnHour() } });
+      expect(composer().disabled).toBe(true);
+      expect(limit()?.textContent).toContain(stopped);
+      expect(limit()?.textContent).not.toContain('Zera em');
+      expect(limit()?.textContent).not.toContain('todas as perguntas');
+      cleanup();
+      view();
+      const params = { limit: 'questions', value: 0, used: 0, resetsAt: inAnHour(), retryAfterSeconds: 3600 };
+      postQuestion.mockResolvedValueOnce({ ok: false, problem: { status: 429, category: 'limit', code: 'limit.questions', params } });
+      await userEvent.setup().type(composer(), 'Cabe uma?{Enter}');
+      await waitFor(() => expect(composer().disabled).toBe(true));
+      expect(polite()).toBe(stopped);
+    });
+
+    it('under the limit, or with no limit, nothing shows', () => {
+      view({ questionUse: { value: 50, used: 49, resetsAt: inAnHour() } });
+      expect(limit()).toBeNull();
+      expect(composer().disabled).toBe(false);
+      cleanup();
+      view({ questionUse: null });
+      expect(composer().disabled).toBe(false);
+    });
+
+    it('the last question disables the composer, and its answer can still be stopped', async () => {
+      view({ questionUse: { value: 50, used: 49, resetsAt: inAnHour() } });
+      const stream = await ask('A última?');
+      expect(polite()).toBe(`Respondendo… ${LIMIT_SAID}`);
+      expect(composer().disabled).toBe(true);
+      expect(limit()?.textContent).toContain('50 de 50 perguntas');
+      stopTurn.mockResolvedValueOnce(true);
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Parar' }));
+      expect(stopTurn).toHaveBeenCalledWith(TURN);
+      // The answer is still said.
+      stream.emit('delta', { text: 'Causa 1d10.' });
+      stream.emit('done', doneWith(PASSAGE_A));
+      expect(polite()).toContain('Causa 1d10.');
+    });
+
+    it('a question before the last says only that the answer starts', async () => {
+      view({ questionUse: { value: 50, used: 48, resetsAt: inAnHour() } });
+      await ask('A penúltima?');
+      expect(polite()).toBe('Respondendo…');
+      expect(composer().disabled).toBe(false);
+    });
+
+    it('a question refused for the limit keeps its text and disables the composer until the reset', async () => {
+      view();
+      const params = { limit: 'questions', value: 50, used: 50, resetsAt: new Date(Date.now() + 800).toISOString(), retryAfterSeconds: 1 };
+      postQuestion.mockResolvedValueOnce({ ok: false, problem: { status: 429, category: 'limit', code: 'limit.questions', params } });
+      await userEvent.setup().type(composer(), 'Cabe mais uma?{Enter}');
+      await waitFor(() => expect(composer().disabled).toBe(true));
+      expect(composer().value).toBe('Cabe mais uma?');
+      expect(polite()).toContain('limite de 50 perguntas por dia');
+      expect(polite()).toContain(LIMIT_SAID);
+      expect(streams).toHaveLength(0);
+      await waitFor(() => expect(composer().disabled).toBe(false), { timeout: 3000 });
+      expect(limit()).toBeNull();
+      expect(composer().value).toBe('Cabe mais uma?');
+    });
   });
 
   it('puts a refused or failed question back in the composer and its draft, unless another one was started', async () => {
@@ -1974,6 +2114,7 @@ describe('conversations by area (Story 3.10)', () => {
     events: [string, unknown][],
     language: Stored['language'] = 'pt-BR',
     bookmarked = false,
+    kind: Stored['kind'] = 'question',
   ): Stored => ({
     id,
     question,
@@ -1981,6 +2122,8 @@ describe('conversations by area (Story 3.10)', () => {
     createdAt: '2026-11-22T12:00:00Z',
     events: events.map(([type, data], index) => ({ sequence: index + 1, type, data })) as Stored['events'],
     bookmarked,
+    kind,
+    partySet: true,
   });
 
   type DeleteAction = NonNullable<import('@/components/conversation/Conversation').ConversationProps['deleteAction']>;
@@ -2783,5 +2926,1659 @@ describe('conversations by area (Story 3.10)', () => {
     const [first, second] = turnItems();
     expect(bookmarkOf(first!, 'Save answer').getAttribute('aria-pressed')).toBe('false');
     expect(bookmarkOf(second!, 'Remove from saved items').getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('records in answers (Story 4.3 part C)', () => {
+  const RECORD = '0190a0b0-0000-7000-8000-000000000700';
+  const PICTURE_PAGE = (page: number) => ({
+    page,
+    pageTotal: 4,
+    picture: { width: 1000, height: 2000 },
+    lines: [{ text: `Linha ${page}`, box: [0.1, 0.2, 0.5, 0.22] }],
+    text: null,
+    passages: page === 3 ? [{ id: PASSAGE_A, boxes: [[0.1, 0.19, 0.7, 0.26]] }] : [],
+    outcome: 'read_directly',
+  });
+  let load: ReturnType<typeof vi.fn<LoadPage>>;
+
+  /** A cited record's reference as the done event carries it: the Bola de Fogo spell, read from `passageIds` on p. 3. */
+  function recordReference(number: number, passageIds: string[], more: Record<string, unknown> = {}) {
+    return {
+      number,
+      kind: 'record' as const,
+      recordId: RECORD,
+      recordType: 'spell',
+      name: 'Bola de Fogo',
+      fields: [
+        { name: 'Alcance', value: '45 m' },
+        { name: 'Nível', value: '3' },
+      ],
+      materialName: 'Livro do Jogador.pdf',
+      sectionPath: ['Magias', 'Bola de Fogo'],
+      page: 3,
+      passageIds,
+      removed: false,
+      tier: 'system',
+      ...more,
+    };
+  }
+
+  /** A finished answer citing passage B (reference 1) and the record (reference 2, read from passage A, maybe removed). */
+  async function answered(removed = false, language: 'pt-BR' | 'en' = 'pt-BR'): Promise<void> {
+    const stream = await ask('Qual o alcance de Bola de Fogo?', language);
+    stream.emit('delta', { text: 'Um. Dois.' }, 1);
+    stream.emit('citation', { passageId: PASSAGE_B, offset: 3 }, 2);
+    stream.emit('citation', { recordId: RECORD, offset: 9 }, 3);
+    stream.emit('citation', { passageId: PASSAGE_A, offset: 9 }, 4);
+    stream.emit(
+      'done',
+      {
+        stopped: false,
+        silent: false,
+        references: [
+          reference(1, [PASSAGE_B], { page: 12 }),
+          recordReference(2, [PASSAGE_A], { removed }),
+          reference(3, [PASSAGE_A]),
+        ],
+      },
+      5,
+    );
+  }
+
+  function list(): HTMLElement {
+    return screen.getAllByRole('list', { name: /^(Fontes|Sources)$/ })[0]!;
+  }
+
+  beforeEach(() => {
+    streams = [];
+    postQuestion.mockReset();
+    stopTurn.mockReset();
+    stopTurn.mockResolvedValue(true);
+    localStorage.clear();
+    load = vi.fn<LoadPage>(async (_turn, _number, page) => PICTURE_PAGE(page));
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('numbers a record citation with its entry, and a passage it was read from with that passage\'s own reference', async () => {
+    view({ loadPage: load });
+    await answered();
+
+    // The record's citation carries the record entry's number; passage A, also among the record's passages, its own.
+    expect(superscripts()).toEqual(['1', '2', '3']);
+  });
+
+  it('shows a record as its own entry: its name and type, its fields as a two-column list, then its source line', async () => {
+    view({ loadPage: load });
+    await answered();
+
+    const items = within(list()).getAllByRole('listitem');
+    expect(items.map((item) => item.getAttribute('value'))).toEqual(['1', '2', '3']);
+    // A passage's reference stays one line.
+    expect(items[0]!.textContent).toBe('Livro do Jogador.pdf, Magias › Fire Bolt, p. 12');
+    const record = items[1]!;
+    expect(record.getAttribute('data-kind')).toBe('record');
+    expect(record.textContent).toContain('Sistema');
+    expect(within(record).getByText('Bola de Fogo').className).toMatch(/recordName/);
+    expect(within(record).getByText('Magia').className).toMatch(/recordType/);
+    const fields = record.querySelector('dl')!;
+    expect(fields.getAttribute('aria-label')).toBe('Campos');
+    expect([...fields.querySelectorAll('dt')].map((term) => term.textContent)).toEqual(['Alcance', 'Nível']);
+    expect([...fields.querySelectorAll('dd')].map((value) => value.textContent)).toEqual(['45 m', '3']);
+    // No rule closes the fields inside the list: the answer's own rule follows the references.
+    expect(record.querySelector('hr')).toBeNull();
+    // Only the source line is a button; the name opens nothing.
+    expect(within(record).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Livro do Jogador.pdf, Magias › Bola de Fogo, p. 3',
+    ]);
+    expect(record.querySelector('a')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('style=');
+  });
+
+  it('opens the record\'s source line at its page on the turn\'s ground with its passages marked, and gives focus back', async () => {
+    view({ loadPage: load });
+    await answered();
+    const user = userEvent.setup();
+    const line = within(list()).getByRole('button', { name: 'Livro do Jogador.pdf, Magias › Bola de Fogo, p. 3' });
+
+    line.focus();
+    await user.keyboard('{Enter}');
+
+    const dialog = screen.getByRole('dialog', { name: 'Livro do Jogador.pdf, Magias › Bola de Fogo' });
+    expect(load).toHaveBeenCalledWith(TURN, 2, 3, expect.any(AbortSignal));
+    await waitFor(() => expect(dialog.querySelector('image')).not.toBeNull());
+    expect(dialog.querySelector('image')!.getAttribute('href')).toBe(`/api/v1/turns/${TURN}/references/2/pages/3/picture`);
+    expect(within(dialog).getByRole('group', { name: 'trecho citado' }).textContent).toBe('Linha 3');
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(line);
+  });
+
+  it('strikes a removed record\'s source line through, opens nothing, and keeps its fields as written', async () => {
+    view({ loadPage: load });
+    await answered(true);
+
+    const record = within(list()).getAllByRole('listitem')[1]!;
+    expect(record.querySelector('s')?.textContent).toBe('Livro do Jogador.pdf, Magias › Bola de Fogo, p. 3');
+    expect(record.textContent).toContain('— fonte removida');
+    expect(record.querySelector('button')).toBeNull();
+    expect([...record.querySelectorAll('dd')].map((value) => value.textContent)).toEqual(['45 m', '3']);
+  });
+
+  it('says a record\'s name and type before its source line in the polite region, in English too', async () => {
+    view({ language: 'en', loadPage: load });
+    await answered(false, 'en');
+
+    const spoken = [...screen.getByTestId('conversation-polite').querySelectorAll('li')].map((item) => item.textContent);
+    expect(spoken[1]).toBe('System: Bola de Fogo, Spell. Livro do Jogador.pdf, Magias › Bola de Fogo, p. 3');
+    expect(within(list()).getByText('Spell')).toBeTruthy();
+    expect(list().querySelector('dl')?.getAttribute('aria-label')).toBe('Fields');
+  });
+
+  it('leaves out a record reference that is not well formed, and a citation naming both a passage and a record', async () => {
+    view({ loadPage: load });
+    const stream = await ask('Qual o alcance?');
+    stream.emit('delta', { text: 'Um.' });
+    stream.emit('citation', { passageId: PASSAGE_A, recordId: RECORD, offset: 3 });
+    stream.emit('done', {
+      silent: false,
+      references: [reference(1, [PASSAGE_A]), recordReference(2, [PASSAGE_A], { recordType: '' }), recordReference(3, [PASSAGE_A], { fields: [{ name: 'x' }] })],
+    });
+
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(1);
+    expect(superscripts()).toEqual([]);
+  });
+
+  it('Story 4.4 part B: names a cited record of a type the GM approved by the campaign system\'s type, for the eye and the ear', async () => {
+    view({ loadPage: load, recordTypes: [{ key: 'talento', name: 'Talento' }] });
+    const stream = await ask('O que faz Conjurador de Guerra?');
+    stream.emit('delta', { text: 'Um.' });
+    stream.emit('citation', { recordId: RECORD, offset: 3 });
+    stream.emit('done', { silent: false, references: [recordReference(1, [PASSAGE_A], { recordType: 'talento' })] });
+
+    const items = within(list()).getAllByRole('listitem');
+    expect(within(items[0]!).getByText('Talento').className).toMatch(/recordType/);
+    expect([...screen.getByTestId('conversation-polite').querySelectorAll('li')].map((item) => item.textContent)).toEqual([
+      'Sistema: Bola de Fogo, Talento. Livro do Jogador.pdf, Magias › Bola de Fogo, p. 3',
+    ]);
+  });
+
+  it('keeps a record of a type it does not know, with its number and superscript, naming the type by its key', async () => {
+    view({ loadPage: load });
+    const stream = await ask('Qual o alcance?');
+    stream.emit('delta', { text: 'Um.' });
+    stream.emit('citation', { recordId: RECORD, offset: 3 });
+    stream.emit('done', { silent: false, references: [recordReference(1, [PASSAGE_A], { recordType: 'vehicle' })] });
+
+    const items = within(list()).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(within(items[0]!).getByText('vehicle').className).toMatch(/recordType/);
+    expect(superscripts()).toEqual(['1']);
+    expect([...screen.getByTestId('conversation-polite').querySelectorAll('li')].map((item) => item.textContent)).toEqual([
+      'Sistema: Bola de Fogo, vehicle. Livro do Jogador.pdf, Magias › Bola de Fogo, p. 3',
+    ]);
+  });
+});
+
+describe('artifacts in answers (Story 5.1 part B)', () => {
+  const ARTIFACT = '0190a0b0-0000-7000-8000-000000000900';
+  const CONVERSATION = '0190a0b0-0000-7000-8000-000000000020';
+  type Stored = import('@/client/conversation').StoredTurn;
+
+  /** A cited artifact's reference as the done event carries it: "Espada de Kael", version 1, in the campaign's tier. */
+  function artifactReference(number: number, more: Record<string, unknown> = {}) {
+    return {
+      number,
+      kind: 'artifact' as const,
+      artifactId: ARTIFACT,
+      artifactVersion: 1,
+      recordType: 'item',
+      name: 'Espada de Kael',
+      fields: [{ name: 'Dano', value: '1d8 cortante' }],
+      removed: false,
+      tier: 'campaign',
+      ...more,
+    };
+  }
+
+  /** The events of an answer citing passage B (reference 1), then the artifact (reference 2), then passage A (3). */
+  const EVENTS: [string, unknown][] = [
+    ['delta', { text: 'Um. Dois. Três.' }],
+    ['citation', { passageId: PASSAGE_B, offset: 3 }],
+    ['citation', { recordId: ARTIFACT, offset: 9 }],
+    ['citation', { passageId: PASSAGE_A, offset: 15 }],
+    [
+      'done',
+      {
+        stopped: false,
+        silent: false,
+        references: [reference(1, [PASSAGE_B], { page: 12 }), artifactReference(2), reference(3, [PASSAGE_A])],
+      },
+    ],
+  ];
+
+  async function answered(language: 'pt-BR' | 'en' = 'pt-BR'): Promise<void> {
+    const stream = await ask('O que faz a Espada de Kael?', language);
+    EVENTS.forEach(([type, data], index) => stream.emit(type, data, index + 1));
+  }
+
+  function list(): HTMLElement {
+    return screen.getAllByRole('list', { name: /^(Fontes|Sources)$/ })[0]!;
+  }
+
+  beforeEach(() => {
+    streams = [];
+    postQuestion.mockReset();
+    stopTurn.mockReset();
+    stopTurn.mockResolvedValue(true);
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('numbers an artifact citation with its entry, and keeps the numbering whole', async () => {
+    view();
+    await answered();
+
+    expect(superscripts()).toEqual(['1', '2', '3']);
+    expect(within(list()).getAllByRole('listitem').map((item) => item.getAttribute('value'))).toEqual(['1', '2', '3']);
+  });
+
+  it('shows an artifact like a record, under "Campanha", with a link to its page in the conversation\'s campaign', async () => {
+    const load = vi.fn<LoadPage>();
+    view({ loadPage: load });
+    await answered();
+
+    const artifact = within(list()).getAllByRole('listitem')[1]!;
+    expect(artifact.getAttribute('data-kind')).toBe('artifact');
+    expect(artifact.textContent).toContain('Campanha');
+    expect(within(artifact).getByText('Espada de Kael').className).toMatch(/recordName/);
+    expect(within(artifact).getByText('Item').className).toMatch(/recordType/);
+    expect([...artifact.querySelectorAll('dt')].map((term) => term.textContent)).toEqual(['Dano']);
+    expect([...artifact.querySelectorAll('dd')].map((value) => value.textContent)).toEqual(['1d8 cortante']);
+    // Its source line is a link to the artifact's page, never a button that opens the source view; Story 5.2: on the
+    // version the answer cited.
+    const link = within(artifact).getByRole('link', { name: 'Artefato da campanha, versão 1' });
+    expect(link.getAttribute('href')).toBe(`/campaigns/${CAMPAIGN}/artifacts/${ARTIFACT}?version=1`);
+    expect(artifact.querySelector('button')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(load).not.toHaveBeenCalled();
+    // The places keep their buttons.
+    expect(within(list()).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Livro do Jogador.pdf, Magias › Fire Bolt, p. 12',
+      'Livro do Jogador.pdf, Magias › Fire Bolt, p. 3',
+    ]);
+  });
+
+  it('says an artifact\'s tier, name, type and line in the polite region, in English too', async () => {
+    view({ language: 'en' });
+    await answered('en');
+
+    const spoken = [...screen.getByTestId('conversation-polite').querySelectorAll('li')].map((item) => item.textContent);
+    expect(spoken[1]).toBe('Campaign: Espada de Kael, Item. Campaign artifact, version 1');
+    expect(within(list()).getByRole('link', { name: 'Campaign artifact, version 1' })).toBeTruthy();
+  });
+
+  it('keeps the artifact, its number and its superscript in a reopened conversation', () => {
+    const turn: Stored = {
+      id: TURN,
+      question: 'O que faz a Espada de Kael?',
+      language: 'pt-BR',
+      createdAt: '2026-11-26T12:00:00Z',
+      events: EVENTS.map(([type, data], index) => ({ sequence: index + 1, type, data })) as Stored['events'],
+      bookmarked: false,
+      kind: 'question',
+      partySet: true,
+    };
+    render(
+      <UploadsProvider texts={uploadTexts('pt-BR')} belonging={NO_PLACES} urlStorage={memoryStorage()}>
+        <Conversation
+          language="pt-BR"
+          campaignId={CAMPAIGN}
+          hasSources
+          review={null}
+          conversationId={CONVERSATION}
+          name="Espada"
+          stored={[turn]}
+          openStream={(url) => {
+            const stream = new FakeStream(url);
+            streams.push(stream);
+            return stream as unknown as EventSource;
+          }}
+        />
+      </UploadsProvider>,
+    );
+
+    expect(superscripts()).toEqual(['1', '2', '3']);
+    const artifact = within(list()).getAllByRole('listitem')[1]!;
+    expect(artifact.getAttribute('data-kind')).toBe('artifact');
+    expect(within(artifact).getByRole('link').getAttribute('href')).toBe(`/campaigns/${CAMPAIGN}/artifacts/${ARTIFACT}?version=1`);
+  });
+
+  it('Story 5.2 part B: strikes a deleted artifact\'s line through with "fonte removida" and no link, for the eye and the ear', async () => {
+    for (const language of ['pt-BR', 'en'] as const) {
+      view({ language });
+      const stream = await ask('O que faz a Espada de Kael?', language);
+      stream.emit('delta', { text: 'Um.' });
+      stream.emit('citation', { recordId: ARTIFACT, offset: 3 });
+      stream.emit('done', { silent: false, references: [artifactReference(1, { removed: true })] });
+
+      const artifact = within(list()).getAllByRole('listitem')[0]!;
+      const line = language === 'pt-BR' ? 'Artefato da campanha, versão 1' : 'Campaign artifact, version 1';
+      const removed = language === 'pt-BR' ? 'fonte removida' : 'source removed';
+      expect(artifact.querySelector('s')?.textContent).toBe(line);
+      expect(artifact.textContent).toContain(`— ${removed}`);
+      expect(within(artifact).queryByRole('link')).toBeNull();
+      expect(artifact.querySelector('button')).toBeNull();
+      // Its name and fields stay as they were when the answer was written.
+      expect(within(artifact).getByText('Espada de Kael').className).toMatch(/recordName/);
+      expect([...artifact.querySelectorAll('dd')].map((value) => value.textContent)).toEqual(['1d8 cortante']);
+      const spoken = [...screen.getByTestId('conversation-polite').querySelectorAll('li')].map((item) => item.textContent);
+      expect(spoken[0]).toBe(
+        language === 'pt-BR'
+          ? `Campanha: Espada de Kael, Item. ${line} — ${removed}`
+          : `Campaign: Espada de Kael, Item. ${line} — ${removed}`,
+      );
+      cleanup();
+      streams = [];
+    }
+  });
+
+  it('leaves out an artifact reference that is not well formed', async () => {
+    view();
+    const stream = await ask('O que faz a Espada?');
+    stream.emit('delta', { text: 'Um.' });
+    stream.emit('citation', { recordId: ARTIFACT, offset: 3 });
+    stream.emit('done', {
+      silent: false,
+      references: [
+        reference(1, [PASSAGE_A]),
+        artifactReference(2, { artifactId: '' }),
+        artifactReference(3, { artifactVersion: 0 }),
+        artifactReference(4, { fields: [{ name: 'x' }] }),
+      ],
+    });
+
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(1);
+    expect(superscripts()).toEqual([]);
+  });
+
+  it('links an artifact to the version the answer cited, whatever its newest version is (Story 5.2)', async () => {
+    view();
+    const stream = await ask('O que faz a Espada?');
+    stream.emit('delta', { text: 'Um.' });
+    stream.emit('citation', { recordId: ARTIFACT, offset: 3 });
+    stream.emit('done', { silent: false, references: [artifactReference(1, { artifactVersion: 3 })] });
+
+    const link = within(list()).getByRole('link', { name: 'Artefato da campanha, versão 3' });
+    expect(link.getAttribute('href')).toBe(`/campaigns/${CAMPAIGN}/artifacts/${ARTIFACT}?version=3`);
+  });
+});
+
+describe('draft content with an agent (Story 5.3 part A)', () => {
+  const CONVERSATION = '0190a0b0-0000-7000-8000-000000000020';
+  const DRAFT_TURN = '0190a0b0-0000-7000-8000-000000000022';
+  type Stored = import('@/client/conversation').StoredTurn;
+
+  function stored(id: string, question: string, kind: Stored['kind'], events: [string, unknown][]): Stored {
+    return {
+      id,
+      question,
+      language: 'pt-BR',
+      createdAt: '2026-11-26T12:00:00Z',
+      events: events.map(([type, data], index) => ({ sequence: index + 1, type, data })) as Stored['events'],
+      bookmarked: false,
+      kind,
+      partySet: true,
+    };
+  }
+
+  function screenOf(props: { area?: 'questions' | 'rules'; conversationId?: string | null; stored?: readonly Stored[]; language?: 'pt-BR' | 'en' } = {}) {
+    return render(
+      <UploadsProvider texts={uploadTexts(props.language ?? 'pt-BR')} belonging={NO_PLACES} urlStorage={memoryStorage()}>
+        <Conversation
+          language={props.language ?? 'pt-BR'}
+          campaignId={CAMPAIGN}
+          hasSources
+          review={null}
+          area={props.area}
+          conversationId={props.conversationId}
+          stored={props.stored}
+          openStream={(url) => {
+            const stream = new FakeStream(url);
+            streams.push(stream);
+            return stream as unknown as EventSource;
+          }}
+        />
+      </UploadsProvider>,
+    );
+  }
+
+  function mode() {
+    return screen.getByRole('group', { name: 'Modo' });
+  }
+
+  function pressed(name: string): string | null {
+    return within(mode()).getByRole('button', { name }).getAttribute('aria-pressed');
+  }
+
+  beforeEach(() => {
+    streams = [];
+    postQuestion.mockReset();
+    stopTurn.mockReset();
+    stopTurn.mockResolvedValue(true);
+    setDismissal.mockReset();
+    setBookmark.mockReset();
+    localStorage.clear();
+    window.history.replaceState(null, '', '/questions/new');
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('offers "Perguntar" or "Criar rascunho" in Consultas only, a question by default', () => {
+    screenOf();
+    expect(within(mode()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Perguntar', 'Criar rascunho']);
+    expect(pressed('Perguntar')).toBe('true');
+    expect(pressed('Criar rascunho')).toBe('false');
+    cleanup();
+
+    screenOf({ area: 'rules' });
+    expect(screen.queryByRole('group', { name: 'Modo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Criar rascunho' })).toBeNull();
+    cleanup();
+
+    screenOf({ language: 'en' });
+    const english = screen.getByRole('group', { name: 'Mode' });
+    expect(within(english).getAllByRole('button').map((button) => button.textContent)).toEqual(['Ask', 'Create a draft']);
+  });
+
+  it('posts a draft with its kind, labels it "Rascunho" while it streams and once done, and a question with none', async () => {
+    screenOf();
+    const user = userEvent.setup();
+    expect(composer().placeholder).toBe('Pergunte sobre as regras da campanha');
+    await user.click(within(mode()).getByRole('button', { name: 'Criar rascunho' }));
+    expect(pressed('Criar rascunho')).toBe('true');
+    expect(pressed('Perguntar')).toBe('false');
+    expect(composer().placeholder).toBe('Descreva o que o agente deve escrever, ou uma ideia para expressar nas mecânicas do sistema');
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Um encontro para a cripta');
+    await user.keyboard('{Enter}');
+
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Um encontro para a cripta', { area: 'questions', kind: 'draft' });
+    await waitFor(() => expect(streams).toHaveLength(1));
+    expect(turns().getAllByTestId('draft-label').map((label) => label.textContent)).toEqual(['Rascunho']);
+    const stream = streams[0]!;
+    stream.emit('delta', { text: '## Encontro na cripta\n\nTrês esqueletos guardam a porta.' }, 1);
+    expect(turns().getByTestId('draft-label')).toBeTruthy();
+    stream.emit('citation', { passageId: PASSAGE_A, offset: 54 }, 2);
+    stream.emit('done', doneWith(PASSAGE_A), 3);
+    expect(turns().getByRole('heading', { name: 'Encontro na cripta' })).toBeTruthy();
+    expect(turns().getAllByTestId('draft-label')).toHaveLength(1);
+    expect(superscripts()).toEqual(['1']);
+    // An answer like any other: saved and dismissed from under its rule.
+    expect(turns().getByRole('button', { name: 'Salvar resposta' })).toBeTruthy();
+    expect(turns().getByRole('button', { name: 'Dispensar resposta' })).toBeTruthy();
+
+    // The mode stays as chosen for the next turn, until the GM changes it.
+    expect(pressed('Criar rascunho')).toBe('true');
+    await user.click(within(mode()).getByRole('button', { name: 'Perguntar' }));
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Quantos esqueletos?');
+    await user.keyboard('{Enter}');
+    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Quantos esqueletos?', { conversationId: CONVERSATION });
+    await waitFor(() => expect(streams).toHaveLength(2));
+    expect(turns().getAllByTestId('draft-label')).toHaveLength(1);
+  });
+
+  it('keeps the chosen mode beside the unsent text, and under the conversation once it has an id', async () => {
+    screenOf();
+    const user = userEvent.setup();
+    await user.click(within(mode()).getByRole('button', { name: 'Criar rascunho' }));
+    await user.type(composer(), 'Uma criatura');
+    expect(localStorage.getItem(`${MODE_PREFIX}${CAMPAIGN}:new:questions`)).toBe('draft');
+    cleanup();
+
+    screenOf();
+    await waitFor(() => expect(composer().value).toBe('Uma criatura'));
+    expect(pressed('Criar rascunho')).toBe('true');
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.click(composer());
+    await user.keyboard('{Enter}');
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Uma criatura', { area: 'questions', kind: 'draft' });
+    await waitFor(() => expect(localStorage.getItem(`${MODE_PREFIX}${CAMPAIGN}:${CONVERSATION}`)).toBe('draft'));
+    // The new conversation's entry goes with its first send: the next new conversation opens as a question.
+    expect(localStorage.getItem(`${MODE_PREFIX}${CAMPAIGN}:new:questions`)).toBeNull();
+    cleanup();
+    screenOf();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(pressed('Perguntar')).toBe('true');
+    expect(composer().placeholder).toBe('Pergunte sobre as regras da campanha');
+  });
+
+  it('keeps a reopened draft\'s label and references, and the composer starts in its kind', async () => {
+    const question = stored(TURN, 'Quanto dano causa Fire Bolt?', 'question', [
+      ['delta', { text: 'Fire Bolt causa 1d10.' }],
+      ['citation', { passageId: PASSAGE_B, offset: 21 }],
+      ['done', { stopped: false, silent: false, modelKnowledge: false, references: [reference(1, [PASSAGE_B])] }],
+    ]);
+    const draft = stored(DRAFT_TURN, 'Um encontro para a cripta', 'draft', [
+      ['delta', { text: '## Encontro na cripta\n\nTrês esqueletos.' }],
+      ['citation', { passageId: PASSAGE_A, offset: 39 }],
+      ['done', { stopped: false, silent: false, modelKnowledge: false, references: [reference(1, [PASSAGE_A], { tier: 'campaign' })] }],
+    ]);
+    screenOf({ conversationId: CONVERSATION, stored: [question, draft] });
+
+    const labels = turns().getAllByTestId('draft-label');
+    expect(labels).toHaveLength(1);
+    expect(labels[0]!.closest('li')?.id).toBe(`turn-${DRAFT_TURN}`);
+    const drafted = within(labels[0]!.closest('li')!);
+    expect(drafted.getByRole('heading', { name: 'Encontro na cripta' })).toBeTruthy();
+    expect(drafted.getByRole('list', { name: 'Fontes' })).toBeTruthy();
+    expect(pressed('Criar rascunho')).toBe('true');
+
+    // A mode kept beside the unsent text wins over the last turn's kind.
+    cleanup();
+    localStorage.setItem(`${MODE_PREFIX}${CAMPAIGN}:${CONVERSATION}`, 'question');
+    screenOf({ conversationId: CONVERSATION, stored: [question, draft] });
+    await waitFor(() => expect(pressed('Perguntar')).toBe('true'));
+  });
+
+  it('is reached with Tab, says its state, and Enter in the composer sends in the chosen mode', async () => {
+    screenOf();
+    const user = userEvent.setup();
+    composer().focus();
+    await user.tab({ shift: true });
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(within(mode()).getByRole('button', { name: 'Perguntar' }));
+    await user.tab();
+    const draftButton = within(mode()).getByRole('button', { name: 'Criar rascunho' });
+    expect(document.activeElement).toBe(draftButton);
+    await user.keyboard('{Enter}');
+    expect(draftButton.getAttribute('aria-pressed')).toBe('true');
+    await user.tab();
+    expect(document.activeElement).toBe(composer());
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.keyboard('Um item{Enter}');
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Um item', { area: 'questions', kind: 'draft' });
+  });
+
+  it('asks a failed draft again as a draft', async () => {
+    screenOf();
+    const user = userEvent.setup();
+    await user.click(within(mode()).getByRole('button', { name: 'Criar rascunho' }));
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Uma masmorra{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(1));
+    streams[0]!.emit('error', { code: 'job.attempts_exhausted' }, 1);
+    await user.click(within(mode()).getByRole('button', { name: 'Perguntar' }));
+
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.click(turns().getByRole('button', { name: 'Tentar de novo' }));
+
+    await waitFor(() => expect(streams).toHaveLength(2));
+    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Uma masmorra', { conversationId: CONVERSATION, kind: 'draft' });
+    expect(turns().getAllByTestId('draft-label')).toHaveLength(1);
+  });
+});
+
+describe('loot and encounters that fit the party (Story 7.3)', () => {
+  const CONVERSATION = '0190a0b0-0000-7000-8000-000000000020';
+  const DRAFT_TURN = '0190a0b0-0000-7000-8000-000000000022';
+  const OVERVIEW = `/campaigns/${CAMPAIGN}?tab=overview`;
+  type Stored = import('@/client/conversation').StoredTurn;
+  const DONE: [string, unknown] = ['done', { stopped: false, silent: false, modelKnowledge: false, references: [reference(1, [PASSAGE_A])] }];
+
+  function stored(id: string, kind: Stored['kind'], partySet: boolean, language: Stored['language'] = 'pt-BR', silent = false): Stored {
+    const done: [string, unknown] = silent ? ['done', { stopped: false, silent: true, modelKnowledge: false, references: [] }] : DONE;
+    return {
+      id,
+      question: kind === 'draft' ? 'Saque de um goblin' : 'Quanto dano causa Fire Bolt?',
+      language,
+      createdAt: '2026-11-30T12:00:00Z',
+      events: [['delta', { text: kind === 'draft' ? '## Saque do goblin\n\nUma bolsa.' : 'Um.' }], ['citation', { passageId: PASSAGE_A, offset: 3 }], done].map(([type, data], index) => ({
+        sequence: index + 1,
+        type,
+        data,
+      })) as Stored['events'],
+      bookmarked: false,
+      kind,
+      partySet,
+    };
+  }
+
+  function screenOf(props: { stored?: readonly Stored[]; partySet?: boolean; language?: 'pt-BR' | 'en' } = {}) {
+    return render(
+      <UploadsProvider texts={uploadTexts(props.language ?? 'pt-BR')} belonging={NO_PLACES} urlStorage={memoryStorage()}>
+        <Conversation
+          language={props.language ?? 'pt-BR'}
+          campaignId={CAMPAIGN}
+          hasSources
+          review={null}
+          conversationId={props.stored === undefined ? null : CONVERSATION}
+          stored={props.stored}
+          partySet={props.partySet}
+          openStream={(url) => {
+            const stream = new FakeStream(url);
+            streams.push(stream);
+            return stream as unknown as EventSource;
+          }}
+        />
+      </UploadsProvider>,
+    );
+  }
+
+  function notices() {
+    return turns().queryAllByTestId('party-missing');
+  }
+
+  beforeEach(() => {
+    streams = [];
+    postQuestion.mockReset();
+    stopTurn.mockReset();
+    stopTurn.mockResolvedValue(true);
+    localStorage.clear();
+    window.history.replaceState(null, '', '/questions/new');
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('shows the notice and its overview link under a stored draft asked without a party, never under a question', () => {
+    screenOf({ stored: [stored(TURN, 'question', false), stored(DRAFT_TURN, 'draft', false)] });
+
+    const [notice, ...more] = notices();
+    expect(more).toEqual([]);
+    expect(notice!.closest('li')?.id).toBe(`turn-${DRAFT_TURN}`);
+    expect(notice!.textContent).toBe(
+      'O grupo desta campanha não está definido, então saques e encontros não são ajustados a ele.Abrir visão geral',
+    );
+    const link = within(notice!).getByRole('link', { name: 'Abrir visão geral' });
+    expect(link.getAttribute('href')).toBe(OVERVIEW);
+    // Under the draft: after its text.
+    const drafted = within(notice!.closest('li')!);
+    expect(drafted.getByRole('heading', { name: /Saque do goblin/ }).compareDocumentPosition(notice!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('shows no notice under a draft asked with the party set', () => {
+    screenOf({ stored: [stored(DRAFT_TURN, 'draft', true)] });
+    expect(notices()).toEqual([]);
+  });
+
+  it('says it in the draft\'s language, as the silent sentence is, with the same link', () => {
+    screenOf({ stored: [stored(DRAFT_TURN, 'draft', false, 'en')], language: 'pt-BR' });
+    const notice = notices()[0]!;
+    expect(notice.textContent).toBe("This campaign's party is not set, so loot and encounters are not fitted to it.Open the overview");
+    expect(within(notice).getByRole('link', { name: 'Open the overview' }).getAttribute('href')).toBe(OVERVIEW);
+    cleanup();
+
+    // A Portuguese draft keeps Portuguese under an English interface.
+    screenOf({ stored: [stored(DRAFT_TURN, 'draft', false)], language: 'en' });
+    expect(within(notices()[0]!).getByRole('link', { name: 'Abrir visão geral' }).getAttribute('href')).toBe(OVERVIEW);
+  });
+
+  it('shows no notice under a silent draft, only the silent offer', () => {
+    screenOf({ stored: [stored(DRAFT_TURN, 'draft', false, 'pt-BR', true)] });
+    expect(turns().getByTestId('silent-offer')).toBeTruthy();
+    expect(notices()).toEqual([]);
+  });
+
+  it('shows it under a new draft once done when the campaign has no party, and not under a new question', async () => {
+    screenOf({ partySet: false });
+    const user = userEvent.setup();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Quanto dano causa Fire Bolt?{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(1));
+    streams[0]!.emit('delta', { text: 'Um.' }, 1);
+    streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
+    streams[0]!.emit('done', doneWith(PASSAGE_A), 3);
+    expect(notices()).toEqual([]);
+
+    await user.click(within(screen.getByRole('group', { name: 'Modo' })).getByRole('button', { name: 'Criar rascunho' }));
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Saque de um goblin{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(2));
+    streams[1]!.emit('delta', { text: '## Saque do goblin\n\nUma bolsa.' }, 1);
+    // Not while it is written: under the finished draft only.
+    expect(notices()).toEqual([]);
+    streams[1]!.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
+    streams[1]!.emit('done', doneWith(PASSAGE_A), 3);
+    expect(notices()).toHaveLength(1);
+    expect(within(notices()[0]!).getByRole('link', { name: 'Abrir visão geral' }).getAttribute('href')).toBe(OVERVIEW);
+  });
+
+  it('shows none under a new draft when the campaign has a party, or when the page could not tell', async () => {
+    for (const partySet of [true, undefined]) {
+      screenOf({ partySet });
+      const user = userEvent.setup();
+      await user.click(within(screen.getByRole('group', { name: 'Modo' })).getByRole('button', { name: 'Criar rascunho' }));
+      postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+      await user.type(composer(), 'Saque de um goblin{Enter}');
+      await waitFor(() => expect(streams).toHaveLength(1));
+      streams[0]!.emit('delta', { text: '## Saque do goblin' }, 1);
+      streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
+      streams[0]!.emit('done', doneWith(PASSAGE_A), 3);
+      expect(turns().getByRole('heading', { name: /Saque do goblin/ })).toBeTruthy();
+      expect(notices()).toEqual([]);
+      cleanup();
+      streams = [];
+      localStorage.clear();
+      window.history.replaceState(null, '', '/questions/new');
+    }
+  });
+});
+
+describe('save a draft through the save confirmation (Story 5.4 part A)', () => {
+  const CONVERSATION = '0190a0b0-0000-7000-8000-000000000020';
+  const DRAFT_TURN = '0190a0b0-0000-7000-8000-000000000022';
+  const ARTIFACT = '0190a0b0-0000-7000-8000-000000000903';
+  const DRAFT_TEXT = '## Emboscada na cripta\n\nTrês esqueletos guardam a porta.';
+  const PROPOSAL = { name: 'Emboscada na Cripta', recordType: 'encounter' };
+  const TYPES = [
+    { key: 'rule', label: 'Regra' },
+    { key: 'creature', label: 'Criatura' },
+    { key: 'encounter', label: 'Encontro' },
+    { key: 'talento', label: 'Talento' },
+  ];
+  type Stored = import('@/client/conversation').StoredTurn;
+
+  /** A stored draft, done with its proposal and one reference, offered (or as `saving` says). */
+  function storedDraft(saving: Stored['saving'] = { state: 'offered', artifactId: null }, id = DRAFT_TURN): Stored {
+    return {
+      id,
+      question: 'Um encontro para a cripta',
+      language: 'pt-BR',
+      createdAt: '2026-11-26T12:00:00Z',
+      events: [
+        { sequence: 1, type: 'delta', data: { text: DRAFT_TEXT } },
+        { sequence: 2, type: 'citation', data: { passageId: PASSAGE_A, offset: 22 } },
+        { sequence: 3, type: 'done', data: { stopped: false, silent: false, modelKnowledge: false, references: [reference(1, [PASSAGE_A])], proposal: PROPOSAL } },
+      ] as Stored['events'],
+      bookmarked: false,
+      kind: 'draft',
+      partySet: true,
+      ...(saving === undefined ? {} : { saving }),
+    };
+  }
+
+  function conversation(props: { stored?: readonly Stored[]; savedNames?: Record<string, string>; language?: 'pt-BR' | 'en' } = {}) {
+    return (
+      <NotificationsProvider language={props.language ?? 'pt-BR'}>
+        <UploadsProvider texts={uploadTexts(props.language ?? 'pt-BR')} belonging={NO_PLACES} urlStorage={memoryStorage()}>
+          <Conversation
+            language={props.language ?? 'pt-BR'}
+            campaignId={CAMPAIGN}
+            hasSources
+            review={null}
+            conversationId={props.stored === undefined ? null : CONVERSATION}
+            stored={props.stored}
+            saveTypes={TYPES}
+            savedNames={props.savedNames}
+            openStream={(url) => {
+              const stream = new FakeStream(url);
+              streams.push(stream);
+              return stream as unknown as EventSource;
+            }}
+          />
+        </UploadsProvider>
+      </NotificationsProvider>
+    );
+  }
+
+  function screenOf(props: Parameters<typeof conversation>[0] = {}) {
+    return render(conversation(props));
+  }
+
+  function card() {
+    return within(screen.getByTestId('save-card'));
+  }
+
+  /** Asks a draft and streams it to its end: `done` as given (by default with its proposal and a reference). */
+  async function drafted(done: Record<string, unknown> = { stopped: false, silent: false, references: [reference(1, [PASSAGE_A])], proposal: PROPOSAL }) {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Criar rascunho' }));
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Um encontro para a cripta{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(1));
+    const stream = streams[0]!;
+    stream.emit('delta', { text: DRAFT_TEXT }, 1);
+    // Streaming: no card, no action.
+    expect(screen.queryByTestId('save-card')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salvar como artefato' })).toBeNull();
+    stream.emit('citation', { passageId: PASSAGE_A, offset: 22 }, 2);
+    stream.emit('done', done, 3);
+    return user;
+  }
+
+  beforeEach(() => {
+    streams = [];
+    postQuestion.mockReset();
+    stopTurn.mockReset();
+    stopTurn.mockResolvedValue(true);
+    setDismissal.mockReset();
+    setBookmark.mockReset();
+    saveDraft.mockReset();
+    setSaveDecline.mockReset();
+    setSaveDecline.mockResolvedValue({ ok: true });
+    navigation.refresh.mockReset();
+    localStorage.clear();
+    window.history.replaceState(null, '', '/questions/new');
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('shows no card while a draft streams; once done, the card with the proposal, said politely, focus kept in the composer', async () => {
+    screenOf();
+    await drafted();
+
+    const name = card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement;
+    expect(name.value).toBe('Emboscada na Cripta');
+    const type = card().getByRole('combobox', { name: 'Tipo de registro' }) as HTMLSelectElement;
+    expect(type.value).toBe('encounter');
+    // Every core and approved type of the system, after the empty choice.
+    expect([...type.options].map((option) => option.textContent)).toEqual(['Escolha um tipo', 'Regra', 'Criatura', 'Encontro', 'Talento']);
+    expect(card().getByRole('heading', { name: 'Salvar como artefato?' })).toBeTruthy();
+    expect(card().getByRole('button', { name: 'Editar conteúdo' }).getAttribute('aria-pressed')).toBe('false');
+    expect(card().getByRole('button', { name: 'Salvar' })).toBeTruthy();
+    expect(card().getByRole('button', { name: 'Agora não' })).toBeTruthy();
+    // The card comes after the draft's actions, and the polite region says it after the draft.
+    const turn = screen.getByTestId('save-card').closest('li')!;
+    expect(within(turn).getByRole('button', { name: 'Dispensar resposta' }).compareDocumentPosition(screen.getByTestId('save-card')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(polite()).toContain('Você pode salvar este rascunho como artefato');
+    expect(document.activeElement).toBe(composer());
+  });
+
+  it('offers no card under a stopped draft, a silent one or an answer', async () => {
+    screenOf();
+    const user = await drafted({ stopped: true, silent: false, references: [reference(1, [PASSAGE_A])], proposal: PROPOSAL });
+    expect(screen.queryByTestId('save-card')).toBeNull();
+    cleanup();
+    streams = [];
+
+    screenOf();
+    await drafted({ stopped: false, silent: true, references: [], proposal: PROPOSAL });
+    expect(screen.queryByTestId('save-card')).toBeNull();
+    cleanup();
+    streams = [];
+
+    screenOf();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Quanto dano causa Fire Bolt?{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(1));
+    streams[0]!.emit('delta', { text: 'Fire Bolt causa 1d10.' }, 1);
+    streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 21 }, 2);
+    // Even a proposal on an answer's done offers nothing: only a draft is ever offered.
+    streams[0]!.emit('done', { ...doneWith(PASSAGE_A), proposal: PROPOSAL }, 3);
+    expect(screen.queryByTestId('save-card')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salvar como artefato' })).toBeNull();
+  });
+
+  it('starts the type empty when the proposal has none', async () => {
+    screenOf();
+    await drafted({ stopped: false, silent: false, references: [reference(1, [PASSAGE_A])], proposal: { name: 'Cripta', recordType: null } });
+    expect((card().getByRole('combobox', { name: 'Tipo de registro' }) as HTMLSelectElement).value).toBe('');
+    expect((card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement).value).toBe('Cripta');
+  });
+
+  it('"Salvar" saves the proposal unchanged: a toast, the card becomes the link, and focus moves to it', async () => {
+    screenOf();
+    const user = await drafted();
+    saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Emboscada na Cripta' });
+
+    await user.click(card().getByRole('button', { name: 'Salvar' }));
+
+    // Unchanged content is not sent: the backend takes the draft as stored.
+    expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Emboscada na Cripta', recordType: 'encounter' });
+    const link = await screen.findByRole('link', { name: 'Salvo como artefato: «Emboscada na Cripta»' });
+    expect(link.getAttribute('href')).toBe(`/campaigns/${CAMPAIGN}/artifacts/${ARTIFACT}`);
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    expect(screen.queryByTestId('save-card')).toBeNull();
+    expect(screen.getByRole('region', { name: 'Avisos' }).textContent).toContain('Artefato salvo.');
+    expect(localStorage.getItem(`${SAVE_PREFIX}${DRAFT_TURN}`)).toBeNull();
+    // Story 5.4 part B: the page is read again, so the delete dialog lists the new artifact.
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Editar conteúdo" turns the draft into a textarea in place, and an edited save sends the edits', async () => {
+    screenOf();
+    const user = await drafted();
+    expect(turns().getByRole('heading', { name: /^Emboscada na cripta/ })).toBeTruthy();
+
+    await user.click(card().getByRole('button', { name: 'Editar conteúdo' }));
+
+    expect(card().getByRole('button', { name: 'Editar conteúdo' }).getAttribute('aria-pressed')).toBe('true');
+    const content = screen.getByRole('textbox', { name: 'Conteúdo do rascunho' }) as HTMLTextAreaElement;
+    expect(content.value).toBe(DRAFT_TEXT);
+    // Pressed again, it keeps the editor open: what "Salvar" sends always stays on screen.
+    await user.click(card().getByRole('button', { name: 'Editar conteúdo' }));
+    expect(screen.getByRole('textbox', { name: 'Conteúdo do rascunho' })).toBe(content);
+    expect(card().getByRole('button', { name: 'Editar conteúdo' }).getAttribute('aria-pressed')).toBe('true');
+    // In place: no dialog, and the rendered draft gives way to it.
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(turns().queryByRole('heading', { name: /^Emboscada na cripta/ })).toBeNull();
+    await user.clear(content);
+    await user.type(content, '## Cripta');
+    const name = card().getByRole('textbox', { name: 'Nome' });
+    await user.clear(name);
+    await user.type(name, 'Cripta');
+    await user.selectOptions(card().getByRole('combobox', { name: 'Tipo de registro' }), 'creature');
+    saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Cripta' });
+
+    await user.click(card().getByRole('button', { name: 'Salvar' }));
+
+    expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Cripta', recordType: 'creature', content: '## Cripta' });
+    expect(await screen.findByRole('link', { name: 'Salvo como artefato: «Cripta»' })).toBeTruthy();
+    // The turn keeps the agent's text.
+    expect(turns().getByRole('heading', { name: /^Emboscada na cripta/ })).toBeTruthy();
+  });
+
+  it('shows a refusal on its field, says it, and keeps what was typed', async () => {
+    screenOf();
+    const user = await drafted({ stopped: false, silent: false, references: [reference(1, [PASSAGE_A])], proposal: { name: 'Cripta', recordType: null } });
+    saveDraft.mockResolvedValueOnce({ ok: false, problem: { status: 400, category: 'request', code: 'request.invalid', params: { field: 'recordType' } } });
+
+    await user.click(card().getByRole('button', { name: 'Salvar' }));
+
+    const type = card().getByRole('combobox', { name: 'Tipo de registro' });
+    await waitFor(() => expect(type.getAttribute('aria-invalid')).toBe('true'));
+    const said = 'Escolha um tipo de registro do sistema desta campanha.';
+    expect(document.getElementById(type.getAttribute('aria-describedby') ?? '')?.textContent).toBe(said);
+    expect(polite()).toContain(said);
+    expect((card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement).value).toBe('Cripta');
+
+    // Too long: the content opens in place with the refusal under it.
+    saveDraft.mockResolvedValueOnce({ ok: false, problem: { status: 400, category: 'request', code: 'request.invalid', params: { field: 'content', min: 0, max: 20000 } } });
+    await user.selectOptions(type, 'encounter');
+    await user.click(card().getByRole('button', { name: 'Salvar' }));
+    const content = await screen.findByRole('textbox', { name: 'Conteúdo do rascunho' });
+    expect(content.getAttribute('aria-invalid')).toBe('true');
+    expect(document.getElementById(content.getAttribute('aria-describedby') ?? '')?.textContent).toBe('O conteúdo pode ter até 20000 caracteres.');
+    expect(type.getAttribute('aria-invalid')).toBeNull();
+
+    // Any other refusal shows under the buttons.
+    saveDraft.mockResolvedValueOnce({ ok: false, problem: { status: 409, category: 'conversation', code: 'conversation.turn_not_saveable', params: {} } });
+    await user.click(card().getByRole('button', { name: 'Salvar' }));
+    expect((await card().findByTestId('save-problem')).textContent).toContain('Só um rascunho concluído');
+  });
+
+  it('"Agora não" hides the card and moves focus to "Salvar como artefato", which brings the card back', async () => {
+    screenOf();
+    const user = await drafted();
+
+    await user.click(card().getByRole('button', { name: 'Agora não' }));
+
+    expect(screen.queryByTestId('save-card')).toBeNull();
+    const again = turns().getByRole('button', { name: 'Salvar como artefato' });
+    await waitFor(() => expect(document.activeElement).toBe(again));
+    expect(setSaveDecline).toHaveBeenCalledWith(DRAFT_TURN, 'decline');
+    expect(polite()).toContain('Rascunho não salvo.');
+
+    await user.click(again);
+
+    expect(setSaveDecline).toHaveBeenLastCalledWith(DRAFT_TURN, 'reopen');
+    const name = card().getByRole('textbox', { name: 'Nome' });
+    await waitFor(() => expect(document.activeElement).toBe(name));
+    expect(turns().queryByRole('button', { name: 'Salvar como artefato' })).toBeNull();
+  });
+
+  it('brings the card back with the refusal when "Agora não" is refused', async () => {
+    screenOf();
+    const user = await drafted();
+    setSaveDecline.mockResolvedValueOnce({ ok: false, problem: { status: 503, category: 'server', code: 'server.unavailable', params: {} } });
+    await user.click(card().getByRole('button', { name: 'Agora não' }));
+    expect(await card().findByTestId('save-problem')).toBeTruthy();
+  });
+
+  it('keeps unsaved edits in this browser per turn until declined; reopened, they show, and without them the proposal', async () => {
+    screenOf({ stored: [storedDraft()] });
+    const user = userEvent.setup();
+    const name = card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement;
+    expect(name.value).toBe('Emboscada na Cripta');
+    await user.clear(name);
+    await user.type(name, 'Cripta Velha');
+    expect(JSON.parse(localStorage.getItem(`${SAVE_PREFIX}${DRAFT_TURN}`) ?? '{}')).toEqual({ name: 'Cripta Velha', recordType: 'encounter', content: DRAFT_TEXT });
+    cleanup();
+
+    screenOf({ stored: [storedDraft()] });
+    await waitFor(() => expect((card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement).value).toBe('Cripta Velha'));
+    // A content edit kept opens the content in place.
+    cleanup();
+    localStorage.setItem(`${SAVE_PREFIX}${DRAFT_TURN}`, JSON.stringify({ name: 'Cripta', recordType: 'creature', content: '## Outra' }));
+    screenOf({ stored: [storedDraft()] });
+    expect(((await screen.findByRole('textbox', { name: 'Conteúdo do rascunho' })) as HTMLTextAreaElement).value).toBe('## Outra');
+    expect((card().getByRole('combobox', { name: 'Tipo de registro' }) as HTMLSelectElement).value).toBe('creature');
+    await user.click(card().getByRole('button', { name: 'Agora não' }));
+    await waitFor(() => expect(localStorage.getItem(`${SAVE_PREFIX}${DRAFT_TURN}`)).toBeNull());
+    cleanup();
+
+    // Storage that throws: the proposal.
+    const getItem = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      screenOf({ stored: [storedDraft()] });
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect((card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement).value).toBe('Emboscada na Cripta');
+    } finally {
+      getItem.mockRestore();
+    }
+  });
+
+  it('shows a reopened conversation as the GM left it: offered, declined, or saved with its name', async () => {
+    const declined = storedDraft({ state: 'declined', artifactId: null }, '0190a0b0-0000-7000-8000-000000000023');
+    const saved = storedDraft({ state: 'saved', artifactId: ARTIFACT }, '0190a0b0-0000-7000-8000-000000000024');
+    const unnamed = storedDraft({ state: 'saved', artifactId: '0190a0b0-0000-7000-8000-000000000904' }, '0190a0b0-0000-7000-8000-000000000025');
+    screenOf({ stored: [storedDraft(), declined, saved, unnamed], savedNames: { [ARTIFACT]: 'Emboscada na Cripta' } });
+
+    expect(screen.getAllByTestId('save-card')).toHaveLength(1);
+    expect(within(document.getElementById(`turn-${declined.id}`)!).getByRole('button', { name: 'Salvar como artefato' })).toBeTruthy();
+    expect(within(document.getElementById(`turn-${saved.id}`)!).getByRole('link', { name: 'Salvo como artefato: «Emboscada na Cripta»' }).getAttribute('href')).toBe(
+      `/campaigns/${CAMPAIGN}/artifacts/${ARTIFACT}`,
+    );
+    expect(within(document.getElementById(`turn-${unnamed.id}`)!).getByRole('link', { name: 'Salvo como artefato' })).toBeTruthy();
+  });
+
+  it('a draft saved from another tab first: the link shows and the page reads the turns again', async () => {
+    const view = screenOf({ stored: [storedDraft()] });
+    const user = userEvent.setup();
+    saveDraft.mockResolvedValueOnce({ ok: false, problem: { status: 409, category: 'conversation', code: 'conversation.turn_saved', params: {} } });
+
+    await user.click(card().getByRole('button', { name: 'Salvar' }));
+
+    const link = await screen.findByRole('link', { name: 'Salvo como artefato' });
+    expect(link.getAttribute('href')).toBe(`/campaigns/${CAMPAIGN}?tab=artifacts`);
+    expect(navigation.refresh).toHaveBeenCalledTimes(1);
+    // The page read again: the turn's stored state and its artifact's name.
+    view.rerender(conversation({ stored: [storedDraft({ state: 'saved', artifactId: ARTIFACT })], savedNames: { [ARTIFACT]: 'Emboscada na Cripta' } }));
+    expect(screen.getByRole('link', { name: 'Salvo como artefato: «Emboscada na Cripta»' }).getAttribute('href')).toBe(
+      `/campaigns/${CAMPAIGN}/artifacts/${ARTIFACT}`,
+    );
+  });
+
+  it('reaches every control of the card with Tab, in order', async () => {
+    screenOf({ stored: [storedDraft()] });
+    const user = userEvent.setup();
+    card().getByRole('textbox', { name: 'Nome' }).focus();
+    const order = [
+      card().getByRole('combobox', { name: 'Tipo de registro' }),
+      card().getByRole('button', { name: 'Editar conteúdo' }),
+      card().getByRole('button', { name: 'Salvar' }),
+      card().getByRole('button', { name: 'Agora não' }),
+    ];
+    for (const control of order) {
+      await user.tab();
+      expect(document.activeElement).toBe(control);
+    }
+  });
+
+  it('offers the card once a stored draft still being written ends on its resumed stream', async () => {
+    const running = storedDraft(undefined);
+    screenOf({ stored: [{ ...running, events: running.events.slice(0, 2) }] });
+    expect(screen.queryByTestId('save-card')).toBeNull();
+    await waitFor(() => expect(streams).toHaveLength(1));
+    expect(streams[0]!.url).toContain('lastEventId=2');
+
+    streams[0]!.emit('done', { stopped: false, silent: false, references: [reference(1, [PASSAGE_A])], proposal: PROPOSAL }, 3);
+
+    expect((card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement).value).toBe('Emboscada na Cripta');
+    expect((card().getByRole('combobox', { name: 'Tipo de registro' }) as HTMLSelectElement).value).toBe('encounter');
+    expect(polite()).toContain('Você pode salvar este rascunho como artefato');
+  });
+
+  it('has the card\'s strings in English too', async () => {
+    screenOf({ stored: [storedDraft()], language: 'en' });
+    expect(card().getByRole('heading', { name: 'Save as an artifact?' })).toBeTruthy();
+    expect(card().getByRole('textbox', { name: 'Name' })).toBeTruthy();
+    expect(card().getByRole('combobox', { name: 'Record type' })).toBeTruthy();
+    expect(card().getByRole('button', { name: 'Edit content' })).toBeTruthy();
+    expect(card().getByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(card().getByRole('button', { name: 'Not now' })).toBeTruthy();
+  });
+
+  describe('a rule draft checked before it is saved (Story 7.5 part B)', () => {
+    const CHECK = '0190a0b0-0000-7000-8000-000000000a01';
+    const RECORD = '0190a0b0-0000-7000-8000-000000000700';
+    const RULE_PROPOSAL = { name: 'Sem ataques', recordType: 'rule' };
+    type Conflict = import('@/client/ruleCheck').RuleCheckConflict;
+    const CONFLICT = {
+      number: 1,
+      recordId: RECORD,
+      recordType: 'rule',
+      name: 'Ataque de Oportunidade',
+      disagreement: 'A regra remove o ataque de oportunidade.',
+      reference: {
+        number: 1,
+        kind: 'record',
+        recordId: RECORD,
+        recordType: 'rule',
+        name: 'Ataque de Oportunidade',
+        fields: [],
+        materialName: 'Livro do Jogador.pdf',
+        sectionPath: ['Combate'],
+        page: 195,
+        passageIds: [PASSAGE_A],
+        removed: false,
+        tier: 'system',
+      },
+    } as Conflict;
+
+    /** A stored draft offered for saving, proposed as `proposal`. */
+    function ruleDraft(proposal: { name: string; recordType: string | null } = RULE_PROPOSAL): Stored {
+      const draft = storedDraft();
+      return {
+        ...draft,
+        events: draft.events.map((event) =>
+          event.type === 'done' ? { ...event, data: { ...(event.data as Record<string, unknown>), proposal } } : event,
+        ) as Stored['events'],
+      };
+    }
+
+    function pending() {
+      readRuleCheck.mockResolvedValue({ ok: true, check: { id: CHECK, state: 'pending', version: null, conflicts: [] } });
+    }
+
+    function done(conflicts: Conflict[]) {
+      readRuleCheck.mockResolvedValue({ ok: true, check: { id: CHECK, state: 'done', version: null, conflicts } });
+    }
+
+    function result() {
+      return within(card().getByRole('region', { name: 'Conflitos' }));
+    }
+
+    beforeEach(() => {
+      startRuleCheck.mockReset();
+      startRuleCheck.mockResolvedValue({ ok: true, id: CHECK });
+      readRuleCheck.mockReset();
+      pending();
+    });
+
+    it('checks a rule as the card appears; "Salvar" does not wait for it and sends the check', async () => {
+      screenOf({ stored: [ruleDraft()] });
+
+      await waitFor(() => expect(startRuleCheck).toHaveBeenCalledWith(CAMPAIGN, { name: 'Sem ataques', fields: [], content: DRAFT_TEXT }));
+      expect(result().getByRole('status').textContent).toBe('Verificando as regras em escopo…');
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Sem ataques' });
+
+      await userEvent.setup().click(card().getByRole('button', { name: 'Salvar' }));
+
+      expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', ruleCheckId: CHECK });
+      expect(await screen.findByRole('link', { name: 'Salvo como artefato: «Sem ataques»' })).toBeTruthy();
+    });
+
+    it('shows each conflict with three pills: the override saves marking the record, "Editar" opens the content, "Salvar assim" saves', async () => {
+      done([CONFLICT]);
+      screenOf({ stored: [ruleDraft()] });
+      const user = userEvent.setup();
+      const rows = await screen.findByRole('list', { name: 'Regras em conflito' }, { timeout: 3000 });
+      const row = rows.children[0] as HTMLElement;
+      expect(row.textContent).toContain('conflito');
+      expect(row.textContent).toContain('A regra remove o ataque de oportunidade.');
+      expect(within(row).getByText(/Livro do Jogador\.pdf/)).toBeTruthy();
+
+      await user.click(within(row).getByRole('button', { name: 'Editar esta regra, em conflito com «Ataque de Oportunidade»' }));
+      const content = await screen.findByRole('textbox', { name: 'Conteúdo do rascunho' });
+      await waitFor(() => expect(document.activeElement).toBe(content));
+
+      saveDraft.mockResolvedValueOnce({ ok: false, problem: { category: 'artifact', code: 'artifact.override_target', params: {} } });
+      await user.click(within(row).getByRole('button', { name: 'Marcar esta regra como substituição de «Ataque de Oportunidade»' }));
+      expect(saveDraft).toHaveBeenLastCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', ruleCheckId: CHECK, overrides: RECORD });
+      expect(await card().findByTestId('save-problem')).toBeTruthy();
+      expect(card().getByTestId('save-problem').textContent).toBe('Esse registro não pode mais ser substituído.');
+
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Sem ataques' });
+      await user.click(within(row).getByRole('button', { name: 'Salvar esta regra assim, apesar do conflito com «Ataque de Oportunidade»' }));
+      expect(saveDraft).toHaveBeenLastCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', ruleCheckId: CHECK });
+      expect(await screen.findByRole('link', { name: 'Salvo como artefato: «Sem ataques»' })).toBeTruthy();
+    });
+
+    it('checks when the type becomes a rule, shows nothing for another type, and a save of another type sends no check', async () => {
+      done([]);
+      screenOf({ stored: [storedDraft()] });
+      const user = userEvent.setup();
+      expect(startRuleCheck).not.toHaveBeenCalled();
+      expect(card().queryByRole('region', { name: 'Conflitos' })).toBeNull();
+
+      await user.selectOptions(card().getByRole('combobox', { name: 'Tipo de registro' }), 'rule');
+
+      expect(startRuleCheck).toHaveBeenCalledTimes(1);
+      expect(await result().findByText('Nenhuma regra em escopo contradiz esta.', {}, { timeout: 3000 })).toBeTruthy();
+      await user.selectOptions(card().getByRole('combobox', { name: 'Tipo de registro' }), 'encounter');
+      expect(card().queryByRole('region', { name: 'Conflitos' })).toBeNull();
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Emboscada na Cripta' });
+      await user.click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Emboscada na Cripta', recordType: 'encounter' });
+    });
+
+    it('checks again when the GM leaves "Editar conteúdo" with the content changed, and not when it is unchanged', async () => {
+      screenOf({ stored: [ruleDraft()] });
+      const user = userEvent.setup();
+      await waitFor(() => expect(startRuleCheck).toHaveBeenCalledTimes(1));
+      await user.click(card().getByRole('button', { name: 'Editar conteúdo' }));
+      const content = screen.getByRole('textbox', { name: 'Conteúdo do rascunho' });
+      await user.click(content);
+      await user.click(card().getByRole('textbox', { name: 'Nome' }));
+      expect(startRuleCheck).toHaveBeenCalledTimes(1);
+
+      await user.clear(content);
+      await user.type(content, 'Nunca há ataques.');
+      await user.click(card().getByRole('textbox', { name: 'Nome' }));
+
+      expect(startRuleCheck).toHaveBeenCalledTimes(2);
+      expect(startRuleCheck).toHaveBeenLastCalledWith(CAMPAIGN, { name: 'Sem ataques', fields: [], content: 'Nunca há ataques.' });
+    });
+
+    it('stops reading after 90 s and says the result shows on the artifact page once saved', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        screenOf({ stored: [ruleDraft()] });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(91_000);
+        });
+        expect(result().getByRole('status').textContent).toBe('A verificação continua; o resultado aparece na página do artefato depois de salvar.');
+        const reads = readRuleCheck.mock.calls.length;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5_000);
+        });
+        expect(readRuleCheck.mock.calls.length).toBe(reads);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('a save while the start is under way waits for its id (never for the check) and sends it', async () => {
+      let answer: (value: { ok: true; id: string }) => void = () => undefined;
+      startRuleCheck.mockReturnValueOnce(new Promise((resolve) => {
+        answer = resolve;
+      }));
+      screenOf({ stored: [ruleDraft()] });
+      await waitFor(() => expect(startRuleCheck).toHaveBeenCalledTimes(1));
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Sem ataques' });
+
+      await userEvent.setup().click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).not.toHaveBeenCalled();
+      await act(async () => answer({ ok: true, id: CHECK }));
+
+      await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', ruleCheckId: CHECK }));
+      expect(readRuleCheck).not.toHaveBeenCalled();
+    });
+
+    it('a pill pressed right after editing the content acts: the editor keeps the focus, so nothing checks again', async () => {
+      done([CONFLICT]);
+      screenOf({ stored: [ruleDraft()] });
+      const user = userEvent.setup();
+      const rows = await screen.findByRole('list', { name: 'Regras em conflito' }, { timeout: 3000 });
+      await user.click(card().getByRole('button', { name: 'Editar conteúdo' }));
+      const content = screen.getByRole('textbox', { name: 'Conteúdo do rascunho' });
+      await user.type(content, ' Nunca.');
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Sem ataques' });
+
+      await user.click(within(rows.children[0] as HTMLElement).getByRole('button', { name: 'Salvar esta regra assim, apesar do conflito com «Ataque de Oportunidade»' }));
+
+      expect(startRuleCheck).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Sem ataques', recordType: 'rule', content: `${DRAFT_TEXT} Nunca.`, ruleCheckId: CHECK }));
+    });
+
+    it('a failed check says why and is read no more; a 404 or 401 read and a refused start end it too', async () => {
+      readRuleCheck.mockResolvedValue({ ok: true, check: { id: CHECK, state: 'failed', code: 'model.refused', version: null, conflicts: [] } });
+      screenOf({ stored: [ruleDraft()] });
+      expect(await result().findByText('O provedor de IA recusou esta verificação.', {}, { timeout: 3000 })).toBeTruthy();
+      const reads = readRuleCheck.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      expect(readRuleCheck.mock.calls.length).toBe(reads);
+      cleanup();
+
+      for (const status of [404, 401]) {
+        readRuleCheck.mockReset();
+        readRuleCheck.mockResolvedValue({ ok: false, status, problem: { category: 'request', code: 'request.not_found', params: {} } });
+        screenOf({ stored: [ruleDraft()] });
+        expect(await result().findByText('A verificação não terminou.', {}, { timeout: 3000 })).toBeTruthy();
+        expect(readRuleCheck).toHaveBeenCalledTimes(1);
+        cleanup();
+      }
+
+      startRuleCheck.mockResolvedValueOnce({ ok: false, status: 503, problem: { status: 503, category: 'server', code: 'server.unavailable', params: {} } });
+      screenOf({ stored: [ruleDraft()] });
+      expect(await result().findByText('A verificação não terminou.')).toBeTruthy();
+    });
+
+    it('a save whose record another artifact overrides already says so', async () => {
+      done([CONFLICT]);
+      screenOf({ stored: [ruleDraft()] });
+      const rows = await screen.findByRole('list', { name: 'Regras em conflito' }, { timeout: 3000 });
+      saveDraft.mockResolvedValueOnce({ ok: false, problem: { category: 'artifact', code: 'artifact.override_taken', params: {} } });
+      await userEvent.setup().click(within(rows.children[0] as HTMLElement).getByRole('button', { name: 'Marcar esta regra como substituição de «Ataque de Oportunidade»' }));
+      expect((await card().findByTestId('save-problem')).textContent).toBe('Outro artefato desta campanha já substitui esse registro.');
+    });
+
+    it('says it in English too', async () => {
+      done([CONFLICT]);
+      screenOf({ stored: [ruleDraft()], language: 'en' });
+      const rows = await screen.findByRole('list', { name: 'Conflicting rules' }, { timeout: 3000 });
+      expect(within(rows).getByRole('button', { name: 'Save this rule anyway, despite the conflict with “Ataque de Oportunidade”' })).toBeTruthy();
+      expect(within(rows).getByRole('button', { name: 'Mark this rule as overriding “Ataque de Oportunidade”' })).toBeTruthy();
+    });
+  });
+
+  describe('a draft of an offered type checked for balance before it is saved (Story 7.6 part B)', () => {
+    const CHECK = '0190a0b0-0000-7000-8000-000000000a02';
+    const RECORD = '0190a0b0-0000-7000-8000-000000000701';
+    const ITEM_PROPOSAL = { name: 'Espada Flamejante', recordType: 'creature' };
+    type Check = import('@/client/balanceCheck').BalanceCheck;
+    const RECORDS = [1, 2, 3].map((number) => ({
+      number,
+      recordId: `${RECORD.slice(0, -1)}${number}`,
+      recordType: 'creature',
+      name: `Lobo ${number}`,
+      reference: {
+        number,
+        kind: 'record',
+        recordId: `${RECORD.slice(0, -1)}${number}`,
+        recordType: 'creature',
+        name: `Lobo ${number}`,
+        fields: [],
+        materialName: 'Livro dos Monstros.pdf',
+        sectionPath: ['Bestas'],
+        page: 340 + number,
+        passageIds: [PASSAGE_A],
+        removed: false,
+        tier: 'system',
+      },
+    })) as Check['records'];
+    const VERDICT: Check = {
+      id: CHECK,
+      state: 'done',
+      version: null,
+      outcome: 'verdict',
+      level: 'ND 1',
+      records: RECORDS,
+      values: [
+        { name: 'Pontos de vida', verdict: 'above', explanation: 'As criaturas de ND 1 em escopo têm de 11 a 26; esta tem 60.' },
+        { name: 'Ataque', verdict: 'within', explanation: 'Entre +3 e +5, como as outras.' },
+      ],
+    };
+
+    /** A stored draft offered for saving, proposed as `proposal`. */
+    function offeredDraft(proposal: { name: string; recordType: string | null } = ITEM_PROPOSAL): Stored {
+      const draft = storedDraft();
+      return {
+        ...draft,
+        events: draft.events.map((event) =>
+          event.type === 'done' ? { ...event, data: { ...(event.data as Record<string, unknown>), proposal } } : event,
+        ) as Stored['events'],
+      };
+    }
+
+    function reads(check: Partial<Check>) {
+      readBalanceCheck.mockResolvedValue({ ok: true, check: { id: CHECK, state: 'pending', version: null, records: [], values: [], ...check } as Check });
+    }
+
+    function result() {
+      return within(card().getByRole('region', { name: 'Equilíbrio' }));
+    }
+
+    beforeEach(() => {
+      startBalanceCheck.mockReset();
+      startBalanceCheck.mockResolvedValue({ ok: true, id: CHECK });
+      readBalanceCheck.mockReset();
+      reads({});
+      startRuleCheck.mockReset();
+      readRuleCheck.mockReset();
+    });
+
+    it('checks an offered type as the card appears and shows its verdict without any action; "Salvar" sends the check', async () => {
+      screenOf({ stored: [offeredDraft()] });
+
+      await waitFor(() => expect(startBalanceCheck).toHaveBeenCalledWith(CAMPAIGN, { name: 'Espada Flamejante', recordType: 'creature', fields: [], content: DRAFT_TEXT }));
+      expect(result().getByRole('status').textContent).toBe('Comparando com o conteúdo do mesmo nível…');
+      expect(startRuleCheck).not.toHaveBeenCalled();
+      expect(card().queryByRole('region', { name: 'Conflitos' })).toBeNull();
+      reads(VERDICT);
+
+      const values = await result().findByRole('list', { name: 'Valores comparados' }, { timeout: 3000 });
+      expect(result().getByText('Nível: ND 1')).toBeTruthy();
+      expect(values.children).toHaveLength(2);
+      expect(values.children[0]!.textContent).toBe('acima Pontos de vida: As criaturas de ND 1 em escopo têm de 11 a 26; esta tem 60.');
+      expect(values.children[1]!.textContent).toContain('dentro');
+      expect(result().getByText('Comparado com')).toBeTruthy();
+      expect(result().getAllByText(/Livro dos Monstros\.pdf/)).toHaveLength(3);
+      // No row action: the card's own pills only.
+      expect(result().queryByRole('button')).toBeNull();
+
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Espada Flamejante' });
+      await userEvent.setup().click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Espada Flamejante', recordType: 'creature', balanceCheckId: CHECK });
+      expect(await screen.findByRole('link', { name: 'Salvo como artefato: «Espada Flamejante»' })).toBeTruthy();
+    });
+
+    it('a save while pending is not held, and one while the start is under way waits for its id only', async () => {
+      let answer: (value: { ok: true; id: string }) => void = () => undefined;
+      startBalanceCheck.mockReturnValueOnce(new Promise((resolve) => {
+        answer = resolve;
+      }));
+      screenOf({ stored: [offeredDraft()] });
+      await waitFor(() => expect(startBalanceCheck).toHaveBeenCalledTimes(1));
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Espada Flamejante' });
+
+      await userEvent.setup().click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).not.toHaveBeenCalled();
+      await act(async () => answer({ ok: true, id: CHECK }));
+
+      await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Espada Flamejante', recordType: 'creature', balanceCheckId: CHECK }));
+      expect(readBalanceCheck).not.toHaveBeenCalled();
+    });
+
+    it('the too-few, no-level and failed results show in the card', async () => {
+      reads({ state: 'done', outcome: 'too_few', level: 'ND 1', records: RECORDS.slice(0, 2) });
+      screenOf({ stored: [offeredDraft()] });
+      expect(await result().findByText('Há menos de três registros do mesmo nível em escopo, então não há veredito.', {}, { timeout: 3000 })).toBeTruthy();
+      expect(result().getAllByText(/Livro dos Monstros\.pdf/)).toHaveLength(2);
+      expect(result().queryByRole('list', { name: 'Valores comparados' })).toBeNull();
+      cleanup();
+
+      reads({ state: 'done', outcome: 'no_level' });
+      screenOf({ stored: [offeredDraft()] });
+      expect(await result().findByText('As fontes em escopo não dão um nível ou patamar para este conteúdo.', {}, { timeout: 3000 })).toBeTruthy();
+      cleanup();
+
+      reads({ state: 'failed', code: 'model.unavailable' });
+      screenOf({ stored: [offeredDraft()] });
+      expect(await result().findByText('O serviço de IA está indisponível agora. Verifique de novo em instantes.', {}, { timeout: 3000 })).toBeTruthy();
+      cleanup();
+
+      readBalanceCheck.mockReset();
+      readBalanceCheck.mockResolvedValue({ ok: false, status: 404, problem: { category: 'request', code: 'request.not_found', params: {} } });
+      screenOf({ stored: [offeredDraft()] });
+      expect(await result().findByText('A verificação não terminou.', {}, { timeout: 3000 })).toBeTruthy();
+      expect(readBalanceCheck).toHaveBeenCalledTimes(1);
+    });
+
+    it('checks again when the type changes between offered types, shows nothing for a type not offered, and a rule shows its own check only', async () => {
+      screenOf({ stored: [storedDraft()] });
+      const user = userEvent.setup();
+      const type = () => card().getByRole('combobox', { name: 'Tipo de registro' });
+      // Matrix row "Not offered": an encounter checks nothing.
+      expect(startBalanceCheck).not.toHaveBeenCalled();
+      expect(card().queryByRole('region', { name: 'Equilíbrio' })).toBeNull();
+
+      await user.selectOptions(type(), 'creature');
+      expect(startBalanceCheck).toHaveBeenCalledTimes(1);
+      expect(result().getByRole('status')).toBeTruthy();
+      await user.selectOptions(type(), 'talento');
+      expect(startBalanceCheck).toHaveBeenCalledTimes(2);
+      expect(startBalanceCheck).toHaveBeenLastCalledWith(CAMPAIGN, { name: 'Emboscada na Cripta', recordType: 'talento', fields: [], content: DRAFT_TEXT });
+
+      // Matrix row "Type change": a rule's balance result goes, and its rule check runs as 7.5's.
+      startRuleCheck.mockResolvedValue({ ok: true, id: '0190a0b0-0000-7000-8000-000000000a01' });
+      readRuleCheck.mockResolvedValue({ ok: true, check: { id: '0190a0b0-0000-7000-8000-000000000a01', state: 'pending', version: null, conflicts: [] } });
+      await user.selectOptions(type(), 'rule');
+      expect(card().queryByRole('region', { name: 'Equilíbrio' })).toBeNull();
+      expect(card().getByRole('region', { name: 'Conflitos' })).toBeTruthy();
+      expect(startBalanceCheck).toHaveBeenCalledTimes(2);
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Emboscada na Cripta' });
+      await user.click(card().getByRole('button', { name: 'Salvar' }));
+      expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Emboscada na Cripta', recordType: 'rule', ruleCheckId: '0190a0b0-0000-7000-8000-000000000a01' });
+    });
+
+    it('checks again when the GM leaves "Editar conteúdo" with the content changed, and the save sends the new check', async () => {
+      screenOf({ stored: [offeredDraft()] });
+      const user = userEvent.setup();
+      await waitFor(() => expect(startBalanceCheck).toHaveBeenCalledTimes(1));
+      await user.click(card().getByRole('button', { name: 'Editar conteúdo' }));
+      const content = screen.getByRole('textbox', { name: 'Conteúdo do rascunho' });
+      await user.click(content);
+      await user.click(card().getByRole('textbox', { name: 'Nome' }));
+      expect(startBalanceCheck).toHaveBeenCalledTimes(1);
+
+      const NEWER = '0190a0b0-0000-7000-8000-000000000a03';
+      startBalanceCheck.mockResolvedValueOnce({ ok: true, id: NEWER });
+      await user.clear(content);
+      await user.type(content, 'Uma espada comum.');
+      await user.click(card().getByRole('textbox', { name: 'Nome' }));
+
+      expect(startBalanceCheck).toHaveBeenCalledTimes(2);
+      expect(startBalanceCheck).toHaveBeenLastCalledWith(CAMPAIGN, { name: 'Espada Flamejante', recordType: 'creature', fields: [], content: 'Uma espada comum.' });
+      saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Espada Flamejante' });
+      await user.click(card().getByRole('button', { name: 'Salvar' }));
+      await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Espada Flamejante', recordType: 'creature', content: 'Uma espada comum.', balanceCheckId: NEWER }));
+    });
+
+    it('stops reading after 90 s and says the result shows on the artifact page once saved; "Salvar" still works', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        screenOf({ stored: [offeredDraft()] });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(91_000);
+        });
+        expect(result().getByRole('status').textContent).toBe('A verificação continua; o resultado aparece na página do artefato depois de salvar.');
+        const count = readBalanceCheck.mock.calls.length;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5_000);
+        });
+        expect(readBalanceCheck.mock.calls.length).toBe(count);
+        saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Espada Flamejante' });
+        fireEvent.click(card().getByRole('button', { name: 'Salvar' }));
+        await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Espada Flamejante', recordType: 'creature', balanceCheckId: CHECK }));
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('says it in English too', async () => {
+      reads(VERDICT);
+      screenOf({ stored: [offeredDraft()], language: 'en' });
+      const region = within(card().getByRole('region', { name: 'Balance' }));
+      const values = await region.findByRole('list', { name: 'Compared values' }, { timeout: 3000 });
+      expect(values.children[0]!.textContent).toContain('above');
+      expect(region.getByText('Level: ND 1')).toBeTruthy();
+      cleanup();
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        reads({});
+        screenOf({ stored: [offeredDraft()], language: 'en' });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(91_000);
+        });
+        expect(within(card().getByRole('region', { name: 'Balance' })).getByRole('status').textContent).toBe(
+          "The check is still running; its result appears on the artifact's page after saving.",
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+});
+
+describe("the sample campaign's sources (Story 10.4)", () => {
+  const ATTRIBUTION = 'Este trabalho inclui material do SRD 5.2.1, disponível em https://www.dndbeyond.com/srd. Licença: https://creativecommons.org/licenses/by/4.0/legalcode.';
+  let load: ReturnType<typeof vi.fn<LoadPage>>;
+
+  beforeEach(() => {
+    streams = [];
+    postQuestion.mockReset();
+    stopTurn.mockReset();
+    stopTurn.mockResolvedValue(true);
+    localStorage.clear();
+    load = vi.fn<LoadPage>(async (_turn, _number, page) => ({
+      page,
+      pageTotal: 4,
+      picture: null,
+      lines: [],
+      text: 'Fire Bolt causa 1d10.',
+      passages: [],
+      outcome: 'read_directly',
+    }));
+  });
+  afterEach(() => {
+    cleanup();
+  });
+
+  /** A finished answer citing a campaign-tier passage (reference 1, p. 3) and a system-tier one (reference 2, p. 12). */
+  async function answered(): Promise<void> {
+    const stream = await ask('Quanto dano?');
+    stream.emit('delta', { text: 'Um. Dois.' }, 1);
+    stream.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
+    stream.emit('citation', { passageId: PASSAGE_B, offset: 9 }, 3);
+    stream.emit(
+      'done',
+      {
+        silent: false,
+        references: [
+          reference(1, [PASSAGE_A], { tier: 'campaign' }),
+          reference(2, [PASSAGE_B], { materialName: 'SRD_CC_v5.2.1.pdf', sectionPath: [], page: 12, tier: 'system' }),
+        ],
+      },
+      4,
+    );
+  }
+
+  function sources() {
+    return within(screen.getAllByRole('list', { name: 'Fontes' })[0]!);
+  }
+
+  async function open(name: string): Promise<HTMLElement> {
+    await userEvent.setup().click(sources().getByRole('button', { name }));
+    const dialog = screen.getByRole('dialog');
+    await waitFor(() => expect(within(dialog).getByText('Fire Bolt causa 1d10.')).toBeTruthy());
+    return dialog;
+  }
+
+  it('marks a system-tier reference "Exemplo" and shows the attribution, its addresses as links, in its source view only', async () => {
+    view({ loadPage: load, attribution: ATTRIBUTION, sampleMark: 'Exemplo' });
+    await answered();
+
+    const items = sources().getAllByRole('listitem');
+    expect(items[0]!.textContent).not.toContain('Exemplo');
+    expect(items[1]!.textContent).toContain('Exemplo');
+    const system = await open('SRD_CC_v5.2.1.pdf, p. 12');
+    expect(within(system).getByText(/SRD 5\.2\.1/)).toBeTruthy();
+    const links = within(system).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://www.dndbeyond.com/srd',
+      'https://creativecommons.org/licenses/by/4.0/legalcode',
+    ]);
+    expect(links.every((link) => !link.hasAttribute('target'))).toBe(true);
+    await userEvent.setup().click(within(system).getByRole('button', { name: 'Fechar a fonte' }));
+
+    const campaign = await open('Livro do Jogador.pdf, Magias › Fire Bolt, p. 3');
+    expect(within(campaign).queryByText(/SRD 5\.2\.1/)).toBeNull();
+  });
+
+  it('shows neither the mark nor the attribution in an ordinary campaign', async () => {
+    view({ loadPage: load });
+    await answered();
+
+    expect(sources().queryByText('Exemplo')).toBeNull();
+    const system = await open('SRD_CC_v5.2.1.pdf, p. 12');
+    expect(within(system).queryByText(/SRD 5\.2\.1/)).toBeNull();
+    expect(within(system).queryAllByRole('link')).toHaveLength(0);
   });
 });

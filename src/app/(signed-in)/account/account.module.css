@@ -1,0 +1,63 @@
+/* The Account page (Story 8.4): the account's facts as label and value pairs, one under the other at any width. */
+.facts {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-body-line-height);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* At phone width each value goes under its label, so a long address never pushes the page sideways. */
+@media (max-width: 479px) {
+  .facts {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .facts dd + dt {
+    margin-top: var(--space-3);
+  }
+}
+
+.text {
+  margin: 0;
+  max-width: 60ch;
+}
+
+/* What the email form does, above it (Story 8.4 part B). */
+.lead {
+  margin: 0 0 var(--space-5);
+  color: var(--color-text-muted);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--space-touch-target);
+  color: var(--color-text);
+}
+
+/* The password form keeps a readable width on a wide screen. */
+.narrow {
+  max-width: 32rem;
+}

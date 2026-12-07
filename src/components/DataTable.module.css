@@ -1,0 +1,88 @@
+/* A paged table (Story 9.5): the toolbar of a list page, and a frame in which a wide table scrolls sideways. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.toolbarStart {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.toolbarEnd {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: auto;
+}
+
+.frame {
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* The least width keeps a narrow page from squeezing the columns: the frame scrolls instead. */
+.table {
+  width: 100%;
+  min-width: 66rem;
+  border-collapse: collapse;
+  font-size: var(--font-label-size);
+  line-height: var(--font-body-line-height);
+}
+
+.heading,
+.name,
+.cell {
+  padding: var(--space-3);
+  text-align: start;
+}
+
+.table[data-density='compact'] .heading,
+.table[data-density='compact'] .name,
+.table[data-density='compact'] .cell {
+  padding-block: var(--space-1);
+}
+
+.heading {
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+}
+
+.heading[data-numeric='true'],
+.cell[data-numeric='true'] {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.row > * {
+  border-top: 1px solid var(--color-border);
+}
+
+.heading {
+  vertical-align: bottom;
+}
+
+.cell[data-numeric='true'] {
+  white-space: nowrap;
+}
+
+.name {
+  min-width: 10rem;
+  overflow-wrap: anywhere;
+  font-weight: var(--font-label-weight);
+}

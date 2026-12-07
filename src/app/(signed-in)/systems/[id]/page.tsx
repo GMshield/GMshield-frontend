@@ -1,24 +1,63 @@
 import { EmptyState, PageHeader, PageSubtitle, Tabs } from '@/components/PageHeader';
 import { notFoundFor } from '@/app/not-found';
-import { ItemList } from '@/components/ItemList';
+import type { IconName } from '@/components/Icons';
+import { ItemList, type ListRow } from '@/components/ItemList';
 import { Notice } from '@/components/Notice';
 import { PillLink } from '@/components/PillLink';
+import { ProposalList } from '@/components/ProposalList';
 import { SystemActions } from '@/components/SystemActions';
-import { errorText, translator } from '@/messages';
+import { errorText, messagesFor, translator, type MessagePath } from '@/messages';
 import { currentPreferences, currentViews } from '@/preferences';
-import { pageParam } from '@/paging';
-import { getSystem, listCampaigns, systemDeletion } from '@/server/library';
-import { listPage } from '@/server/list-page';
+import { DEFAULT_PAGE_SIZE, pageParam, type Paging } from '@/paging';
+import type { Result } from '@/server/accounts';
+import {
+  getSystem,
+  listCampaigns,
+  listRecordTypes,
+  listSystemProposals,
+  listTerms,
+  systemDeletion,
+  type Proposal,
+  type Term,
+} from '@/server/library';
+import { listPage, type ListPage } from '@/server/list-page';
 import { listMaterials } from '@/server/materials';
 import { currentSessionToken } from '@/server/session-cookies';
+import type { ViewList } from '@/view-cookie';
 
 import { previewPageAction } from '../../files/actions';
+import { decideProposalAction } from '../../proposal-actions';
 import { deleteSystemAction } from '../actions';
-import { SYSTEM_MATERIAL_STATES, campaignRow, materialRow } from '../rows';
+import { SYSTEM_MATERIAL_STATES, campaignRow, materialRow, mergeTargets, proposalItem, recordTypeRow, termRow, type MergeTargets } from '../rows';
 import styles from '../systems.module.css';
 
-const TABS = ['campaigns', 'materials'] as const;
+import { sampleSystemPage } from './sample';
+
+const TABS = ['campaigns', 'materials', 'records', 'proposals'] as const;
 type Tab = (typeof TABS)[number];
+/** The tabs that list one thing; "Ontologia" (Story 4.4) lists two, its proposals and its terms. */
+type ListedTab = Exclude<Tab, 'proposals'>;
+/** The query field that carries the page of the approved terms, beside the proposals' `page`. */
+const TERMS_FIELD = 'terms';
+
+/** What each listing tab shows: its list's accessible name, its rows' icon, its display options and its empty text. */
+const LISTS: Readonly<Record<ListedTab, { label: MessagePath; icon: IconName; view: ViewList; empty: MessagePath }>> = {
+  campaigns: { label: 'systems.page.campaignList', icon: 'campaigns', view: 'campaigns', empty: 'systems.page.noCampaigns' },
+  materials: { label: 'systems.page.materialList', icon: 'file', view: 'files', empty: 'systems.page.noMaterials' },
+  records: { label: 'systems.page.recordTypeList', icon: 'rules', view: 'recordTypes', empty: 'systems.page.noRecordTypes' },
+};
+
+/** One page of a listing tab's rows, the backend's refusal, or the "Ontologia" tab's two lists (Story 4.4). */
+type TabPage =
+  | { readonly ok: true; readonly tab: ListedTab; readonly rows: readonly ListRow[]; readonly paging: Paging }
+  | { readonly ok: false; readonly problem: unknown }
+  | {
+      readonly ok: true;
+      readonly tab: 'proposals';
+      readonly proposals: Result<ListPage<Proposal>>;
+      readonly terms: Result<ListPage<Term>>;
+      readonly targets: MergeTargets;
+    };
 
 /**
  * A system's page (Story 3.1): its name, edition and description, "Editar" (the one solid pill), and two tabs,
@@ -30,6 +69,17 @@ type Tab = (typeof TABS)[number];
  *
  * Story 3.1 part B: "Excluir", a danger pill next to "Editar" ({@link SystemActions}), whose confirmation names what
  * goes with the counts the backend gives for this system; without them it names what goes in words.
+ *
+ * Story 4.1: two more tabs after materials. "Registros" lists the system's record types (the eight core types first,
+ * each by this interface's name for it, with its record count), paged like the others, with no action on a row; from
+ * Story 4.3 a row opens the type's records list. Every tab is a link, so each is reached and opened from the keyboard.
+ *
+ * Story 4.4: the last tab is "Ontologia" (`?tab=proposals`): the pending proposals of the system's materials
+ * ({@link ProposalList}: approve, rename and approve, merge, reject, each with a toast), paged (`?page=`), then the
+ * approved terms with their definition, other names and origin, paged on their own (`?terms=`). Each says in one
+ * sentence when it is empty.
+ *
+ * Story 10.4: the account's sample system shows the sample library instead ({@link sampleSystemPage}), read-only.
  */
 export default async function SystemPage({
   params,
@@ -46,36 +96,51 @@ export default async function SystemPage({
     currentSessionToken(),
   ]);
   const t = translator(language);
-  const tab: Tab = query.tab === 'materials' ? 'materials' : 'campaigns';
+  const tab: Tab = TABS.find((key) => key !== 'campaigns' && key === query.tab) ?? 'campaigns';
   // The signed-in layout has already sent a visitor without a session to the sign-in screen.
   const system = await getSystem(token ?? '', id);
   if (!system.ok) {
     notFoundFor(system.problem);
     return <Notice status="danger" language={language} message={errorText(system.problem, language)} dismissible={false} />;
   }
+  if (system.data.sample) {
+    return sampleSystemPage({ system: system.data, token: token ?? '', language, views, query });
+  }
   const { name, edition, description } = system.data;
   const here = `/systems/${encodeURIComponent(system.data.id)}`;
   const at = pageParam(query.page);
-  const [page, deletion] = await Promise.all([
-    tab === 'campaigns'
-      ? listPage((ask) => listCampaigns(token ?? '', { system: system.data.id, ...ask }), at, views.campaigns.size).then(
-          (result) => (result.ok ? { ok: true as const, rows: result.data.rows.map(campaignRow), paging: result.data.paging } : result),
-        )
-      : listPage(
+  const loadTab = async (): Promise<TabPage> => {
+    switch (tab) {
+      case 'campaigns': {
+        const result = await listPage((ask) => listCampaigns(token ?? '', { system: system.data.id, ...ask }), at, views.campaigns.size);
+        return result.ok ? { ok: true, tab, rows: result.data.rows.map(campaignRow), paging: result.data.paging } : result;
+      }
+      case 'materials': {
+        const result = await listPage(
           (ask) => listMaterials(token ?? '', SYSTEM_MATERIAL_STATES, { system: system.data.id, ...ask }),
           at,
           views.files.size,
-        ).then((result) =>
-          result.ok
-            ? {
-                ok: true as const,
-                rows: result.data.rows.map((material) => materialRow(material, t, language, system.data.id)),
-                paging: result.data.paging,
-              }
-            : result,
-        ),
-    systemDeletion(token ?? '', system.data.id),
-  ]);
+        );
+        return result.ok
+          ? { ok: true, tab, rows: result.data.rows.map((material) => materialRow(material, t, language, system.data.id)), paging: result.data.paging }
+          : result;
+      }
+      case 'records': {
+        const result = await listPage((ask) => listRecordTypes(token ?? '', system.data.id, ask), at, views.recordTypes.size);
+        return result.ok ? { ok: true, tab, rows: result.data.rows.map((type) => recordTypeRow(type, t, system.data.id)), paging: result.data.paging } : result;
+      }
+      case 'proposals': {
+        const termsAt = pageParam(query[TERMS_FIELD]);
+        const [proposals, terms, targets] = await Promise.all([
+          listPage((ask) => listSystemProposals(token ?? '', system.data.id, ask), at, DEFAULT_PAGE_SIZE),
+          listPage((ask) => listTerms(token ?? '', system.data.id, ask), termsAt, views.terms.size),
+          mergeTargets(token ?? '', system.data.id, t),
+        ]);
+        return { ok: true, tab, proposals, terms, targets };
+      }
+    }
+  };
+  const [page, deletion] = await Promise.all([loadTab(), systemDeletion(token ?? '', system.data.id)]);
   return (
     <>
       <PageHeader
@@ -102,29 +167,121 @@ export default async function SystemPage({
         label={t('systems.page.sections')}
         tabs={TABS.map((key) => ({ key, href: `${here}?tab=${key}`, label: t(`systems.page.${key}`), current: key === tab }))}
       />
-      {!page.ok ? (
+      {page.ok && page.tab === 'proposals' ? (
+        <Ontology page={page} here={here} views={views} language={language} />
+      ) : !page.ok ? (
         <Notice status="danger" language={language} message={errorText(page.problem, language)} dismissible={false} />
       ) : page.paging.total === 0 ? (
-        tab === 'campaigns' ? (
+        page.tab === 'campaigns' ? (
           <EmptyState icon="campaigns" text={t('systems.page.noCampaigns')}>
             <PillLink href={`/campaigns/new?system=${encodeURIComponent(system.data.id)}`}>{t('campaigns.new')}</PillLink>
           </EmptyState>
         ) : (
-          <EmptyState icon="files" text={t('systems.page.noMaterials')} />
+          <EmptyState icon={LISTS[page.tab].icon} text={t(LISTS[page.tab].empty)} />
         )
       ) : (
         <ItemList
-          key={tab}
-          label={t(tab === 'campaigns' ? 'systems.page.campaignList' : 'systems.page.materialList')}
+          key={page.tab}
+          label={t(LISTS[page.tab].label)}
           rows={page.rows}
-          pages={{ paging: page.paging, path: here, query: { tab } }}
-          icon={tab === 'campaigns' ? 'campaigns' : 'file'}
-          viewKey={tab === 'campaigns' ? 'campaigns' : 'files'}
-          view={tab === 'campaigns' ? views.campaigns : views.files}
+          pages={{ paging: page.paging, path: here, query: { tab: page.tab } }}
+          icon={LISTS[page.tab].icon}
+          viewKey={LISTS[page.tab].view}
+          view={views[LISTS[page.tab].view]}
           language={language}
-          preview={tab === 'materials' ? { load: previewPageAction, label: t('preview.open') } : undefined}
+          preview={page.tab === 'materials' ? { load: previewPageAction, label: t('preview.open') } : undefined}
         />
       )}
+    </>
+  );
+}
+
+/**
+ * The "Ontologia" tab (Story 4.4): "Propostas pendentes", the system's pending proposals, then "Termos aprovados", its
+ * terms; each paged on its own query field, each said in one sentence when it is empty, a refusal said in a notice.
+ */
+function Ontology({
+  page,
+  here,
+  views,
+  language,
+}: {
+  readonly page: Extract<TabPage, { readonly tab: 'proposals' }>;
+  readonly here: string;
+  readonly views: Awaited<ReturnType<typeof currentViews>>;
+  readonly language: Parameters<typeof translator>[0];
+}) {
+  const t = translator(language);
+  const texts = messagesFor(language).systems.proposals;
+  const { proposals, terms, targets } = page;
+  const proposalsPage = proposals.ok ? proposals.data.paging.page : 1;
+  const termsPage = terms.ok ? terms.data.paging.page : 1;
+  return (
+    <>
+      <section className={styles.ontology} aria-labelledby="ontology-pending">
+        <h2 id="ontology-pending" className={styles.sectionHeading}>
+          {t('systems.page.pending')}
+        </h2>
+        {!proposals.ok ? (
+          <Notice status="danger" language={language} message={errorText(proposals.problem, language)} dismissible={false} />
+        ) : proposals.data.paging.total === 0 ? (
+          <EmptyState icon="rules" text={t('systems.page.noProposals')} />
+        ) : (
+          <ProposalList
+            label={t('systems.page.proposalList')}
+            items={proposals.data.rows.map((proposal) => proposalItem(proposal, t, targets))}
+            texts={{
+              examples: texts.examples,
+              definition: texts.definition,
+              approve: texts.approve,
+              rename: texts.rename,
+              renameLabel: texts.renameLabel,
+              approveAs: texts.approveAs,
+              merge: texts.merge,
+              mergeLabel: texts.mergeLabel,
+              mergeInto: texts.mergeInto,
+              noTargets: texts.noTerms,
+              reject: texts.reject,
+              cancel: texts.cancel,
+              stale: texts.stale,
+              viewCurrent: texts.viewCurrent,
+              actions: texts.actions,
+            }}
+            action={decideProposalAction}
+            pages={{
+              paging: proposals.data.paging,
+              path: here,
+              query: { tab: 'proposals', ...(termsPage > 1 ? { [TERMS_FIELD]: String(termsPage) } : {}) },
+            }}
+            language={language}
+          />
+        )}
+      </section>
+      <section className={styles.ontology} aria-labelledby="ontology-terms">
+        <h2 id="ontology-terms" className={styles.sectionHeading}>
+          {t('systems.page.terms')}
+        </h2>
+        {!terms.ok ? (
+          <Notice status="danger" language={language} message={errorText(terms.problem, language)} dismissible={false} />
+        ) : terms.data.paging.total === 0 ? (
+          <EmptyState icon="info" text={t('systems.page.noTerms')} />
+        ) : (
+          <ItemList
+            label={t('systems.page.termList')}
+            rows={terms.data.rows.map((term) => termRow(term, t))}
+            pages={{
+              paging: terms.data.paging,
+              path: here,
+              query: { tab: 'proposals', ...(proposalsPage > 1 ? { page: String(proposalsPage) } : {}) },
+              field: TERMS_FIELD,
+            }}
+            icon="info"
+            viewKey="terms"
+            view={views.terms}
+            language={language}
+          />
+        )}
+      </section>
     </>
   );
 }

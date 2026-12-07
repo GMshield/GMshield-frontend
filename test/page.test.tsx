@@ -1,5 +1,7 @@
 import { isValidElement, type ReactElement } from 'react';
 import { cleanup, render } from '@testing-library/react';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -15,11 +17,16 @@ vi.mock('next/headers', () => ({
 }));
 
 const { default: RootLayout, generateMetadata } = await import('@/app/layout');
-const { default: HomePage } = await import('@/app/page');
+const { default: SignInPage } = await import('@/app/sign-in/page');
 const { default: NotFound } = await import('@/app/not-found');
 const { default: TermsPage } = await import('@/app/terms/page');
 const { default: PrivacyPage } = await import('@/app/privacy/page');
 const { languageFor, messagesFor } = await import('@/messages');
+const { TERMS_VERSION, termsDate } = await import('@/terms');
+const contract = JSON.parse(readFileSync('contracts/public.json', 'utf8')) as {
+  components: { schemas: Record<'SignUpRequest' | 'CompleteSignIn' | 'AcceptTerms', { properties: { termsVersion: { example: string } } }> };
+};
+const CONTACT = 'resenhasecretarpg@gmail.com';
 const ptBR = (await import('@/messages/pt-BR.json')).default;
 const en = (await import('@/messages/en.json')).default;
 
@@ -32,7 +39,7 @@ async function renderLayout() {
   return html.props;
 }
 
-describe('page (GET /)', () => {
+describe('the layout, the sign-in screen and the public pages', () => {
   afterEach(() => {
     cleanup();
     acceptLanguage = null;
@@ -81,7 +88,7 @@ describe('page (GET /)', () => {
   it('signed out: the sign-in screen with "Continuar com Google" and the preferences form, in the chosen language', async () => {
     acceptLanguage = 'en';
     cookieJar = { '__Host-gmshield-theme': 'dark' };
-    const view = render(await HomePage());
+    const view = render(await SignInPage());
     expect(view.getByRole('heading', { level: 1 }).textContent).toBe(en.home.heading);
     expect(view.getByText(en.home.lead)).toBeTruthy();
     const google = view.getByRole('button', { name: en.signIn.google });
@@ -102,10 +109,10 @@ describe('page (GET /)', () => {
     expect((await generateMetadata()).title).toEqual({ default: en.app.title, template: `%s · ${en.app.title}` });
     cleanup();
     acceptLanguage = null;
-    expect(render(await HomePage()).getByRole('button', { name: ptBR.signIn.google })).toBeTruthy();
+    expect(render(await SignInPage()).getByRole('button', { name: ptBR.signIn.google })).toBeTruthy();
   });
 
-  it('signed in: / sends the visitor to the shell\'s first page, /questions (Story 1.11)', async () => {
+  it('signed in: /sign-in sends the visitor to the shell\'s first page, /questions (Story 1.11)', async () => {
     const calls: string[] = [];
     const backend = createServer((request, response) => {
       calls.push(`${request.method} ${request.url}`);
@@ -118,7 +125,7 @@ describe('page (GET /)', () => {
     vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', 'configured-service-credential-0123456789');
     cookieJar = { '__Host-gmshield-session': 'sessionTokenBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB.9999999999' };
     try {
-      await HomePage();
+      await SignInPage();
       expect.unreachable('a signed-in visitor is redirected');
     } catch (error) {
       expect(String((error as { digest?: unknown }).digest)).toContain(';/questions;');
@@ -131,30 +138,70 @@ describe('page (GET /)', () => {
   });
 
   it('shows a known sign-in outcome from the query, and nothing for anything else', async () => {
-    const view = render(await HomePage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired' }) }));
+    const view = render(await SignInPage({ searchParams: Promise.resolve({ signIn: 'request.sign_in_expired' }) }));
     expect(view.getByRole('status').textContent).toContain('A tentativa de entrar expirou. Tente de novo.');
     cleanup();
     for (const signIn of ['<script>', 'request.invalid', ['request.sign_in_expired'], undefined]) {
-      const other = render(await HomePage({ searchParams: Promise.resolve({ signIn }) }));
+      const other = render(await SignInPage({ searchParams: Promise.resolve({ signIn }) }));
       expect(other.queryByRole('status'), String(signIn)).toBeNull();
       cleanup();
     }
   });
 
-  it('the draft terms and privacy notice are marked "Rascunho / Draft" and say what is stored', async () => {
-    const terms = render(await TermsPage());
-    expect(terms.getByText('Rascunho / Draft')).toBeTruthy();
-    expect(terms.getByRole('heading', { level: 1 }).textContent).toBe(ptBR.legal.terms.title);
-    cleanup();
-    acceptLanguage = 'en';
-    const privacy = render(await PrivacyPage());
-    expect(privacy.getByText('Rascunho / Draft')).toBeTruthy();
-    expect(privacy.getByRole('heading', { level: 1 }).textContent).toBe(en.legal.privacy.title);
-    const text = privacy.container.textContent ?? '';
-    for (const fact of ['personal data', 'username', 'email address', 'Google account', 'encrypted', 'accepted the terms of use',
-      'which version', 'Google learns', 'Azure OpenAI', 'LGPD', 'delete the account', 'how long data is kept']) {
-      expect(text).toContain(fact);
+  it.each([
+    ['pt-BR', ptBR, 'Versão de 3 de dezembro de 2026.'],
+    ['en', en, 'Version of 3 December 2026.'],
+  ] as const)('the published terms and privacy notice in %s: the date, every section in order, the contact, no draft mark (Story 10.2)', async (language, messages, date) => {
+    acceptLanguage = language;
+    for (const [text, Page] of [['terms', TermsPage], ['privacy', PrivacyPage]] as const) {
+      const view = render(await Page());
+      const shown = view.container.textContent ?? '';
+      expect(view.getByRole('heading', { level: 1 }).textContent).toBe(messages.legal[text].title);
+      expect(view.getByText(date).getAttribute('datetime')).toBe(TERMS_VERSION);
+      const sections = Object.values(messages.legal[text].sections);
+      expect(view.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(
+        sections.map((section, index) => `${index + 1}. ${section.title}`),
+      );
+      for (const section of sections) {
+        expect(shown).toContain(section.text.replaceAll('{contact}', CONTACT));
+      }
+      expect(view.getAllByRole('link', { name: CONTACT })[0]!.getAttribute('href')).toBe(`mailto:${CONTACT}`);
+      expect(shown).not.toMatch(/rascunho|draft|\{|\}/i);
+      expect(shown).toContain('Dalton Guimarães');
+      cleanup();
     }
+  });
+
+  it('both languages have the same legal sections, and the notice names Microsoft through Azure OpenAI (Story 10.2)', () => {
+    for (const text of ['terms', 'privacy'] as const) {
+      expect(Object.keys(en.legal[text].sections)).toEqual(Object.keys(ptBR.legal[text].sections));
+      for (const [key, section] of Object.entries(ptBR.legal[text].sections)) {
+        const other = (en.legal[text].sections as Record<string, { text: string }>)[key]!;
+        expect(other.text.split('{contact}').length, `${text}.${key}`).toBe(section.text.split('{contact}').length);
+      }
+    }
+    for (const messages of [ptBR, en]) {
+      const told = Object.values(messages.legal.privacy.sections).map((section) => section.text);
+      expect(told.some((text) => text.includes('Microsoft') && text.includes('Azure OpenAI'))).toBe(true);
+    }
+  });
+
+  it('the texts are the ones published at their version (Story 10.2)', () => {
+    const texts = [ptBR, en].map(({ legal: { terms, privacy } }) => [terms.title, terms.sections, privacy.title, privacy.sections]);
+    const digest = createHash('sha256').update(JSON.stringify(texts)).digest('hex');
+    expect(
+      { version: TERMS_VERSION, digest },
+      'A legal text changed: set a new date in TERMS_VERSION (frontend, src/terms.ts) and SignIn.TERMS_VERSION (backend), then set both values here.',
+    ).toEqual({ version: '2026-12-03', digest: '81add254079f08ac23c416bc964905086fc08bc8e520178273a6c40c4a4b2069' });
+  });
+
+  it('the version is a date, the same one the backend publishes in its contract (Story 10.2)', () => {
+    expect(TERMS_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const schema of ['SignUpRequest', 'CompleteSignIn', 'AcceptTerms'] as const) {
+      expect(contract.components.schemas[schema].properties.termsVersion.example, schema).toBe(TERMS_VERSION);
+    }
+    expect(termsDate('pt-BR', '2027-01-01')).toBe('1 de janeiro de 2027');
+    expect(termsDate('en', 'tampered')).toBe('tampered');
   });
 
   it('the not-found page says only "Não encontrado." / "Not found."', async () => {

@@ -1,12 +1,25 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 
 import type { Tier } from '@/client/conversation';
-import { readSearch, startSearch, type Search, type SearchResult } from '@/client/search';
+import {
+  isRecordResult,
+  readSearch,
+  resultId,
+  startSearch,
+  type PassageResult,
+  type RecordResult,
+  type RecordTypeKey,
+  type Search,
+  type SearchResult,
+} from '@/client/search';
 import { errorText, translator, type Language } from '@/messages';
 import { pageOf } from '@/paging';
+import { CORE_KEYS, typeLabel, type NamedRecordType } from '@/record-types';
+import { rateWaitOf } from '@/request-rate';
 
 import { referenceLine } from '../conversation/References';
 import { NamedIcon } from '../Icons';
@@ -16,8 +29,9 @@ import { PillButton } from '../PillButton';
 import { SCOPE_TIERS, scopeTiers, type Scope } from '../scope';
 import { ShellPanel } from '../ShellPanel';
 import { SourceView, type LoadScopePage } from '../SourceView';
+import { SampleMark } from '../SampleAttribution';
 import { TierLabel, tierWord } from '../TierLabel';
-import { searchHref, searchQuery } from './search-address';
+import { searchHref, searchQuery, searchRecordHref } from './search-address';
 import styles from './SearchPage.module.css';
 
 /** How often a pending search is read again, and for how long at most (Story 3.9). */
@@ -27,6 +41,18 @@ export const POLL_LIMIT_MS = 30_000;
 export const RESULTS_PAGE = 10;
 /** The longest query, in code points (the backend's `Scopes.MAX_QUERY`). */
 export const MAX_QUERY = 500;
+
+/** No record type read: the type filter offers the core types. */
+const NO_TYPES: readonly NamedRecordType[] = [];
+
+/**
+ * The keys the type filter offers (Story 4.4 part B): the campaign's system's record types in their order, or the core
+ * keys when they could not be read; the address's own key last when it is none of them, so the select shows it.
+ */
+export function typeOptionsOf(recordTypes: readonly NamedRecordType[], current: string | null): readonly string[] {
+  const keys = recordTypes.length > 0 ? recordTypes.map((type) => type.key) : [...CORE_KEYS];
+  return current !== null && !keys.includes(current) ? [...keys, current] : keys;
+}
 
 /** How the search's calls are made: this site's relays by default; tests give their own. */
 export type SearchCalls = {
@@ -40,6 +66,10 @@ export type SearchCalls = {
 
 export type SearchPageProps = {
   readonly language: Language;
+  /** Story 10.4: the sample library's attribution, for a sample campaign: shown with a system-tier result's page. */
+  readonly attribution?: string;
+  /** Story 10.4: the "Exemplo" mark, for a sample campaign: shown after a system-tier result's pill. */
+  readonly sampleMark?: string;
   /** The current campaign: a search is of its scope. */
   readonly campaignId: string;
   /** The query in the address (`q`), or empty. */
@@ -48,6 +78,13 @@ export type SearchPageProps = {
   readonly searchId: string | null;
   readonly tier: Tier | null;
   readonly materialId: string | null;
+  /** Story 4.3 part B: the record-type filter in the address (`type`), a record type key, or null. */
+  readonly recordType?: RecordTypeKey | null;
+  /**
+   * Story 4.4 part B: the record types of the campaign's system, in its order (the core ones first), which the type
+   * filter offers and which name a record result's key; empty when unread (the filter then offers the core types).
+   */
+  readonly recordTypes?: readonly NamedRecordType[];
   /** The page of the results in the address, from 1. */
   readonly page: number;
   /** The campaign's scope settings, for the filters and the sentence of an empty search; null when unread. */
@@ -87,7 +124,7 @@ function searchable(query: string): boolean {
 /** The result's place as a reference line: "Material, Section › Sub, p. N". */
 function placeLine(result: SearchResult, t: ReturnType<typeof translator>): string {
   return referenceLine(
-    { number: 0, materialName: result.materialName, sectionPath: result.sectionPath, page: result.page, passageIds: [], removed: false },
+    { number: 0, kind: 'passage', materialName: result.materialName, sectionPath: result.sectionPath, page: result.page, passageIds: [], removed: false },
     t,
   );
 }
@@ -105,6 +142,12 @@ function placeLine(result: SearchResult, t: ReturnType<typeof translator>): stri
  * - The results (up to 20) are paged ten at a time, the page in the address, with the shared pager. A row shows the
  *   passage's first words, its material › section and page, and its tier. Selecting it opens the source view at that
  *   page on the ground of the current scope, its passage marked; closing it gives focus back to the row.
+ * - Story 4.3 part B: a record result's row shows the record's name, its record type, its place (its first page) and
+ *   its tier; it is a link to the record's page in the campaign's context (`/search/records/{id}`), which keeps the
+ *   search's address for its way back. A type select beside the material select lists the eight core types: one
+ *   leaves only records of that type (the backend narrows; the page hides nothing), and combines with the others.
+ *   Story 4.4 part B: it lists the campaign's system's record types by name instead (the core ones, then those the GM
+ *   approved), and a record result names its key from them (a key with no match shows as it is).
  * - The tier chips cover only the tiers switched on; the material select only the materials switched on in them. A
  *   filter change starts a new, narrowed search from page 1: the backend narrows the scope, the page never hides rows.
  * - A search that found nothing says so in one sentence naming the scope searched.
@@ -113,14 +156,29 @@ function placeLine(result: SearchResult, t: ReturnType<typeof translator>): stri
  * - A scope changed while a stored search is shown (a switch in the scope popover) reads it again, so a result now out
  *   of scope goes; the results shown stay until the new answer comes.
  */
-export function SearchPage({ language, campaignId, query, searchId, tier, materialId, page, scope, calls = DEFAULT_CALLS }: SearchPageProps) {
+export function SearchPage({
+  language,
+  attribution,
+  sampleMark,
+  campaignId,
+  query,
+  searchId,
+  tier,
+  materialId,
+  recordType = null,
+  recordTypes = NO_TYPES,
+  page,
+  scope,
+  calls = DEFAULT_CALLS,
+}: SearchPageProps) {
   const t = useMemo(() => translator(language), [language]);
+  const typeOptions = useMemo(() => typeOptionsOf(recordTypes, recordType), [recordTypes, recordType]);
   const router = useRouter();
   const fieldId = useId();
   const errorId = useId();
   const [draft, setDraft] = useState(query);
   const [view, setView] = useState<View>(searchable(query) ? { kind: 'waiting' } : { kind: 'idle' });
-  const [open, setOpen] = useState<{ readonly result: SearchResult; readonly opened: number } | null>(null);
+  const [open, setOpen] = useState<{ readonly result: PassageResult; readonly opened: number } | null>(null);
   /** The search started for the address's query, filters and campaign: React may run an effect twice. */
   const started = useRef<string | null>(null);
   /**
@@ -150,28 +208,28 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
     setView({ kind: 'waiting' });
     setOpen(null);
     loaded.current = null;
-    const answer = await start(campaignId, asked, { tier, materialId });
+    const answer = await start(campaignId, asked, { tier, materialId, recordType });
     if (answer.ok) {
-      router.replace(searchHref({ query: asked, searchId: answer.id, tier, materialId }), { scroll: false });
+      router.replace(searchHref({ query: asked, searchId: answer.id, tier, materialId, recordType }), { scroll: false });
     } else if (answer.status === 400) {
       setView({ kind: 'invalid', text: t('search.invalid') });
     } else {
       setView({ kind: 'error', text: errorText(answer.problem, language) });
     }
-  }, [campaignId, language, materialId, query, router, start, t, tier]);
+  }, [campaignId, language, materialId, query, recordType, router, start, t, tier]);
 
   // A query with no stored search: start one, once per query, filters and campaign.
   useEffect(() => {
     if (searchId !== null) {
       return;
     }
-    const key = `${campaignId}\n${tier ?? ''}\n${materialId ?? ''}\n${query}`;
+    const key = `${campaignId}\n${tier ?? ''}\n${materialId ?? ''}\n${recordType ?? ''}\n${query}`;
     if (started.current === key) {
       return;
     }
     started.current = key;
     void begin();
-  }, [begin, campaignId, materialId, query, searchId, tier]);
+  }, [begin, campaignId, materialId, query, recordType, searchId, tier]);
 
   // A stored search: read it until it is done or failed, every 500 ms for up to 30 s; again when the scope changes,
   // the results shown staying until the new answer comes.
@@ -182,7 +240,7 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
       return undefined;
     }
     const controller = new AbortController();
-    const until = now() + POLL_LIMIT_MS;
+    let until = now() + POLL_LIMIT_MS;
     setView((shown) => (shown.kind === 'done' && shown.search.id === searchId ? shown : { kind: 'waiting' }));
     void (async () => {
       for (;;) {
@@ -190,11 +248,21 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
         if (controller.signal.aborted) {
           return;
         }
+        const refusedFor = answer.ok ? null : rateWaitOf(answer.problem);
+        if (refusedFor !== null) {
+          // Story 9.4: the search goes on meanwhile, so the wait does not count as time given to it.
+          until += refusedFor * 1000;
+          await wait(refusedFor * 1000, controller.signal);
+          if (controller.signal.aborted) {
+            return;
+          }
+          continue;
+        }
         if (!answer.ok) {
           if (answer.status === 404 && searchable(query)) {
             // Gone (pruned after 20 newer searches, or reached by Back or a bookmark): search the query again.
             started.current = null;
-            router.replace(searchHref({ query: query.trim(), tier, materialId }), { scroll: false });
+            router.replace(searchHref({ query: query.trim(), tier, materialId, recordType }), { scroll: false });
             return;
           }
           setView(answer.status === 404 ? { kind: 'missing' } : { kind: 'error', text: errorText(answer.problem, language) });
@@ -204,7 +272,7 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
         if (search.campaignId !== campaignId) {
           // The GM switched campaign since: search the current one instead.
           started.current = null;
-          router.replace(searchHref({ query, tier, materialId }), { scroll: false });
+          router.replace(searchHref({ query, tier, materialId, recordType }), { scroll: false });
           return;
         }
         if (search.state === 'done') {
@@ -228,7 +296,7 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
       }
     })();
     return () => controller.abort();
-  }, [campaignId, language, materialId, now, query, read, router, scopeVersion, searchId, tier, wait]);
+  }, [campaignId, language, materialId, now, query, read, recordType, router, scopeVersion, searchId, tier, wait]);
 
   // The source view closed: focus goes back to the row that opened it.
   useEffect(() => {
@@ -251,7 +319,7 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
       return;
     }
     started.current = null;
-    router.push(searchHref({ query: asked, tier, materialId }));
+    router.push(searchHref({ query: asked, tier, materialId, recordType }));
   }
 
   function onFieldKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -269,8 +337,8 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
   const onTiers = scope === null ? [] : SCOPE_TIERS.filter(({ key }) => scope[key]).map(({ tier: word }) => word);
   const materials =
     scope === null ? [] : scope.materials.filter((material) => material.on && onTiers.includes(material.tier) && (tier === null || material.tier === tier));
-  const filtered = (next: { readonly tier: Tier | null; readonly materialId: string | null }) =>
-    searchHref({ query: query.trim(), tier: next.tier, materialId: next.materialId });
+  const filtered = (next: { readonly tier: Tier | null; readonly materialId: string | null; readonly recordType?: RecordTypeKey | null }) =>
+    searchHref({ query: query.trim(), tier: next.tier, materialId: next.materialId, recordType: next.recordType === undefined ? recordType : next.recordType });
 
   let body;
   switch (view.kind) {
@@ -313,42 +381,78 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
       return <p className={styles.muted}>{t('search.empty', { query: search.query, scope: searchedScope() })}</p>;
     }
     const { rows, paging } = pageOf(search.results, page, RESULTS_PAGE);
+    const address = { query: search.query, searchId: search.id, tier, materialId, recordType, page: paging.page };
     return (
       <>
         <ol className={styles.results} aria-label={t('search.results')} start={paging.from}>
           {rows.map((result) => (
-            <li key={result.passageId} className={styles.result}>
-              <button
-                type="button"
-                className={styles.row}
-                aria-haspopup="dialog"
-                data-open={open?.result.passageId === result.passageId ? 'true' : undefined}
-                onClick={(event) => {
-                  opener.current = event.currentTarget;
-                  openings.current += 1;
-                  setOpen({ result, opened: openings.current });
-                }}
-              >
-                <span className={styles.words}>{result.firstWords}</span>
-                <span className={styles.place}>
-                  <TierLabel tier={result.tier} t={t} />
-                  <span className={styles.placeLine}>{placeLine(result, t)}</span>
-                </span>
-              </button>
+            <li key={`${result.kind}:${resultId(result)}`} className={styles.result}>
+              {isRecordResult(result) ? recordRow(result, searchRecordHref(result.recordId, address)) : passageRow(result as PassageResult)}
             </li>
           ))}
         </ol>
-        <Pager paging={paging} path="/search" query={searchQuery({ query: search.query, searchId: search.id, tier, materialId })} language={language} />
+        <Pager
+          paging={paging}
+          path="/search"
+          query={searchQuery({ query: search.query, searchId: search.id, tier, materialId, recordType })}
+          language={language}
+        />
       </>
+    );
+  }
+
+  /** A passage's row: its first words over its tier and place; it opens the source view at its page. */
+  function passageRow(result: PassageResult) {
+    return (
+      <button
+        type="button"
+        className={styles.row}
+        aria-haspopup="dialog"
+        data-open={open?.result.passageId === result.passageId ? 'true' : undefined}
+        onClick={(event) => {
+          opener.current = event.currentTarget;
+          openings.current += 1;
+          setOpen({ result, opened: openings.current });
+        }}
+      >
+        <span className={styles.words}>{result.firstWords}</span>
+        <span className={styles.place}>
+          <TierLabel tier={result.tier} t={t} />
+          {sampleMark !== undefined && result.tier === 'system' ? <SampleMark label={sampleMark} /> : null}
+          <span className={styles.placeLine}>{placeLine(result, t)}</span>
+        </span>
+      </button>
+    );
+  }
+
+  /**
+   * A record's row (Story 4.3 part B): its name over its record type, its tier and its place; a link to the record's
+   * page in the campaign's context, which keeps the search's address for its way back.
+   */
+  function recordRow(result: RecordResult, href: string) {
+    const typeName = typeLabel(result.recordType, recordTypes, t);
+    return (
+      <Link className={styles.row} href={href} data-kind="record">
+        <span className={styles.recordName}>{result.name}</span>
+        <span className={styles.place}>
+          <span className={styles.typeLabel}>{typeName}</span>
+          <span className={styles.separator}>{', '}</span>
+          <TierLabel tier={result.tier} t={t} />
+          {sampleMark !== undefined && result.tier === 'system' ? <SampleMark label={sampleMark} /> : null}
+          <span className={styles.placeLine}>{placeLine(result, t)}</span>
+        </span>
+      </Link>
     );
   }
 
   /** The scope a search searched, as the sentence of an empty one names it. */
   function searchedScope(): string {
     const tiers = scope === null ? null : scopeTiers(scope, t);
-    const parts = [tier === null ? null : tierWord(tier, t), scope?.materials.find((material) => material.id === materialId)?.name ?? null].filter(
-      (part): part is string => part !== null,
-    );
+    const parts = [
+      tier === null ? null : tierWord(tier, t),
+      scope?.materials.find((material) => material.id === materialId)?.name ?? null,
+      recordType === null ? null : typeLabel(recordType, recordTypes, t),
+    ].filter((part): part is string => part !== null);
     if (tiers === null) {
       return parts.join(', ');
     }
@@ -380,7 +484,7 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
             onChange={(event) => setDraft(event.target.value)}
             onKeyDown={onFieldKeyDown}
           />
-          {Object.entries(searchQuery({ query: '', tier, materialId })).map(([name, value]) => (
+          {Object.entries(searchQuery({ query: '', tier, materialId, recordType })).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
           <PillButton type="submit" variant="solid" pending={view.kind === 'waiting'}>
@@ -393,8 +497,8 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
           </p>
         ) : null}
       </form>
-      {onTiers.length === 0 && materials.length === 0 ? null : (
-        <div className={styles.toolbar}>
+      <div className={styles.toolbar}>
+        {onTiers.length === 0 ? null : (
           <Tabs
             variant="chips"
             label={t('search.tiers')}
@@ -408,6 +512,8 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
               })),
             ]}
           />
+        )}
+        <div className={styles.selects}>
           {materials.length === 0 ? null : (
             <label className={styles.materialField}>
               <span className={styles.materialLabel}>{t('search.material')}</span>
@@ -425,8 +531,25 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
               </select>
             </label>
           )}
+          <label className={styles.materialField}>
+            <span className={styles.materialLabel}>{t('search.type')}</span>
+            <select
+              className={styles.select}
+              value={recordType ?? ''}
+              onChange={(event) =>
+                router.push(filtered({ tier, materialId, recordType: event.target.value === '' ? null : (event.target.value as RecordTypeKey) }))
+              }
+            >
+              <option value="">{t('search.allTypes')}</option>
+              {typeOptions.map((key) => (
+                <option key={key} value={key}>
+                  {typeLabel(key, recordTypes, t)}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-      )}
+      </div>
       {body}
       {open === null || view.kind !== 'done' ? null : (
         <ShellPanel onReplaced={() => setOpen(null)}>
@@ -441,6 +564,7 @@ export function SearchPage({ language, campaignId, query, searchId, tier, materi
             }}
             language={language}
             loadScope={loadPage}
+            attribution={open.result.tier === 'system' ? attribution : undefined}
             onClose={() => {
               focusOpener.current = true;
               setOpen(null);

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 
 import { changeScopeAction, chooseCampaignAction, openSavedAnswerAction } from '@/app/(signed-in)/campaigns/actions';
 import { createImageSetAction, dropSetImageAction, replaceSetImageAction } from '@/app/(signed-in)/image-set-actions';
-import { signOutAction } from '@/app/sign-in/actions';
+import { fileLimitAction } from '@/app/(signed-in)/upload-limit-action';
 import { translator } from '@/messages';
 import type { Preferences } from '@/preferences';
 import type { SidebarState } from '@/sidebar-cookie';
@@ -15,6 +15,7 @@ import { NamedIcon } from './Icons';
 import { NotificationCenter } from './notifications/NotificationCenter';
 import { NotificationsProvider, type NotificationInput } from './notifications/NotificationsProvider';
 import { PillButton } from './PillButton';
+import { PillLink } from './PillLink';
 import { PreferencesForm } from './PreferencesForm';
 import { SavedItemsButton, SavedItemsProvider } from './saved/SavedItems';
 import { SavedItemsPanel } from './saved/SavedItemsPanel';
@@ -26,6 +27,7 @@ import styles from './Shell.module.css';
 import { ShellFrame } from './ShellPanel';
 import { ADD_FILE, SIDEBAR_ENTRIES, type EntryKey } from './shell-entries';
 import { Sidebar } from './Sidebar';
+import { SignOutForm } from './SignOutForm';
 import { NO_PLACES, type Belonging, type Material } from './uploads/types';
 import { uploadTexts } from './uploads/upload-texts';
 import { UploadsProvider } from './uploads/UploadsProvider';
@@ -33,6 +35,13 @@ import { UploadsProvider } from './uploads/UploadsProvider';
 export type ShellProps = {
   readonly preferences: Preferences;
   readonly username: string;
+  /** Whether the account is an administrator (Story 9.1): only then the account menu links to "Administração". */
+  readonly administrator?: boolean;
+  /**
+   * Whether the account is an administrator in a session not signed in with Google (F15): it administers only once signed
+   * in with Google, and the account menu says so where the link would be.
+   */
+  readonly administrationNeedsGoogle?: boolean;
   /** The current campaign (its id from Story 3.2) and its system, or null when the account has none. */
   readonly current: { readonly id?: string; readonly system: string; readonly campaign: string } | null;
   /** The campaigns in use the switcher offers (Story 3.2), newest first. */
@@ -91,6 +100,8 @@ const IMAGE_SETS = { create: createImageSetAction, replace: replaceSetImageActio
 export function Shell({
   preferences,
   username,
+  administrator = false,
+  administrationNeedsGoogle = false,
   current,
   campaigns = [],
   scope = null,
@@ -110,6 +121,7 @@ export function Shell({
     current: t('shell.currentMark'),
     all: t('shell.allCampaigns'),
     create: t('shell.newCampaign'),
+    sample: t('shell.sampleMark'),
   };
   const switcher = (placement: 'sidebar' | 'bar') => (
     <CampaignSwitcher
@@ -137,7 +149,7 @@ export function Shell({
   ) as Record<EntryKey, string>;
   return (
     <NotificationsProvider language={preferences.language}>
-      <UploadsProvider texts={uploadTexts(preferences.language)} belonging={belonging} imageSets={IMAGE_SETS}>
+      <UploadsProvider texts={uploadTexts(preferences.language)} belonging={belonging} imageSets={IMAGE_SETS} fileLimit={fileLimitAction}>
         <ScopePopoverProvider>
           {/* The first stop of the keyboard: past the sidebar and the bar, straight to the page (WCAG 2.4.1). */}
           <a className={styles.skip} href="#content">
@@ -181,13 +193,30 @@ export function Shell({
                         <span className={accountStyles.accountLabel}>{t('shell.signedInLabel')}</span>
                         <span className={accountStyles.accountName}>{username}</span>
                       </p>
+                      <p className={accountStyles.accountLink}>
+                        <PillLink href="/account">
+                          <NamedIcon name="characters" size={18} />
+                          {t('shell.accountPage')}
+                        </PillLink>
+                      </p>
+                      {administrator ? (
+                        <p className={accountStyles.accountLink}>
+                          <PillLink href="/administration">
+                            <NamedIcon name="settings" size={18} />
+                            {t('shell.administration')}
+                          </PillLink>
+                        </p>
+                      ) : null}
+                      {!administrator && administrationNeedsGoogle ? (
+                        <p className={accountStyles.accountNote}>{t('shell.administrationNeedsGoogle')}</p>
+                      ) : null}
                       <PreferencesForm theme={preferences.theme} language={preferences.language} />
-                      <form action={signOutAction} className={accountStyles.signOut}>
+                      <SignOutForm className={accountStyles.signOut}>
                         <PillButton type="submit">
                           <NamedIcon name="signOut" size={18} />
                           {t('shell.signOut')}
                         </PillButton>
-                      </form>
+                      </SignOutForm>
                     </AccountMenu>
                   </div>
                 </div>

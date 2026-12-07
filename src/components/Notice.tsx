@@ -6,7 +6,8 @@ import { translator, type Language } from '@/messages';
 
 import styles from './Notice.module.css';
 
-export type NoticeStatus = 'danger' | 'warning' | 'success';
+/** `info` (Story 8.7) says something the visitor should know that is neither a problem nor a result. */
+export type NoticeStatus = 'danger' | 'warning' | 'success' | 'info';
 
 export type NoticeProps = {
   readonly status: NoticeStatus;

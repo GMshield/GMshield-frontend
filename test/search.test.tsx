@@ -14,14 +14,16 @@ vi.mock('next/navigation', () => ({
   useRouter: () => router,
 }));
 
-const { SearchPage, POLL_LIMIT_MS } = await import('@/components/search/SearchPage');
+const { SearchPage, POLL_LIMIT_MS, typeOptionsOf } = await import('@/components/search/SearchPage');
+const { searchAddressOf } = await import('@/components/search/search-params');
 const { SourceView } = await import('@/components/SourceView');
-const { focusSearchField, searchHref } = await import('@/components/search/search-address');
+const { focusSearchField, searchHref, searchRecordHref } = await import('@/components/search/search-address');
 const ptBR = (await import('@/messages/pt-BR.json')).default;
 const en = (await import('@/messages/en.json')).default;
 
 type Search = import('@/client/search').Search;
-type SearchResult = import('@/client/search').SearchResult;
+type PassageResult = import('@/client/search').PassageResult;
+type RecordResult = import('@/client/search').RecordResult;
 type Scope = import('@/components/scope').Scope;
 type SearchCalls = import('@/components/search/SearchPage').SearchCalls;
 
@@ -46,8 +48,9 @@ const SCOPE: Scope = {
   ],
 };
 
-function result(index: number, overrides: Partial<SearchResult> = {}): SearchResult {
+function result(index: number, overrides: Partial<PassageResult> = {}): PassageResult {
   return {
+    kind: 'passage',
     passageId: `0190a0b0-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,
     versionId: VERSION,
     materialName: 'Livro do Jogador.pdf',
@@ -60,7 +63,17 @@ function result(index: number, overrides: Partial<SearchResult> = {}): SearchRes
 }
 
 function search(overrides: Partial<Search> = {}): Search {
-  return { id: SEARCH, campaignId: CAMPAIGN, query: 'Fire Bolt', tier: null, materialId: null, state: 'done', results: [result(1)], ...overrides };
+  return {
+    id: SEARCH,
+    campaignId: CAMPAIGN,
+    query: 'Fire Bolt',
+    tier: null,
+    materialId: null,
+    recordType: null,
+    state: 'done',
+    results: [result(1)],
+    ...overrides,
+  };
 }
 
 const PAGE = {
@@ -117,7 +130,7 @@ describe('the search page (Story 3.9)', () => {
     // Meanwhile a muted line says it is searching.
     expect(screen.getByRole('status').textContent).toBe('Procurando nas fontes…');
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
-    expect(scripted.start).toHaveBeenCalledExactlyOnceWith(CAMPAIGN, 'Fire Bolt', { tier: 'campaign', materialId: NOTES });
+    expect(scripted.start).toHaveBeenCalledExactlyOnceWith(CAMPAIGN, 'Fire Bolt', { tier: 'campaign', materialId: NOTES, recordType: null });
     expect(replace).toHaveBeenCalledWith(`/search?q=Fire+Bolt&s=${SEARCH}&tier=campaign&material=${NOTES}`, { scroll: false });
     expect(scripted.read).not.toHaveBeenCalled();
 
@@ -262,7 +275,7 @@ describe('the search page (Story 3.9)', () => {
     expect(alert.textContent).toContain('A busca não pôde terminar.');
     await user.click(within(alert).getByRole('button', { name: 'Tentar de novo' }));
 
-    expect(scripted.start).toHaveBeenCalledExactlyOnceWith(CAMPAIGN, 'Fire Bolt', { tier: null, materialId: null });
+    expect(scripted.start).toHaveBeenCalledExactlyOnceWith(CAMPAIGN, 'Fire Bolt', { tier: null, materialId: null, recordType: null });
     await waitFor(() => expect(replace).toHaveBeenCalledWith(`/search?q=Fire+Bolt&s=${SEARCH}`, { scroll: false }));
   });
 
@@ -291,6 +304,19 @@ describe('the search page (Story 3.9)', () => {
     render(page({ calls: calls([{ ok: false, status: 503, problem: { status: 503, category: 'server', code: 'server.unavailable', params: {} } }]) }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain(ptBR.errors.codes.server.unavailable);
+  });
+
+  it('a read refused for the request rate waits as told and goes on; the wait is not time given to the search (Story 9.4)', async () => {
+    let time = 0;
+    const problem = { status: 429, category: 'limit', code: 'limit.request_rate', params: { retryAfterSeconds: 4 } };
+    const scripted = calls([{ ok: false, status: 429, problem }, { ok: false, status: 429, problem }, { ok: true, search: search({ results: [result(1)] }) }], { now: () => time });
+    scripted.wait.mockImplementation(async (ms: number) => {
+      time += ms === 4_000 ? POLL_LIMIT_MS : ms;
+      return undefined;
+    });
+    render(page({ calls: scripted }));
+    expect(await screen.findByRole('list', { name: 'Resultados' })).toBeTruthy();
+    expect(scripted.wait.mock.calls.map(([ms]) => ms)).toEqual([4_000, 4_000]);
   });
 
   it('searches the query again when its stored search is gone (pruned, or reached by Back or a bookmark)', async () => {
@@ -398,6 +424,217 @@ describe('the search page (Story 3.9)', () => {
   });
 });
 
+describe('records in the search (Story 4.3 part B)', () => {
+  const RECORD = '0190a0b0-0000-7000-8000-000000000700';
+
+  function recordResult(overrides: Partial<RecordResult> = {}): RecordResult {
+    return {
+      kind: 'record',
+      recordId: RECORD,
+      versionId: VERSION,
+      materialName: 'Guia do Mestre.pdf',
+      sectionPath: ['Itens mágicos'],
+      page: 209,
+      name: 'Vorpal Sword',
+      recordType: 'item',
+      passageIds: ['0190a0b0-0000-7000-8000-000000000811'],
+      tier: 'system',
+      ...overrides,
+    };
+  }
+
+  it('shows a record result with its name, its type, its tier and its place, a link to its page that keeps the search', async () => {
+    const results = [recordResult(), result(1), recordResult({ recordId: `${RECORD.slice(0, -1)}1`, name: 'Bola de Fogo', recordType: 'spell', tier: 'campaign' })];
+    render(page({ query: 'vorpal sword', tier: 'system', recordType: null, page: 1, calls: calls([{ ok: true, search: search({ query: 'vorpal sword', tier: 'system', results }) }]) }));
+
+    const list = await screen.findByRole('list', { name: 'Resultados' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    // The record is a link, not a button: it opens the record's page, the search's address kept for its way back.
+    const link = within(items[0]!).getByRole('link');
+    expect(link.textContent).toBe('Vorpal SwordItem, Sistema: Guia do Mestre.pdf, Itens mágicos, p. 209');
+    expect(link.getAttribute('href')).toBe(`/search/records/${RECORD}?q=vorpal+sword&s=${SEARCH}&tier=system`);
+    expect(link.getAttribute('aria-haspopup')).toBeNull();
+    // The passage keeps its row, which opens the source view.
+    expect(within(items[1]!).getByRole('button').getAttribute('aria-haspopup')).toBe('dialog');
+    expect(within(items[2]!).getByRole('link').textContent).toBe('Bola de FogoMagia, Campanha: Guia do Mestre.pdf, Itens mágicos, p. 209');
+    cleanup();
+
+    // In English, and on the second page of results the link keeps the page too.
+    const many: (PassageResult | RecordResult)[] = [...Array.from({ length: 10 }, (_, index) => result(index + 1)), recordResult()];
+    render(page({ language: 'en', query: 'vorpal sword', page: 2, calls: calls([{ ok: true, search: search({ query: 'vorpal sword', results: many }) }]) }));
+    const second = await screen.findByRole('link', { name: /Vorpal Sword/ });
+    expect(second.textContent).toBe('Vorpal SwordItem, System: Guia do Mestre.pdf, Itens mágicos, p. 209');
+    expect(second.getAttribute('href')).toBe(`/search/records/${RECORD}?q=vorpal+sword&s=${SEARCH}&page=2`);
+  });
+
+  it('opens a record result from the keyboard: Tab reaches its link, a passage row keeps its button', async () => {
+    const user = userEvent.setup();
+    render(page({ calls: calls([{ ok: true, search: search({ results: [result(1), recordResult()] }) }]) }));
+    const list = await screen.findByRole('list', { name: 'Resultados' });
+    within(list).getByRole('button').focus();
+    await user.tab();
+    expect(document.activeElement).toBe(within(list).getByRole('link'));
+  });
+
+  it('offers the eight core types beside the material select; a choice starts a search of that type from page 1, with the other filters', async () => {
+    const user = userEvent.setup();
+    render(page({ tier: 'system', materialId: GUIDE, page: 2, calls: calls([{ ok: true, search: search({ tier: 'system', materialId: GUIDE }) }]) }));
+    await screen.findByRole('list', { name: 'Resultados' });
+
+    const select = screen.getByRole('combobox', { name: ptBR.search.type }) as HTMLSelectElement;
+    expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+      ['', 'Todos os tipos'],
+      ['rule', 'Regra'],
+      ['spell', 'Magia'],
+      ['item', 'Item'],
+      ['creature', 'Criatura'],
+      ['character_sheet', 'Ficha de personagem'],
+      ['encounter', 'Encontro'],
+      ['dungeon', 'Masmorra'],
+      ['note', 'Nota'],
+    ]);
+    expect(select.value).toBe('');
+
+    await user.selectOptions(select, 'spell');
+
+    expect(push).toHaveBeenCalledExactlyOnceWith(`/search?q=Fire+Bolt&tier=system&material=${GUIDE}&type=spell`);
+    cleanup();
+    push.mockClear();
+
+    // With a type chosen: it is selected, the chips and the material keep it, and "Todos os tipos" leaves it.
+    render(page({ recordType: 'spell', calls: calls([{ ok: true, search: search({ recordType: 'spell' }) }]) }));
+    await screen.findByRole('list', { name: 'Resultados' });
+    const chosen = screen.getByRole('combobox', { name: ptBR.search.type }) as HTMLSelectElement;
+    expect(chosen.value).toBe('spell');
+    expect(within(screen.getByRole('navigation', { name: ptBR.search.tiers })).getByRole('link', { name: 'Sistema' }).getAttribute('href')).toBe(
+      '/search?q=Fire+Bolt&tier=system&type=spell',
+    );
+    await user.selectOptions(screen.getByRole('combobox', { name: ptBR.search.material }), NOTES);
+    expect(push).toHaveBeenLastCalledWith(`/search?q=Fire+Bolt&material=${NOTES}&type=spell`);
+    await user.selectOptions(chosen, '');
+    expect(push).toHaveBeenLastCalledWith('/search?q=Fire+Bolt');
+  });
+
+  it('starts the search with its type, names it in the address, and says a search of a type that found nothing naming the scope and the type', async () => {
+    const scripted = calls([{ ok: true, search: search({ recordType: 'item', results: [] }) }]);
+    const { rerender } = render(page({ searchId: null, recordType: 'item', calls: scripted }));
+    await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+    expect(scripted.start).toHaveBeenCalledExactlyOnceWith(CAMPAIGN, 'Fire Bolt', { tier: null, materialId: null, recordType: 'item' });
+    expect(replace).toHaveBeenCalledWith(`/search?q=Fire+Bolt&s=${SEARCH}&type=item`, { scroll: false });
+
+    rerender(page({ recordType: 'item', calls: scripted }));
+    expect(await screen.findByText('Nada encontrado para «Fire Bolt» em Campanha + Sistema, só Item.')).toBeTruthy();
+    cleanup();
+    render(page({ language: 'en', tier: 'system', recordType: 'item', calls: calls([{ ok: true, search: search({ recordType: 'item', results: [] }) }]) }));
+    expect(await screen.findByText('Nothing found for “Fire Bolt” in Campaign + System, only System, Item.')).toBeTruthy();
+  });
+
+  it('keeps the type select with no tier on, and keeps the type in the field\'s own search', async () => {
+    const user = userEvent.setup();
+    render(page({ recordType: 'note', scope: { ...SCOPE, campaignTier: false, systemTier: false }, calls: calls([{ ok: true, search: search() }]) }));
+    await screen.findByRole('list', { name: 'Resultados' });
+    expect(screen.queryByRole('navigation', { name: ptBR.search.tiers })).toBeNull();
+    expect((screen.getByRole('combobox', { name: ptBR.search.type }) as HTMLSelectElement).value).toBe('note');
+    const field = screen.getByRole('searchbox', { name: ptBR.search.field });
+    await user.clear(field);
+    await user.type(field, 'Luz{Enter}');
+    expect(push).toHaveBeenLastCalledWith('/search?q=Luz&type=note');
+  });
+
+  it('keeps the type when it searches again: a gone search, another campaign\'s, and the pager\'s next page', async () => {
+    render(page({ recordType: 'spell', calls: calls([{ ok: false, status: 404, problem: { code: 'request.not_found' } }]) }));
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith('/search?q=Fire+Bolt&type=spell', { scroll: false }));
+    cleanup();
+    replace.mockClear();
+
+    render(page({ recordType: 'spell', calls: calls([{ ok: true, search: search({ recordType: 'spell', campaignId: '0190a0b0-0000-7000-8000-000000000099' }) }]) }));
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith('/search?q=Fire+Bolt&type=spell', { scroll: false }));
+    cleanup();
+
+    const many = Array.from({ length: 11 }, (_, index) => recordResult({ recordId: `0190a0b0-0000-7000-8000-0000000007${String(index + 10)}`, recordType: 'spell' }));
+    render(page({ recordType: 'spell', calls: calls([{ ok: true, search: search({ recordType: 'spell', results: many }) }]) }));
+    await screen.findByRole('list', { name: 'Resultados' });
+    expect(screen.getByRole('link', { name: /Próxima/ }).getAttribute('href')).toBe(`/search?q=Fire+Bolt&s=${SEARCH}&type=spell&page=2`);
+  });
+
+  it('writes a record result\'s address with the search\'s, the first page left out', () => {
+    expect(searchRecordHref(RECORD, { query: '' })).toBe(`/search/records/${RECORD}`);
+    expect(searchRecordHref(RECORD, { query: 'x', searchId: SEARCH, tier: 'other', materialId: NOTES, recordType: 'rule', page: 2 })).toBe(
+      `/search/records/${RECORD}?q=x&s=${SEARCH}&tier=other&material=${NOTES}&type=rule&page=2`,
+    );
+    expect(searchHref({ query: 'x', recordType: 'dungeon', page: 1 })).toBe('/search?q=x&type=dungeon');
+  });
+});
+
+describe('records of a type the GM approved in the search (Story 4.4 part B)', () => {
+  const TYPES = [
+    { key: 'rule', name: 'rule' },
+    { key: 'spell', name: 'spell' },
+    { key: 'item', name: 'item' },
+    { key: 'talento', name: 'Talento' },
+  ];
+  const talent: RecordResult = {
+    kind: 'record',
+    recordId: '0190a0b0-0000-7000-8000-000000000703',
+    versionId: VERSION,
+    materialName: 'Livro do Jogador.pdf',
+    sectionPath: ['Talentos'],
+    page: 168,
+    name: 'Conjurador de Guerra',
+    recordType: 'talento',
+    passageIds: ['0190a0b0-0000-7000-8000-000000000814'],
+    tier: 'system',
+  };
+
+  it('names a record of an approved type by the system\'s type, and a key with no match as it is', async () => {
+    const other: RecordResult = { ...talent, recordId: '0190a0b0-0000-7000-8000-000000000704', name: 'Sortudo', recordType: 'vantagem' };
+    render(page({ recordTypes: TYPES, calls: calls([{ ok: true, search: search({ results: [talent, other] }) }]) }));
+    const list = await screen.findByRole('list', { name: 'Resultados' });
+    const links = within(list).getAllByRole('link');
+    expect(links[0]!.textContent).toBe('Conjurador de GuerraTalento, Sistema: Livro do Jogador.pdf, Talentos, p. 168');
+    expect(links[1]!.textContent).toBe('Sortudovantagem, Sistema: Livro do Jogador.pdf, Talentos, p. 168');
+  });
+
+  it('offers the campaign system\'s types by name, the core ones translated, and a choice searches that key', async () => {
+    const user = userEvent.setup();
+    render(page({ recordTypes: TYPES, calls: calls([{ ok: true, search: search() }]) }));
+    await screen.findByRole('list', { name: 'Resultados' });
+    const select = screen.getByRole('combobox', { name: ptBR.search.type }) as HTMLSelectElement;
+    expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+      ['', 'Todos os tipos'],
+      ['rule', 'Regra'],
+      ['spell', 'Magia'],
+      ['item', 'Item'],
+      ['talento', 'Talento'],
+    ]);
+    await user.selectOptions(select, 'talento');
+    expect(push).toHaveBeenCalledExactlyOnceWith('/search?q=Fire+Bolt&type=talento');
+    cleanup();
+
+    // A search of the type that found nothing names it; a key of the address the list lacks stays selectable.
+    render(page({ recordType: 'talento', recordTypes: TYPES, calls: calls([{ ok: true, search: search({ recordType: 'talento', results: [] }) }]) }));
+    expect(await screen.findByText(/Talento/)).toBeTruthy();
+    cleanup();
+    render(page({ recordType: 'vantagem', recordTypes: TYPES, calls: calls([{ ok: true, search: search({ recordType: 'vantagem' }) }]) }));
+    await screen.findByRole('list', { name: 'Resultados' });
+    const kept = screen.getByRole('combobox', { name: ptBR.search.type }) as HTMLSelectElement;
+    expect(kept.value).toBe('vantagem');
+    expect([...kept.options].at(-1)?.textContent).toBe('vantagem');
+  });
+
+  it('reads any key from the address, and leaves out what is no key', () => {
+    expect(searchAddressOf({ type: 'talento' }).recordType).toBe('talento');
+    expect(searchAddressOf({ type: 't_3d6_tabela' }).recordType).toBe('t_3d6_tabela');
+    for (const bad of ['Talento', '3d6', '', 'a-b', 'x'.repeat(33)]) {
+      expect(searchAddressOf({ type: bad }).recordType).toBeNull();
+    }
+    expect(typeOptionsOf([], null)).toEqual(['rule', 'spell', 'item', 'creature', 'character_sheet', 'encounter', 'dungeon', 'note']);
+    expect(typeOptionsOf(TYPES, 'talento')).toEqual(['rule', 'spell', 'item', 'talento']);
+    expect(typeOptionsOf(TYPES, 'vantagem')).toEqual(['rule', 'spell', 'item', 'talento', 'vantagem']);
+  });
+});
+
 describe('the "/" key and the search address (Story 3.9)', () => {
   it('focuses the first search field that can be seen, unless a field, an editable text or a dialog has focus', () => {
     document.body.innerHTML = '<input data-search-field="bar" id="bar"><input data-search-field="page" id="page"><button id="b">b</button><dialog open><button id="d">d</button></dialog>';
@@ -450,5 +687,50 @@ describe('the source view on the ground of the current scope (Story 3.9)', () =>
     expect(loadScope).toHaveBeenCalledWith(CAMPAIGN, VERSION, 11, expect.any(AbortSignal));
     expect(view.querySelectorAll('[data-cited]').length).toBeGreaterThan(0);
     act(() => undefined);
+  });
+});
+
+describe("the sample campaign's results (Story 10.4)", () => {
+  const ATTRIBUTION = 'Este trabalho inclui material do SRD 5.2.1, disponível em https://www.dndbeyond.com/srd. Licença: https://creativecommons.org/licenses/by/4.0/legalcode.';
+
+  /** Result 1 is of the system tier, result 2 of the campaign tier. */
+  async function rows(props: Partial<Parameters<typeof SearchPage>[0]>): Promise<HTMLElement[]> {
+    render(page({ calls: calls([{ ok: true, search: search({ results: [result(1), result(2)] }) }]), ...props }));
+    return within(await screen.findByRole('list', { name: 'Resultados' })).getAllByRole('button');
+  }
+
+  async function open(row: HTMLElement): Promise<HTMLElement> {
+    await userEvent.setup().click(row);
+    const view = await screen.findByRole('dialog');
+    await within(view).findByText(/Fire Bolt causa 1d10/);
+    return view;
+  }
+
+  it('marks a system-tier result "Exemplo" and shows the attribution, its addresses as links, with its page only', async () => {
+    const [system, campaign] = await rows({ attribution: ATTRIBUTION, sampleMark: 'Exemplo' });
+
+    expect(system!.textContent).toContain('Exemplo');
+    expect(campaign!.textContent).not.toContain('Exemplo');
+    const view = await open(system!);
+    expect(within(view).getByText(/SRD 5\.2\.1/)).toBeTruthy();
+    const links = within(view).getAllByRole('link');
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'https://www.dndbeyond.com/srd',
+      'https://creativecommons.org/licenses/by/4.0/legalcode',
+    ]);
+    expect(links.every((link) => !link.hasAttribute('target'))).toBe(true);
+    await userEvent.setup().keyboard('{Escape}');
+
+    const other = await open(campaign!);
+    expect(within(other).queryByText(/SRD 5\.2\.1/)).toBeNull();
+  });
+
+  it('shows neither the mark nor the attribution in an ordinary campaign', async () => {
+    const [system] = await rows({});
+
+    expect(system!.textContent).not.toContain('Exemplo');
+    const view = await open(system!);
+    expect(within(view).queryByText(/SRD 5\.2\.1/)).toBeNull();
+    expect(within(view).queryAllByRole('link')).toHaveLength(0);
   });
 });

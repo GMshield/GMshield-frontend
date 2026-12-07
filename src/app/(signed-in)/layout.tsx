@@ -1,23 +1,33 @@
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { AccountOnly } from '@/components/AccountOnly';
+import { IncidentNotice } from '@/components/IncidentNotice';
 import { IndexingNotice } from '@/components/IndexingNotice';
 import { Notice } from '@/components/Notice';
+import { PendingRollsSync } from '@/components/PendingRollsSync';
+import { RateGate } from '@/components/RateGate';
 import { Shell } from '@/components/Shell';
+import { SpendingNotice } from '@/components/SpendingNotice';
 import { errorText, problemFields, translator } from '@/messages';
 import { currentPreferences, currentSidebar } from '@/preferences';
-import { currentAccount } from '@/server/accounts';
+import { RequestRateError, rateRefusal, rateWaitOf, type RateRefusal } from '@/request-rate';
+import { requestAccount } from '@/server/accounts';
 import { currentConversation } from '@/server/conversations';
+import { shownIncidentNotice } from '@/server/incident-notice';
 import { currentCampaign, getCampaignScope, listAllCampaigns, listAllSystems } from '@/server/library';
 import { listMaterials, TRAY_STATES } from '@/server/materials';
-import { currentPath, currentSessionToken, endedPath, renewPath } from '@/server/session-cookies';
+import { acceptTermsPath, currentPath, currentSessionToken, endedPath, renewPath, signedOutPath } from '@/server/session-cookies';
+import { ceilingReachedUntil } from '@/server/spending';
 
+import { SIGN_IN_PATH } from '../sign-in/notice';
 import { systemLabel } from './campaigns/rows';
 
 /**
  * Every signed-in page (Story 1.11): the shell around it, with the account and its current campaign. Signed out,
- * the sign-in screen at `/`. An ended session goes through `/sign-in/ended` and a seal version that rose through
- * `/session/renew`, both coming back to this page, as `/` does. Any other failure of the account shows on the
+ * the sign-in screen at `/sign-in`, through `/sign-in/return`, which keeps the page to come back to after signing in
+ * (Story 8.4). An ended session goes through `/sign-in/ended` and a seal version that rose through
+ * `/session/renew`, both coming back to this page. Any other failure of the account shows on the
  * sign-in screen; a current campaign that cannot be loaded shows a notice in the main column.
  *
  * Story 1.14: the upload tray's rows are read here too, so that `router.refresh()` brings fresh ones; when they cannot
@@ -36,7 +46,8 @@ import { systemLabel } from './campaigns/rows';
  * again every 5 s while anything is pending or a retry remains, and goes once nothing is left); the page is never
  * refreshed for it. When the conversation cannot be loaded there is no such notice.
  *
- * The notices stack, one line each, in this order: a campaign that cannot be loaded, then the indexing notice.
+ * The notices stack, one line each, in this order: a security incident, the spending ceiling, a campaign that cannot be
+ * loaded, then the indexing notice.
  *
  * Story 3.2: the campaigns in use (the first 50, newest first) are read here too, for the campaign switcher under the
  * logo and in the context bar; when they cannot be loaded the switcher offers only "Ver todas as mesas" and "Nova
@@ -53,6 +64,23 @@ import { systemLabel } from './campaigns/rows';
  * Story 3.6: the current campaign's scope settings are read as soon as the campaign is known, for the context bar's
  * summary and its popover. When they cannot be read the bar shows system › campaign without a summary, and the page
  * still renders.
+ *
+ * Story 6.4 part B: {@link PendingRollsSync} sends the account's dice rolls still waiting in this browser (when the layout
+ * mounts, when the connection returns, when the tab becomes visible and every 30 s while it is); it gets the account's id
+ * and renders nothing. The account is read with `requestAccount`, once per request, which the Shield's page shares.
+ *
+ * Story 9.4: refused for the request rate, the page says how long to wait and the session is kept; a shell already shown
+ * stays ({@link RateGate}).
+ *
+ * Story 9.10: whether the spending ceiling is reached is read here for every account; {@link SpendingNotice} keeps it
+ * current. When it cannot be read there is no such notice.
+ *
+ * Story 10.2: an account on an older version of the terms is asked on `/accept-terms` before any page but Account, which
+ * opens without the shell ({@link AccountOnly}), so that its data can be exported and the account deleted.
+ *
+ * Story 10.3: the security-incident notice an administrator published is read here for every account and shown above
+ * the other notices, in the Account-only mode too; {@link IncidentNotice} keeps it current and it cannot be closed. When
+ * it cannot be read there is no such line, and the page still renders.
  */
 /**
  * The states the upload tray shows (usability pass, 2026-11-21): a file being sent, waiting its turn or being read. One
@@ -60,20 +88,47 @@ import { systemLabel } from './campaigns/rows';
  */
 const IN_MOTION: ReadonlySet<string> = new Set(['uploading', 'waiting', 'processing']);
 
-export default async function SignedInLayout({ children }: { readonly children: ReactNode }) {
-  const token = await currentSessionToken();
-  if (token === null) {
-    redirect('/');
-  }
-  const [preferences, sidebar, here] = await Promise.all([currentPreferences(), currentSidebar(), currentPath()]);
-  const [account, [campaign, scope], materials, conversation, campaigns, systems] = await Promise.all([
-    currentAccount(token),
+/** The one page an account opens before accepting the terms again (Story 10.2). */
+const ACCOUNT_PATH = '/account';
+
+/** Everything the shell reads, side by side. */
+function layoutReads(token: string) {
+  return Promise.all([
+    requestAccount(token),
     currentCampaign(token).then(async (found) => [found, found.ok ? await getCampaignScope(token, found.data.id) : null] as const),
     listMaterials(token, TRAY_STATES, { limit: 50 }),
     currentConversation(token),
     listAllCampaigns(token),
     listAllSystems(token),
+    ceilingReachedUntil(token),
+    shownIncidentNotice(token),
   ]);
+}
+
+export default async function SignedInLayout({ children }: { readonly children: ReactNode }) {
+  const token = await currentSessionToken();
+  if (token === null) {
+    // Signed out: to the sign-in screen, coming back here after signing in (Story 8.4).
+    redirect(signedOutPath(await currentPath()));
+  }
+  const [preferences, sidebar, here] = await Promise.all([currentPreferences(), currentSidebar(), currentPath()]);
+  const reads = await layoutReads(token).catch((failure: unknown): RateRefusal => {
+    if (failure instanceof RequestRateError) {
+      return rateRefusal(failure.seconds);
+    }
+    throw failure;
+  });
+  if (!Array.isArray(reads)) {
+    return <RateGate refused={reads} language={preferences.language} />;
+  }
+  const [account, [campaign, scope], materials, conversation, campaigns, systems, until, shownIncident] = reads;
+  const incident = (
+    <IncidentNotice
+      key="incident"
+      incident={{ notice: shownIncident }}
+      language={preferences.language}
+    />
+  );
   for (const result of [account, campaign, materials]) {
     if (result.ok) {
       continue;
@@ -87,11 +142,29 @@ export default async function SignedInLayout({ children }: { readonly children: 
     }
   }
   if (!account.ok) {
+    // A Server Action that rebuilds the page gets the refusal as an answer, not as an error (Story 9.4).
+    const wait = rateWaitOf(account.problem);
+    if (wait !== null) {
+      return <RateGate refused={rateRefusal(wait)} language={preferences.language} />;
+    }
     // The sign-in screen says what happened (it asks the backend again, and keeps the cookie).
-    redirect('/');
+    redirect(SIGN_IN_PATH);
+  }
+  // `false` alone: an older backend, which does not say, asks nothing.
+  if (account.data.termsAccepted === false) {
+    if (here.split('?')[0] !== ACCOUNT_PATH) {
+      redirect(acceptTermsPath(here));
+    }
+    return (
+      <RateGate refused={null} language={preferences.language}>
+        <AccountOnly language={preferences.language} notices={[incident]}>
+          {children}
+        </AccountOnly>
+      </RateGate>
+    );
   }
   const t = translator(preferences.language);
-  const notices: ReactNode[] = [];
+  const notices: ReactNode[] = [incident, <SpendingNotice key="spending" spending={{ until }} language={preferences.language} />];
   if (!campaign.ok && problemFields(campaign.problem).code !== 'request.not_found') {
     notices.push(
       <Notice key="campaign" status="danger" language={preferences.language} message={errorText(campaign.problem, preferences.language)} />,
@@ -130,29 +203,37 @@ export default async function SignedInLayout({ children }: { readonly children: 
         id: item.id,
         name: item.name,
         system: systemLabel(item.system, t),
+        sample: item.sample,
       }))
     : [];
+  // Story 10.4: the sample library's system and campaign hold no upload: the guided upload offers neither, and a sample
+  // campaign is not the place it starts on.
   const belonging = {
     campaigns: campaigns.ok
-      ? campaigns.data.map((item) => ({ id: item.id, name: item.name, system: { id: item.system.id, name: systemLabel(item.system, t) } }))
+      ? campaigns.data.filter((item) => !item.sample).map((item) => ({ id: item.id, name: item.name, system: { id: item.system.id, name: systemLabel(item.system, t) } }))
       : [],
-    systems: systems.ok ? systems.data.map((item) => ({ id: item.id, name: systemLabel(item, t) })) : [],
-    current: campaign.ok ? campaign.data.id : null,
+    systems: systems.ok ? systems.data.filter((item) => !item.sample).map((item) => ({ id: item.id, name: systemLabel(item, t) })) : [],
+    current: campaign.ok && !campaign.data.sample ? campaign.data.id : null,
   };
   return (
-    <Shell
-      preferences={preferences}
-      username={account.data.username}
-      current={current}
-      campaigns={choices}
-      scope={scope?.ok ? scope.data : null}
-      sidebar={sidebar}
-      notices={notices}
-      attention={attention}
-      belonging={belonging}
-      trayRows={waiting.filter((item) => IN_MOTION.has(item.state))}
-    >
-      {children}
-    </Shell>
+    <RateGate refused={null} language={preferences.language}>
+      <Shell
+        preferences={preferences}
+        username={account.data.username}
+        administrator={account.data.administrator}
+        administrationNeedsGoogle={account.data.administrationNeedsGoogle}
+        current={current}
+        campaigns={choices}
+        scope={scope?.ok ? scope.data : null}
+        sidebar={sidebar}
+        notices={notices}
+        attention={attention}
+        belonging={belonging}
+        trayRows={waiting.filter((item) => IN_MOTION.has(item.state))}
+      >
+        <PendingRollsSync accountId={account.data.id} />
+        {children}
+      </Shell>
+    </RateGate>
   );
 }

@@ -1,7 +1,21 @@
 import { NextRequest } from 'next/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { NO_RENEWAL_PATHS, config, contentSecurityPolicy, isDocumentVisit, isServerAction, isSpeculative, proxy, renewsFor, renewsOn, siteOrigin } from '@/proxy';
+import {
+  NO_RENEWAL_PATHS,
+  config,
+  contentSecurityPolicy,
+  isAllowedHost,
+  isDocumentVisit,
+  isSameOrigin,
+  isServerAction,
+  isSpeculative,
+  proxy,
+  refusedHostClass,
+  renewsFor,
+  renewsOn,
+  siteOrigin,
+} from '@/proxy';
 
 import { captureOutput } from './support/capture';
 import { closedAddress, startScripted, type Scripted } from './support/servers';
@@ -19,6 +33,8 @@ function expectSecurityHeaders(response: Response): void {
   expect(response.headers.get('x-content-type-options')).toBe('nosniff');
   expect(response.headers.get('referrer-policy')).toBe('same-origin');
   expect(response.headers.get('permissions-policy')).toBe('camera=(), microphone=(), geolocation=()');
+  expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+  expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
 }
 
 function directives(policy: string): Map<string, string[]> {
@@ -178,6 +194,135 @@ describe('proxy', () => {
   });
 });
 
+describe('proxy: HSTS, cross-origin isolation and the hosts it serves (F13)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  const ALLOWED = 'app.gmshield.example,gmshield-frontend:3000,localhost:3000';
+
+  it('HTTPS via the tunnel: HSTS for six months, without includeSubDomains or preload, beside COOP and CORP', async () => {
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', ALLOWED);
+    const response = await proxy(request('/', { headers: { host: 'app.gmshield.example', 'x-forwarded-proto': 'https' } }));
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+    expect(response.headers.get('strict-transport-security')).toBe('max-age=15552000');
+    expectSecurityHeaders(response);
+    // Only the first value counts, in any case.
+    const chained = await proxy(request('/', { headers: { host: 'localhost:3000', 'x-forwarded-proto': 'HTTPS, http' } }));
+    expect(chained.headers.get('x-middleware-next')).toBe('1');
+    expect(chained.headers.get('strict-transport-security')).toBe('max-age=15552000');
+  });
+
+  it('plain HTTP (the probe, the tunnel to localhost): COOP and CORP, never HSTS', async () => {
+    const variants: Record<string, string>[] = [{}, { 'x-forwarded-proto': 'http' }, { 'x-forwarded-proto': 'http, https' }, { 'x-forwarded-proto': 'httpsx' }];
+    for (const headers of variants) {
+      const response = await proxy(request('/', { headers }));
+      expect(response.headers.get('strict-transport-security'), JSON.stringify(headers)).toBeNull();
+      expectSecurityHeaders(response);
+    }
+  });
+
+  it('puts the headers on refusals and redirects too', async () => {
+    captureOutput();
+    const refused = await proxy(request('/', { method: 'POST', headers: { origin: 'https://evil.example', 'x-forwarded-proto': 'https' } }));
+    expect(refused.status).toBe(403);
+    expect(refused.headers.get('strict-transport-security')).toBe('max-age=15552000');
+    expect(refused.headers.get('content-security-policy')).toContain("default-src 'self'");
+    expectSecurityHeaders(refused);
+  });
+
+  it('another host, with the setting outside test mode: 421 request.misdirected, before anything else runs', async () => {
+    vi.stubEnv('GMSHIELD_MODE', '');
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', ALLOWED);
+    const output = captureOutput();
+    // A due session cookie and a same-origin POST for that host: neither the renewal nor the origin check runs.
+    const response = await proxy(request('/campaigns/1', {
+      method: 'POST',
+      headers: { host: 'evil.example', origin: 'http://evil.example', cookie: '__Host-gmshield-session=oldSessionTokenAAAAAAAAAAAAAAAAAAAAAAAAAAAA.1' },
+    }));
+    expect(response.status).toBe(421);
+    expect(response.headers.get('x-middleware-next')).toBeNull();
+    expect(response.headers.get('content-type')).toBe('application/problem+json');
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expectSecurityHeaders(response);
+    const body = await response.json();
+    expect(body).toMatchObject({ type: 'urn:gmshield:problem:request.misdirected', status: 421, category: 'request', code: 'request.misdirected', params: {} });
+    expect(body.traceId).toMatch(/^[0-9a-f]{32}$/);
+    expect(output.lines()).toHaveLength(1);
+    expect(output.lines()[0]).toMatchObject({
+      event: 'request.refused',
+      unit: 'proxy',
+      reason: 'request.misdirected',
+      path: '/campaigns/1',
+      host: 'name-not-listed',
+      traceId: body.traceId,
+    });
+    expect(output.raw()).not.toContain('evil.example');
+    // A GET is refused the same way.
+    expect((await proxy(request('/', { headers: { host: 'evil.example' } }))).status).toBe(421);
+  });
+
+  it('logs the kind of a refused host, never the host', async () => {
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', ALLOWED);
+    const output = captureOutput();
+    const cases: [Record<string, string>, string][] = [
+      [{ host: 'localhost:3001' }, 'port-not-listed'],
+      [{ host: 'app.gmshield.example:8443' }, 'port-not-listed'],
+      [{ host: 'secret-name.example' }, 'name-not-listed'],
+      [{ host: '192.0.2.77:3000' }, 'ip'],
+      [{ host: '[2001:db8::77]:3000' }, 'ip'],
+    ];
+    for (const [headers] of cases) {
+      expect((await proxy(request('/x', { headers }))).status).toBe(421);
+    }
+    expect(output.lines().map((line) => line.host)).toEqual(cases.map(([, kind]) => kind));
+    // Every field but the random trace id and the time, which could hold the digits by chance.
+    const logged = JSON.stringify(output.lines().map((line) => ({ ...line, traceId: undefined, timestamp: undefined })));
+    for (const value of ['3001', '8443', 'secret-name', '192.0.2.77', '2001:db8']) {
+      expect(logged).not.toContain(value);
+    }
+    expect(refusedHostClass(null, ['localhost:3000'])).toBe('missing');
+    expect(refusedHostClass('', ['localhost:3000'])).toBe('missing');
+  });
+
+  it('a malformed setting read at request time refuses every host, never an error', async () => {
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', ' ,a b');
+    captureOutput();
+    expect((await proxy(request('/', { headers: { host: 'localhost:3000' } }))).status).toBe(421);
+  });
+
+  it('the port matters, the case does not', async () => {
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', ALLOWED);
+    captureOutput();
+    expect((await proxy(request('/', { headers: { host: 'localhost:3001' } }))).status).toBe(421);
+    expect((await proxy(request('/', { headers: { host: 'localhost' } }))).status).toBe(421);
+    expect((await proxy(request('/', { headers: { host: 'app.gmshield.example:443' } }))).status).toBe(421);
+    for (const host of ['localhost:3000', 'App.GMshield.Example', 'gmshield-frontend:3000']) {
+      const response = await proxy(request('/', { method: 'POST', headers: { host, origin: `http://${host}` } }));
+      expect(response.headers.get('x-middleware-next'), host).toBe('1');
+    }
+    // isSameOrigin never trusts a host outside the list, even for the routes the proxy does not run on.
+    expect(isSameOrigin(request('/', { method: 'POST', headers: { host: 'evil.example', origin: 'http://evil.example' } }))).toBe(false);
+    expect(isAllowedHost(request('/', { headers: { host: 'localhost:3000' } }))).toBe(true);
+  });
+
+  it('unset: every host is answered as before', async () => {
+    for (const host of ['evil.example', 'app:3000', 'gm27-frontend:3000']) {
+      const response = await proxy(request('/', { method: 'POST', headers: { host, origin: `http://${host}` } }));
+      expect(response.headers.get('x-middleware-next'), host).toBe('1');
+    }
+  });
+
+  it('test mode ignores the setting', async () => {
+    vi.stubEnv('GMSHIELD_MODE', 'test');
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', ALLOWED);
+    const response = await proxy(request('/', { method: 'POST', headers: { host: 'app:3000', origin: 'http://app:3000' } }));
+    expect(response.headers.get('x-middleware-next')).toBe('1');
+  });
+});
+
 describe('proxy: session renewal (Story 1.10)', () => {
   const OLD = 'oldSessionTokenAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
   const NEW = 'newSessionTokenBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
@@ -242,16 +387,32 @@ describe('proxy: session renewal (Story 1.10)', () => {
     expect(response.headers.getSetCookie()[0]).toMatch(new RegExp(`^__Host-gmshield-session=${NEW}\\.`));
   });
 
-  it('leaves a token alone before its renew-after time, and never renews on sign-in, Google, health or renewal paths', async () => {
+  it('leaves a token alone before its renew-after time, and never renews on sign-in, sign-up, Google, health or renewal paths', async () => {
     const server = await useBackend({ 'POST /api/v1/session/renewal': GRANT });
     const early = await proxy(withSession('/', `${OLD}.${now() + 60}`));
     expect(early.headers.getSetCookie()).toEqual([]);
-    for (const path of ['/sign-in/ended', '/sign-in/username', '/auth/google/callback', '/api/health', '/session/renew']) {
+    for (const path of ['/sign-in/ended', '/sign-in/username', '/sign-up', '/sign-up/sent', '/confirm', '/auth/google/callback',
+      '/api/health', '/session/renew']) {
       const response = await proxy(withSession(path, `${OLD}.${now() - 1}`));
       expect(response.headers.getSetCookie(), path).toEqual([]);
     }
     expect(server.calls).toEqual([]);
-    expect(NO_RENEWAL_PATHS).toEqual(['/sign-in', '/auth', '/api/health', '/session/renew']);
+    expect(NO_RENEWAL_PATHS).toEqual([
+      '/sign-in',
+      '/sign-up',
+      '/confirm',
+      '/forgot-password',
+      '/reset-password',
+      '/confirm-email',
+      '/auth',
+      '/api/health',
+      '/session/renew',
+    ]);
+    expect(renewsOn('/forgot-password/sent')).toBe(false);
+    expect(renewsOn('/reset-password')).toBe(false);
+    expect(renewsOn('/confirm-email')).toBe(false);
+    expect(renewsOn('/confirm-emails')).toBe(true);
+    expect(renewsOn('/sign-upper')).toBe(true);
     expect(renewsOn('/sign-input')).toBe(true);
     expect(renewsOn('/campaigns/1')).toBe(true);
   });
@@ -321,6 +482,18 @@ describe('proxy: session renewal (Story 1.10)', () => {
       expect(ended.status, method).toBe(303);
       expect(new URL(ended.headers.get('location')!).search, method).toBe('?next=%2Fterms%3Fx%3D1');
     }
+  });
+
+  it('an ended session on /, the landing page, is not redirected: the page shows as signed out (Story 10.1)', async () => {
+    const server = await useBackend({ 'POST /api/v1/session/renewal': problem(401, 'session.required') });
+    captureOutput();
+    for (const path of ['/', '/?x=1']) {
+      const response = await proxy(withSession(path, `${OLD}.${now() - 1}`, { headers: DOCUMENT }));
+      expect(response.headers.get('x-middleware-next'), path).toBe('1');
+      expect(response.headers.get('location'), path).toBeNull();
+      expect(response.headers.getSetCookie(), path).toEqual([]);
+    }
+    expect(server.calls).toHaveLength(2);
   });
 
   it('a browser speculative load (Sec-Purpose or Purpose: prefetch) neither renews nor is redirected', async () => {

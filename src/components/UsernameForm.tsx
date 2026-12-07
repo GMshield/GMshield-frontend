@@ -50,6 +50,7 @@ export function UsernameForm({ language, action }: UsernameFormProps) {
         ) : null}
       </div>
       <div className={styles.field}>
+        <input type="hidden" name="termsVersion" value={state.termsVersion} />
         <label className={styles.check}>
           <input
             type="checkbox"

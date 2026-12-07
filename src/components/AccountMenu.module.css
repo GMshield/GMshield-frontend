@@ -44,6 +44,13 @@
   color: var(--color-text-muted);
 }
 
+/* A phone: the round initial alone opens the menu; the chevron's room goes to the campaign's name in the bar. */
+@media (max-width: 767px) {
+  .chevron {
+    display: none;
+  }
+}
+
 .panel {
   position: absolute;
   top: calc(100% + var(--space-2));
@@ -91,6 +98,23 @@
 }
 
 /* The way out, under a rule, across the panel's width. */
+.accountLink {
+  display: flex;
+  margin: 0;
+}
+
+.accountLink > a {
+  flex: 1;
+}
+
+/* F15: why an administrator signed in with a password sees no "Administração" link. */
+.accountNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  line-height: var(--font-meta-line-height);
+}
+
 .signOut {
   display: flex;
   margin: 0;

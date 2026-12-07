@@ -1,0 +1,29 @@
+/* "Ver bloqueio" (Story 9.8): the block's times, then its last events. */
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--color-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  margin: var(--space-4) 0 var(--space-1);
+  font-size: var(--font-body-size);
+  font-weight: var(--font-label-weight);
+}
+
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}

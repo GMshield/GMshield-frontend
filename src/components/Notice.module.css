@@ -44,6 +44,12 @@
   background-image: linear-gradient(var(--color-success-soft), var(--color-success-soft));
 }
 
+.info {
+  border-left-color: var(--color-accent);
+  /* No soft accent token exists: the same mix the other statuses' soft tokens use. */
+  background-image: linear-gradient(color-mix(in srgb, var(--color-accent) 14%, transparent), color-mix(in srgb, var(--color-accent) 14%, transparent));
+}
+
 .danger .word {
   color: var(--color-danger);
 }
@@ -52,13 +58,20 @@
   color: var(--color-warning);
 }
 
+.info .word {
+  color: var(--color-accent);
+}
+
 .success .word {
   color: var(--color-success);
 }
 
 .message {
   flex: 1 1 12rem;
+  /* A long word (an address, a link typed as text in an incident notice) wraps instead of scrolling the page sideways. */
+  min-width: 0;
   padding: var(--space-2) 0;
+  overflow-wrap: anywhere;
 }
 
 .link {

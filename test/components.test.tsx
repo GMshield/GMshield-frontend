@@ -26,13 +26,17 @@ const { PageView, pictureUrl } = await import('@/components/PageView');
 const { MaterialActions } = await import('@/components/MaterialActions');
 const { SystemActions } = await import('@/components/SystemActions');
 const { CampaignDeleteAction } = await import('@/components/CampaignDeleteAction');
+const { ArtifactDeleteAction } = await import('@/components/ArtifactDeleteAction');
+const { ShieldDeleteAction } = await import('@/components/ShieldDeleteAction');
 const { ConversationDeleteAction } = await import('@/components/conversation/ConversationDeleteAction');
 const { MaterialDeleteAction } = await import('@/components/MaterialDeleteAction');
 const { SupersededVersions } = await import('@/components/SupersededVersions');
 const { References } = await import('@/components/conversation/References');
-const { TierLabel, tierWord } = await import('@/components/TierLabel');
+const { TierLabel, tierSpoken, tierWord } = await import('@/components/TierLabel');
 const { SourceView } = await import('@/components/SourceView');
 const { translator } = await import('@/messages');
+const { useOnline } = await import('@/components/useOnline');
+const { TERMS_VERSION } = await import('@/terms');
 
 // jsdom has no modal dialogs: the smallest stand-in for showModal() and close().
 beforeAll(() => {
@@ -146,9 +150,49 @@ describe('ConfirmationDialog', () => {
     await user.click(opener);
     const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir' });
     expect(confirm.dataset.variant).toBe('danger');
+    expect(confirm.hasAttribute('aria-describedby')).toBe(false);
     await user.click(confirm);
     expect(onConfirm).toHaveBeenCalledOnce();
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('Story 5.7 part B: a confirmation not available yet says so, keeps its focus and ignores presses; a solid one removes nothing', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    const { rerender } = render(
+      <ConfirmationDialog
+        open
+        title="t"
+        consequence="c"
+        confirmLabel="Exportar"
+        confirmTone="solid"
+        confirmDisabled
+        confirmDescribedBy="why"
+        language="pt-BR"
+        onConfirm={onConfirm}
+        onCancel={() => {}}
+      >
+        <p id="why">Marque ao menos um.</p>
+      </ConfirmationDialog>,
+    );
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Exportar' });
+    expect(confirm.getAttribute('aria-describedby')).toBe('why');
+    expect(confirm.dataset.variant).toBe('solid');
+    expect(confirm.getAttribute('aria-disabled')).toBe('true');
+    expect(confirm.hasAttribute('disabled')).toBe(false);
+    await user.click(confirm);
+    await user.tab({ shift: true });
+    await user.tab();
+    expect(document.activeElement).toBe(confirm);
+    await user.keyboard('{Enter}');
+    expect(onConfirm).not.toHaveBeenCalled();
+
+    rerender(
+      <ConfirmationDialog open title="t" consequence="c" confirmLabel="Exportar" confirmTone="solid" language="pt-BR" onConfirm={onConfirm} onCancel={() => {}} />,
+    );
+    expect(confirm.hasAttribute('aria-disabled')).toBe(false);
+    await user.click(confirm);
+    expect(onConfirm).toHaveBeenCalledOnce();
   });
 
   it('routes the browser close request (cancel event) to onCancel', () => {
@@ -331,9 +375,9 @@ describe('PreferencesForm', () => {
 });
 
 describe('UsernameForm', () => {
-  it('labels its fields, links both drafts, and has one solid pill', async () => {
+  it('labels its fields, links both texts, and has one solid pill', async () => {
     const { UsernameForm } = await import('@/components/UsernameForm');
-    const action = vi.fn(async () => ({ username: '', termsAccepted: false, error: null, field: null }));
+    const action = vi.fn(async () => ({ username: '', termsAccepted: false, termsVersion: '2026-12-03', error: null, field: null }));
     const { container } = render(<UsernameForm language="pt-BR" action={action} />);
     expect(screen.getByLabelText('Nome de usuário')).toHaveProperty('name', 'username');
     expect(screen.getByRole('checkbox', { name: 'Li e aceito os termos de uso e o aviso de privacidade.' })).toHaveProperty('value', 'accepted');
@@ -349,8 +393,8 @@ describe('UsernameForm', () => {
     const user = userEvent.setup();
     const action = vi
       .fn()
-      .mockResolvedValueOnce({ username: 'Mestre', termsAccepted: true, error: 'Este nome de usuário já está em uso.', field: 'username' })
-      .mockResolvedValueOnce({ username: 'Outro', termsAccepted: false, error: 'Aceite os termos.', field: 'terms' });
+      .mockResolvedValueOnce({ username: 'Mestre', termsAccepted: true, termsVersion: '2026-12-03', error: 'Este nome de usuário já está em uso.', field: 'username' })
+      .mockResolvedValueOnce({ username: 'Outro', termsAccepted: false, termsVersion: '2026-12-03', error: 'Aceite os termos.', field: 'terms' });
     render(<UsernameForm language="pt-BR" action={action} />);
     await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
     await user.click(screen.getByRole('checkbox'));
@@ -374,6 +418,295 @@ describe('UsernameForm', () => {
     expect(termsAlert.textContent).toBe('Aceite os termos.');
     expect(screen.getByRole('checkbox').getAttribute('aria-describedby')).toBe(termsAlert.id);
     expect((screen.getByLabelText('Nome de usuário') as HTMLInputElement).getAttribute('aria-invalid')).toBe('false');
+  });
+});
+
+describe('the version of the terms in the forms (Story 10.2)', () => {
+  it.each(['UsernameForm', 'SignUpForm'] as const)('%s sends the version it showed, and after an outdated one the current one, unticked', async (name) => {
+    const Form = name === 'UsernameForm' ? (await import('@/components/UsernameForm')).UsernameForm : (await import('@/components/SignUpForm')).SignUpForm;
+    const user = userEvent.setup();
+    const outdated = { username: 'Mestre', email: 'ana@example.test', termsAccepted: false, termsVersion: '2027-01-01', error: 'Mudaram.', field: 'terms' as const };
+    const action = vi.fn().mockResolvedValue(outdated);
+    render(<Form language="pt-BR" action={action} />);
+    await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Mudaram.');
+    expect((action.mock.calls[0]![1] as FormData).get('termsVersion')).toBe(TERMS_VERSION);
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('Nome de usuário') as HTMLInputElement).value).toBe('Mestre');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    await act(async () => {});
+    expect((action.mock.calls[1]![1] as FormData).get('termsVersion')).toBe('2027-01-01');
+  });
+
+  it('AcceptTermsForm shows the date it sends, the links and the box, and after an outdated version the new date', async () => {
+    const { AcceptTermsForm } = await import('@/components/AcceptTermsForm');
+    const user = userEvent.setup();
+    const action = vi.fn().mockResolvedValue({ termsAccepted: false, termsVersion: '2027-01-01', error: 'Mudaram.', field: 'terms' });
+    const { container } = render(<AcceptTermsForm language="pt-BR" next="/files" action={action} />);
+    expect(screen.getByText('Versão de 3 de dezembro de 2026.')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Ler os termos de uso' }).getAttribute('href')).toBe('/terms');
+    expect(screen.getByRole('link', { name: 'Ler o aviso de privacidade' }).getAttribute('href')).toBe('/privacy');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Aceitar e continuar' }));
+    const alert = await screen.findByRole('alert');
+    expect(screen.getByRole('checkbox').getAttribute('aria-describedby')).toBe(alert.id);
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText('Versão de 1 de janeiro de 2027.')).toBeTruthy();
+    const sent = action.mock.calls[0]![1] as FormData;
+    expect([sent.get('next'), sent.get('termsVersion'), sent.get('terms')]).toEqual(['/files', TERMS_VERSION, 'accepted']);
+    expectNoStyleAttribute(container);
+  });
+});
+
+describe('SignUpForm (Story 8.1)', () => {
+  it('labels its fields, gives the rules as hints, links both texts, and has one solid pill', async () => {
+    const { SignUpForm } = await import('@/components/SignUpForm');
+    const action = vi.fn(async () => ({ username: '', email: '', termsAccepted: false, termsVersion: '2026-12-03', error: null, field: null }));
+    const { container } = render(<SignUpForm language="pt-BR" action={action} />);
+    const username = screen.getByLabelText('Nome de usuário') as HTMLInputElement;
+    expect(username.name).toBe('username');
+    expect(username.getAttribute('autocomplete')).toBe('username');
+    expect(document.getElementById(username.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 3 a 24 caracteres');
+    const email = screen.getByLabelText('E-mail') as HTMLInputElement;
+    expect([email.name, email.type, email.getAttribute('autocomplete')]).toEqual(['email', 'email', 'email']);
+    const password = screen.getByLabelText('Senha') as HTMLInputElement;
+    expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
+    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(screen.getByRole('checkbox', { name: 'Li e aceito os termos de uso e o aviso de privacidade.' })).toHaveProperty('value', 'accepted');
+    expect(screen.getByRole('link', { name: 'Ler os termos de uso' }).getAttribute('href')).toBe('/terms');
+    expect(screen.getByRole('link', { name: 'Ler o aviso de privacidade' }).getAttribute('href')).toBe('/privacy');
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
+      'Criar conta',
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+  });
+
+  it('shows a refusal under its field, keeps the username, the address and the terms, and never the password', async () => {
+    const { SignUpForm } = await import('@/components/SignUpForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, termsVersion: '2026-12-03', error: 'Esta senha aparece em vazamentos conhecidos. Escolha outra.', field: 'password' })
+      .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, termsVersion: '2026-12-03', error: 'O servidor não respondeu.', field: null });
+    render(<SignUpForm language="pt-BR" action={action} />);
+    await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
+    await user.type(screen.getByLabelText('E-mail'), 'ana@example.test');
+    await user.type(screen.getByLabelText('Senha'), 'qwerty123456');
+    await user.click(screen.getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Esta senha aparece em vazamentos conhecidos. Escolha outra.');
+    const password = screen.getByLabelText('Senha') as HTMLInputElement;
+    expect(password.getAttribute('aria-invalid')).toBe('true');
+    expect(password.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(password.value).toBe('');
+    expect((screen.getByLabelText('Nome de usuário') as HTMLInputElement).value).toBe('Mestre');
+    expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('ana@example.test');
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
+    const submitted = action.mock.calls[0]?.[1] as FormData;
+    expect([submitted.get('username'), submitted.get('email'), submitted.get('password'), submitted.get('terms')]).toEqual([
+      'Mestre',
+      'ana@example.test',
+      'qwerty123456',
+      'accepted',
+    ]);
+
+    await user.type(screen.getByLabelText('Senha'), 'Lanterna-Azul-77');
+    await user.click(screen.getByRole('button', { name: 'Criar conta' }));
+    await act(async () => {});
+    const general = await screen.findByRole('alert');
+    expect(general.textContent).toBe('O servidor não respondeu.');
+    for (const label of ['Nome de usuário', 'E-mail', 'Senha']) {
+      expect(screen.getByLabelText(label).getAttribute('aria-invalid'), label).toBe('false');
+    }
+  });
+});
+
+describe('ForgotPasswordForm (Story 8.3)', () => {
+  it('shows a refused address under the field, as typed, and any other refusal above the form', async () => {
+    const { ForgotPasswordForm } = await import('@/components/ForgotPasswordForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ email: 'a@b', error: 'Informe um endereço de e-mail válido.', field: 'email' })
+      .mockResolvedValueOnce({ email: 'ana@example.test', error: 'O servidor não respondeu.', field: null });
+    const { container } = render(<ForgotPasswordForm language="pt-BR" action={action} />);
+    const email = screen.getByLabelText('E-mail') as HTMLInputElement;
+    expect([email.name, email.type, email.getAttribute('autocomplete')]).toEqual(['email', 'email', 'email']);
+    expect(email.hasAttribute('maxlength')).toBe(false);
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
+      'Enviar link',
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+
+    await user.type(email, 'a@b');
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Informe um endereço de e-mail válido.');
+    const refused = screen.getByLabelText('E-mail') as HTMLInputElement;
+    expect(refused.getAttribute('aria-invalid')).toBe('true');
+    expect(refused.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(refused.value).toBe('a@b');
+    expect((action.mock.calls[0]?.[1] as FormData).get('email')).toBe('a@b');
+
+    await user.clear(refused);
+    await user.type(refused, 'ana@example.test');
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    await act(async () => {});
+    const general = await screen.findByRole('alert');
+    expect(general.textContent).toBe('O servidor não respondeu.');
+    const kept = screen.getByLabelText('E-mail') as HTMLInputElement;
+    expect(kept.getAttribute('aria-invalid')).toBe('false');
+    expect(kept.getAttribute('aria-describedby')).toBeNull();
+    expect(kept.value).toBe('ana@example.test');
+  });
+});
+
+describe('ResetPasswordForm (Story 8.3)', () => {
+  it('shows a refused password under the field, any other refusal above the form, and never returns the password', async () => {
+    const { ResetPasswordForm } = await import('@/components/ResetPasswordForm');
+    const user = userEvent.setup();
+    const token = 'recoveryTokenFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF';
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ error: 'A senha precisa ter pelo menos 12 caracteres.', field: 'password' })
+      .mockResolvedValueOnce({ error: 'O servidor não respondeu.', field: null });
+    const { container } = render(<ResetPasswordForm language="pt-BR" token={token} action={action} />);
+    const password = screen.getByLabelText('Nova senha') as HTMLInputElement;
+    expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
+    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
+      'Salvar senha',
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+
+    await user.type(password, 'curta');
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A senha precisa ter pelo menos 12 caracteres.');
+    const refused = screen.getByLabelText('Nova senha') as HTMLInputElement;
+    expect(refused.getAttribute('aria-invalid')).toBe('true');
+    expect(refused.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(refused.value).toBe('');
+    const submitted = action.mock.calls[0]?.[1] as FormData;
+    expect([submitted.get('token'), submitted.get('password')]).toEqual([token, 'curta']);
+
+    await user.type(refused, 'aaaa bbbb eeee');
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    await act(async () => {});
+    const general = await screen.findByRole('alert');
+    expect(general.textContent).toBe('O servidor não respondeu.');
+    const field = screen.getByLabelText('Nova senha');
+    expect(field.getAttribute('aria-invalid')).toBe('false');
+    expect(field.getAttribute('aria-describedby')?.split(' ')).not.toContain(general.id);
+  });
+});
+
+describe('ChangePasswordForm (Story 8.4)', () => {
+  it('shows each refusal under its field, any other above the form, and never returns a password', async () => {
+    const { ChangePasswordForm } = await import('@/components/ChangePasswordForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ error: 'A senha atual está incorreta.', field: 'current' })
+      .mockResolvedValueOnce({ error: 'A senha precisa ter pelo menos 12 caracteres.', field: 'new' })
+      .mockResolvedValueOnce({ error: 'O servidor não respondeu.', field: null });
+    const { container } = render(<ChangePasswordForm language="pt-BR" username="mestre_ana" action={action} />);
+    const current = () => screen.getByLabelText('Senha atual') as HTMLInputElement;
+    const next = () => screen.getByLabelText('Nova senha') as HTMLInputElement;
+    expect([current().name, current().type, current().getAttribute('autocomplete')]).toEqual(['currentPassword', 'password', 'current-password']);
+    expect([next().name, next().type, next().getAttribute('autocomplete')]).toEqual(['newPassword', 'password', 'new-password']);
+    expect(document.getElementById(next().getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
+      'Salvar senha',
+    ]);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+
+    await user.type(current(), 'aaaa bbbb hhhh');
+    await user.type(next(), 'aaaa bbbb gggg');
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    let alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A senha atual está incorreta.');
+    expect(current().getAttribute('aria-invalid')).toBe('true');
+    expect(current().getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(next().getAttribute('aria-invalid')).toBe('false');
+    expect([current().value, next().value]).toEqual(['', '']);
+    const submitted = action.mock.calls[0]?.[1] as FormData;
+    expect([submitted.get('currentPassword'), submitted.get('newPassword')]).toEqual(['aaaa bbbb hhhh', 'aaaa bbbb gggg']);
+
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    await act(async () => {});
+    alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A senha precisa ter pelo menos 12 caracteres.');
+    expect(next().getAttribute('aria-invalid')).toBe('true');
+    expect(next().getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    expect(current().getAttribute('aria-invalid')).toBe('false');
+    expect(current().getAttribute('aria-describedby')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    await act(async () => {});
+    alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('O servidor não respondeu.');
+    for (const field of [current(), next()]) {
+      expect(field.getAttribute('aria-invalid')).toBe('false');
+      expect(field.getAttribute('aria-describedby')?.split(' ') ?? []).not.toContain(alert.id);
+    }
+  });
+});
+
+describe('ChangeEmailForm (Story 8.4 part B)', () => {
+  it('says a link went to the new address once sent, shows each refusal under its field, and never returns a password', async () => {
+    const { ChangeEmailForm } = await import('@/components/ChangeEmailForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ email: 'a@b', error: 'Informe um endereço de e-mail válido.', field: 'email', sent: false })
+      .mockResolvedValueOnce({ email: 'ana.nova@example.test', error: 'A senha atual está incorreta.', field: 'current', sent: false })
+      .mockResolvedValueOnce({ email: '', error: null, field: null, sent: true });
+    const { container } = render(<ChangeEmailForm language="pt-BR" action={action} />);
+    const email = () => screen.getByLabelText('Novo e-mail') as HTMLInputElement;
+    const current = () => screen.getByLabelText('Senha atual') as HTMLInputElement;
+    expect([email().name, email().type, email().getAttribute('autocomplete')]).toEqual(['email', 'email', 'email']);
+    expect([current().name, current().type, current().getAttribute('autocomplete')]).toEqual(['currentPassword', 'password', 'current-password']);
+    // An outlined pill: "Salvar senha" stays the page's one solid pill.
+    expect(screen.getByRole('button', { name: 'Enviar link' }).dataset.variant).toBe('default');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expectNoStyleAttribute(container);
+
+    await user.type(email(), 'a@b');
+    await user.type(current(), 'aaaa bbbb cccc');
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    let alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Informe um endereço de e-mail válido.');
+    expect(email().getAttribute('aria-invalid')).toBe('true');
+    expect(email().getAttribute('aria-describedby')).toBe(alert.id);
+    expect(email().value).toBe('a@b');
+    expect(current().value).toBe('');
+    const submitted = action.mock.calls[0]?.[1] as FormData;
+    expect([submitted.get('email'), submitted.get('currentPassword')]).toEqual(['a@b', 'aaaa bbbb cccc']);
+
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    await act(async () => {});
+    alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('A senha atual está incorreta.');
+    expect(current().getAttribute('aria-invalid')).toBe('true');
+    expect(current().getAttribute('aria-describedby')).toBe(alert.id);
+    expect(email().getAttribute('aria-invalid')).toBe('false');
+
+    await user.click(screen.getByRole('button', { name: 'Enviar link' }));
+    await act(async () => {});
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain('Enviamos um link para o novo endereço. Ele vale por 24 horas.');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(email().value).toBe('');
   });
 });
 
@@ -664,7 +997,7 @@ describe('SystemActions (Story 3.1 part B)', () => {
     const user = userEvent.setup();
     const { posted, action } = recorder();
     const { container } = render(
-      <SystemActions id={ID} counts={{ campaigns: 2, conversations: 3, materials: 1 }} language="pt-BR" action={action} />,
+      <SystemActions id={ID} counts={{ campaigns: 2, conversations: 3, materials: 1, artifacts: 4 }} language="pt-BR" action={action} />,
     );
     const opener = screen.getByRole('button', { name: 'Excluir' });
     expect(opener.dataset.variant).toBe('danger');
@@ -675,7 +1008,7 @@ describe('SystemActions (Story 3.1 part B)', () => {
     await user.keyboard('{Enter}');
     const dialog = screen.getByRole('dialog', { name: 'Excluir este sistema?' });
     expect(dialog.textContent).toContain(
-      'Vão junto: 2 campanhas, 3 conversas e 1 material ligado só a ele. Isso não pode ser desfeito.',
+      'Vão junto: 2 campanhas, 3 conversas, 1 material ligado só a ele e 4 artefatos. Isso não pode ser desfeito.',
     );
     await user.keyboard('{Escape}');
     expect(container.querySelector('dialog')?.open).toBe(false);
@@ -700,30 +1033,30 @@ describe('SystemActions (Story 3.1 part B)', () => {
     const user = userEvent.setup();
     const { action } = recorder();
     const { rerender } = render(
-      <SystemActions id={ID} counts={{ campaigns: 1, conversations: 1, materials: 1 }} language="pt-BR" action={action} />,
+      <SystemActions id={ID} counts={{ campaigns: 1, conversations: 1, materials: 1, artifacts: 1 }} language="pt-BR" action={action} />,
     );
     await user.click(screen.getByRole('button', { name: 'Excluir' }));
-    expect(screen.getByRole('dialog').textContent).toContain('Vão junto: 1 campanha, 1 conversa e 1 material ligado só a ele.');
+    expect(screen.getByRole('dialog').textContent).toContain('Vão junto: 1 campanha, 1 conversa, 1 material ligado só a ele e 1 artefato.');
     await user.keyboard('{Escape}');
-    rerender(<SystemActions id={ID} counts={{ campaigns: 0, conversations: 0, materials: 0 }} language="en" action={action} />);
+    rerender(<SystemActions id={ID} counts={{ campaigns: 0, conversations: 0, materials: 0, artifacts: 0 }} language="en" action={action} />);
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete this system?' });
     expect(dialog.textContent).toContain(
-      'Going with it: 0 campaigns, 0 conversations and 0 materials linked only to it. This cannot be undone.',
+      'Going with it: 0 campaigns, 0 conversations, 0 materials linked only to it and 0 artifacts. This cannot be undone.',
     );
     expect(within(dialog).getByRole('button', { name: 'Delete system' })).toBeTruthy();
     await user.keyboard('{Escape}');
     rerender(<SystemActions id={ID} counts={null} language="pt-BR" action={action} />);
     await user.click(screen.getByRole('button', { name: 'Excluir' }));
     expect(screen.getByRole('dialog').textContent).toContain(
-      'Vão junto as campanhas deste sistema, as conversas delas e os materiais ligados só a ele.',
+      'Vão junto as campanhas deste sistema, as conversas e os artefatos delas e os materiais ligados só a ele.',
     );
   });
 
   it('shows a refusal as an alert under the pill, with focus back on "Excluir"', async () => {
     const user = userEvent.setup();
     const { action } = recorder({ error: 'Não encontrado.' });
-    render(<SystemActions id={ID} counts={{ campaigns: 1, conversations: 0, materials: 0 }} language="pt-BR" action={action} />);
+    render(<SystemActions id={ID} counts={{ campaigns: 1, conversations: 0, materials: 0, artifacts: 0 }} language="pt-BR" action={action} />);
     const opener = screen.getByRole('button', { name: 'Excluir' });
     await user.click(opener);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir sistema' }));
@@ -748,7 +1081,7 @@ describe('CampaignDeleteAction (Story 3.2 part B)', () => {
   it('Excluir is a danger pill that opens the confirmation with the counts; Cancelar or Esc closes it and focus goes back', async () => {
     const user = userEvent.setup();
     const { posted, action } = recorder();
-    const { container } = render(<CampaignDeleteAction id={ID} counts={{ conversations: 3, materials: 2 }} language="pt-BR" action={action} />);
+    const { container } = render(<CampaignDeleteAction id={ID} counts={{ conversations: 3, materials: 2, artifacts: 5 }} language="pt-BR" action={action} />);
     const opener = screen.getByRole('button', { name: 'Excluir' });
     expect(opener.dataset.variant).toBe('danger');
     expect(opener.getAttribute('aria-haspopup')).toBe('dialog');
@@ -757,7 +1090,7 @@ describe('CampaignDeleteAction (Story 3.2 part B)', () => {
     expect(document.activeElement).toBe(opener);
     await user.keyboard('{Enter}');
     const dialog = screen.getByRole('dialog', { name: 'Excluir esta campanha?' });
-    expect(dialog.textContent).toContain('Vão junto: 3 conversas e 2 materiais desta campanha. Isso não pode ser desfeito.');
+    expect(dialog.textContent).toContain('Vão junto: 3 conversas, 2 materiais e 5 artefatos desta campanha. Isso não pode ser desfeito.');
     await user.keyboard('{Escape}');
     expect(container.querySelector('dialog')?.open).toBe(false);
     expect(document.activeElement).toBe(opener);
@@ -780,27 +1113,27 @@ describe('CampaignDeleteAction (Story 3.2 part B)', () => {
   it('names one of each, none, and what goes in words when the counts are missing, in both languages', async () => {
     const user = userEvent.setup();
     const { action } = recorder();
-    const { rerender } = render(<CampaignDeleteAction id={ID} counts={{ conversations: 1, materials: 1 }} language="pt-BR" action={action} />);
+    const { rerender } = render(<CampaignDeleteAction id={ID} counts={{ conversations: 1, materials: 1, artifacts: 1 }} language="pt-BR" action={action} />);
     await user.click(screen.getByRole('button', { name: 'Excluir' }));
-    expect(screen.getByRole('dialog').textContent).toContain('Vão junto: 1 conversa e 1 material desta campanha.');
+    expect(screen.getByRole('dialog').textContent).toContain('Vão junto: 1 conversa, 1 material e 1 artefato desta campanha.');
     await user.keyboard('{Escape}');
-    rerender(<CampaignDeleteAction id={ID} counts={{ conversations: 0, materials: 0 }} language="en" action={action} />);
+    rerender(<CampaignDeleteAction id={ID} counts={{ conversations: 0, materials: 0, artifacts: 0 }} language="en" action={action} />);
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete this campaign?' });
-    expect(dialog.textContent).toContain('Going with it: 0 conversations and 0 materials of this campaign. This cannot be undone.');
+    expect(dialog.textContent).toContain('Going with it: 0 conversations, 0 materials and 0 artifacts of this campaign. This cannot be undone.');
     expect(within(dialog).getByRole('button', { name: 'Delete campaign' })).toBeTruthy();
     await user.keyboard('{Escape}');
-    rerender(<CampaignDeleteAction id={ID} counts={{ conversations: 1, materials: 4 }} language="en" action={action} />);
+    rerender(<CampaignDeleteAction id={ID} counts={{ conversations: 1, materials: 4, artifacts: 1 }} language="en" action={action} />);
     await user.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByRole('dialog').textContent).toContain('Going with it: 1 conversation and 4 materials of this campaign.');
+    expect(screen.getByRole('dialog').textContent).toContain('Going with it: 1 conversation, 4 materials and 1 artifact of this campaign.');
     await user.keyboard('{Escape}');
     rerender(<CampaignDeleteAction id={ID} counts={null} language="pt-BR" action={action} />);
     await user.click(screen.getByRole('button', { name: 'Excluir' }));
-    expect(screen.getByRole('dialog').textContent).toContain('Vão junto as conversas e os materiais desta campanha. Isso não pode ser desfeito.');
+    expect(screen.getByRole('dialog').textContent).toContain('Vão junto as conversas, os materiais e os artefatos desta campanha. Isso não pode ser desfeito.');
     await user.keyboard('{Escape}');
     rerender(<CampaignDeleteAction id={ID} counts={null} language="en" action={action} />);
     await user.click(screen.getByRole('button', { name: 'Delete' }));
-    expect(screen.getByRole('dialog').textContent).toContain("Going with it: this campaign's conversations and materials. This cannot be undone.");
+    expect(screen.getByRole('dialog').textContent).toContain("Going with it: this campaign's conversations, materials and artifacts. This cannot be undone.");
   });
 
   it('"Excluir" ignores clicks while the delete runs, and takes them again once it ends', async () => {
@@ -812,7 +1145,7 @@ describe('CampaignDeleteAction (Story 3.2 part B)', () => {
           finish = resolve;
         }),
     );
-    const { container } = render(<CampaignDeleteAction id={ID} counts={{ conversations: 1, materials: 0 }} language="pt-BR" action={action} />);
+    const { container } = render(<CampaignDeleteAction id={ID} counts={{ conversations: 1, materials: 0, artifacts: 0 }} language="pt-BR" action={action} />);
     const opener = screen.getByRole('button', { name: 'Excluir' });
     await user.click(opener);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir campanha' }));
@@ -831,11 +1164,252 @@ describe('CampaignDeleteAction (Story 3.2 part B)', () => {
   it('shows a refusal as an alert under the pill, with focus back on "Excluir"', async () => {
     const user = userEvent.setup();
     const { action } = recorder({ error: 'Não encontrado.' });
-    render(<CampaignDeleteAction id={ID} counts={{ conversations: 1, materials: 0 }} language="pt-BR" action={action} />);
+    render(<CampaignDeleteAction id={ID} counts={{ conversations: 1, materials: 0, artifacts: 0 }} language="pt-BR" action={action} />);
     const opener = screen.getByRole('button', { name: 'Excluir' });
     await user.click(opener);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir campanha' }));
     expect((await screen.findByRole('alert')).textContent).toBe('Não encontrado.');
+    expect(document.activeElement).toBe(opener);
+    expect(opener.hasAttribute('disabled')).toBe(false);
+  });
+});
+
+describe('ShieldDeleteAction (Story 6.1 part B)', () => {
+  const CAMPAIGN = '0190a0b0-0000-7000-8000-000000000002';
+  const SHIELD = '0190a0b0-0000-7000-8000-000000000a02';
+  type State = { readonly error: string | null };
+  const recorder = (answer: State = { error: null }) => {
+    const posted: Record<string, string>[] = [];
+    const action = vi.fn(async (_previous: State, form: FormData) => {
+      posted.push(Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)])));
+      return answer;
+    });
+    return { posted, action };
+  };
+  const props = { campaignId: CAMPAIGN, shieldId: SHIELD, name: 'Combate' } as const;
+  const EMPTY = { notes: 0, rolls: 0, last: false } as const;
+
+  it('Excluir is a danger pill that opens the confirmation saying the Shield is empty; Esc or Cancelar closes it and focus goes back', async () => {
+    const user = userEvent.setup();
+    const { posted, action } = recorder();
+    const { container } = render(<ShieldDeleteAction {...props} deletion={EMPTY} language="pt-BR" action={action} />);
+    const opener = screen.getByRole('button', { name: 'Excluir' });
+    expect(opener.dataset.variant).toBe('danger');
+    expect(opener.getAttribute('aria-haspopup')).toBe('dialog');
+    // From the keyboard: Tab to Excluir, Enter opens the dialog, focus starts on "Cancelar".
+    await user.tab();
+    expect(document.activeElement).toBe(opener);
+    await user.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: 'Excluir «Combate»?' });
+    expect(dialog.textContent).toContain('O escudo está vazio.');
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await user.keyboard('{Escape}');
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    expect(posted).toEqual([]);
+
+    await user.click(opener);
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir escudo' });
+    expect(confirm.dataset.variant).toBe('danger');
+    await user.click(confirm);
+    await vi.waitFor(() => expect(posted).toEqual([{ campaign: CAMPAIGN, id: SHIELD }]));
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+  });
+
+  it('names the notes and rolls that go with their counts, one and other, and in words when the preview is missing, in both languages', async () => {
+    const user = userEvent.setup();
+    const { action } = recorder();
+    const { rerender } = render(<ShieldDeleteAction {...props} deletion={{ notes: 1, rolls: 1, last: false }} language="pt-BR" action={action} />);
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Vão junto: 1 nota e 1 rolagem deste escudo. Isso não pode ser desfeito.');
+    await user.keyboard('{Escape}');
+    rerender(<ShieldDeleteAction {...props} deletion={{ notes: 3, rolls: 0, last: false }} language="pt-BR" action={action} />);
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Vão junto: 3 notas e 0 rolagens deste escudo.');
+    await user.keyboard('{Escape}');
+    rerender(<ShieldDeleteAction {...props} deletion={{ notes: 1, rolls: 12, last: false }} language="en" action={action} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete «Combate»?' });
+    expect(dialog.textContent).toContain('Going with it: 1 note and 12 rolls of this Shield. This cannot be undone.');
+    expect(within(dialog).getByRole('button', { name: 'Delete Shield' })).toBeTruthy();
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    rerender(<ShieldDeleteAction {...props} deletion={EMPTY} language="en" action={action} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('dialog').textContent).toContain('The Shield is empty.');
+    await user.keyboard('{Escape}');
+    rerender(<ShieldDeleteAction {...props} deletion={null} language="pt-BR" action={action} />);
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(screen.getByRole('dialog').textContent).toContain('Vão junto as notas e as rolagens deste escudo. Isso não pode ser desfeito.');
+  });
+
+  it('the campaign\'s only Shield: a press opens no dialog and says why in an alert, posting nothing', async () => {
+    const user = userEvent.setup();
+    const { posted, action } = recorder();
+    const { container, rerender } = render(<ShieldDeleteAction {...props} deletion={{ ...EMPTY, last: true }} language="pt-BR" action={action} />);
+    const opener = screen.getByRole('button', { name: 'Excluir' });
+    expect(opener.dataset.variant).toBe('danger');
+    expect(opener.hasAttribute('aria-haspopup')).toBe(false);
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.tab();
+    await user.keyboard('{Enter}');
+    expect(container.querySelector('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe('Uma campanha precisa de pelo menos um escudo.');
+    expect(document.activeElement).toBe(opener);
+    await user.click(opener);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(posted).toEqual([]);
+    expect(action).not.toHaveBeenCalled();
+    rerender(<ShieldDeleteAction {...props} deletion={{ ...EMPTY, last: true }} language="en" action={action} />);
+    expect(screen.getByRole('alert').textContent).toBe('A campaign needs at least one Shield.');
+    expectNoStyleAttribute(container);
+  });
+
+  it('"Excluir" ignores clicks while the delete runs, and a refusal (the last Shield, meanwhile) shows as an alert with focus back on it', async () => {
+    const user = userEvent.setup();
+    let finish: (state: State) => void = () => undefined;
+    const action = vi.fn(
+      () =>
+        new Promise<State>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { container } = render(<ShieldDeleteAction {...props} deletion={EMPTY} language="pt-BR" action={action} />);
+    const opener = screen.getByRole('button', { name: 'Excluir' });
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir escudo' }));
+    await vi.waitFor(() => expect(opener.getAttribute('aria-disabled')).toBe('true'));
+    await user.click(opener);
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expect(action).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish({ error: 'Uma campanha precisa de pelo menos um escudo.' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Uma campanha precisa de pelo menos um escudo.');
+    await vi.waitFor(() => expect(opener.getAttribute('aria-disabled')).toBe('false'));
+    expect(document.activeElement).toBe(opener);
+    expect(opener.hasAttribute('disabled')).toBe(false);
+  });
+});
+
+describe('ArtifactDeleteAction (Story 5.2 part B)', () => {
+  const CAMPAIGN = '0190a0b0-0000-7000-8000-000000000002';
+  const ARTIFACT = '0190a0b0-0000-7000-8000-000000000900';
+  type State = { readonly error: string | null };
+  const recorder = (answer: State = { error: null }) => {
+    const posted: Record<string, string>[] = [];
+    const action = vi.fn(async (_previous: State, form: FormData) => {
+      posted.push(Object.fromEntries([...form.entries()].map(([key, value]) => [key, String(value)])));
+      return answer;
+    });
+    return { posted, action };
+  };
+  const props = { campaignId: CAMPAIGN, artifactId: ARTIFACT, name: 'Espada de Kael' } as const;
+
+  it('Excluir is a danger pill that opens the confirmation naming the artifact; Esc or Cancelar closes it; confirming posts it', async () => {
+    const user = userEvent.setup();
+    const { posted, action } = recorder();
+    const { container } = render(<ArtifactDeleteAction {...props} from="characters" language="pt-BR" action={action} />);
+    const opener = screen.getByRole('button', { name: 'Excluir' });
+    expect(opener.dataset.variant).toBe('danger');
+    expect(opener.getAttribute('aria-haspopup')).toBe('dialog');
+    // From the keyboard: Tab to Excluir, Enter opens the dialog, focus starts on "Cancelar".
+    await user.tab();
+    expect(document.activeElement).toBe(opener);
+    await user.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: 'Excluir «Espada de Kael»?' });
+    expect(dialog.textContent).toContain('Todas as versões deste artefato vão junto. As respostas que o citaram mostram «fonte removida». Isso não pode ser desfeito.');
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await user.keyboard('{Escape}');
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }));
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expect(document.activeElement).toBe(opener);
+    expect(posted).toEqual([]);
+
+    await user.click(opener);
+    const confirm = within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir artefato' });
+    expect(confirm.dataset.variant).toBe('danger');
+    await user.click(confirm);
+    await vi.waitFor(() => expect(posted).toEqual([{ campaignId: CAMPAIGN, artifactId: ARTIFACT, name: 'Espada de Kael', from: 'characters' }]));
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expectNoStyleAttribute(container);
+  });
+
+  it('posts no `from` when the page was not opened from "Personagens", and reads in English', async () => {
+    const user = userEvent.setup();
+    const { posted, action } = recorder();
+    render(<ArtifactDeleteAction {...props} from={null} language="en" action={action} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete «Espada de Kael»?' });
+    expect(within(dialog).getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    await user.click(within(dialog).getByRole('button', { name: 'Delete artifact' }));
+    await vi.waitFor(() => expect(posted).toEqual([{ campaignId: CAMPAIGN, artifactId: ARTIFACT, name: 'Espada de Kael' }]));
+  });
+
+  it('Story 5.6 part B: a shared artifact\'s consequence adds the campaigns it also leaves, in the order given, in both languages', async () => {
+    const user = userEvent.setup();
+    const { action } = recorder();
+    const { rerender } = render(
+      <ArtifactDeleteAction {...props} from={null} language="pt-BR" action={action} sharedWith={['Mesa de quinta', 'Mesa de domingo']} />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    expect(screen.getByRole('dialog').textContent).toContain(
+      'Todas as versões deste artefato vão junto. Também sai de: Mesa de quinta e Mesa de domingo. As respostas que o citaram mostram «fonte removida». Isso não pode ser desfeito.',
+    );
+    await user.keyboard('{Escape}');
+    rerender(<ArtifactDeleteAction {...props} from={null} language="en" action={action} sharedWith={['Mesa de quinta']} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('dialog').textContent).toContain('It also leaves: Mesa de quinta. Answers that cited it show «source removed». This cannot be undone.');
+    await user.keyboard('{Escape}');
+    rerender(<ArtifactDeleteAction {...props} from={null} language="en" action={action} sharedWith={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByRole('dialog').textContent).not.toContain('It also leaves');
+  });
+
+  it('"Excluir" ignores clicks while the delete runs, and takes them again once it ends', async () => {
+    const user = userEvent.setup();
+    let finish: (state: State) => void = () => undefined;
+    const action = vi.fn(
+      () =>
+        new Promise<State>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const { container } = render(<ArtifactDeleteAction {...props} from={null} language="pt-BR" action={action} />);
+    const opener = screen.getByRole('button', { name: 'Excluir' });
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir artefato' }));
+    await vi.waitFor(() => expect(opener.getAttribute('aria-disabled')).toBe('true'));
+    await user.click(opener);
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expect(action).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish({ error: null }));
+    await vi.waitFor(() => expect(opener.getAttribute('aria-disabled')).toBe('false'));
+    await user.click(opener);
+    expect(container.querySelector('dialog')?.open).toBe(true);
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows a refusal as an alert under the pill, with focus back on "Excluir"', async () => {
+    const user = userEvent.setup();
+    const { action } = recorder({ error: 'O pedido não é válido.' });
+    render(<ArtifactDeleteAction {...props} from={null} language="pt-BR" action={action} />);
+    const opener = screen.getByRole('button', { name: 'Excluir' });
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir artefato' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('O pedido não é válido.');
     expect(document.activeElement).toBe(opener);
     expect(opener.hasAttribute('disabled')).toBe(false);
   });
@@ -927,6 +1501,210 @@ describe('ConversationDeleteAction (Story 3.10 part B)', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Não encontrado.');
     await vi.waitFor(() => expect(opener.getAttribute('aria-disabled')).toBe('false'));
     expect(document.activeElement).toBe(opener);
+  });
+});
+
+describe('ConversationDeleteAction with saved artifacts (Story 5.4 part B)', () => {
+  const ID = '0190a0b0-0000-7000-8000-000000000020';
+  const CRIPTA = '0190a0b0-0000-7000-8000-000000000903';
+  const TROLL = '0190a0b0-0000-7000-8000-000000000904';
+  const ARTIFACTS = [
+    { id: CRIPTA, name: 'Cripta', typeLabel: 'Encontro' },
+    { id: TROLL, name: 'Troll', typeLabel: 'Criatura' },
+  ];
+  type State = { readonly error: string | null };
+  const recorder = () => {
+    const posted: { id: string; artifactIds: string[] }[] = [];
+    const action = vi.fn(async (_previous: State, form: FormData) => {
+      posted.push({ id: String(form.get('id')), artifactIds: form.getAll('artifactIds').map(String) });
+      return { error: null };
+    });
+    return { posted, action };
+  };
+  const pressed = (button: HTMLElement) => button.getAttribute('aria-pressed');
+
+  it('with none, the plain dialog: no list, no control', async () => {
+    const user = userEvent.setup();
+    const { action } = recorder();
+    render(<ConversationDeleteAction id={ID} questions={2} language="pt-BR" action={action} artifacts={[]} />);
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    const dialog = screen.getByRole('dialog', { name: 'Excluir esta conversa?' });
+    expect(within(dialog).queryByRole('group')).toBeNull();
+    expect(within(dialog).queryAllByRole('checkbox')).toEqual([]);
+    expect(within(dialog).queryByRole('button', { name: 'Manter todos' })).toBeNull();
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancelar', 'Excluir conversa']);
+  });
+
+  it('lists them unticked, "Manter todos" pressed; ticks count in the consequence, and confirm posts the ticked ids', async () => {
+    const user = userEvent.setup();
+    const { posted, action } = recorder();
+    const { container } = render(<ConversationDeleteAction id={ID} questions={2} language="pt-BR" action={action} artifacts={ARTIFACTS} />);
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    const dialog = screen.getByRole('dialog', { name: 'Excluir esta conversa?' });
+    const list = within(dialog).getByRole('group', { name: 'Artefatos salvos desta conversa' });
+    expect(list.textContent).toContain('Os marcados são excluídos com a conversa. Os outros ficam na campanha.');
+    const cripta = within(list).getByRole('checkbox', { name: 'Cripta, Encontro' }) as HTMLInputElement;
+    const troll = within(list).getByRole('checkbox', { name: 'Troll, Criatura' }) as HTMLInputElement;
+    expect([cripta.checked, troll.checked]).toEqual([false, false]);
+    expect(within(list).getAllByRole('listitem').map((row) => row.textContent)).toEqual(['CriptaEncontro', 'TrollCriatura']);
+    const keepAll = within(list).getByRole('button', { name: 'Manter todos' });
+    const selectAll = within(list).getByRole('button', { name: 'Selecionar todos' });
+    expect([pressed(keepAll), pressed(selectAll)]).toEqual(['true', 'false']);
+    expect(dialog.textContent).toContain('Vão junto: 2 perguntas e suas respostas. Isso não pode ser desfeito.');
+
+    await user.click(cripta);
+    expect([pressed(keepAll), pressed(selectAll)]).toEqual(['false', 'false']);
+    expect(dialog.textContent).toContain('Vão junto: 2 perguntas e suas respostas, e 1 artefato salvo. Isso não pode ser desfeito.');
+    await user.click(selectAll);
+    expect([cripta.checked, troll.checked]).toEqual([true, true]);
+    expect([pressed(keepAll), pressed(selectAll)]).toEqual(['false', 'true']);
+    expect(dialog.textContent).toContain('Vão junto: 2 perguntas e suas respostas, e 2 artefatos salvos. Isso não pode ser desfeito.');
+    await user.click(keepAll);
+    expect([cripta.checked, troll.checked]).toEqual([false, false]);
+    expect([pressed(keepAll), pressed(selectAll)]).toEqual(['true', 'false']);
+    await user.click(cripta);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir conversa' }));
+    await vi.waitFor(() => expect(posted).toEqual([{ id: ID, artifactIds: [CRIPTA] }]));
+    expect(container.querySelector('dialog')?.open).toBe(false);
+    expectNoStyleAttribute(container);
+  });
+
+  it('keep all posts no id; select all posts both', async () => {
+    const user = userEvent.setup();
+    const { posted, action } = recorder();
+    render(<ConversationDeleteAction id={ID} questions={1} language="pt-BR" action={action} artifacts={ARTIFACTS} />);
+    const opener = screen.getByRole('button', { name: 'Excluir' });
+    await user.click(opener);
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Excluir conversa' }));
+    await vi.waitFor(() => expect(posted).toEqual([{ id: ID, artifactIds: [] }]));
+    await vi.waitFor(() => expect(opener.getAttribute('aria-disabled')).toBe('false'));
+    await user.click(opener);
+    const dialog = screen.getByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Selecionar todos' }));
+    expect(dialog.textContent).toContain('Vão junto: 1 pergunta e sua resposta, e 2 artefatos salvos. Isso não pode ser desfeito.');
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir conversa' }));
+    await vi.waitFor(() => expect(posted[1]).toEqual({ id: ID, artifactIds: [CRIPTA, TROLL] }));
+  });
+
+  it('by keyboard: focus opens on Cancelar, Tab reaches every control inside the dialog, Space ticks, Esc closes back on Excluir and clears the ticks', async () => {
+    const user = userEvent.setup();
+    const { posted, action } = recorder();
+    render(<ConversationDeleteAction id={ID} questions={null} language="pt-BR" action={action} artifacts={ARTIFACTS} />);
+    const opener = screen.getByRole('button', { name: 'Excluir' });
+    await user.tab();
+    expect(document.activeElement).toBe(opener);
+    await user.keyboard('{Enter}');
+    const dialog = screen.getByRole('dialog', { name: 'Excluir esta conversa?' });
+    const cancel = within(dialog).getByRole('button', { name: 'Cancelar' });
+    expect(document.activeElement).toBe(cancel);
+    const order: string[] = [];
+    for (let step = 0; step < 6; step += 1) {
+      await user.tab();
+      const active = document.activeElement as HTMLElement;
+      expect(dialog.contains(active)).toBe(true);
+      order.push(active.getAttribute('aria-label') ?? active.textContent ?? '');
+    }
+    expect(order).toEqual(['Excluir conversa', 'Manter todos', 'Selecionar todos', 'Cripta, Encontro', 'Troll, Criatura', 'Cancelar']);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(within(dialog).getByRole('checkbox', { name: 'Troll, Criatura' }));
+    await user.keyboard(' ');
+    expect((document.activeElement as HTMLInputElement).checked).toBe(true);
+    expect(dialog.textContent).toContain('Vão junto: as perguntas desta conversa e suas respostas, e 1 artefato salvo. Isso não pode ser desfeito.');
+    await user.keyboard('{Escape}');
+    expect(document.activeElement).toBe(opener);
+    expect(posted).toEqual([]);
+    // Opened again, nothing is ticked.
+    await user.keyboard('{Enter}');
+    expect(document.activeElement).toBe(cancel);
+    expect(within(dialog).getAllByRole('checkbox').map((box) => (box as HTMLInputElement).checked)).toEqual([false, false]);
+    expect(within(dialog).getByRole('button', { name: 'Manter todos' }).getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('speaks English too', async () => {
+    const user = userEvent.setup();
+    const { action } = recorder();
+    render(
+      <ConversationDeleteAction
+        id={ID}
+        questions={3}
+        language="en"
+        action={action}
+        artifacts={[{ id: CRIPTA, name: 'Crypt', typeLabel: 'Encounter' }]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete this conversation?' });
+    const list = within(dialog).getByRole('group', { name: 'Artifacts saved from this conversation' });
+    expect(within(list).getByRole('button', { name: 'Keep all' }).getAttribute('aria-pressed')).toBe('true');
+    await user.click(within(list).getByRole('button', { name: 'Select all' }));
+    expect((within(list).getByRole('checkbox', { name: 'Crypt, Encounter' }) as HTMLInputElement).checked).toBe(true);
+    expect(dialog.textContent).toContain('Going with it: 3 questions and their answers, and 1 saved artifact. This cannot be undone.');
+  });
+});
+
+describe('ConversationDeleteAction rows of overriding artifacts (Story 5.5 part A)', () => {
+  const ID = '0190a0b0-0000-7000-8000-000000000020';
+  const action = vi.fn(async () => ({ error: null }));
+
+  it('a row whose artifact overrides a record says so, in its text and its name, in both languages', async () => {
+    const user = userEvent.setup();
+    const artifacts = [
+      { id: '0190a0b0-0000-7000-8000-000000000903', name: 'Bola de Fogo (mesa)', typeLabel: 'Magia', overrides: true },
+      { id: '0190a0b0-0000-7000-8000-000000000904', name: 'Troll', typeLabel: 'Criatura', overrides: false },
+    ];
+    const { rerender } = render(<ConversationDeleteAction id={ID} questions={1} language="pt-BR" action={action} artifacts={artifacts} />);
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'Bola de Fogo (mesa)Substitui um registroMagia',
+      'TrollCriatura',
+    ]);
+    expect(within(dialog).getByRole('checkbox', { name: 'Bola de Fogo (mesa), Magia, substitui um registro' })).toBeTruthy();
+    expect(within(dialog).getByRole('checkbox', { name: 'Troll, Criatura' })).toBeTruthy();
+    await user.keyboard('{Escape}');
+    rerender(<ConversationDeleteAction id={ID} questions={1} language="en" action={action} artifacts={artifacts} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('checkbox', { name: 'Bola de Fogo (mesa), Magia, overrides a record' })).toBeTruthy();
+    expect(dialog.textContent).toContain('Overrides a record');
+  });
+});
+
+describe('ConversationDeleteAction rows of shared artifacts (Story 5.6 part B)', () => {
+  const ID = '0190a0b0-0000-7000-8000-000000000020';
+  const action = vi.fn(async () => ({ error: null }));
+
+  it('a shared row adds "Compartilhado", after the override note when it has both, and its name says each note, in both languages', async () => {
+    const user = userEvent.setup();
+    const artifacts = [
+      { id: '0190a0b0-0000-7000-8000-000000000903', name: 'Espada', typeLabel: 'Item', overrides: true, shared: true },
+      { id: '0190a0b0-0000-7000-8000-000000000904', name: 'Troll', typeLabel: 'Criatura', overrides: false, shared: true },
+      { id: '0190a0b0-0000-7000-8000-000000000905', name: 'Cripta', typeLabel: 'Encontro', shared: false },
+    ];
+    const { rerender, container } = render(<ConversationDeleteAction id={ID} questions={1} language="pt-BR" action={action} artifacts={artifacts} />);
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getAllByRole('listitem').map((row) => row.textContent)).toEqual([
+      'EspadaSubstitui um registroCompartilhadoItem',
+      'TrollCompartilhadoCriatura',
+      'CriptaEncontro',
+    ]);
+    expect(within(dialog).getByRole('checkbox', { name: 'Espada, Item, substitui um registro, compartilhado' })).toBeTruthy();
+    expect(within(dialog).getByRole('checkbox', { name: 'Troll, Criatura, compartilhado' })).toBeTruthy();
+    expect(within(dialog).getByRole('checkbox', { name: 'Cripta, Encontro' })).toBeTruthy();
+    // Every row's checkbox is in the Tab order.
+    for (const box of within(dialog).getAllByRole('checkbox')) {
+      expect(box.hasAttribute('disabled')).toBe(false);
+    }
+    expectNoStyleAttribute(container);
+    await user.keyboard('{Escape}');
+    rerender(<ConversationDeleteAction id={ID} questions={1} language="en" action={action} artifacts={artifacts} />);
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('checkbox', { name: 'Espada, Item, overrides a record, shared' })).toBeTruthy();
+    expect(within(dialog).getByRole('checkbox', { name: 'Troll, Criatura, shared' })).toBeTruthy();
+    expect(dialog.textContent).toContain('Shared');
   });
 });
 
@@ -1093,6 +1871,7 @@ describe('HTML in a material name or section path is text (Story 2.8)', () => {
   const SECTION = '<script>alert(1)</script>';
   const hostile = {
     number: 1,
+    kind: 'passage' as const,
     materialName: NAME,
     sectionPath: [SECTION, '<iframe src="https://example.invalid/f"></iframe>'],
     page: 3,
@@ -1111,7 +1890,7 @@ describe('HTML in a material name or section path is text (Story 2.8)', () => {
 
   it('shows them as text in References, as a button and struck through when removed', () => {
     const { container } = render(
-      <References references={[hostile, { ...hostile, number: 2, removed: true }]} t={translator('pt-BR')} onOpen={() => undefined} />,
+      <References campaignId="c" references={[hostile, { ...hostile, number: 2, removed: true }]} t={translator('pt-BR')} onOpen={() => undefined} />,
     );
     expect(screen.getByRole('button', { name: `${LINE}, p. 3` })).toBeTruthy();
     expect(container.querySelector('s')!.textContent).toBe(`${LINE}, p. 3`);
@@ -1171,6 +1950,28 @@ describe('ItemList (Story 3.1)', () => {
       'Next:/systems?page=3',
     ]);
     expect(screen.getAllByText('11–20 of 21')).toHaveLength(2);
+    expectNoStyleAttribute(container);
+  });
+
+  it('Story 7.2: a row with a tier draws its pill before the name, read as part of its link; a row without one draws none', async () => {
+    const { ItemList } = await import('@/components/ItemList');
+    const { DEFAULT_VIEW } = await import('@/view-cookie');
+    const { container } = render(
+      <ItemList
+        label="Itens"
+        rows={[
+          { ...row('a', 'Adaga', '/campaigns/c/records/a'), detail: 'Livro, p. 3', tier: 'system' },
+          { ...row('b', 'Punhal', '/campaigns/c/artifacts/b'), tier: 'custom' },
+          row('c', 'Corda', '/campaigns/c/records/c'),
+        ]}
+        viewKey="items"
+        view={DEFAULT_VIEW}
+        language="pt-BR"
+      />,
+    );
+    const links = within(screen.getByRole('list', { name: 'Itens' })).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Sistema: AdagaLivro, p. 3', 'Personalizado: Punhal', 'Corda']);
+    expect(Array.from(container.querySelectorAll<HTMLElement>('span[data-tier]')).map((pill) => pill.dataset.tier)).toEqual(['system', 'custom']);
     expectNoStyleAttribute(container);
   });
 });
@@ -1237,6 +2038,66 @@ describe('SystemForm (Story 3.1)', () => {
   });
 });
 
+type ShieldFormState = import('@/app/(signed-in)/campaigns/[id]/shields/form-state').ShieldFormState;
+
+describe('ShieldForm (Story 6.1)', () => {
+  const labels = { name: 'Nome', submit: 'Salvar', cancel: 'Cancelar', placeholder: 'Escudo do Mestre' };
+  const start: ShieldFormState = { values: { name: '' }, version: 3, error: null, field: null, stale: false };
+
+  it('labels its field, starts an unnamed Shield empty with its default name as the placeholder, and posts campaign, id, version and name', async () => {
+    const { ShieldForm } = await import('@/components/ShieldForm');
+    const user = userEvent.setup();
+    const action = vi.fn<(previous: ShieldFormState, form: FormData) => Promise<ShieldFormState>>(async () => start);
+    const { container } = render(
+      <ShieldForm labels={labels} initial={start} campaignId="c1" id="s1" cancelHref="/campaigns/c1/shields/s1" action={action} />,
+    );
+    const name = screen.getByLabelText('Nome') as HTMLInputElement;
+    expect(name.value).toBe('');
+    expect(name.placeholder).toBe('Escudo do Mestre');
+    expect(name.getAttribute('aria-required')).toBe('true');
+    expect(container.querySelectorAll('[maxlength]')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Salvar' }).dataset.variant).toBe('solid');
+    expect(screen.getByRole('link', { name: 'Cancelar' }).getAttribute('href')).toBe('/campaigns/c1/shields/s1');
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await user.type(name, 'Exploração');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    const sent = action.mock.calls[0]![1];
+    expect(sent.get('campaign')).toBe('c1');
+    expect(sent.get('id')).toBe('s1');
+    expect(sent.get('version')).toBe('3');
+    expect(sent.get('name')).toBe('Exploração');
+    expectNoStyleAttribute(container);
+  });
+
+  it('shows a refusal under the name and keeps what was typed; a stale rename shows the current name and posts its version next', async () => {
+    const { ShieldForm } = await import('@/components/ShieldForm');
+    const user = userEvent.setup();
+    const action = vi
+      .fn()
+      .mockResolvedValueOnce({ values: { name: 'combate' }, version: 3, error: 'Esta campanha já tem um escudo com este nome.', field: 'name', stale: false })
+      .mockResolvedValueOnce({ values: { name: 'Viagem' }, version: 5, error: 'Este escudo foi alterado em outro lugar.', field: null, stale: true })
+      .mockResolvedValueOnce({ values: { name: 'Viagem' }, version: 5, error: null, field: null, stale: false });
+    render(<ShieldForm labels={labels} initial={start} campaignId="c1" id="s1" cancelHref="/campaigns/c1/shields/s1" action={action} />);
+    const name = screen.getByLabelText('Nome') as HTMLInputElement;
+    await user.type(name, 'combate');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Esta campanha já tem um escudo com este nome.');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(name.getAttribute('aria-describedby')).toBe(alert.id);
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('combate');
+
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    const stale = await screen.findByText('Este escudo foi alterado em outro lugar.');
+    expect(stale.getAttribute('role')).toBe('alert');
+    expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Viagem');
+    expect(screen.getByLabelText('Nome').getAttribute('aria-invalid')).toBe('false');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect((action.mock.calls[2]?.[1] as FormData).get('version')).toBe('5');
+  });
+});
+
 describe('TierLabel (Story 3.7)', () => {
   afterEach(cleanup);
 
@@ -1267,15 +2128,134 @@ describe('TierLabel (Story 3.7)', () => {
     expect(container.textContent).toBe('Campanha: Sistema: Outros: Campaign: ');
     // The words are the scope's own ("shell.scope.*"), so a tier reads the same everywhere.
     expect(tierWord('other', en)).toBe(en('shell.scope.other'));
+    // Story 7.2: an entry the GM wrote reads "Personalizado" / "Custom", heard as its word too.
+    expect(tierWord('custom', pt)).toBe('Personalizado');
+    expect(tierWord('custom', en)).toBe('Custom');
+    expect(tierSpoken('custom', pt)).toBeNull();
   });
 
   it('is drawn on a reference line before its button, and not at all for a reference without a tier', () => {
     const t = translator('pt-BR');
-    const base = { materialName: 'Livro.pdf', sectionPath: [], page: 3, passageIds: ['p'], removed: false };
-    render(<References references={[{ ...base, number: 1, tier: 'system' }, { ...base, number: 2 }]} t={t} onOpen={() => undefined} />);
+    const base = { kind: 'passage' as const, materialName: 'Livro.pdf', sectionPath: [], page: 3, passageIds: ['p'], removed: false };
+    render(<References campaignId="c" references={[{ ...base, number: 1, tier: 'system' }, { ...base, number: 2 }]} t={t} onOpen={() => undefined} />);
     const items = screen.getAllByRole('listitem');
     expect(items[0]!.firstElementChild?.textContent).toBe('Sistema');
     expect(items[0]!.querySelector('[data-tier] + span + button')).not.toBeNull();
     expect(items[1]!.querySelector('[data-tier]')).toBeNull();
+  });
+});
+
+describe('useOnline (Story 6.2)', () => {
+  function Connection() {
+    return <p>{useOnline() ? 'online' : 'offline'}</p>;
+  }
+
+  it('follows navigator.onLine through the online and offline events', () => {
+    let onLine = false;
+    const spy = vi.spyOn(window.navigator, 'onLine', 'get').mockImplementation(() => onLine);
+    try {
+      render(<Connection />);
+      expect(screen.getByText('offline')).toBeTruthy();
+      onLine = true;
+      act(() => {
+        window.dispatchEvent(new Event('online'));
+      });
+      expect(screen.getByText('online')).toBeTruthy();
+      onLine = false;
+      act(() => {
+        window.dispatchEvent(new Event('offline'));
+      });
+      expect(screen.getByText('offline')).toBeTruthy();
+    } finally {
+      spy.mockRestore();
+      cleanup();
+    }
+  });
+});
+
+describe('NoteMove (Story 6.2 part B)', () => {
+  type MoveState = { serial: number; done: boolean; error: string | null };
+  const texts = { move: 'Mover', moveTo: 'Mover para', none: 'Esta campanha não tem outro escudo.', submit: 'Mover', cancel: 'Cancelar' };
+  const shields = [
+    { id: 's2', label: 'Combate' },
+    { id: 's3', label: 'Exploração' },
+  ];
+
+  it('opens a bordered select of the other Shields, posts the one chosen, and gives the focus back to "Mover" on cancel', async () => {
+    const { NoteMove } = await import('@/components/artifacts/NoteMove');
+    const user = userEvent.setup();
+    const action = vi.fn<(previous: MoveState, form: FormData) => Promise<MoveState>>(async (previous) => ({
+      serial: previous.serial + 1,
+      done: true,
+      error: null,
+    }));
+    const { container } = render(
+      <NoteMove campaignId="c1" artifactId="a1" inShield="No escudo «Escudo do Mestre»" shieldHref="/campaigns/c1/shields/s1" shields={shields} texts={texts} action={action} />,
+    );
+    expect(screen.getByRole('link', { name: 'No escudo «Escudo do Mestre»' }).getAttribute('href')).toBe('/campaigns/c1/shields/s1');
+    expect(screen.queryByRole('combobox')).toBeNull();
+
+    const opener = screen.getByRole('button', { name: 'Mover' });
+    await user.click(opener);
+    const select = screen.getByLabelText('Mover para') as HTMLSelectElement;
+    expect(document.activeElement).toBe(select);
+    expect(Array.from(select.options).map((option) => option.textContent)).toEqual(['Combate', 'Exploração']);
+    expect(screen.getByRole('button', { name: 'Mover' }).dataset.variant).toBe('solid');
+
+    // Cancel: the form closes, and the focus is back on the pill that opened it.
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByLabelText('Mover para')).toBeNull();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mover' }));
+
+    // Again, by keyboard: choose the second Shield and send it.
+    await user.keyboard('{Enter}');
+    await user.selectOptions(screen.getByLabelText('Mover para'), 's3');
+    await user.click(screen.getByRole('button', { name: 'Mover' }));
+    expect(action).toHaveBeenCalledTimes(1);
+    const sent = action.mock.calls[0]![1];
+    expect(sent.get('campaignId')).toBe('c1');
+    expect(sent.get('artifactId')).toBe('a1');
+    expect(sent.get('shieldId')).toBe('s3');
+    expect([...sent.keys()].sort()).toEqual(['artifactId', 'campaignId', 'shieldId']);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expectNoStyleAttribute(container);
+  });
+
+  it('says the campaign has no other Shield instead of a select, with no way to send', async () => {
+    const { NoteMove } = await import('@/components/artifacts/NoteMove');
+    const user = userEvent.setup();
+    const action = vi.fn<(previous: MoveState, form: FormData) => Promise<MoveState>>();
+    render(<NoteMove campaignId="c1" artifactId="a1" inShield="No escudo «Combate»" shieldHref="/x" shields={[]} texts={texts} action={action} />);
+
+    await user.click(screen.getByRole('button', { name: 'Mover' }));
+
+    expect(screen.getByText('Esta campanha não tem outro escudo.')).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mover' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByText('Esta campanha não tem outro escudo.')).toBeNull();
+    expect(action).not.toHaveBeenCalled();
+  });
+
+  it('shows a refusal under the form as an alert', async () => {
+    const { NoteMove } = await import('@/components/artifacts/NoteMove');
+    const user = userEvent.setup();
+    const action = vi.fn<(previous: MoveState, form: FormData) => Promise<MoveState>>(async (previous) => ({
+      serial: previous.serial + 1,
+      done: false,
+      error: 'Não encontrado.',
+    }));
+    render(<NoteMove campaignId="c1" artifactId="a1" inShield="No escudo «Combate»" shieldHref="/x" shields={shields} texts={texts} action={action} />);
+
+    await user.click(screen.getByRole('button', { name: 'Mover' }));
+    await user.click(screen.getByRole('button', { name: 'Mover' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Não encontrado.');
+    expect(screen.getByLabelText('Mover para')).toBeTruthy();
   });
 });

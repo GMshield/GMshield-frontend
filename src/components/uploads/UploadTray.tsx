@@ -352,7 +352,7 @@ function TrayItem({ row, texts, inBrowser }: { readonly row: TrayRow; readonly t
             {t.interrupted}
             {inBrowser ? ` ${fill(t.expires, { time: expiryTime(row.expiresAt, texts.language) })}` : null}
           </p>
-          {row.problem === null ? null : <p className={styles.note}>{problemText(row.problem, texts.errors)}</p>}
+          {row.problem === null ? null : <p className={styles.note}>{problemText(row.problem, texts.errors, texts.language)}</p>}
           {wrong ? (
             <p className={styles.note} role="alert">
               {fill(t.wrongFile, { name: row.name, size: formatSize(row.total, texts.language) })}
@@ -379,7 +379,7 @@ function TrayItem({ row, texts, inBrowser }: { readonly row: TrayRow; readonly t
       {row.kind === 'set' ? <SetImages row={row} texts={texts} /> : null}
       {row.kind === 'live' && row.state === 'failed' ? (
         <>
-          <p className={styles.note}>{problemText(row.problem, texts.errors)}</p>
+          <p className={styles.note}>{problemText(row.problem, texts.errors, texts.language)}</p>
           <div className={styles.actions}>
             <PillButton aria-label={fill(t.dismissName, { name: row.name })} onClick={() => dismiss(row.key)}>
               {t.dismiss}
@@ -453,7 +453,7 @@ function SetImages({ row, texts }: { readonly row: Extract<TrayRow, { kind: 'set
             .filter((image) => image.note !== null)
             .map((image) => (
               <p key={image.uploadId} className={styles.note}>
-                {fill(t.setFailed, { position: image.position, name: image.name, reason: problemText(image.note, texts.errors) })}
+                {fill(t.setFailed, { position: image.position, name: image.name, reason: problemText(image.note, texts.errors, texts.language) })}
               </p>
             ))}
           {wrong === null ? null : (
@@ -494,19 +494,19 @@ function FailedImage({ image, target, texts }: { readonly image: TraySetImage; r
     }
     setRefusal(null);
     const problem = await replaceImage(target, file);
-    setRefusal(problem === null ? null : problemText(problem, texts.errors));
+    setRefusal(problem === null ? null : problemText(problem, texts.errors, texts.language));
   }
 
   async function onSkip() {
     setBusy(true);
     const problem = await dropImage(target);
     setBusy(false);
-    setRefusal(problem === null ? null : problemText(problem, texts.errors));
+    setRefusal(problem === null ? null : problemText(problem, texts.errors, texts.language));
   }
 
   return (
     <>
-      <p className={styles.note}>{fill(t.setFailed, { position: image.position, name: image.name, reason: problemText(image.problem, texts.errors) })}</p>
+      <p className={styles.note}>{fill(t.setFailed, { position: image.position, name: image.name, reason: problemText(image.problem, texts.errors, texts.language) })}</p>
       {refusal === null ? null : (
         <p className={styles.note} role="alert">
           {refusal}

@@ -21,6 +21,15 @@ vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined, set: () => undefined }),
 }));
 
+/** F19: what `localStorage` held when the sign-out action ran. */
+const storedAtSignOut = vi.hoisted(() => ({ keys: null as string[] | null }));
+const signOut = vi.hoisted(() =>
+  vi.fn(async () => {
+    storedAtSignOut.keys = Object.keys(globalThis.localStorage);
+  }),
+);
+vi.mock('@/app/sign-in/actions', () => ({ signOutAction: signOut }));
+
 // Story 1.14: the browser upload module, reduced to what the shell hands it.
 type StartUpload = (file: File, options: { metadata?: Record<string, string> }) => { done: Promise<never>; abort: () => Promise<void> };
 const startUpload = vi.fn<StartUpload>(() => ({ done: new Promise<never>(() => undefined), abort: async () => undefined }));
@@ -66,12 +75,21 @@ function resizeTo(width: number): void {
   });
 }
 
-function shell(options: { language?: Language; sidebar?: 'open' | 'closed'; current?: typeof CURRENT | null; children?: ReactNode } = {}) {
+function shell(options: {
+  language?: Language;
+  sidebar?: 'open' | 'closed';
+  current?: typeof CURRENT | null;
+  administrator?: boolean;
+  administrationNeedsGoogle?: boolean;
+  children?: ReactNode;
+} = {}) {
   const language = options.language ?? 'pt-BR';
   return (
     <Shell
       preferences={{ theme: 'dark', language }}
       username="Mestre_Ana"
+      administrator={options.administrator}
+      administrationNeedsGoogle={options.administrationNeedsGoogle}
       current={options.current === undefined ? CURRENT : options.current}
       sidebar={options.sidebar ?? 'open'}
     >
@@ -329,6 +347,52 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(ptBR.shell.openMenu).toBe('Abrir menu');
   });
 
+  it('Story 9.1: an administrator\'s account menu links to "Administração", in both languages; nobody else\'s does', async () => {
+    const view = render(shell({ administrator: true }));
+    const link = () => document.querySelector('a[href="/administration"]');
+    expect(link()?.textContent).toBe('Administração');
+    view.rerender(shell({ administrator: true, language: 'en' }));
+    expect(link()?.textContent).toBe('Administration');
+    view.rerender(shell({ administrator: false }));
+    expect(link()).toBeNull();
+    view.rerender(shell());
+    expect(link()).toBeNull();
+  });
+
+  it('F15: an administrator signed in with a password reads, where the link would be, to sign in with Google; in both languages', () => {
+    const view = render(shell({ administrationNeedsGoogle: true }));
+    const link = () => document.querySelector('a[href="/administration"]');
+    // The account menu's panel, open or not.
+    const menu = () => document.getElementById(screen.getByRole('button', { name: /Mestre_Ana/ }).getAttribute('aria-controls')!)!;
+    expect(link()).toBeNull();
+    expect(menu().textContent).toContain('Para administrar, entre com o Google.');
+    view.rerender(shell({ administrationNeedsGoogle: true, language: 'en' }));
+    expect(menu().textContent).toContain('To administer, sign in with Google.');
+    // Signed in with Google: the link and no line; an ordinary account: neither.
+    view.rerender(shell({ administrator: true }));
+    expect(link()).not.toBeNull();
+    expect(menu().textContent).not.toContain(ptBR.shell.administrationNeedsGoogle);
+    view.rerender(shell());
+    expect(link()).toBeNull();
+    expect(menu().textContent).not.toContain(ptBR.shell.administrationNeedsGoogle);
+  });
+
+  it('F19: the account menu\'s "Sair" removes the drafts, modes and save cards before the sign-out runs', async () => {
+    const user = userEvent.setup();
+    localStorage.clear();
+    localStorage.setItem('gmshield:draft:c1:new:questions', 'Pergunta');
+    localStorage.setItem('gmshield:mode:c1:new:questions', 'draft');
+    localStorage.setItem('gmshield:save:t1', '{}');
+    localStorage.setItem('gmshield:rolls:a1:s1', '[]');
+    storedAtSignOut.keys = null;
+    render(shell());
+    await user.click(screen.getByRole('button', { name: 'Conta de Mestre_Ana' }));
+    await user.click(within(screen.getByRole('group', { name: ptBR.shell.accountMenu })).getByRole('button', { name: 'Sair' }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(storedAtSignOut.keys).toEqual(['gmshield:rolls:a1:s1']);
+    localStorage.clear();
+  });
+
   // Usability pass (2026-11-21): the account, the theme, the language and "Sair" are in the bar above the page.
   it('the account menu, in the bar, holds the account, the preferences and "Sair"; Esc closes it and gives focus back', async () => {
     const user = userEvent.setup();
@@ -351,8 +415,9 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(within(group).getByRole('button', { name: ptBR.preferences.themes.dark }).getAttribute('aria-pressed')).toBe('true');
     expect(within(group).getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('false');
     expect(group.textContent).toContain('Conectado comoMestre_Ana');
-    // No Account or Administration entry yet.
-    expect(within(group).queryByRole('link')).toBeNull();
+    // Story 8.4: "Conta" opens the Account page; it is the menu's one link for a user who is not an administrator (Story 9.1).
+    expect(within(group).getAllByRole('link')).toHaveLength(1);
+    expect(within(group).getByRole('link', { name: ptBR.shell.accountPage }).getAttribute('href')).toBe('/account');
 
     await user.keyboard('{Escape}');
     expect(menu.hidden).toBe(true);
@@ -364,6 +429,31 @@ describe('the signed-in shell (Story 1.11)', () => {
     await user.click(account);
     expect(menu.hidden).toBe(false);
     await user.click(screen.getByRole('heading', { name: 'Página' }));
+    expect(menu.hidden).toBe(true);
+  });
+
+  // Story 8.4: the shell stays across pages, so moving to another one ("Conta" among them) closes the account menu.
+  it('moving to another page closes the account menu', async () => {
+    const user = userEvent.setup();
+    const view = render(shell());
+    const account = screen.getByRole('button', { name: 'Conta de Mestre_Ana' });
+    const menu = document.getElementById(account.getAttribute('aria-controls')!)!;
+    await user.click(account);
+    expect(menu.hidden).toBe(false);
+
+    pathname = '/account';
+    view.rerender(shell());
+
+    expect(menu.hidden).toBe(true);
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    // Back on the page it was opened on, it stays closed.
+    pathname = '/questions';
+    view.rerender(shell());
+    expect(menu.hidden).toBe(true);
+    // It opens again with one press, and Esc still closes it.
+    await user.click(account);
+    expect(menu.hidden).toBe(false);
+    await user.keyboard('{Escape}');
     expect(menu.hidden).toBe(true);
   });
 
@@ -471,8 +561,11 @@ describe('the signed-in shell (Story 1.11)', () => {
     const narrow = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css('ScopePopover.module.css'))?.[1] ?? '';
     expect(narrow).toMatch(/\.trigger \{\s*display: none;/);
     expect(narrow).not.toMatch(/\.popover \{[^}]*display: none;/);
-    expect(css('ContextBar.module.css')).toMatch(/@media \(max-width: 767px\) \{\s*\.system,\s*\.separator \{\s*display: none;/);
+    expect(css('ContextBar.module.css')).toMatch(/@media \(max-width: 767px\) \{[\s\S]*?\.system,\s*\.separator \{\s*display: none;/);
     expect(css('ContextBar.module.css')).toMatch(/^\.bar \{[^}]*position: relative;/m);
+    // A phone: the campaign's name stays on one line, its end cut, never wrapped inside its words.
+    const phone = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css('CampaignSwitcher.module.css'))?.[1] ?? '';
+    expect(phone).toMatch(/\.bar \.triggerName \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
     const panel = /^\.panel \{([^}]*)\}/m.exec(css('ScopePopover.module.css'))?.[1] ?? '';
     expect(panel).toMatch(/position: absolute;/);
     expect(panel).toMatch(/z-index: 12;/);

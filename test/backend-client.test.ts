@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { FORWARDED_HEADERS, allowedHeaders, createBackendClient } from '@/server/backend/client';
+import { CLIENT_ADDRESS, FORWARDED_HEADERS, allowedHeaders, clientAddressFrom, createBackendClient, outgoingHeaders } from '@/server/backend/client';
 import { TEST_MODE_FRONTEND_CREDENTIAL } from '@/server/settings';
 
 import { startStandIn, type Running } from './support/servers';
@@ -82,6 +82,40 @@ describe('backend client', () => {
     expect(() => createBackendClient({ baseUrl: 'http://backend:8080', traceparent: TRACEPARENT })).toThrow(/GMSHIELD_FRONTEND_CREDENTIAL/);
   });
 
+  it('never forwards a browser\'s x-client-address, and sets it only from a literal IP (Story 8.5)', async () => {
+    const forged = new Headers({ 'x-client-address': '203.0.113.66', 'cf-connecting-ip': '203.0.113.66', accept: 'application/json' });
+    expect(outgoingHeaders(forged, CREDENTIAL).get(CLIENT_ADDRESS)).toBeNull();
+    expect(outgoingHeaders(forged, CREDENTIAL, '198.51.100.7').get(CLIENT_ADDRESS)).toBe('198.51.100.7');
+    expect(outgoingHeaders(forged, CREDENTIAL, '2001:db8::7').get(CLIENT_ADDRESS)).toBe('2001:db8::7');
+    expect(outgoingHeaders(forged, CREDENTIAL, 'not-an-ip').get(CLIENT_ADDRESS)).toBeNull();
+
+    const calls: Headers[] = [];
+    const fake = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      calls.push(new Headers(init?.headers));
+      return Response.json({ version: '1.0.0' });
+    });
+    const options = { baseUrl: 'http://backend:8080', traceparent: TRACEPARENT, fetch: fake as typeof fetch };
+    await createBackendClient(options).GET('/api/v1/version', { headers: { 'x-client-address': '203.0.113.66' } });
+    await createBackendClient({ ...options, clientAddress: '198.51.100.7' }).GET('/api/v1/version', {
+      headers: { 'x-client-address': '203.0.113.66' },
+    });
+    expect(calls[0]?.get(CLIENT_ADDRESS)).toBeNull();
+    expect(calls[1]?.get(CLIENT_ADDRESS)).toBe('198.51.100.7');
+  });
+
+  it('reads the visitor\'s address from the header the setting names, when it is one literal IP (Story 8.5)', () => {
+    const incoming = (value: string) => new Headers({ 'cf-connecting-ip': value, 'x-client-address': '203.0.113.66' });
+    expect(clientAddressFrom(incoming(' 198.51.100.7 '), 'cf-connecting-ip')).toBe('198.51.100.7');
+    expect(clientAddressFrom(incoming('2001:db8::7'), 'cf-connecting-ip')).toBe('2001:db8::7');
+    for (const value of ['', 'localhost', '198.51.100.7, 10.0.0.1', '198.51.100', 'unknown', 'fe80::1%eth0', 'fe80::1%25eth0']) {
+      expect(clientAddressFrom(incoming(value), 'cf-connecting-ip'), value).toBeNull();
+    }
+    // No setting, no incoming headers, or the header absent: no address.
+    expect(clientAddressFrom(incoming('198.51.100.7'), null)).toBeNull();
+    expect(clientAddressFrom(null, 'cf-connecting-ip')).toBeNull();
+    expect(clientAddressFrom(new Headers(), 'cf-connecting-ip')).toBeNull();
+  });
+
   it('builds an independent client for each request', () => {
     const a = createBackendClient({ baseUrl: 'http://backend:8080', traceparent: TRACEPARENT });
     const b = createBackendClient({ baseUrl: 'http://backend:8080', traceparent: TRACEPARENT });
@@ -92,7 +126,7 @@ describe('backend client', () => {
     running = await startStandIn();
     const client = createBackendClient({ baseUrl: running.url, traceparent: TRACEPARENT });
     const { data } = await client.GET('/api/v1/version', { headers: { cookie: 'session=secret', authorization: 'Bearer browser' } });
-    expect(data?.version).toBe('1.32.0');
+    expect(data?.version).toBe('1.91.0');
     const headers = running.requests[0]!.headers;
     expect(headers.traceparent).toBe(TRACEPARENT);
     expect(headers.cookie).toBeUndefined();

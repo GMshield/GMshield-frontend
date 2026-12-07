@@ -52,6 +52,13 @@ describe('boundaries', () => {
     }
   });
 
+  it('F19: only SignOutForm imports the sign-out action, so every "Sair" clears the browser drafts first', () => {
+    const importers = sources
+      .filter((path) => /\bimport\s[^;]*\bsignOutAction\b[^;]*\bfrom\b/.test(readFileSync(path, 'utf8')))
+      .map((path) => relative(ROOT, path));
+    expect(importers).toEqual(['src/components/SignOutForm.tsx']);
+  });
+
   it('no NEXT_PUBLIC_ variable exists', () => {
     for (const path of [...sources, join(ROOT, 'next.config.ts')]) {
       expect(readFileSync(path, 'utf8'), relative(ROOT, path)).not.toContain('NEXT_PUBLIC_');

@@ -37,8 +37,9 @@ at least two weeks old that day (hash-wasm 4.13.0 was nine days old, so 4.12.0).
 | `src/app/styles/tokens.css` | the design tokens: primitives, and the roles of each theme |
 | `src/app/globals.css` | base styles, the focus ring, reduced motion, the illustrated backdrop under its scrim |
 | `src/app/assets` | images bundled into `/_next/static`: `backdrop.webp`, the illustrated theme's backdrop |
-| `src/app/preferences-action.ts` | the Server Action that stores theme and language |
-| `src/app/sign-in` | the start of a sign-in (`google/route.ts`), the clearing of an ended session's cookie (`ended/route.ts`), the Server Actions of the username step and sign-out (`actions.ts`), the username page, and the allowlist of outcomes `/` may show (`notice.ts`) |
+| `src/app/preferences-action.ts` | the Server Action that sets the theme and language cookies and, signed in, stores them on the account (Story 8.4) |
+| `src/app/page.tsx`, `src/app/landing.module.css`, `src/components/landing` | the public landing page at `/` (Story 10.1): its navigation and its line drawings |
+| `src/app/sign-in` | the start of a sign-in (`google/route.ts`), the clearing of an ended session's cookie (`ended/route.ts`), the Server Actions of the username step and sign-out (`actions.ts`), the sign-in screen (`page.tsx`), the username page, and the allowlist of outcomes `/sign-in` may show (`notice.ts`) |
 | `src/app/auth/google/callback/route.ts` | the Route Handler Google redirects to; it relays the redirect to the backend |
 | `src/app/session/renew/route.ts` | renews the session token when the backend asks for it (`session.renewal_required`) and goes back to the page |
 | `src/app/api/v1/uploads/[[...path]]/route.ts` | the upload relay (Story 1.13): `/api/v1/uploads/**` streamed to the backend (`src/server/backend/upload-relay.ts`) |
@@ -50,7 +51,11 @@ at least two weeks old that day (hash-wasm 4.13.0 was nine days old, so 4.12.0).
 | `src/app/api/v1/campaigns/[id]/turns/route.ts`, `src/app/api/v1/turns/[id]/events/route.ts` | the question relay and the turn event stream relay (Story 2.4), over `src/server/conversations.ts`; `src/client/conversation.ts` is the browser's side |
 | `src/components/PageView.tsx` | one page of a material (Story 1.19): a picture with its text layer as SVG, or a text page |
 | `src/components/QualityReport.tsx`, `MaterialActions.tsx` | a material's quality report and the GM's actions on it (Story 1.20); the Server Action is `src/app/(signed-in)/files/[id]/actions.ts` |
-| `src/app/terms`, `src/app/privacy` | the draft terms of use and privacy notice, marked "Rascunho / Draft" |
+| `src/app/terms`, `src/app/privacy` | the terms of use and the privacy notice (Story 10.2), both drawn by `LegalText` |
+| `src/app/accept-terms` | the question to an account on an older version of the terms (Story 10.2) |
+| `src/terms.ts` | the version of the texts, a date, and how it is written |
+| `src/components/IncidentNotice.tsx`, `src/app/(signed-in)/administration/incident` | the security-incident line on every signed-in screen, and the administration tab that publishes, mails and withdraws it (Story 10.3) |
+| `src/components/FirstRunGuide.tsx`, `src/app/(signed-in)/first-run.tsx`, `src/app/(signed-in)/first-run-actions.ts`, `src/app/(signed-in)/first-run-state.ts` | the first-run guidance on the conversation screens while the account's `firstRun` is open, its Server Actions, and the Account page's "Guia de início" card that shows it again (Story 10.5) |
 | `src/components` | the base components, each with its CSS Module: `PillButton` (and `SolidPillButton`), `ConfirmationDialog`, `Notice`, `PreferencesForm`, `UsernameForm`; the page parts every page is built from (`PageHeader.tsx`: `PageHeader`, `PageSubtitle`, `Tabs`, `Card`, `EmptyState`, with `Page.module.css`) |
 | `src/components/notifications` | the notifications (usability pass): `NotificationsProvider` (toasts, the flash cookie's reader) and `NotificationCenter` (the bell and its list) |
 | `src/components/AccountMenu.tsx`, `useDisclosure.ts` | the account menu in the bar above the page (the account, theme, language, "Sair"), and the open, Esc and press-outside behaviour it shares with the bell and "Exibição" |
@@ -84,7 +89,10 @@ they sit in `src/`.
 - **Proxy.** Every answer except Next.js's static files (`/_next/static`, `/_next/image` and
   `/favicon.ico`) and the upload relay (`/api/v1/uploads`, below), which the proxy's matcher skips, carries `Cache-Control: no-store`,
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, a `Permissions-Policy` that
-  turns off camera, microphone and geolocation, and a Content-Security-Policy that
+  turns off camera, microphone and geolocation, `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Resource-Policy: same-origin` (security report F13; Google's sign-in is a full-page redirect, which
+  needs no opener), `Strict-Transport-Security: max-age=15552000` (6 months, no `includeSubDomains`, no `preload`)
+  only when the first `X-Forwarded-Proto` value is `https`, never over plain HTTP, and a Content-Security-Policy that
   allows the site's own origin only, with a new nonce per request for the inline scripts and
   styles of Next.js and `'wasm-unsafe-eval'` on scripts, which allows compiling WebAssembly (the upload's
   whole-file hash, hash-wasm) and no JavaScript eval (`frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`,
@@ -92,9 +100,18 @@ they sit in `src/`.
   redirect to Google). POST, PUT, PATCH and DELETE are refused with the 403 problem detail
   `request.cross_origin` unless `Origin` is the site's own origin, or, without `Origin`,
   `Sec-Fetch-Site` is `same-origin`. Behind a proxy that ends TLS, `X-Forwarded-Proto` gives the
-  scheme of the site's origin. The proxy also renews the session token (below), and names the
+  scheme of the site's origin. Before all of this, when `GMSHIELD_ALLOWED_HOSTS` is set (Settings) and the
+  frontend is not in test mode, a request whose `Host` is not in it gets the 421 problem detail
+  `request.misdirected`, so the site's origin is never built from a host the site does not serve; the upload relay,
+  a turn's event stream and the check relays answer the same 421 themselves, and `isSameOrigin` is false for such a
+  host. The proxy also renews the session token (below), and names the
   requested path in the request header `x-gmshield-path` (replacing any value the browser sent),
   which the signed-in layout reads to come back to the same page after a session ends.
+- **security.txt.** `GET /.well-known/security.txt` (RFC 9116, F13) answers `text/plain; charset=utf-8`:
+  `Contact: mailto:` the `GMSHIELD_CONTACT_EMAIL` address, `Expires` 365 days after `next build` (its time is written
+  into the code as `GMSHIELD_BUILT_AT` by `next.config.ts`, never read at the request), `Preferred-Languages: en, pt`,
+  and `Canonical: https://<host>/.well-known/security.txt` only when the first entry of `GMSHIELD_ALLOWED_HOSTS` is
+  a public host name without a port. An image older than a year serves an expired file: release it again.
 - **Health.** `GET /api/health` answers 200 `{"status":"UP"}` only when the backend's
   `/api/v1/version` is at least `MINIMUM_BACKEND_CONTRACT_VERSION` (`src/server/contract.ts`), and
   503 `{"status":"DOWN"}` otherwise or when the backend does not answer within 2 seconds.
@@ -112,8 +129,8 @@ they sit in `src/`.
   Browsers keep `__Host-` (`Secure`) cookies only over HTTPS or on localhost: over plain HTTP on
   another host the choice is silently dropped. Production is reached only through the HTTPS tunnel.
 - **Sign-in with Google (Story 1.9).** The backend alone talks to Google; the frontend relays.
-  - `/` signed out is the sign-in screen: "Continuar com Google" (the one solid pill), links to the
-    two drafts, and the preferences form. The pill is a plain form post to `POST /sign-in/google`
+  - `/sign-in` (`/` until Story 10.1) signed out is the sign-in screen: "Continuar com Google" (the one solid pill), links to the
+    two texts, and the preferences form. The pill is a plain form post to `POST /sign-in/google`
     (a Route Handler, so the browser always navigates in full): it asks the backend for an attempt
     (`POST /api/v1/sign-in/google`), keeps the attempt token in `__Host-gmshield-sign-in` (600 s)
     and answers 303 to the authorization URL, only when it is Google's
@@ -123,15 +140,15 @@ they sit in `src/`.
   - `GET /auth/google/callback` (a top-level GET, so the `SameSite=Lax` cookie comes along and the
     proxy's same-origin rule, which covers state-changing methods only, lets it through) sends the
     cookie's token with `state`, `code` or `error` to `POST /api/v1/sign-in/google/callback`. A known
-    account: the session token goes into `__Host-gmshield-session` and the visitor lands on `/`, or
-    on the page an ended session left (below). A first sign-in: `/sign-in/username`. Anything else: `/?signIn=<code>`, the attempt cookie
-    cleared. `/` shows only the codes listed in `src/app/sign-in/notice.ts`.
+    account: the session token goes into `__Host-gmshield-session` and the visitor lands on `/questions`, or
+    on the page an ended session left (below). A first sign-in: `/sign-in/username`. Anything else: `/sign-in?signIn=<code>`, the attempt cookie
+    cleared. `/sign-in` shows only the codes listed in `src/app/sign-in/notice.ts`.
   - `/sign-in/username`: the username and the acceptance of the terms and the privacy notice
     (`UsernameForm`, `useActionState`, which also works without JavaScript). A taken or invalid
     username, or unticked terms, come back under the field; an attempt that is over goes back to
     the sign-in screen.
-  - `/` signed in: `GET /api/v1/me` with the session token in `X-Session-Token` gives "Olá,
-    <username>", the preferences form and "Sair", whose action calls `DELETE /api/v1/session` and
+  - `/sign-in` signed in: `GET /api/v1/me` with the session token in `X-Session-Token`, then
+    `/questions`. "Sair" (in the account menu) calls `DELETE /api/v1/session` and
     clears the cookie. An ended session (`session.required`) goes through `GET /sign-in/ended`,
     which clears the stale session cookie and answers 303 to the sign-in screen with "Sua sessão
     terminou.".
@@ -162,19 +179,17 @@ they sit in `src/`.
     `next-router-prefetch`) before the proxy runs, so the proxy goes by `Sec-Fetch-Dest` and
     `Next-Action`, which reach it.
   - Only sign-in and renewal replace a token. When the backend answers `session.renewal_required`
-    (the account's seal version rose), `/` sends the browser to `GET /session/renew?next=/`, which
+    (the account's seal version rose), a page sends the browser to `GET /session/renew?next=<page>`, which
     renews, sets the cookie and goes back; any failure there ends at `/sign-in/ended`.
   - `/sign-in/ended?next=` keeps a safe `next` for an hour in `__Host-gmshield-return`; the next
     sign-in (Google's callback or the username step) lands there and clears it. A `next` that is not
     a path of this site (`//host`, `\`, a scheme, control characters) or that names `/sign-in`,
     `/auth`, `/api` or `/session/renew` becomes `/`.
-  - `/terms` and `/privacy` are short drafts in both languages, headed "Rascunho / Draft"; Epic 10
-    replaces them.
-- **The signed-in shell (Story 1.11).** `/` shows the sign-in screen to a signed-out visitor and
+- **The signed-in shell (Story 1.11).** `/sign-in` shows the sign-in screen to a signed-out visitor and
   sends a signed-in one to `/questions`. Every signed-in page lives in the route group
   `src/app/(signed-in)`, whose layout loads the account (`GET /api/v1/me`) and its current campaign
   (`src/server/library.ts`, `GET /api/v1/campaigns/current`) and handles `session.required` and
-  `session.renewal_required` as `/` does. The shell (`src/components/Shell.tsx`) is, in page and Tab
+  `session.renewal_required` as `/sign-in` does. The shell (`src/components/Shell.tsx`) is, in page and Tab
   order, the sidebar, the context bar ("system › campaign"; the campaign only under 768px) and the
   main column (centred, at most `--width-reading`), with a slot for one right panel.
   - The sidebar (`Sidebar.tsx`, a client component; its texts come translated from the server): the
@@ -322,8 +337,11 @@ they sit in `src/`.
   - The composer is a 48px pill textarea: Enter sends, Shift+Enter adds a line, and it grows to six lines (its `rows`
     by line count, and `field-sizing: content` where the browser has it; no style attribute). The send button is a
     48px outlined circle with an arrow, spoken "Enviar". The draft is kept per campaign in `localStorage`
-    (`gmshield:draft:<campaignId>`, every access in try/catch) and cleared on send. Under 768px the composer stays
-    pinned at the bottom (sticky) and answers use the body size.
+    (`gmshield:draft:<campaignId>`, every access in try/catch) and cleared on send. The unsent drafts, composer modes
+    and unsaved save cards (`gmshield:draft:*`, `gmshield:mode:*`, `gmshield:save:*`, `src/client/browser-drafts.ts`)
+    leave the browser when "Sair" is pressed (`SignOutForm`, before the Server Action) and when the sign-in screen or the
+    landing page shows without a session cookie (`ClearBrowserDrafts`, F19); the pending rolls (`gmshield:rolls:*`) stay. Under 768px the composer stays pinned at the bottom
+    (sticky) and answers use the body size.
   - On send the question shows at once in `--color-text-muted` with "Procurando nas fontes…" (no spinner). The browser
     posts it to `POST /api/v1/campaigns/{id}/turns` of this site (`postQuestion`, `src/client/conversation.ts`; the
     only `fetch` outside `src/server`, to a relative `/api/v1/` path, which `test/boundaries.test.ts` allows), whose
@@ -937,10 +955,848 @@ they sit in `src/`.
     `test/contrast.test.ts`. The stand-in backend answers `bookmarked: false` on its stored turn, 204 for a bookmark,
     and two saved answers (one of another campaign).
   - Deploy order: backend → frontend.
+- **The core vocabulary in every system (Story 4.1).** Public contract 1.33.0 (the minimum backend contract too).
+  - **Two more tabs** on a system's page, after "Materiais": "Registros" and "Propostas de ontologia" (`?tab=records`,
+    `?tab=proposals`; any other value is the campaigns tab). Each tab is a link, so each is reached and opened from the
+    keyboard.
+  - **"Registros"** lists the system's record types through `listRecordTypes` (`src/server/library.ts`, the backend's
+    `GET /api/v1/systems/{id}/record-types` with `limit` and `offset`): the eight core types first, in their fixed order.
+    A row (`recordTypeRow`, `systems/rows.ts`) is a core type's name in the interface's language
+    (`systems.recordTypes.<core>`: Regra, Magia, Item, Criatura, Ficha de personagem, Encontro, Masmorra, Nota; Rule,
+    Spell, Item, Creature, Character sheet, Encounter, Dungeon, Note), never its stored name, and its record count
+    ("1 registro", "N registros"). A row opens nothing until the records list exists (Story 4.3) and offers no action: a
+    core type can be neither renamed nor removed. The list is paged and has its own "Exibição" view (`recordTypes` in
+    the view cookie).
+  - **"Propostas de ontologia"** reads nothing and says in one sentence that there is nothing to review yet (Story 4.4
+    fills it).
+  - Strings `systems.page.records`, `.proposals`, `.recordTypeList`, `.noRecordTypes`, `.noProposals`,
+    `.recordsOne`, `.recordsOther`, `systems.recordTypes.*`, and the category `errors.categories.ontology` with
+    `errors.codes.ontology.core_record_type`, `.record_type_name_invalid` and `.record_type_name_taken`, in pt-BR and
+    en. The stand-in backend answers the eight core types, none with records.
+  - Deploy order: backend → frontend.
+- **Records found by type (Story 4.2 part A).** Public contract 1.34.0 (the minimum backend contract too).
+  - The quality report (`QualityReport`) gains, after its warnings, "Registros encontrados": a plain list of each
+    record type's name in the interface's language (`CORE_NAMES`, `src/record-types.ts`, shared with the records tab)
+    and its count, in the backend's order, or "Nenhum registro." when the version has none. A type this release does not know is left
+    out, never shown as its key. The warning `report.records_unread` says how many pages' records could not be read
+    (their passages were kept).
+  - The records tab's counts come from the backend unchanged: from contract 1.34.0 they are the records of the
+    system's accepted versions.
+  - Strings `material.report.records`, `.recordsNone`, `material.report.warning.records_unread.{one,other}` and
+    `errors.codes.ontology.record_type_in_use`, in pt-BR and en. The stand-in backend's report carries records of three
+    types and the unread warning.
+  - Deploy order: backend → worker → frontend.
+- **Browse records (Story 4.3 part A).** Public contract 1.35.0 (the minimum backend contract too).
+  - A row of the system's records tab opens `/systems/{id}/record-types/{typeId}`: the type's name as the title, the
+    system's name as the way back to its records tab, and the type's records (`listRecords`) in an `ItemList` with the
+    "Exibição" menu (view key `records`) and the pager; each row shows the record's name, with "material, p. N" as the
+    detail. An empty type says in one sentence that records come from accepted materials, with no action.
+  - A record row opens `/systems/{id}/records/{recordId}` (`getRecord`): the name under its record type (the way back
+    to the type's list), its fields as a two-column `<dl>` closed by a rule (none drawn when it has no field), then its
+    source references (`RecordReferences`), each a button that opens the source view (`SourceView`, ground
+    `{kind: 'record', systemId, recordId}`) at that page in the right panel, the reference's `passageIds` (the record's
+    passages on that page) marked as an answer's cited passages are; Esc gives focus back to the reference.
+  - Relays: `GET /api/v1/systems/{id}/records/{recordId}/pages/{page}` and `.../picture` (`relayRecordPicture`).
+  - Strings `systems.records.*` in pt-BR and en. The stand-in backend answers three records of a type, a record with
+    four fields and two references (the first names the passage of its version's text page), and that text page.
+  - Deploy order: backend → frontend.
+- **Records in library search (Story 4.3 part B).** Public contract 1.36.0 (the minimum backend contract too).
+  - A search result has a `kind`. A passage's row is as before; a record's row (`SearchPage`) shows the record's name
+    (label weight), its record type as a filled pill (`recordTypeName`, moved from `systems/rows.ts` to
+    `src/record-types.ts` with `CORE_KEYS` and `isCoreKey`), its tier and its place line (its first page), and is a link
+    to `/search/records/{recordId}` with the search's address (`searchRecordHref`), so its way back is the same search.
+    `isResult` (`src/client/search.ts`) checks both kinds; anything else makes the answer none.
+  - A type `<select>` sits beside the material select, listing "Todos os tipos" and the eight core types; a choice
+    starts a new search from page 1 with `type=<core key>` in the address (`search-address.ts`), sent as `recordType`
+    (`startSearch`, the relay `campaigns/[id]/searches`); it combines with the tier chips and the material, and the
+    sentence of an empty search names it. The page parses its address with `search-params.ts` (`searchAddressOf`), shared
+    with the record page.
+  - `/search/records/[recordId]` reads the record from the current campaign (`getCampaignRecord`,
+    `GET /api/v1/campaigns/{id}/records/{recordId}`): its name as the title, its record type as the subtitle, its fields
+    (`RecordFields`, shared with part A's page) and its references (`RecordReferences`, whose `ground` is now
+    `{kind: 'record', systemId, recordId}` or `{kind: 'scope', campaignId}`), each opening the source view on the scope's
+    ground with the record's passages marked. The way back is the search's address, labelled "Busca". A record outside
+    the scope, or no current campaign, is "Não encontrado."; another failure is a notice under the header.
+  - Strings `search.type` and `search.allTypes` in pt-BR and en. The stand-in backend's search leads with the record
+    "Fire Bolt" and answers it from the campaign as well.
+  - Deploy order: backend → worker → frontend.
+- **Records in answers (Story 4.3 part C).** Public contract 1.37.0 (the minimum backend contract too).
+  - A reference of the `done` event has a `kind` (`passage` or `record`; one without a kind reads as a place's). A
+    record's reference also has `recordId`, `recordType` (a core key), `name` and `fields`, as they were when the answer
+    was written (`isReference` checks both kinds, `isRecordReference` tells them apart). A `recordType` this
+    interface does not know is kept and shown as its key (`referenceTypeName`), so no reference or number is lost. A `citation` event names a
+    `passageId` or a `recordId`, exactly one (`parseCitation`).
+  - `marksOf`: a record's citation takes its record entry's number; a passage's citation only a place's reference
+    (a record's reference lists its passages too, for the source view).
+  - `References`: a record is its own numbered entry: its tier's pill, its name and its type's chip (`coreTypeName`),
+    its fields as `RecordFields` without the closing rule (`rule={false}`; names in label type, values in body type),
+    then its source line, which alone is a button and opens the source view at the record's first page on the turn's
+    ground, its passages marked; the name opens nothing. A removed source's line is struck through and opens nothing,
+    and its fields stay. The polite region says "name, type." before the source line. A passage's reference is one line
+    as before. No new string.
+  - The stand-in backend's answer also cites the Fire Bolt record (reference 3). The demo backend's "magia" question
+    answers with a passage and a record.
+  - Deploy order: backend → worker → frontend.
+- **Ontology proposals and terms (Story 4.4 part A).** Public contract 1.38.0 (the minimum backend contract too).
+  - The system page's last tab is "Ontologia" (`?tab=proposals`): "Propostas pendentes", the system's pending proposals
+    (`listSystemProposals`, paged on `?page=`), then "Termos aprovados" (`listTerms`, an `ItemList` with its own
+    "Exibição" key `terms`, paged on `?terms=`: `ListPaging.field`). Each says in one sentence when it is empty.
+  - `ProposalList` (`src/components/ProposalList.tsx`): a row shows the name, its kind, where it comes from ("De
+    {material}", "material removido", and the system on a material in several), a term's definition and the examples
+    with their pages, then "Aprovar", "Renomear" (an inline bordered field, then "Aprovar como"), "Mesclar" (a select of
+    the system's record types or terms of the same kind, `mergeTargets`, then "Mesclar") and "Rejeitar". Every control
+    is a button, a field or a select, so the row works from the keyboard; a decided row that held the focus hands it to
+    the next row's first pill.
+  - `decideProposalAction` (`src/app/(signed-in)/proposal-actions.ts`) posts the decision on the version read
+    (`decideProposal`), then `flash()`, `revalidatePath` of the system's and the material's pages and `refresh()`. A
+    stale answer shows "Este item mudou em outra aba." with "Ver a versão atual" (a refresh); any other refusal its
+    text (`ontology.name_taken`, `ontology.name_invalid`, `ontology.merge_target_invalid` are new texts).
+  - A material's page lists its pending proposals after the quality report (`listMaterialProposals`, paged on
+    `?proposals=`), with the same decisions; nothing shows while none is pending.
+  - The stand-in and the demo backend (`docs/tools/frontend-demo-backend.mjs`) answer proposals and terms.
+- **Records of approved types (Story 4.4 part B).** Public contract 1.39.0; the minimum backend contract stays 1.38.0,
+  since this release names any key and a backend of 1.38.0 sends core keys only (deploy the frontend before the
+  backend).
+  - A record type key is any `^[a-z][a-z0-9_]{0,31}$` (`isRecordTypeKey`). No contract field carries a type's name:
+    `typeLabel(key, types, t)` (`src/record-types.ts`) names a key by its core translation, else by the name of the
+    record type with that key in the list the screen read, else by the key itself.
+  - Search: `search/page.tsx` reads the campaign's system's record types (`systemRecordTypes`, every page); the type
+    select offers them (the core ones translated, then the approved ones by name; the core keys when unread, and the
+    address's own key when it is none of them), and a record result names its key from them. `?type=` takes any key.
+  - Answers: the conversation pages read the campaign's system's approved types (`getCampaign`, then
+    `systemRecordTypes`) and `References` names a cited record's key from them, for the eye and the screen reader.
+  - Quality report: a key that is not core follows the core types under its type's name ("Talento: 3"), read from the
+    record types of the material's systems only when the report has such a key; an unknown key shows as itself, never
+    left out. `RecordTypeOfRecord.core` may be null (an approved type), and the record page shows its stored name.
+  - The stand-in answers the approved type "Talento" in the system's record types, a `talento` search result and a
+    report count; the demo backend has it approved with three records (search "ataque", ask about a "talento").
+- **Correct a record (Story 4.5 part A).** Public contract 1.40.0 (the minimum backend contract too: a record's
+  `version` and the two `PATCH` routes are new; deploy the backend first).
+  - `RecordCorrection` (`src/components/RecordCorrection.tsx`), on a system's record page and on a search's record page:
+    the record's fields (`RecordFields`, its children) and "Corrigir" under them. "Corrigir" opens a form in their place
+    with the `SystemForm` bordered fields: the name, the type (a select of the page's system's record types, core and
+    approved, `systemRecordTypes`; the campaign's system on the search page), and each field as a name, a value and
+    "Remover campo", then "Adicionar campo", "Salvar" (the solid pill) and "Cancelar". The form takes the focus on the
+    name, a new field on its name, and "Corrigir" gets it back when the form closes; every control is a button, a field
+    or a select. A row is one column on a phone.
+  - `correctRecordAction` (`src/app/(signed-in)/records/actions.ts`) sends the name, type key and fields on the
+    version read (`correctRecord`, `correctCampaignRecord`), then `flash()` "Registro corrigido.", `revalidatePath` of
+    the systems' and the search's pages and `refresh()`. A stale answer reads the record again and answers `{stale,
+    currentVersion}`: the form keeps the GM's edits and says "Este item mudou em outra aba." with "Ver a versão atual"
+    (the page read again, the form closed) and "Manter a minha como nova versão" (the GM's edits sent again on the
+    current version).
+    Another refusal shows under its part: `record.name_invalid`, `record.type_invalid`, `record.fields_invalid`, and
+    `record.field_name_invalid` / `record.field_value_invalid` under the field their `index` names. The category
+    `record` is new.
+  - The stand-in answers both `PATCH` routes with the record at version 1; the demo backend
+    (`docs/tools/frontend-demo-backend.mjs`) corrects its records in memory, refuses the limits as the backend does, and
+    answers a save on an old version (two tabs) as stale; a name with "outra aba" in it plays another tab saving first.
+- **Delete a record (Story 4.5 part B).** Public contract 1.41.0 (the minimum backend contract too: the two `DELETE`
+  routes are new; deploy the worker, then the backend, then this frontend).
+  - `RecordCorrection` takes `deletion`: "Excluir", a danger `PillButton`, sits beside "Corrigir" on both record pages
+    and opens `ConfirmationDialog` as a campaign's delete does ("Excluir «{name}»?", what the delete does, "Excluir
+    registro"; "Cancelar" or Esc closes it and the focus goes back to "Excluir", which stays focusable with
+    `aria-disabled` while the delete runs). A refusal shows as an alert under the pills.
+  - `deleteRecordAction` (`src/app/(signed-in)/records/actions.ts`) sends no version (`deleteRecord`,
+    `deleteCampaignRecord`), then `flash()` "Registro excluído.", `revalidatePath('/', 'layout')` and `redirect`: to the
+    record type's list on a system's page (the type's id posted with it), back to the search on a search's page (its
+    posted address kept only when it is `/search?…`, else `/search`). A `request.not_found` (already deleted in another
+    tab) moves the page on the same way, without the toast. Messages `systems.records.delete.*`.
+  - The stand-in answers both `DELETE` routes with 204 from the contract; the demo backend deletes its records in
+    memory (lists, counts, record pages and search follow) and refuses a record named "Falha ao excluir" with 404.
+- **Write an artifact by hand (Story 5.1 part A).** Public contract 1.42.0 (the minimum backend contract too: the
+  three artifact routes are new; deploy the backend, then this frontend). `src/server/artifacts.ts` calls them:
+  `createArtifact`, `listArtifacts`, `getArtifact`, and `artifactsPage` (a list page with the record types in use).
+  - A campaign's page gains the tab "Artefatos" (`?tab=artifacts`, read only on that tab): "Novo artefato" (a solid
+    pill), then the campaign's artifacts newest first in `ItemList` (`viewKey="artifacts"`, paged with `listPage` and
+    `?page=`), each row the artifact's name and its record type (`typeLabel`: a core type translated, an approved one by
+    the name its system gives it), opening its page. The type chips (`Tabs variant="chips"`: "Todos", then each type in
+    use with its count, from the list's `types`) narrow it with `?type=`, which the page links keep. An empty campaign
+    says so in one sentence with "Novo artefato"; a type with none leads back to all.
+  - `/campaigns/[id]/artifacts/new` (`?type=` chooses the type, else a note) is `ArtifactForm`: the record's editable
+    body, `RecordFieldsEditor` (the name, the type among the campaign's system's record types, the field rows with
+    "Remover campo" and "Adicionar campo"), now shared with `RecordCorrection`, whose behaviour is unchanged; then
+    "Conteúdo", a bordered textarea; then "Salvar" and "Cancelar". `createArtifactAction`
+    (`campaigns/[id]/artifacts/actions.ts`) reads the post with `valuesOf` (moved with `fieldOf` to
+    `records/form-values.ts`, which both actions use), then `flash()` "Artefato salvo.", `revalidatePath('/',
+    'layout')` and `redirect` to the artifact's page. A `request.invalid` naming `params.field` shows its own text
+    (`artifacts.errors.*`, with its limits) under that part, the focus moved there, with what was typed kept.
+  - `/campaigns/[id]/artifacts/[artifactId]`: `PageHeader` (back to the artifacts tab, the type as the subtitle), the
+    fields (`RecordFields`), the content as plain text (line breaks kept, never HTML), and "Fontes", which says a
+    hand-written artifact has none.
+  - "Personagens" (`/characters`) lists the current campaign's character sheets (`?recordType=character_sheet`) the
+    same way, with "Nova ficha" (the form with `character_sheet` chosen); with no sheet, one sentence and "Nova ficha";
+    with no current campaign, one sentence and a link to the campaigns. Its rows and "Nova ficha" carry
+    `from=characters` (the only value taken), so the form's "Cancelar", the artifact page's way back and the page a save
+    opens lead back to "Personagens"; otherwise both pages lead back to the artifacts tab, labelled "Artefatos". The
+    new-artifact page is titled "Novo artefato" and an artifact's page by its name (`generateMetadata`). The placeholder
+    component is gone: no entry page is a placeholder any more.
+  - The system's and the campaign's delete dialogs (`SystemActions`, `CampaignDeleteAction`) name the artifacts that go
+    with the others, from the deletion counts' new `artifacts` (`systems.delete.*` and `campaigns.delete.*` gain
+    `{artifacts}`, `artifactsOne` and `artifactsOther`).
+  - Messages `campaigns.page.artifacts`, `artifacts.*`, `characters.*`, `feedback.artifactSaved`. The stand-in
+    answers the three routes (two character sheets and an item); the demo backend (`docs/tools/frontend-demo-backend.mjs`)
+    keeps artifacts in memory with the backend's checks.
+- **Save a draft through the save confirmation (Story 5.4 part A).** Public contract 1.48.0 (the minimum backend
+  contract too: the save routes and `saving` are new; deploy the backend, then this frontend).
+  - **The card.** `SaveConfirmation` (`src/components/conversation/SaveConfirmation.tsx`) under a draft that is done and
+    neither stopped nor silent (never while it streams), after the turn's actions: a surface card with a 1px accent
+    outline, "Salvar como artefato?", the bordered name and record type fields (`SystemForm.module.css`; the type list is
+    every core and approved type of the system, `saveTypes` from `conversation-pages.tsx` through
+    `artifactTypeOptions`, starting empty without a proposed type), then "Editar conteúdo" (`aria-pressed`; the draft
+    becomes a bordered textarea in place, `SaveContentField`), "Salvar" (solid, with its spinner) and "Agora não". The
+    proposal comes from `done.proposal` (`parseDone`), the state from a stored turn's `saving` (`savingOf`). A streamed
+    draft's card is said after the draft in the polite region; focus stays in the composer.
+  - **Saving.** `saveDraft` posts `{name, recordType, content?}` (the content only when edited) to the relay
+    `src/app/api/v1/turns/[id]/artifact/route.ts`. Saved: the toast "Artefato salvo." (`notify`), and the card becomes
+    the link "Salvo como artefato: «name»", which takes focus. A refusal naming a field shows on it (`artifacts.errors.*`),
+    the content one under the textarea, with what was typed kept; `conversation.turn_saved` (another tab) shows the link
+    and calls `router.refresh()`, whose new `stored` and `savedNames` the conversation merges.
+  - **Declining.** "Agora não" (`setSaveDecline(turnId, 'decline')`, relay `.../save-decline/route.ts`, `PUT`) hides the
+    card and puts "Salvar como artefato" in the actions, which takes focus and brings the card back (`DELETE`).
+  - **Unsaved edits** are kept per turn under `gmshield:save:<turnId>` (`SAVE_PREFIX`, every access in try/catch) until
+    saved or declined; reopened, they show (a kept content edit opens the textarea).
+  - **The artifact page.** The content is rendered by `AnswerMarkdown` with `hardBreaks` (a small remark step turns
+    single line breaks outside code into `br`; no package), "Fontes" lists a saved draft's references with `References`
+    (a removed source struck through, "fonte removida", no link; `noSources` when there are none), and a saved draft
+    links to its conversation. The conversation page reads the saved drafts' artifact names for their links.
+  - Messages `conversation.save.*`, `artifacts.page.conversation`, `errors.codes.conversation.turn_not_saveable` and
+    `turn_saved`. The stand-in answers the save (a saved draft artifact) and both decline routes, its stored draft is
+    offered with its proposal; the demo backend keeps each draft's save state.
+- **Shields in a campaign (Story 6.1 part A).** Public contract 1.55.0 (the minimum backend contract too: the Shield
+  routes are new; deploy the backend, then this frontend). `src/server/shields.ts` calls them: `listShields` (oldest
+  first) with `shieldsPage`, `getShield`, `createShield`, `renameShield`.
+  - A campaign's page gains the tab "Escudos" (`?tab=shields`, after "Escopo"): "Novo escudo" (a solid pill), then the
+    Shields in `ItemList` (`viewKey="shields"`, a new list of the view cookie, paged with `?page=`), each opening its
+    screen. The first Shield is unnamed (`name: null`) until renamed, and is shown as "Escudo do Mestre" / "GM's Shield"
+    (`shieldName` in `campaigns/rows.ts`).
+  - Three routes: `/campaigns/[id]/shields/new`, `/campaigns/[id]/shields/[shieldId]` (`PageHeader` back to the tab,
+    "Renomear", and the `EmptyState` "Este escudo ainda não tem notas.") and `/campaigns/[id]/shields/[shieldId]/edit`.
+    Both forms are `ShieldForm` (a bordered name field; the rename starts from the stored name, the default name only
+    as the placeholder). `createShieldAction` and `renameShieldAction` (`campaigns/[id]/shields/actions.ts`) `flash()`,
+    `revalidatePath('/', 'layout')` and open the Shield's screen; `request.shield_name_invalid` and
+    `request.shield_name_taken` show under the name, and a stale rename brings the current name and version back.
+  - Messages `campaigns.page.shields`, `shields.*`, `feedback.shieldCreated` and `shieldRenamed`. The stand-in answers
+    the four routes (an unnamed first Shield and "Combate"); the demo backend keeps each campaign's Shields.
+- **Delete a Shield (Story 6.1 part B).** Public contract 1.56.0 (the minimum backend contract too). `shieldDeletion`
+  reads what goes (`{notes, rolls, last}`; the counts are 0 until notes and rolls exist) and `deleteShield` deletes at once
+  (204).
+  - The Shield's screen reads the preview with the Shield and puts `ShieldDeleteAction`, a danger "Excluir", last in
+    the header after "Renomear". For the campaign's only Shield (`last`) a press opens no dialog and shows "Uma campanha
+    precisa de pelo menos um escudo." under the pill (`role="alert"`). Otherwise it opens `ConfirmationDialog`, which
+    says "O escudo está vazio." when both counts are 0, else "Vão junto: {n} notas e {n} rolagens deste escudo." (One and
+    Other forms), or names them in words when the preview could not be read.
+  - `deleteShieldAction` (`campaigns/[id]/shields/actions.ts`) `flash()`es "Escudo excluído.", revalidates the layout
+    and opens the campaign's `?tab=shields`. A `request.last_shield` (another tab deleted the other Shield meanwhile)
+    comes back as the same inline reason with no toast; a `request.not_found` (already gone) moves to the tab with no
+    toast. No delete control in the tab's rows.
+  - Messages `shields.delete.*`, `feedback.shieldDeleted` and `errors.codes.request.last_shield`. The stand-in answers
+    the preview (no notes, no rolls, not the last) and the deletion (204; 202 from Story 6.2 part B); the demo backend
+    refuses the last Shield.
+- **Notes in a Shield (Story 6.2 part A).** Public contract 1.57.0 (the minimum backend contract too: the note routes
+  and `shieldId` are new; deploy the backend, then this frontend). A note is an artifact of type `note` that names its
+  Shield (`shieldId` on `Artifact` and `ArtifactSummary`). `src/server/shields.ts` adds `listShieldNotes` (newest first)
+  with `shieldNotesPage`, and `createShieldNote`.
+  - The Shield's screen puts "Nova nota" first in the header (the screen's one solid pill), then "Renomear" and
+    "Excluir", and lists the Shield's notes in `ItemList` (`viewKey="notes"`, a new list of the view cookie, paged with
+    `?page=`), each row the note's title opening its artifact page (`noteRow` in `campaigns/rows.ts`); with no note it
+    keeps the `EmptyState` "Este escudo ainda não tem notas.".
+  - `/campaigns/[id]/shields/[shieldId]/notes/new` is `NoteForm` ("Título" and "Texto", bordered; "Salvar nota").
+    `createNoteAction` (`campaigns/[id]/shields/actions.ts`) `flash()`es "Nota «…» criada.", revalidates the layout and
+    opens the note's artifact page; a title or text outside its limits shows under its field (`shields.notes.errors.*`).
+  - The artifact page reads the Shield of a held note and says "No escudo «Nome»", a link to its screen; its editor
+    gets that one type, which `RecordFieldsEditor` shows as fixed text (no select) with a hidden `recordType`.
+    `request.note_type_fixed` (a retype the backend refuses) shows under the editor.
+  - Offline: `useOnline` (`navigator.onLine` with the `online`/`offline` events; online while rendering on the server).
+    While it is false, `ArtifactEditor` and `NoteForm` show "Sem conexão" (`role="status"`), make their save pills
+    `aria-disabled` and send nothing (also "Manter a minha como nova versão"); what was typed stays in their state, and
+    saving works again once the connection is back. Nothing is written to browser storage.
+  - Messages `shields.notes.*`, `feedback.noteCreated`, `artifacts.edit.offline` and
+    `errors.codes.request.note_type_fixed`. The stand-in answers the two routes (the first Shield's one note, "Pistas da
+    cripta", whose artifact page reads as itself) and gives every other artifact `shieldId: null`; the demo backend
+    keeps each Shield's notes.
+- **Move a note, and delete a Shield with its notes (Story 6.2 part B).** Public contract 1.58.0 (the minimum backend
+  contract too: the move route is new and a Shield's deletion answers 202; deploy the backend, then this frontend).
+  `src/server/artifacts.ts` adds `moveNote` (`PUT …/artifacts/{artifactId}/shield` `{shieldId}`), and
+  `src/server/shields.ts` adds `everyShield` (the campaign's whole Shield list, 50 a call).
+  - On a held note's current-version page, `NoteMove` (`components/artifacts/NoteMove.tsx`) puts a "Mover" pill in the
+    "No escudo «…»" block. It opens an inline form: a bordered select of the campaign's other live Shields ("Mover
+    para"), a solid "Mover" and "Cancelar" (the focus goes to the select, and back to "Mover" on cancel); with no other
+    Shield it says "Esta campanha não tem outro escudo." instead of the select. An earlier version's page shows the line
+    alone and reads no Shield list. When the list cannot be read, the line shows without the pill.
+  - `moveNoteAction` (`campaigns/[id]/artifacts/actions.ts`) `flash()`es "Nota «…» movida.", revalidates the layout
+    and refreshes; the page stays and is read again under the new Shield (the block mounts again by its key). A refusal
+    shows under the form as an alert; a `request.not_found` (a Shield deleted or a note moved meanwhile) also reads the
+    page again, so a Shield that is gone leaves the select.
+  - A Shield's deletion is the backend's recorded process: its dialog names the real counts (`notes` counts the
+    Shield's live notes), and the 202 counts as success with the same toast and redirect (`call` reads any 2xx as done).
+    The Shield and its notes leave every list at once.
+  - Messages `shields.notes.move.*` and `feedback.noteMoved`. The stand-in answers the move (the note held by
+    "Combate"), previews one note, and the deletion with 202; the demo backend moves a note between a campaign's
+    Shields and deletes a Shield with its notes.
+- **Roll dice in the browser (Story 6.3).** Frontend only: no contract, backend or worker change. The dice roller is
+  the only part of GMshield that works offline: once a Shield's screen has loaded, rolling needs no connection, because
+  it makes no request, calls no Server Action and writes nothing to browser storage (Story 6.4 keeps the rolls).
+  - `src/dice.ts` is the one place for the dice rules, which Story 6.4's backend check copies. `DICE` (d4, d6, d8, d10,
+    d12, d20, d100), `parseFormula(text)` (a `Formula` with its normalised `text` and `terms`, or null), `singleDie`,
+    `roll(formula, random?)` (each die's result in the formula's order, and the total), `drawDie(sides, random?)` and
+    `rollSentence(roll, template)`. The grammar: a sum of terms joined by `+` or `-` ("1d8+2d6+3", "4d6-1", "d20"); a
+    term is a dice group `[N]dS` (no N means 1) or a whole-number modifier; the first term has no sign and at least one
+    dice group is needed. Terms come in any order and number: a modifier may come first ("3+1d6"), a dice group may be
+    subtracted ("2d6-1d4"), and several modifiers are allowed and kept as written. S is 4, 6, 8, 10, 12, 20 or 100, N
+    runs from 1 to 100 and a modifier from 0 to 1000, with at most 100 dice in all; the number of terms is not capped.
+    Numbers have no leading zero ("02d6", "2d06", "2d6+03" are refused). White space (tabs and line breaks too) may
+    stand only at either end and around a `+` or `-` (" 2D6 + 3 "); inside a term it is refused, between two digits
+    ("1d10 0", "2d6+1 0", "1 2d6"), between a digit and `d` ("1 d12") or between `d` and a digit ("1d 12"). `D` reads as
+    `d`. The normalised form (no white space, the count written, "1d20") is what the screen shows.
+  - Each die is drawn by rejection sampling over `Uint32` values from `crypto.getRandomValues` (`cryptoUint32`, the
+    default `random`): a value at or above the largest multiple of S under 2^32 is drawn again, so there is no modulo
+    bias. `Math.random` is never used.
+  - `DiceRoller` (`components/DiceRoller.tsx`, a client component with labels translated on the server) is a `Card`: a
+    row of 44px square die buttons (`--radius-md`, each rolling one die of its kind), then the bordered "Fórmula" field
+    and an outlined "Rolar" pill (Enter submits). Only the latest roll shows, at once and with no animation: its formula,
+    the total in the title type and the dice beside it in muted text. A polite live region says it as one sentence,
+    "2d6+3: 4, 5, total 12", again for an identical roll (the sentence is a new node each time). A formula that does not
+    read keeps its text, gets `aria-invalid` and "Use o formato 2d6+3." under it (`role="alert"`, `aria-describedby`),
+    rolls nothing and leaves the last result; the message clears when the text changes or a die button rolls.
+  - The Shield's screen puts the roller first, under the header, in the page's order and on screen: a side column on
+    the left of the notes once the main column itself is at least 50rem wide (a container query, so a docked sidebar or
+    an open source view counts; the roller gets 26rem, the notes at least 22rem), so the paged notes beside it do not
+    push the page into scrolling; above the notes when narrower (on a phone the controls wrap with no sideways scroll).
+    It stays when the notes cannot be read.
+  - Messages `shields.dice.*` (`title`, `formula`, `roll`, `invalid`, `sentence`, `die`). The stand-in and the demo backend
+    need no change.
+- **Keep the rolls (Story 6.4 part A, public contract 1.59.0).** The backend stores each roll with its Shield; the
+  browser still draws the dice and shows each roll at once.
+  - Every roll gets a key from `crypto.randomUUID()` and goes, with its normalised formula, results, optional label and
+    time (`toISOString()`), through the relay `src/app/api/v1/campaigns/[id]/shields/[shieldId]/rolls/route.ts` (POST,
+    and GET and DELETE for the log; same origin, the session cookie, ids checked, a body of the wrong shape or a
+    malformed `limit`/`cursor` refused as `request.invalid` before the backend) and `src/client/rolls.ts`
+    (`sendRoll`, `readRolls`, `clearRolls`), never a Server Action. The relay answers 201 for a roll stored now and 200
+    for one already held under its key (`src/server/shields.ts` `keepRoll` keeps the backend's status); `listRolls` and
+    `clearRolls` sit beside it.
+  - `DiceRoller` gains the optional "Rótulo" field beside "Fórmula" (at most 80 characters): it applies to the next roll,
+    from a die button or the formula, and empties after it. Its props now name the campaign, the Shield, the
+    interface's language and `firstPage`, the newest 10 stored rolls the Shield's page reads with the Shield (null when
+    that read fails: the roller still works and the log says "Não foi possível carregar as rolagens salvas.").
+  - `RollLog` (`components/RollLog.tsx`), under the latest result: the newest 10 lines and "Mostrar mais" for 10 more
+    (from the rolls already in memory, else the next stored page by cursor). A line is the time (hour:minute in the
+    browser's own time zone, with the day and month when not from today; it shows once the page runs in the browser),
+    the label, the formula, the dice and the total. A roll not confirmed yet reads "ainda não salva"; a refusal or no
+    answer makes it "não foi possível salvar" with a 44px remove control named "Remover a rolagem {formula} das
+    {time}" (part A kept it in memory only; part B below adds the pending list and resending). An empty log reads
+    "Nenhuma rolagem ainda.". "Limpar rolagens" (shown while the log holds something) opens the 440px confirmation,
+    titled with the count ("Limpar 3 rolagens?"); confirming clears the stored rolls and the log and says
+    "Rolagens limpas." in a toast. The log merges the stored pages and this visit's rolls once each by key, newest
+    first (part B adds this browser's waiting rolls).
+  - Messages `shields.dice.*` gain `label`, `log`, `empty`, `unsaved`, `failed`, `remove`, `more`, `moreFailed`,
+    `loadFailed`, `clear`, `clearTitle`, `clearConsequence`, `clearConfirm`, `cleared`, `clearFailed`, `rollsOne` and
+    `rollsOther`. `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.59.0. The stand-in lists one stored roll, answers a roll sent
+    with it (201) and counts it in the deletion preview; the demo backend keeps the rolls of each Shield in memory.
+- **Rolls that wait and are sent again (Story 6.4 part B, AD-31, public contract 1.60.0).** A roll the backend has not
+  confirmed stays in this browser and is sent again (no Service Worker, never a cookie).
+  - `src/client/pending-rolls.ts` holds the list and the one sender, and keeps nothing else in browser storage. Each
+    Shield's list is in `localStorage` under `gmshield:rolls:{accountId}:{shieldId}`, an array of `{key, campaignId,
+    formula, results, total, label, rolledAt, state: 'pending' | 'refused'}`. Every read and write is guarded: when
+    storage cannot be reached or a write fails, the list lives in the tab's memory (part A's behaviour); malformed data
+    under a key is ignored. Without an account id (the account could not be read) the list is the tab's only.
+  - `addPending` writes a new roll as `pending` before its POST; `flush(accountId)` sends every pending roll of the
+    account, across its Shields, through `sendRoll` (15 s timeout), never the same key twice at once in one tab (another
+    tab may send it too; the backend answers a held key with the stored roll, so a repeat is harmless), and nothing
+    while `navigator.onLine` is false. 200 or 201 removes the roll; 400, 404 or 409 (with or without a problem body)
+    makes it `refused`, kept until the GM removes it (`removeRoll`): nothing leaves storage without the GM, so a stale
+    tab of another account or a proxy's 404 never deletes a roll (refused rolls of a Shield deleted elsewhere may stay
+    unseen). 401, another status, a timeout or no connection keeps it `pending`. `subscribe` (for
+    `useSyncExternalStore`, with the `storage` event for other tabs), `pendingFor`, `sendingFor`, `onOutcome`,
+    `dropShield` and `restoreRolls` serve the screen. Another account's lists are never read, sent or removed; signing
+    out leaves them in place.
+  - `PendingRollsSync` (`components/PendingRollsSync.tsx`), in the signed-in layout with `Me.id`, flushes when the
+    layout mounts (a full page load: the next sign-in, or a tab closed before its rolls were saved; a client navigation
+    keeps it mounted), on `online`, when the tab becomes visible, and every 30 s while it is visible (a flush with
+    nothing pending or offline does nothing); it renders nothing. The layout and the Shield's page share one read of the
+    account per request (`requestAccount`, a React `cache()`), which gives `DiceRoller` its `accountId`.
+  - `DiceRoller` keeps each new roll with `addPending`, then flushes; it also flushes when it opens and on `online`. The
+    log merges the stored rolls with this browser's pending and refused rolls of the Shield, once each by key: a
+    pending one reads "ainda não salva", a refused one "não foi possível salvar" with its remove control. The marks
+    follow the sender's results with no reload. While `useOnline()` is false, "Sem conexão. As rolagens serão salvas
+    quando ela voltar." stands above the log's lines (`shields.dice.offline`). "Limpar rolagens" waits while a roll of
+    the Shield is in flight in this tab, and confirming checks again; its dialog counts the waiting rolls, and confirming
+    drops them from storage before the DELETE and puts them back, each as it was, when the clear fails.
+  - `useRefreshWhileMoving` no longer refreshes while the browser is offline: a `router.refresh()` offline throws the
+    page to the browser's error page, which took the Shield's screen away from offline rolling.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.60.0 (`Me.id`); the stand-in answers the contract's example id.
+- **The party's size and level (Story 7.1, public contract 1.61.0).** A campaign's overview shows "Jogadores" and "Nível
+  do grupo" in its details (`Campaign.partySize`, `partyLevel`; "Não definido", muted, while not set), then, while
+  either is not set, one sentence on what they are for (fitting loot and encounters to the group), and "Alterar".
+  - `PartyForm` (`components/PartyForm.tsx`, the `MaterialPlace` model) opens an inline form with two bordered fields
+    (`SystemForm.module.css`), side by side from 768px; empty means not set. They are text boxes with the number
+    keyboard (`inputMode="numeric"`), because a number input posts a letter as empty, which here would clear the value.
+    The level's hint says "Na maioria dos sistemas, de 1 a 20; suplementos podem ir além.": a recommendation, never a
+    refusal.
+  - `changePartyAction` (`campaigns/actions.ts`) sends `{version, size|null, level|null}` through
+    `changeCampaignParty` (`PUT /api/v1/campaigns/{id}/party`). A value that is not digits only (a letter, a sign, or a
+    decimal such as "4.0", "2,5" or "1.000") is refused beside its field before the backend is called; the backend
+    checks the range. On success
+    `flash('success', "Grupo salvo. Vale a partir da próxima pergunta.")` and `refresh()`; the form closes and focus
+    goes back to "Alterar". `request.party_size_invalid` / `request.party_level_invalid` stay beside their field; a stale
+    version re-reads the campaign and keeps the form open on its current values with `campaigns.party.stale`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.61.0. The stand-in's starter campaign has no party, and a party change
+    answers 4 players at level 5; the demo backend keeps each campaign's party in memory, with a stale 409.
+- **Check a rule against the rules in play (Story 7.5 part A, public contract 1.64.0).** A rule artifact's page (its
+  newest version of type `rule`, in its own campaign) has "Conflitos" (`RuleCheckSection`) after "Substituição", on
+  every version shown: before any check one sentence and "Verificar conflitos"; pending "Verificando as regras em
+  escopo…", the page read again every 5 s (`useRefreshWhileMoving`); done with none "Nenhuma regra em escopo contradiz
+  esta."; each conflict a row with the warning-coloured "conflito", the record's name, the sentence, its reference (as
+  `References` draws one) and "Marcar como substituição" (`setOverrideAction`, only for a live record of the system
+  tier, its refusal shown in that row) and "Editar" (opens the page's
+  `ArtifactEditor` through `openArtifactEditor`; none on an earlier version's page); a failure one sentence by its code;
+  a check of an older version names it; "Verificar de novo", while pending too (a check no worker takes can be
+  started again). `startRuleCheckAction` (`startRuleCheck`,
+  `POST …/rule-checks`) toasts "Verificação de conflitos iniciada." (`artifacts.ruleCheck.*`, `feedback.ruleCheckStarted`).
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.64.0. The stand-in's artifacts have `ruleCheck: null`, and a check answers
+    202 with an id.
+- **Check a rule before it is saved (Story 7.5 part B, public contract 1.65.0).** The conflict rows are one component,
+  `RuleCheckRows`, used by the page's "Conflitos", a draft's save card and the hand-written form; `RuleCheckResult`
+  draws a check of a rule not saved yet with three pills per conflict ("Marcar como substituição", only on a live record
+  of the system tier; "Editar"; "Salvar assim"). `useRuleCheck` starts it (`client/ruleCheck.ts` → `POST
+  /api/v1/campaigns/{id}/rule-checks`, relayed by `createUnsavedRuleCheck`) and reads it every second (`GET
+  /api/v1/rule-checks/{id}`, relayed by `getRuleCheck`) until done or failed; after 90 s it stops and says "A
+  verificação continua; o resultado aparece na página do artefato depois de salvar." A 404, 401 or 403 read ends it
+  failed; an outage is read again. Nothing of the check is kept in the browser. On the card and the form
+  `artifact.override_target` reads `artifacts.ruleCheck.overrideTarget` (there is no list to pick from).
+  - Save card (`DraftRuleCheck`, type `rule` only): checked when the card appears, when the type becomes `rule` and
+    when the GM leaves the content editor (`SaveContentField` blur) with the content changed since the last check; the
+    editor itself still never closes (Story 5.4). Every save of a rule sends the newest `ruleCheckId`, waiting only
+    for a start under way to be answered (its 202, never the result); the pills keep the focus (no mousedown focus
+    change), so a click right after editing acts;
+    "Marcar como substituição" saves with `overrides`, "Editar" opens the content editor, "Salvar assim" saves. The
+    `/turns/{id}/artifact` relay passes `ruleCheckId` and `overrides` on; an override refusal reads as the override's
+    own text.
+  - Hand-written form (`ArtifactForm`, Q2 = A): for a rule the first "Salvar" only checks and shows the result in place,
+    with "Salvar assim" at once; it and "Salvar" then post the hidden `ruleCheckId` ("Salvar assim" and the override
+    wait for a start under way to be answered), and "Marcar como substituição" adds
+    `overrides` for that one post (`createArtifactAction` passes both). "Editar" focuses "Conteúdo"; any change of the
+    name, type, a field or the content hides the result, so the next "Salvar" checks again. A check refused as
+    `request.invalid` lets the save itself say what is wrong. Other types save as before.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.65.0. The stand-in answers a check of an unsaved rule with the same id, and
+    reads it done with no conflict and no version.
+- **Check an artifact's balance against content of the same level (Story 7.6 part A, public contract 1.66.0).** The
+  page of an artifact of its own campaign whose newest version is of an offered type (`balanceOffered` in
+  `record-types.ts`: the core item, spell and creature, and every approved type; never a rule, note, encounter, dungeon
+  or character sheet) has "Equilíbrio" (`BalanceCheckSection`) after "Conflitos", on every version shown: before any
+  check one sentence and "Verificar equilíbrio"; pending "Comparando com o conteúdo do mesmo nível…", the page read
+  again every 5 s (`useRefreshWhileMoving`), with no pill until the check has shown pending for 90 s (`STUCK_MS`), when
+  "Verificar de novo" comes back; done, its result (`BalanceCheckResult`, reusable by part B's save card): a verdict
+  reads "Nível: {level}", one line per value (the word "dentro", "acima" or "abaixo", the value's name and the model's
+  line on the range; with none, "Nenhum valor deste conteúdo aparece nos registros comparados."), then "Comparado com" and
+  the records as `References` draws them; `too_few` reads the level, "Há menos de três registros do mesmo nível em
+  escopo, então não há veredito." and the records found; `no_level` reads "As fontes em
+  escopo não dão um nível ou patamar para este conteúdo."; a failure one sentence by its code; a check of an older
+  version names it. `shownBalanceCheck` (`balanceCheckView.tsx`) prepares it. `startBalanceCheckAction`
+  (`startBalanceCheck`, `POST …/balance-checks`) toasts "Verificação de equilíbrio iniciada."; `balance_check.not_offered`
+  reads `artifacts.balanceCheck.notOffered` (`artifacts.balanceCheck.*`, `feedback.balanceCheckStarted`).
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.66.0. The stand-in's artifacts have `balanceCheck: null`, and a check
+    answers 202 with an id.
+- **Check a finished draft's balance on its save card (Story 7.6 part B, public contract 1.67.0).** While a draft's save
+  card has an offered type (`balanceOffered`; a type not chosen yet is not one), `DraftBalanceCheck` compares its name,
+  type and content (no fields) with the content of the same level in scope: when the card appears, when the type becomes
+  an offered one or changes to another offered one, and when the GM leaves "Editar conteúdo" with the content changed
+  since the last check. "Equilíbrio" shows in the card's result area (the `checks` slot, beside `DraftRuleCheck`; a rule
+  is never offered, so one of the two shows at most): pending "Comparando com o conteúdo do mesmo nível…", part A's
+  `BalanceCheckResult` once done, a failure's sentence, and after 90 s "A verificação continua; o resultado aparece na
+  página do artefato depois de salvar." (`artifacts.balanceCheck.continues`). No row action. `useBalanceCheck` polls
+  every second (a 404, 401 or 403 read ends it failed). "Salvar" never waits for it: each save of an offered type sends
+  the newest `balanceCheckId`, waiting only for a start under way to be answered. The browser calls
+  `startBalanceCheck`/`readBalanceCheck` (`client/balanceCheck.ts`) through the relays
+  `POST /api/v1/campaigns/{id}/balance-checks` and `GET /api/v1/balance-checks/{id}`; the draft-save relay passes
+  `balanceCheckId` on. The hand-written form does not check balance. The rule check's client, hook and relays now share
+  `client/unsavedCheck.ts`, `components/artifacts/useUnsavedCheck.ts` and `server/check-relay.ts` with it.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.67.0. The stand-in answers a check of a draft with the same id, and reads it
+    done with no level, of no version.
+- **Sign up with a password and confirm the address (Story 8.1 parts A and B, public contracts 1.68.0 and 1.69.0).** `/sign-in` asks the backend
+  whether password sign-up is open (`signUpOpen`, `GET /api/v1/sign-up`; false when closed, refused or unreachable) and,
+  only then, links "Criar conta com e-mail e senha" to `/sign-up`. `/sign-up` shows `SignUpForm` (username, email,
+  password with its rules as hints, the terms with both texts linked, and "Criar conta", the screen's one solid pill),
+  then "ou" and "Continuar com Google" (the same plain post to `/sign-in/google`, an outlined pill) and the way back to
+  `/sign-in`; while closed it says "O cadastro ainda não está aberto" with no form. `signUpAction` sends what was typed (the
+  username and the address trimmed, the password as typed) with the interface's language: the same 202 whatever the
+  address leads to `/sign-up/sent` ("Confirme seu endereço pelo link que enviamos.", naming no address); a refusal
+  comes back under its field (`username_taken`/`username_invalid`, `email_invalid`, `password_too_short`/`_too_long`/
+  `_breached`, `terms_required`; anything else above the form), with the username, the address and the terms kept and
+  the password typed again; `sign_up_closed` goes back to `/sign-up`. A signed-in visitor at `/sign-up` goes on to
+  `/questions`. The username and password fields have no `maxLength` (a cut would hide a pasted value); the backend
+  refuses with its code. The mail's link opens `/confirm?token=` (`src/app/confirm/page.tsx`), a page that changes
+  nothing, so a mail scanner uses nothing up: "Confirme sua conta", the password chosen at sign-up and "Confirmar" (the
+  one solid pill, `ConfirmSignUpForm`). A token that is not 43 characters of Base64url goes straight to
+  `/sign-in?signIn=request.confirmation_invalid` and never reaches the backend. `confirmSignUpAction` (same-origin) posts
+  `{token, password}` to `POST /api/v1/sign-up/confirm`: the right password grants the first session, any session the
+  browser already had is ended first (`endSession`), the new cookie is set, the return cookie cleared, the layout
+  revalidated, and the visitor lands on `/questions`. A wrong password (`request.password_wrong`) comes back under the
+  field and the link stays usable; a bad, expired or used link goes to `/sign-in?signIn=request.confirmation_invalid` (a known
+  notice); a closed sign-up to `/sign-up`; anything else stays above the form. `/sign-up` and `/confirm` never renew
+  (`NO_RENEWAL_PATHS`) and are never a return path (`safeReturnPath`). Nothing logs a password, a token or an address.
+  - The stand-in answers sign-up open, a sign-up with 202 (with a pending, part B below), and a confirmation (token and
+    password) with the example session.
+  - "Enviar de novo" (part B, public contract 1.69.0): every 202 of the sign-up carries `pending` (43 characters of
+    Base64url), which `signUpAction` keeps in `__Host-gmshield-pending` (HttpOnly, Secure, SameSite=Lax, Path=/,
+    Max-Age 3600) before going to `/sign-up/sent`; an answer without a usable one clears an earlier cookie. While the
+    cookie holds a pending, `/sign-up/sent` shows `ResendSignUpForm`: "Enviar de novo", an outlined pill posting to
+    `resendSignUpAction` (same-origin), which sends `{pending, language}` to `POST /api/v1/sign-up/resend` and answers
+    with an inline `Notice` (signed-out pages have no toasts): "Enviamos o link de novo." on success;
+    `request.pending_invalid` (or no cookie) clears the cookie and says "Este pedido expirou." with the link "Cadastre-se
+    de novo." to `/sign-up` (the button goes); `sign_up_closed` goes to `/sign-up`; any other failure is said above the
+    button and the cookie stays. A successful confirmation clears the cookie. The pending never reaches the page, a URL
+    or a log line. `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.69.0; the stand-in answers a sign-up with a fixed pending and a
+    resend with 202 and no body.
+- **Sign in with a password (Story 8.2 part A, public contract 1.70.0).** While password sign-up is open, `/sign-in` shows
+  `PasswordSignInForm` first ("Nome de usuário ou e-mail", "Senha" and "Entrar", the screen's one solid pill; no
+  `maxLength`), then "ou" and "Continuar com Google" as an outlined pill, as on `/sign-up`; while closed, Google alone,
+  solid, as before. `passwordSignInAction` (same-origin, works without JavaScript) sends `{login, password, language}`
+  (the login trimmed, the password as typed) to `POST /api/v1/sign-in/password`:
+  - `signed_in`: any session the browser had is ended first (`endSession`), the new cookie is set, the pending
+    sign-up's cookie cleared, the layout revalidated, and the visitor goes to the return path (`__Host-gmshield-return`, then cleared) or `/questions`.
+  - `unconfirmed`: its `pending` goes into `__Host-gmshield-pending` (an unusable one clears the cookie) and the visitor
+    goes to `/sign-up/sent`, with "Enviar de novo".
+  - `request.account_blocked` (403): `/sign-in?signIn=request.account_blocked`, a known notice that says "Esta conta está
+    bloqueada." with a `mailto:` link "Fale conosco: <address>"; Google's relay leads to the same notice.
+  - `request.sign_up_closed`: back to `/sign-in`, which then has no form.
+  - `request.credentials_wrong` (the one answer for every wrong case) or any other failure: the message above the form,
+    the login kept and the password typed again.
+  - The contact address is the setting `GMSHIELD_CONTACT_EMAIL` (`resenhasecretarpg@gmail.com` by default).
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.70.0. The stand-in signs in any login with the example session; a login that
+    holds "pendente" answers `unconfirmed` with the sign-up's pending, "bloqueada" 403 `request.account_blocked`, and
+    "errada" 400 `request.credentials_wrong` (only that route's login is read from a body).
+- **Recover a forgotten password (Story 8.3, public contract 1.71.0).** While password sign-up is open, `/sign-in` shows
+  "Esqueci minha senha" under the password form, linking to `/forgot-password`; while closed, no link.
+  - `/forgot-password` (`ForgotPasswordForm`: "E-mail" and "Enviar link", the screen's one solid pill, then the way back
+    to `/sign-in`; a signed-in visitor goes on to `/questions`; while closed, "A recuperação de senha ainda não está aberta"
+    with no form). `requestRecoveryAction` (same-origin, works without JavaScript) sends `{email, language}` (the
+    address trimmed) to `POST /api/v1/password-recovery`: the same 202 whatever the address leads to
+    `/forgot-password/sent` ("Se houver uma conta com este endereço, enviamos um link. Ele vale por 30 minutos.",
+    naming no address); `request.email_invalid` comes back under the field with the address kept; `sign_up_closed`
+    back to `/forgot-password`; anything else above the form.
+  - The mail's link opens `/reset-password?token=`, which checks it without using it (`POST
+    /api/v1/password-recovery/check`). A usable link shows "Nova senha" (with sign-up's password rules as the hint) and
+    "Salvar senha", the one solid pill (`ResetPasswordForm`, the token in a hidden field). A token that is not 43
+    characters of Base64url (never sent), or one the backend calls `request.recovery_invalid`, shows "Este link não vale
+    mais" with "Pedir outro link" (solid, to `/forgot-password`); `sign_up_closed` says recovery is not open; any other
+    failure says the link could not be opened, with the reason. A signed-in visitor may use the page too.
+  - `resetPasswordAction` (same-origin) posts `{token, password}` (the password as typed) to `POST
+    /api/v1/password-recovery/reset`. Accepted (every session of the account ended by the backend): any session the
+    browser had is ended first (`endSession`), the new cookie is set, the return and pending sign-up cookies are
+    cleared, the layout revalidated, and the visitor lands on `/questions`, as after a confirmation. A password the
+    rules refuse (`password_too_short`, `_too_long`, `_breached`) comes back under the field and the link stays usable;
+    `recovery_invalid` goes to `/reset-password` without the token (the dead-link page), `sign_up_closed` to
+    `/forgot-password` (which says recovery is not open); anything else above the form.
+  - `/forgot-password` and `/reset-password` never renew (`NO_RENEWAL_PATHS`) and are never a return path
+    (`safeReturnPath`). Nothing logs an address, a token or a password.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.71.0. The stand-in answers a request with 202, every check with 204, and a
+    reset with the example session.
+- **The Account page (Story 8.4 part A, public contract 1.72.0).** "Conta" in the account menu (a pill above the
+  preferences; moving to another page closes the menu) opens `/account`, a signed-in page with the shared header and
+  cards, usable without JavaScript and at 390 px:
+  - It reads `GET /api/v1/account` (`accountDetails`): the username, the address, how the account signs in ("Senha",
+    "Google", "Senha e Google") and the tier as a word (`ordinary` "Comum"; a tier the interface does not name is shown
+    as spelled). `session.required` goes through `/sign-in/ended`, `session.renewal_required` through `/session/renew`,
+    both back to `/account`; any other failure says why, and the preferences and links still show.
+  - "Senha": "Senha atual" (`current-password`), "Nova senha" (`new-password`, with sign-up's rules as the hint) and
+    "Salvar senha", the page's one solid pill (`ChangePasswordForm`). `changePasswordAction` posts `{currentPassword,
+    newPassword, language}` (as typed) to `POST /api/v1/account/password`. Accepted: the new grant replaces the session
+    cookie (and its stored preferences the cookies), the layout is revalidated, the toast says "Senha alterada." and the
+    visitor stays on `/account`; the backend has ended every other session. `current_password_wrong` comes back under
+    "Senha atual", `password_too_short`, `_too_long` and `_breached` under "Nova senha", anything else above the form.
+    An account without a password shows "Esta conta entra com Google. Ela não tem senha para alterar." and no form.
+  - "Preferências" is the account menu's `PreferencesForm`, and both post to `savePreferences`: the cookie is set at
+    once (no "Aplicar") and, signed in, the one changed value is stored with `PATCH /api/v1/account/preferences`
+    (`storePreferences`); a failed store keeps the cookie and flashes an error toast.
+  - At every sign-in (Google callback, username step, password sign-in, confirmation, recovery, password change)
+    `setPreferenceCookies` writes the grant's `language` and `theme` into their cookies; an absent or null value, or one
+    off the allowlist, leaves its cookie alone.
+  - Signed out (no session cookie), any signed-in page goes through `/sign-in/return?next=<page>` (`signedOutPath`),
+    which keeps a safe page in `__Host-gmshield-return` for an hour (clears it for `/` or an unsafe one) and answers 303
+    to `/sign-in` with no notice, so signing in lands back on that page.
+  - "Documentos" links to `/terms` and `/privacy`. Usage meters, export (8.6) and deletion (8.7) come with their
+    stories.
+  - The stand-in reads a password account with nothing chosen, answers a preference change with 204 and a password
+    change with the example session; every stand-in grant carries no stored preference.
+- **Change the email address (Story 8.4 part B, public contract 1.73.0).** The change takes effect only once a link
+  mailed to the new address is confirmed:
+  - On `/account`, the "E-mail" card (`ChangeEmailForm`): "Novo e-mail" (`email`), "Senha atual" (`current-password`)
+    and "Enviar link", an outlined pill ("Salvar senha" stays the page's one solid pill). `changeEmailAction` posts
+    `{email (trimmed), currentPassword (as typed), language}` to `POST /api/v1/account/email` (`requestEmailChange`).
+    The 202 shows "Enviamos um link para o novo endereço. Ele vale por 24 horas." above the emptied form; the details
+    card keeps the current address. `email_invalid` and `email_unchanged` come back under "Novo e-mail" as typed,
+    `current_password_wrong` under "Senha atual", anything else above the form; `session.required` and
+    `session.renewal_required` go the usual ways back to `/account`. An account linked to Google shows "Este endereço
+    vem da sua conta Google e só muda por lá." and no form (the backend answers `email_managed_by_google`).
+  - `/confirm-email?token=` checks the link without using it (`POST /api/v1/account/email/check`, `checkEmailChange`;
+    mail scanners open links) and shows "Confirmar novo e-mail", the one solid pill (`ConfirmEmailForm`), which posts
+    the token and the interface's language to `POST /api/v1/account/email/confirm` (`confirmEmailChange`), no session
+    needed. Confirmed in a browser signed in: the toast "E-mail alterado.", the layout revalidated, `/account` (which
+    renews the session under the new seal version). Signed out: `/sign-in?notice=email_changed`, where the sign-in screen says
+    "E-mail alterado. Entre com o novo endereço." (only that value is ever shown). A malformed, unknown, expired, used
+    or replaced link, or an address taken meanwhile (`email_change_invalid`), shows "Este link não vale mais" with
+    "Voltar para a conta"; a backend away says why above the button (the backend may already have used the link up,
+    so the user may need to ask for a new one).
+  - `/confirm-email` is public, in `NO_RENEWAL_PATHS` (`/confirm` does not cover it) and refused by `safeReturnPath`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.73.0. The stand-in answers a request with 202, a check and a confirmation
+    with 204.
+- **Slow down guessing and message abuse (Story 8.5, public contract 1.74.0).** The backend refuses too many failed
+  sign-ins or current passwords, sign-ups or recovery requests with 429 `request.too_many_attempts`, and the requests
+  that mail at its day total with 429 `request.mail_limit`, both with `params.retryAfterSeconds`:
+  - Sign-in, sign-up, "Enviar de novo", recovery and the password and email forms on `/account` show it above the form,
+    with what was typed kept and no field marked, as any other refusal (`errorText`): "Muitas tentativas. Tente de novo
+    em 2 minutos." or "Não conseguimos enviar e-mails agora. Tente de novo em 3 horas." (`errors.codes.request.*`).
+    `errorText` fills `{wait}` from `retryAfterSeconds` (`waitText`): whole minutes rounded up, at least one, and whole
+    hours rounded up above 90 minutes, in the interface's language (`Intl.NumberFormat` units). A 429 without a usable
+    wait shows the request category's text.
+  - The visitor's address: `backend/client.ts` never forwards `x-client-address` (it is not on `FORWARDED_HEADERS`) and
+    sets it itself, after the list, from the incoming header the setting `GMSHIELD_CLIENT_ADDRESS_HEADER` names, when
+    that holds one literal IPv4 or IPv6 address (`clientAddressFrom`, Node's `isIP`). `server/accounts.ts` reads it
+    from the request's headers; a call outside a request (the proxy) sends none. Unset, no address is sent.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.74.0. The stand-in answers a password sign-in whose login holds "muitas"
+    with 429 `request.too_many_attempts`, `retryAfterSeconds` 120 and `Retry-After: 120`.
+- **Download the original of a material (Story 8.6 part A, public contract 1.75.0).** A material's page shows
+  "Baixar original" in its header, before "Excluir", when the material has an original (`Material.original`,
+  `{format, sizeBytes}`, read with the material; null in a list row and before the first version's clean step). It is
+  a plain link with `download` to `GET /api/v1/materials/{id}/original` (`MaterialOriginalLink`), so the browser saves
+  the stream to disk under the backend's name; its accessible name adds the format and the size ("Baixar original
+  (PDF, 134,2 MB)", `material.original.*`).
+  - The relay (`server/backend/original-relay.ts`, route `app/api/v1/materials/[id]/original/route.ts`) is built like
+    the export relay: a malformed id is `request.not_found` without reaching the backend; only the service credential,
+    the session as `X-Session-Token` and a `traceparent` go out; the body streams back unbuffered with only its type
+    (`application/pdf`, `text/plain;charset=utf-8`, `text/markdown;charset=utf-8`, else an octet stream), its length,
+    an ASCII attachment `Content-Disposition`, `no-store` and `nosniff`. No `Range`. Lines `original.relayed`
+    (`backendStatus`) and `original.backend_unreachable` name no file.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.75.0 (1.76.0 from part B). The stand-in's book has a PDF original, and `.../original` answers a
+    one-page PDF named "Livro do Jogador.pdf".
+  - Deploy order: the backend (public contract 1.75.0) first, then the frontend: its minimum contract is 1.75.0, so its
+    health check reports unhealthy against a 1.74.0 backend.
+- **Export my data (Story 8.6 part B, public contract 1.76.0).** `/account` has an "Exportar dados" card between the
+  password and the preferences (`DataExportCard`), reading `GET /api/v1/account/export` (`server/data-export.ts`; a 404
+  is "no export").
+  - With no export it offers "Preparar exportação"; while one is `preparing` it says so and the page refreshes itself
+    every 5 s (`ExportRefresher`, as `MaterialRefresher`) until it is ready or has failed; `ready`, it offers "Baixar
+    exportação" (a plain link with `download` to the relay route; its accessible name adds "ZIP" and the size) and until
+    when it is kept (`LocalTime`: UTC from the server, the reader's own time once the page runs); `failed`, it says so
+    and offers "Tentar de novo". "Preparar exportação" and "Tentar de novo" post a plain form to
+    `requestExportAction` (`POST /api/v1/account/export` with the interface's language, then `revalidatePath`, a
+    toast, and back to `/account`), so they work without JavaScript; only the self-refresh needs it. An ended session
+    goes through `/sign-in/ended`, a risen seal version through `/session/renew`.
+  - Under it, "Originais dos materiais" lists the materials in states `ready` and `needs_review` (`GET
+    /api/v1/materials`, paged with `listPage` on its own `?originals=` field): a list row carries no `original`, but
+    ingestion stores the cleaned original before review, so they always have one. Each row links "Baixar original" to
+    part A's route with `download`. The originals are never in the archive.
+  - The relay (`server/backend/data-export-relay.ts`, route `app/api/v1/account/exports/[id]/file/route.ts`) is built
+    like part A's: a malformed id is `request.not_found` without reaching the backend; only the service credential,
+    the session as `X-Session-Token` and a `traceparent` go out; the archive streams back unbuffered as
+    `application/zip` (any other type as an octet stream) with its length, an ASCII attachment `Content-Disposition`,
+    `no-store` and `nosniff`. One complete download removes the export in the backend: a second is "not found". Lines
+    `export_file.relayed` (`backendStatus`) and `export_file.backend_unreachable` name no file.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.76.0 (1.77.0 from Story 8.7 part B). The stand-in's export is ready (`POST` answers it preparing) and its
+    file is a small ZIP named "gmshield-export-2026-12-01.zip". The demo backend (`docs/tools/frontend-demo-backend.mjs`)
+    takes `DEMO_EXPORT=preparing|ready|failed`.
+  - Deploy order: the backend (public contract 1.76.0) first, then the frontend.
+- **Delete my account (Story 8.7 part B, public contract 1.77.0).** `/account` ends with an "Excluir conta" card, the last
+  before the documents (`AccountDeleteCard`, shown only when the account was read). It says the account and everything
+  in it go for good within 24 hours, with no undo, and that the user signs in again first.
+  - Its outlined danger pill posts a plain form to `startAccountDeletionAction`: the backend session ends (`DELETE
+    /api/v1/session`, whatever it answers), the session cookie expires, the return cookie holds
+    `/account?delete=confirm` for 10 minutes (the backend's freshness window), and the sign-in screen opens with
+    `?signIn=session.reauthentication_required`, an informational notice ("Entre de novo para excluir sua conta.";
+    `Notice` gained the `info` status). Password and Google sign-in then land back on `/account?delete=confirm`. The
+    card also points to the export above, to keep a copy first.
+  - There, and only there, the page reads the counts (`GET /api/v1/account/deletion`, `accountDeletionCounts`) and
+    `AccountDeleteDialog` opens at once: "Excluir conta?", each non-zero count with its plural (`Intl.NumberFormat`, `Intl.ListFormat`),
+    "nothing yet" wording when all are zero, wording without numbers when the counts fail. "Cancelar" or Esc closes it
+    and replaces the address with `/account`. A signed-out, ended or renewed visit to `/account?delete=confirm` comes
+    back to it.
+  - Its filled danger "Excluir conta" runs `deleteAccountAction` (`DELETE /api/v1/account`). 204: the session and
+    return cookies expire and the sign-in screen says "Conta excluída." as a success notice
+    (`?signIn=account.deleted`; a signed-out screen has no toasts). 403 `session.reauthentication_required`: an alert
+    in the dialog with "Entrar de novo" (the same re-sign-in action), the confirmation no longer pressable.
+    `session.required` goes to `/sign-in/ended` and `session.renewal_required` to `/session/renew`, both back to
+    the confirmation; any other refusal is an alert from `errorText`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.77.0 (1.78.0 from Story 9.1). The stand-in's deletion counts are 1 system, 2 campaigns, no material,
+    1 artifact, 3 conversations and 5 rolls, and `DELETE /api/v1/account` answers 204. The demo backend takes
+    `DEMO_DELETE=fresh|stale` (204 or 403).
+  - Deploy order: worker, then the backend (public contract 1.77.0), then the frontend.
+- **Administration: the audit log (Story 9.1, public contract 1.78.0).** Only when `GET /api/v1/me` says
+  `administrator`, the account menu links to "Administração" (`/administration`, which redirects to
+  `/administration/accounts` from Story 9.5). Anyone else gets the not-found page on both, and no page title.
+  - Each row of the paged list (newest first) says what happened in words, when (with the year), who did it and which
+    account it concerns. An action without words shows its code; a deleted account is "Conta excluída". With no actor,
+    who is "Instalação" for the first administrator's entry, "Não registrado" for something a user did before actors
+    were kept, and "Sistema" for the rest. There is no edit or delete control.
+  - The filters (the action, and the username of the account concerned) are a GET form, kept in the address and in the
+    page links. Filters that match nothing say so and offer "Limpar filtros".
+  - `/account` names the tier `allowlisted` ("Lista de permissão" / "Allowlisted").
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.78.0. The stand-in's account is ordinary and its log holds two entries; the
+    demo backend's account is an administrator unless `DEMO_ORDINARY=1`.
+  - Deploy order: the backend (public contract 1.78.0) first, then the frontend.
+  - **Only with Google (security report F15, public contract 1.91.0).** The backend says `administrator` only in a
+    session signed in with Google. For an administrator in a password session it says `administrationNeedsGoogle`
+    instead, and the account menu shows, where the link would be, "Para administrar, entre com o Google." / "To
+    administer, sign in with Google." (`shell.administrationNeedsGoogle`). The second factor is the two-step setting of
+    the administrator's Google account, which neither the backend nor the frontend can see; passkeys or TOTP remain the
+    proper fix. An administrator's address does not change: the Account page's "Enviar link" answers
+    `request.account_allowlisted` with its own words (`account.emailAdministrator`: take the account off the allowlist
+    first). `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.91.0; the stand-in's account is ordinary in every session. Deploy
+    order: the backend first, then the frontend. Rolling back: the frontend first, then the backend (this frontend
+    requires 1.91.0). A session the earlier backend renews loses its sign-in method, so after rolling forward again
+    administrators sign in again with Google.
+- **Administration: the accounts and the server (Story 9.5, public contract 1.81.0).** "Administração" has three tabs:
+  Contas (`/administration/accounts`, where it opens), Servidor (`/administration/server`) and Registro de auditoria.
+  Anyone but an administrator gets the not-found page.
+  - Contas is a `DataTable`, one column per value, newest account first. The filters (exact username, tier, state) are a
+    GET form, kept in the address with the page. A row whose seal failed is "Conta ilegível"; one being deleted is "Sem
+    nome de usuário". No activity yet is "—". Costs have two decimals, and "< US$ 0,01" for less than a cent.
+  - `DataTable` scrolls sideways in its own frame when the page is narrow. The rows a page holds and the spacing are kept
+    under `accounts` in the view cookie.
+  - Servidor shows the jobs, the disk, the memory and the AI spending of the month. A disk or memory that could not be
+    read says so in its own card.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.81.0 (1.82.0 from Story 9.6).
+  - Deploy order: the backend (public contract 1.81.0) first, then the frontend.
+- **Administration: managing the allowlist (Story 9.6, public contract 1.82.0).** The last column of Contas has one
+  action: "Adicionar à lista de permissão" for an active ordinary account, "Remover da lista de permissão" for an
+  allowlisted one that is not being deleted, and nothing for any other row.
+  - `AllowlistAction` asks for confirmation, then posts to `changeAllowlistAction`. Done, a toast says so and the list is
+    read again in place, filters and page kept. A refusal is an alert under the button, never a code.
+  - Removing oneself goes to the home page with the toast. The action renews the session itself: Next.js follows an
+    action's redirect on the server, so one to `/session/renew` would renew there and the browser would never get the
+    new cookie. It does the same for `session.renewal_required`, then comes back to the list.
+  - The audit log has words for `account.allowlist_removed`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.82.0 (1.83.0 from Story 9.7). The demo backend (`docs/tools/frontend-demo-backend.mjs` in the
+    workspace beside this clone, not `stand-in-backend/` here) changes its accounts, renews who removed themselves,
+    and refuses as the backend does.
+  - Deploy order: the backend (public contract 1.82.0) first, then the frontend.
+- **Administration: blocking, unblocking and deleting an account (Story 9.7, public contract 1.83.0).** The last column of
+  Contas is one pill, "Ações", with what applies to the account; none applies, no pill. An ordinary account: the allowlist
+  and "Bloquear" (active), "Desbloquear" (blocked), "Excluir conta" (not while being deleted). An allowlisted one:
+  "Remover da lista de permissão", and "Desbloquear" when blocked.
+  - `AccountActions` (was `AllowlistAction`) posts to `changeAccountAction` (was `changeAllowlistAction`). Its menu is a
+    popover in the top layer, placed by script, because the table's frame scrolls and would cut it.
+  - A deletion refused for an old sign-in says so in the row, with "Entrar de novo". `signInAgainFor`
+    (`src/app/sign-in/again.ts`, shared with `/account`) comes back to the list with its filters and page.
+  - `request.last_administrator` also shows in the dialog of `/account`. The audit log has words for `account.blocked` and
+    `account.unblocked`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.83.0 (1.84.0 from Story 9.8). Deploy order: the backend first, then the frontend.
+- **Administration: automatic blocks (Story 9.8, public contract 1.84.0).** An account blocked by itself for 24 hours reads
+  "bloqueada (automático)" in Contas, and "Ações" starts with "Ver bloqueio".
+  - The dialog (`BlockDetails`) has the reason, the start, the end, the time left when it opened and the last events. It
+    offers "Desbloquear" and "Manter bloqueada" (`keep`), through `changeAccountAction`. After a keep the row says plain
+    "Bloqueada", with no "Ver bloqueio".
+  - The audit log says why, until when and the last events (`blockText`; `ItemList` rows take `moments`).
+  - A sign-in refused with `params.until` (password or Google) goes to `/sign-in?signIn=request.account_blocked&until=<instant>`,
+    and `BlockedNotice` says it in the visitor's time zone. Anything but an instant is dropped (`blockedUntil`).
+  - The stand-in refuses a login holding "automatica" that way. `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.84.0 (1.85.0 from Story 9.9). Deploy order:
+    the backend first, then the frontend.
+- **Administration: the limits (Story 9.9, public contract 1.85.0).** The tab Limites (`/administration/limits`) has three
+  cards, each with its own "Salvar": the limits of ordinary accounts, the automatic blocks and the AI spending ceiling.
+  - `src/setting-values.ts` turns the backend's units (bytes, seconds, cents) into the fields' (MB, minutes, dollars) and
+    back, in the language's way of writing numbers. Sizes are typed in whole MB.
+  - `SettingsForm` sends only the fields someone typed in, each with the version it was read at. A field left alone shows
+    the newest value known, so saving one never takes back what another administrator changed.
+  - A conflict keeps what was typed and says the value now in force; the next save is over it. A refused value says why
+    beside its field.
+  - The audit log says which setting changed, from what to what, with units.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.85.0 (1.86.0 from Story 9.10). Deploy order: the backend first, then the frontend.
+- **The AI spending ceiling (Story 9.10, public contract 1.86.0).** Only administrators see amounts.
+  - **Notice:** while the ceiling is reached, `SpendingNotice` says so at the top of every signed-in screen, for every
+    account, with the time it ends in Brasília time. The layout gives the first reading. The component reads again, through
+    the relay `GET /api/v1/spending`, on each change of page and when the tab becomes visible. A save in Limites renders the
+    layout again. A failed reading shows no notice. Closed, it stays closed until the next full load.
+  - **Warning:** from 80% of the ceiling every Administration tab says the cost and the ceiling under the tabs
+    (`administration/spending.ts`). When it cannot be read the tab shows without it.
+  - **Server tab:** the spending card has this month's cost and the ceiling. With a ceiling, it also has the percent used
+    (cut, so 99.9% reads 99%) and the level in words.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.86.0 (1.87.0 from Story 10.2). Deploy order: the backend first, then the frontend.
+- **The terms of use and the privacy notice (Story 10.2, public contract 1.87.0).** `/terms` and `/privacy` show the
+  published texts in both languages, with their date and the contact address (`contactEmail()`), to anyone.
+  - The texts are `legal.terms.sections` and `legal.privacy.sections`; `{contact}` becomes a `mailto:` link.
+  - Both share one version, `TERMS_VERSION` in `src/terms.ts`. A change of either text is a new date, there and in the
+    backend (`SignIn.TERMS_VERSION`). A test fails when it differs from the one in `contracts/public.json`.
+  - Sign-up and the username step send the version they showed. `request.terms_outdated` comes back under the box, with the
+    box empty, the rest kept, and the current version to accept next.
+  - An account on an older version (`Me.termsAccepted` false) is sent by the signed-in layout to `/accept-terms?next=`,
+    and goes on to `next` after accepting. There it can also sign out, read the texts or open `/account`, which then shows
+    in `AccountOnly`, with none of the app's navigation. A page already open is asked at its next full load.
+  - An unsafe `next` becomes `/questions`. No session, an ended one or one to renew comes back to the question.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` was 1.87.0 (1.88.0 from Story 10.3). Deploy order of this story: the backend first,
+    then the frontend.
+  - A later release that only changes the texts ships the frontend first, then the backend, and does not raise
+    `MINIMUM_BACKEND_CONTRACT_VERSION`. The other order would send every account to `/accept-terms` with an old date the
+    backend refuses. Until the backend follows, only new sign-ups (and accounts still on an even older version) are refused.
+- **Security-incident notices (Story 10.3, public contract 1.88.0).** An administrator publishes a notice in pt-BR and en;
+  every signed-in account sees it until it is withdrawn.
+  - **Line:** `IncidentNotice` is the first line of the main column, above the other notices, and also in `AccountOnly`.
+    It is one `warning` line, in the interface's language, that cannot be closed. The text is plain text after the words
+    "Incidente de segurança:", never markup or a link, and a long word wraps. As `SpendingNotice`, the layout gives the
+    first reading (`src/server/incident-notice.ts`); the component reads again through the relay
+    `GET /api/v1/incident-notice` on each change of page and when the tab becomes visible. A failed or malformed re-read
+    keeps the line as it was (only an answer replaces it, null included); a failed read by the layout shows no line.
+  - **Administration tab "Aviso de incidente"** (`administration/incident`): with no notice shown, the form (two text
+    areas, "Também enviar por e-mail", "Publicar") and the last notice withdrawn, with "Parado depois de N de M" when its
+    mailing was stopped. With one shown: its texts, its mailing's state (sending, waiting with "Retoma a partir de" (the earliest time it goes on), finished,
+    stopped), sent, failed and total, and "Enviar por e-mail" (when never mailed) and "Retirar", each through
+    `ConfirmationDialog`. Progress is read when the page opens.
+  - The Server Actions refuse an empty text, one over 500 characters (counted as code points, as the backend does) and a
+    line break or other control character beside its field, before calling the backend; Enter adds no line break.
+    `request.notice_published` and `request.notice_not_sendable` come back as text and read the page again.
+  - The audit log names `incident.published`, `incident.mail_started`, `incident.mail_finished` (the system's) and
+    `incident.withdrawn`.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.88.0, and a test fails when `contracts/public.json` says another version.
+    Deploy order: the backend first, then the frontend.
+- **The landing page (Story 10.1).** `/` is public and looks the same in every theme. The sign-in screen moved, unchanged,
+  to `/sign-in`.
+  - Without a session cookie the backend is not asked, so the page shows even when it is down. With one, `GET /api/v1/me`
+    decides: a live session gets "Abrir o GMshield" and "Começar" to `/questions`; `session.renewal_required` renews and
+    comes back; any other answer shows the page as signed out, with no notice. The proxy does not redirect an ended
+    session on `/`, and the language choice there does not either.
+  - An old `/?signIn=…` or `/?notice=…` goes to `/sign-in` with the same query.
+  - A finished sign-in with nowhere to come back to lands on `/questions` (`signedInPath`).
+  - No link is prefetched: reading `/campaigns` ahead while signed out would set the return cookie.
+  - The colours are the `--color-landing-*` roles, the same in every theme; `.page` in `landing.module.css` maps the
+    other roles to them, so the pills, the logo and the focus ring follow.
+  - On a phone the five links are a row under the pill. The list is written twice and CSS shows one, so the Tab key
+    follows the order on the screen.
+  - The texts are in `landing.*`, in pt-BR and en; the contact address is `contactEmail()`.
+- **Loot and encounters that fit the party (Story 7.3, public contract 1.63.0).** A draft turn whose party was not set
+  when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
+  false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
+  ajustados a ele." with the link "Abrir visão geral" to `/campaigns/{id}?tab=overview`
+  (`conversation.partyMissing.*`, the silent offer's layout). A question never shows it. A draft asked on the page takes
+  the campaign's party as the page read it (`partySet` prop, from `campaignRecordTypes`' campaign read; unread counts as
+  set, so no notice). The fit itself is the worker's: the draft ends with its "Base do ajuste" section.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.63.0. The stand-in's stored turns are asked without a party
+    (`partySet: false`).
+- **The item encyclopedia (Story 7.2, public contract 1.62.0).** A campaign's page gets a last tab, "Enciclopédia de
+  itens" (`?tab=items`, `ItemsTab` in `campaigns/[id]/page.tsx`): one alphabetical, paged list (`itemsPage` over
+  `listCampaignItems`, `GET /api/v1/campaigns/{id}/items`) of the item records of the campaign's scope and its item
+  artifacts, own and shared in, in the order the backend gives.
+  - The name filter is a bordered search field with "Filtrar" in the list's toolbar: a `next/form` GET form to the
+    page, so `q` stays in the address and every page link keeps it (trimmed, at most 200 code points). The list's view
+    is the `items` entry of the view cookie, with "Exibição" and the pager.
+  - A row (`itemRow`, `campaigns/rows.ts`) shows the name with a tier pill before it: `ListRow.tier`, drawn by
+    `ItemList` with `TierLabel`, which reads `custom` ("Personalizado" / "Custom", `shell.scope.custom`; `LabelTier`
+    and `CUSTOM_TIER` in `client/conversation.ts`, never a turn's tier). A record's detail is "{material}, p. {page}";
+    an artifact's "por {username}" (the session's GM, `requestAccount`), then "Substitui {name}" when it overrides a
+    record (that record is not listed by itself) and "Compartilhado de {A}" when shared in.
+  - A campaign with no item says so in one sentence naming the scope searched (the tiers that are on, from
+    `getCampaignScope`) with "Novo artefato" (`?type=item&from=items`); a filter with no match names the scope too,
+    with "Limpar filtro".
+  - A record row opens the new campaign record page, `/campaigns/{id}/records/{recordId}?from=items`
+    (`getCampaignRecord` with the address's campaign; fields, related artifacts and references on the scope's ground;
+    read-only), whose way back is the tab, or the artifact that opened it (`?artifact=`). An artifact row opens the
+    artifact's page with `from=items` (`fromOf`/`artifactBack` take `items`), whose way back, delete and "Versões"
+    links lead back to the tab. `ArtifactOverride`'s link now opens the campaign record page, leading back to the
+    artifact.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.62.0. The stand-in answers one system record and the stand-in artifact;
+    the demo backend lists each campaign's items from its records and artifacts, with `q` and paging.
 - **Text.** `translator(language)` gives `t(path, params)`, with `{name}` placeholders.
   `errorText(problem, language)` turns a problem detail into text: the code's text, else its
   category's (`request`, `server`, `integrity`, `session`, `service`, `upload`, `ingestion`, `page`, `material`,
-  `scope`, `conversation`), else the generic `server` text; a code is never
+  `scope`, `conversation`, `ontology`, `record`), else the generic `server` text; a code is never
   shown. `notFoundFor(problem)` (`src/app/not-found.tsx`) renders "Não encontrado." for
   `request.not_found` and for any 403, so another owner's item looks like a missing one.
 
@@ -1133,9 +1989,13 @@ git-ignored `.env.local`).
 
 | Setting | Meaning |
 |---|---|
-| `GMSHIELD_BACKEND_URL` | the backend's address, `http` or `https` (required outside test mode) |
+| `GMSHIELD_BACKEND_URL` | the backend's address, `http` or `https` (required outside test mode). An `https` address (L9 part A; production: `https://gmshield-backend:8443`) is verified by Node, chain and host name; the private authority's certificate reaches Node through `NODE_EXTRA_CA_CERTS`, below |
+| `NODE_EXTRA_CA_CERTS` | Node's own setting, read once at start: the file of the private authority's certificate, `/run/gmshield/certs/ca.crt`, set by the pipeline contract. Without it an `https` backend is not trusted: every call fails and `/api/health` answers 503 (`health.backend_unreachable` with the certificate error's code) |
 | `GMSHIELD_FRONTEND_CREDENTIAL` | the service credential sent as `Authorization: Bearer` on every backend call (required outside test mode, secret): 32 to 512 characters of `A-Z a-z 0-9 . _ ~ + / = -`, the same value as the backend's, written by GMshield-pipeline's `deploy/data-credentials.sh` into `frontend.env` |
 | `GMSHIELD_MODE` | unset, or `test` |
+| `GMSHIELD_CONTACT_EMAIL` | optional, any mode: the address a blocked account is told to write to (Story 8.2), one plain address (`A-Z a-z 0-9 . _ + -`, "@", a dotted domain); `resenhasecretarpg@gmail.com` when unset |
+| `GMSHIELD_ALLOWED_HOSTS` | optional, any mode (security report F13): the comma-separated `host[:port]` values the frontend answers, compared case-insensitively and exactly with the request's `Host` (the port counts: `localhost:3000` does not allow `localhost:3001`). Outside test mode any other `Host` gets 421 `request.misdirected`; test mode ignores it. A malformed entry (empty, a space, a scheme, a path, a port outside 1 to 65535 or with a leading zero) refuses the start. Unset (the default, and the pipeline's contract until the public domain exists) answers every host. At launch (LAUNCH-READINESS D4 step 4, in `.gmshield/pipeline.toml` `[deploy] env`): `app.<domain>,gmshield-frontend:3000,localhost:3000`, which keeps the deploy probe, the monitor, passive ZAP and Dalton's tunnel working. The first entry becomes `security.txt`'s `Canonical` when it is a dotted name without a port, so it must be the public host |
+| `GMSHIELD_CLIENT_ADDRESS_HEADER` | optional, any mode (Story 8.5): the name of the incoming header that holds the visitor's IP address as a trusted proxy in front of the frontend sets it, such as `cf-connecting-ip` once the Cloudflare tunnel ships; read in lower case, letters, digits and "-", never a header the frontend forwards or sets (`x-client-address`, `authorization`, `cookie`, `host`...). A literal IP in it goes to the backend as `x-client-address`. Unset (the default) sends no address, and the backend's per-address limits stay off; only set it where every request passes that proxy, or a browser could choose its own address |
 
 `GMSHIELD_MODE=test` is set only by the pipeline, never in `.gmshield/pipeline.toml`. It needs no
 secret: the service credential is the fixed, public `gmshield-test-mode-frontend-credential-not-a-secret`,
@@ -1149,6 +2009,24 @@ a sign-in that needs no Google and no state. Until
 Story 1.4 makes the pipeline start the frontend in test mode beside it, the pipeline starts the
 frontend without `GMSHIELD_MODE` or `GMSHIELD_BACKEND_URL`, so the start is refused (exit 78) and
 the staging stage fails, as the backend's does.
+
+### Secret as a file
+
+Security report F17 part A. The frontend's one secret, `GMSHIELD_FRONTEND_CREDENTIAL`, may also come as a file of that
+name in the fixed folder `/run/gmshield/secrets`, beside `/run/gmshield/certs`. Without the folder nothing changes. Any
+other file in it is ignored.
+
+- The value is the file's whole content (UTF-8) with one trailing line end (`\n` or `\r\n`) removed. It then meets
+  the same checks and trimming as the same value from the environment; an empty or blank file counts as unset
+  (`setting.missing`).
+- Refused at start, naming the setting and never a value or a file's content: the name both in the environment (not
+  blank) and in a file (`setting.environment_and_file`); a file that cannot be read, is not a regular file (a
+  directory, a link to nothing) or is larger than 64 KiB, or is not UTF-8 (`setting.file_unusable`). Test mode beside
+  the file is refused as beside the variable (`mode.test_with_production_secret`).
+- The file is read once per process (`currentSettings()` keeps it), so a changed file takes effect only after a
+  restart. Its value is never written into `process.env`, so no child process inherits it.
+
+The pipeline does not mount the folder yet (F17 part B): until then the credential comes from `frontend.env`.
 
 ## Build and run
 
@@ -1198,9 +2076,16 @@ Reports for every run are kept by the pipeline; see [GMshield-pipeline](https://
 ## Pipeline contract
 
 In production (Story 1.6) the frontend publishes no host port and joins the internal networks
-`gmshield-edge` and `gmshield-app` only, so it has no internet; it reaches the backend over HTTP at
-`http://gmshield-backend:8080` (`GMSHIELD_BACKEND_URL` in `~/gmshield-ci/secrets/frontend.env`). It
-runs as 10001 with a read-only root filesystem and every capability dropped.
+`gmshield-edge` and `gmshield-app` only, so it has no internet; it reaches the backend at
+`GMSHIELD_BACKEND_URL` (`~/gmshield-ci/secrets/frontend.env`): `http://gmshield-backend:8080` until the deployed
+backend serves HTTPS, then (L9 part A) GMshield-pipeline's `deploy/data-credentials.sh` moves it to
+`https://gmshield-backend:8443`. For that the contract sets `certs = true` (the folder
+`~/gmshield-ci/certs/frontend/`, which holds `ca.crt` only, read-only at `/run/gmshield/certs`) and
+`NODE_EXTRA_CA_CERTS=/run/gmshield/certs/ca.crt`: Node adds the private authority to the ones it trusts and verifies
+the backend's leaf, chain and host name, on every call, relay and health check. Issue the folder on the server
+(`deploy/certs.sh issue`) before the first release that carries `certs = true`: without it the deploy is refused and
+production stays as it was. A frontend that does not trust the backend's leaf answers 503 on `/api/health`, so its
+deploy rolls back. It runs as 10001 with a read-only root filesystem and every capability dropped.
 
 The pipeline reads [`.gmshield/pipeline.toml`](.gmshield/pipeline.toml) and builds the multi-stage
 `Dockerfile`: `test` runs the lint, type check, unit tests and `next build`; `test-reports` holds

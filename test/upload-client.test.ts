@@ -6,6 +6,7 @@ import type { FileReader, HttpRequest, HttpResponse, HttpStack, PreviousUpload, 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ChecksumHttpStack, partChecksum } from '@/client/upload/checksum-stack';
+import { RateWaitingHttpStack } from '@/client/upload/rate-stack';
 import { sha256OfFile } from '@/client/upload/file-hash';
 import { PART_BYTES, UploadError, absoluteEndpoint, fingerprintOf, shouldRetry, startUpload } from '@/client/upload';
 
@@ -518,5 +519,115 @@ describe('part checksums and the whole-file hash', () => {
     expect(progress).toEqual([300, 600, 900, 1000]);
     expect(await sha256OfFile(new Blob([]))).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
     await expect(sha256OfFile(file, 0)).rejects.toBeInstanceOf(RangeError);
+  });
+});
+
+describe('an upload refused for the request rate (Story 9.4)', () => {
+  type Scripted = { status: number; body?: unknown; retryAfter?: string };
+  /** A stack that answers each request with the next of `answers`. */
+  function scriptedStack(answers: Scripted[]) {
+    const sent: { method: string; url: string; headers: Record<string, string>; body: unknown }[] = [];
+    const aborted: string[] = [];
+    const stack: HttpStack = {
+      getName: () => 'scripted',
+      createRequest(method, url) {
+        const headers: Record<string, string> = {};
+        const request: HttpRequest = {
+          getMethod: () => method,
+          getURL: () => url,
+          setHeader: (name, value) => void (headers[name] = value),
+          getHeader: (name) => headers[name],
+          setProgressHandler: () => undefined,
+          async send(body) {
+            sent.push({ method, url, headers: { ...headers }, body });
+            const answer = answers.shift()!;
+            const response: HttpResponse = {
+              getStatus: () => answer.status,
+              getHeader: (name) => (name === 'Retry-After' ? answer.retryAfter : undefined),
+              getBody: () => (answer.body === undefined ? '' : JSON.stringify(answer.body)),
+              getUnderlyingObject: () => null,
+            };
+            return response;
+          },
+          abort: async () => void aborted.push(method),
+          getUnderlyingObject: () => null,
+        };
+        return request;
+      },
+    };
+    return { stack, sent, aborted };
+  }
+  const problem = (code: string) => ({ status: 429, category: 'limit', code, params: { retryAfterSeconds: 3 } });
+
+  it.each(['POST', 'PATCH'])('a %s waits Retry-After and is sent again with its headers and body', async (method) => {
+    const { stack, sent } = scriptedStack([
+      { status: 429, body: problem('limit.request_rate'), retryAfter: '6' },
+      { status: 429, body: problem('limit.request_rate') },
+      { status: 204 },
+    ]);
+    const waits: number[] = [];
+    const request = new RateWaitingHttpStack(stack, async (ms) => void waits.push(ms)).createRequest(method, '/u');
+    request.setHeader('Upload-Offset', '5');
+    expect((await request.send('part')).getStatus()).toBe(204);
+    expect(waits).toEqual([6_000, 3_000]);
+    expect(sent).toEqual(Array.from({ length: 3 }, () => ({ method, url: '/u', headers: { 'Upload-Offset': '5' }, body: 'part' })));
+  });
+
+  it('a HEAD, which has no body, goes by Retry-After', async () => {
+    const { stack } = scriptedStack([{ status: 429, retryAfter: '2' }, { status: 200 }]);
+    const waits: number[] = [];
+    const response = await new RateWaitingHttpStack(stack, async (ms) => void waits.push(ms)).createRequest('HEAD', '/u').send(null);
+    expect([response.getStatus(), waits]).toEqual([200, [2_000]]);
+  });
+
+  it('another 429 and another status pass through at once', async () => {
+    for (const answer of [{ status: 429, body: problem('limit.storage') }, { status: 429 }, { status: 503 }]) {
+      const { stack, sent } = scriptedStack([answer]);
+      const wait = vi.fn(async () => undefined);
+      expect((await new RateWaitingHttpStack(stack, wait).createRequest('PATCH', '/u').send(null)).getStatus()).toBe(answer.status);
+      expect(wait).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(1);
+    }
+  });
+
+  it('aborted during the wait, it sends nothing more', async () => {
+    const { stack, sent } = scriptedStack([{ status: 429, body: problem('limit.request_rate') }]);
+    let go: () => void = () => undefined;
+    const request = new RateWaitingHttpStack(stack, () => new Promise((resolve) => (go = resolve))).createRequest('PATCH', '/u');
+    const done = request.send(null);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await request.abort();
+    go();
+    await done;
+    expect(sent).toHaveLength(1);
+  });
+
+  it('a whole upload goes on by itself: the refused part is sent again, with no retry of its own', async () => {
+    const refusal = { status: 429, category: 'limit', code: 'limit.request_rate', params: { retryAfterSeconds: 1 } };
+    let refusals = 0;
+    const server = await startTusServer();
+    const inner = new (await import('tus-js-client')).DefaultHttpStack({});
+    const stack: HttpStack = {
+      getName: () => 'refusing',
+      createRequest(method, url) {
+        const request = inner.createRequest(method, url);
+        const send = request.send.bind(request);
+        const first = (method === 'PATCH' && refusals === 0) || (url.endsWith('/completion') && refusals === 1);
+        if (first) {
+          refusals += 1;
+          request.send = async () => ({ getStatus: () => 429, getHeader: () => '1', getBody: () => JSON.stringify(refusal), getUnderlyingObject: () => null });
+        } else {
+          request.send = send;
+        }
+        return request;
+      },
+    };
+    try {
+      const result = await startUpload(fileOf(20 * KIB), { endpoint: server.endpoint, fileReader: blobReader, urlStorage: memoryStorage(), retryDelays: [], httpStack: stack }).done;
+      expect(result.state).toBe('waiting');
+      expect(refusals).toBe(2);
+    } finally {
+      await server.close();
+    }
   });
 });

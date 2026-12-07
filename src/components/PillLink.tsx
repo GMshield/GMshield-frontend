@@ -10,15 +10,18 @@ import styles from './PillButton.module.css';
 export function PillLink({
   href,
   solid = false,
+  prefetch,
   children,
 }: {
   readonly href: string;
   readonly solid?: boolean;
+  /** As `next/link`'s: false keeps the page unread until the link is followed. */
+  readonly prefetch?: false;
   readonly children: ReactNode;
 }) {
   const classes = [styles.pill, solid ? styles.solid : undefined].filter(Boolean).join(' ');
   return (
-    <Link href={href} className={classes} data-variant={solid ? 'solid' : 'default'}>
+    <Link href={href} prefetch={prefetch} className={classes} data-variant={solid ? 'solid' : 'default'}>
       {children}
     </Link>
   );

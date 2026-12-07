@@ -36,7 +36,9 @@ export default async function NewCampaignPage({
       </>
     );
   }
-  if (systems.data.items.length === 0) {
+  // Story 10.4: the sample library's system holds its one sample campaign only, so it is never offered here.
+  const owned = systems.data.items.filter((system) => !system.sample);
+  if (owned.length === 0) {
     return (
       <>
         {heading}
@@ -48,7 +50,7 @@ export default async function NewCampaignPage({
       </>
     );
   }
-  const choices = systems.data.items.map((system) => ({
+  const choices = owned.map((system) => ({
     id: system.id,
     label: systemLabel(system, t),
   }));

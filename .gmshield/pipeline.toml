@@ -13,14 +13,33 @@ test_target = "test"         # Dockerfile stage that runs the unit tests
 path = "/"
 openapi = ""                 # the frontend publishes no OpenAPI document
 
+# Story 10.8 part B: the develop scan reaches the signed-in pages. ZAP sends the stand-in backend's session cookie
+# on every request (the stand-in accepts any token and its /api/v1/me has the terms accepted); its renew-after,
+# 4102444800, is in 2100, so the proxy never renews it. Not a credential: the stand-in's fixed example session.
+# GET check_path with it must answer 200 (no redirect to sign-in) before and after the scan. Staging only.
+# keep_out: the signed-out entry pages redirect a signed-in visitor, so they go without the cookie and the scan
+# still covers the sign-in, sign-up, password-recovery and confirmation forms.
+[dast.sign_in]
+kind = "header"
+header = "Cookie: __Host-gmshield-session=example-session-token.4102444800"
+check_path = "/account"
+keep_out = ["/sign-in", "/sign-up", "/forgot-password", "/reset-password", "/confirm", "/confirm-email"]
+
 [deploy]
 host_port = 0                  # no host port: only the tunnel on gmshield-edge will reach it (launch)
-# Story 1.6 (AD-14): gmshield-edge first (the health probe joins it), gmshield-app to reach the backend
-# over HTTP at http://gmshield-backend:8080 (GMSHIELD_BACKEND_URL in ~/gmshield-ci/secrets/frontend.env).
-# Both are internal: the frontend has no internet. Story 1.10: every backend call carries the service
-# credential GMSHIELD_FRONTEND_CREDENTIAL, also in frontend.env (deploy/data-credentials.sh writes the same
-# value into backend.env). No certificate yet: HTTPS comes with the public domain.
+# Story 1.6 (AD-14): gmshield-edge first (the health probe joins it), gmshield-app to reach the backend at
+# GMSHIELD_BACKEND_URL (~/gmshield-ci/secrets/frontend.env). Both are internal: the frontend has no internet.
+# Story 1.10: every backend call carries the service credential GMSHIELD_FRONTEND_CREDENTIAL, also in frontend.env
+# (deploy/data-credentials.sh writes the same value into backend.env).
 networks = ["gmshield-edge", "gmshield-app"]
+# L9 part A: the backend's address becomes https://gmshield-backend:8443 once the deployed backend serves HTTPS
+# (deploy/data-credentials.sh moves it; until then http://gmshield-backend:8080). The frontend then verifies the
+# backend's leaf, chain and host name, with the private authority's certificate: `certs` mounts
+# ~/gmshield-ci/certs/frontend/ca.crt (deploy/certs.sh issue) at /run/gmshield/certs, and Node reads it at start
+# through NODE_EXTRA_CA_CERTS. The frontend has no leaf or key of its own. In staging the file is the run's
+# throwaway authority, which nothing there uses (test mode calls http://stand-in-backend:8080).
+certs = true
+env = { NODE_EXTRA_CA_CERTS = "/run/gmshield/certs/ca.crt" }
 read_only = true
 user = "10001:10001"
 cap_drop = ["ALL"]

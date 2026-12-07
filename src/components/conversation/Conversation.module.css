@@ -1,11 +1,71 @@
-.conversation {
+/*
+ * The conversation's frame (2026-11-23): the conversation in the middle and, where there is room, its outline at the
+ * right. The frame is the size container; the layout inside it is the grid.
+ * - Under 960px of frame: the conversation alone.
+ * - From 960px: the conversation and the outline side by side, centred together (a 1366px window with the sidebar open).
+ * - From 1312px: the conversation centred, as the bar above it, and the outline in the middle of the room at its right
+ *   (a 1920px window, or 1440px with the sidebar closed), which a wide screen otherwise leaves empty.
+ */
+.frame {
+  container: conversation-frame / inline-size;
   display: flex;
   flex: 1;
+  flex-direction: column;
+  inline-size: 100%;
+}
+
+/*
+ * From 1280px the frame takes the whole width of the column, past the main column's reading width (1080px): the window
+ * less the sidebar's and the right panel's tracks (Shell.module.css) and the column's gutters, centred on the main
+ * column, which is centred in the column. `100vw` counts the window's scrollbar: the few pixels more fall in the gutters.
+ */
+@media (min-width: 1280px) {
+  .frame {
+    --frame-width: max(100%, calc(100vw - var(--sidebar-track, 0px) - var(--panel-track, 0px) - 2 * var(--space-8)));
+
+    inline-size: var(--frame-width);
+    margin-inline: calc((100% - var(--frame-width)) / 2);
+  }
+}
+
+.layout {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, var(--width-prose));
+  justify-content: center;
+  column-gap: var(--space-8);
+}
+
+@container conversation-frame (min-width: 960px) {
+  .layout:has(> nav) {
+    grid-template-columns: minmax(0, var(--width-prose)) 14rem;
+  }
+}
+
+@container conversation-frame (min-width: 1312px) {
+  .layout:has(> nav) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, var(--width-prose)) minmax(0, 1fr);
+    justify-content: stretch;
+    column-gap: 0;
+  }
+
+  .layout:has(> nav) > .conversation {
+    grid-column: 2;
+  }
+
+  .layout > nav {
+    grid-column: 3;
+    justify-self: center;
+    inline-size: 14rem;
+  }
+}
+
+.conversation {
+  display: flex;
   flex-direction: column;
   gap: var(--space-6);
   inline-size: 100%;
   max-inline-size: var(--width-prose);
-  min-block-size: 100%;
   margin-inline: auto;
 }
 
@@ -225,6 +285,60 @@
   gap: var(--space-2);
 }
 
+/*
+ * Story 5.3 part A: the composer's mode, a segmented control as in the preferences (bordered, the chosen one filled with
+ * the text colour), above the composer at its start.
+ */
+.modes {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-field);
+  background-color: var(--color-field);
+}
+
+.modeChoice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--space-touch-target);
+  min-block-size: var(--space-touch-target);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--motion-fade) ease-out;
+}
+
+.modeChoice:hover {
+  background-color: var(--color-hover);
+}
+
+.modeChoice[aria-pressed='true'] {
+  background-color: var(--color-solid);
+  color: var(--color-on-solid);
+}
+
+/* Story 5.3 part A: "Rascunho" above a draft's request, a muted label. */
+.kindLabel {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 /* A 48px pill that grows to six lines. */
 .field {
   flex: 1;
@@ -345,6 +459,17 @@
   cursor: pointer;
 }
 
+/* Story 7.3: the link of the party notice under a draft, worded and placed as the offer's action. */
+.offerLink {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--space-touch-target);
+  color: var(--color-text);
+  font-weight: var(--font-label-weight);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* The numbered references under a finished answer, above the closing rule, in label type. */
 .references {
   display: flex;
@@ -383,6 +508,58 @@
 /* Story 3.7: a reference's tier pill, before its line. */
 .referenceTier {
   margin-inline-end: var(--space-2);
+}
+
+/*
+ * Story 4.3 part C: a cited record's entry in the references: its name (in the text colour) and its type's chip, its
+ * fields in body type (their names keep label type), then its source line, each on its own row.
+ */
+.recordEntry {
+  display: list-item;
+  padding-block: var(--space-2);
+}
+
+.recordHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.recordHead .referenceTier {
+  margin-inline-end: 0;
+}
+
+.recordName {
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.recordType {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: var(--space-5);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background-color: var(--color-chip);
+  color: var(--color-chip-icon);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+  white-space: nowrap;
+}
+
+.recordFields {
+  margin-block: var(--space-2) 0;
+  color: var(--color-text);
+  font-size: var(--font-body-size);
+  font-weight: var(--font-body-weight);
+  line-height: var(--font-body-line-height);
+}
+
+.recordSource {
+  display: block;
 }
 
 /* A removed source: struck through, then "fonte removida". */
@@ -436,6 +613,11 @@
   font-weight: var(--font-label-weight);
   line-height: var(--font-label-line-height);
   cursor: pointer;
+}
+
+.example:disabled {
+  cursor: not-allowed;
+  color: var(--color-text-muted);
 }
 
 .retry:disabled {
@@ -522,7 +704,7 @@
   cursor: pointer;
 }
 
-.example:hover {
+.example:hover:not(:disabled) {
   border-color: var(--color-text);
 }
 
@@ -609,4 +791,98 @@
   color: var(--color-text-muted);
   font-size: var(--font-body-size);
   line-height: var(--font-body-line-height);
+}
+
+/*
+ * Story 5.4 part A: the save confirmation under a finished draft (DESIGN.md): a surface card, rounded, with a 1px accent
+ * outline, holding the name and type fields side by side where there is room (one under the other on a phone), then
+ * its buttons. Its title is in label type, like the references' heading.
+ */
+.saveCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-block-start: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.saveTitle {
+  margin: 0;
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+}
+
+.saveFields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+.saveField {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.saveActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* "Editar conteúdo": the draft as a bordered textarea in its place, as tall as a short draft. */
+.saveContent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.saveTextarea {
+  min-block-size: calc(var(--space-touch-target) * 5);
+  font-family: inherit;
+}
+
+/* "Salvar como artefato" in the answer's actions, before its round buttons. */
+.saveAs {
+  align-self: center;
+  margin-inline-end: auto;
+}
+
+/* Once saved: the link to the artifact, where the card was, 24px high at least. */
+.savedLine {
+  margin: var(--space-3) 0 0;
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+}
+
+.savedLink {
+  display: inline-block;
+  min-block-size: var(--space-touch-target);
+  padding-block: var(--space-1);
+  color: var(--color-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Story 9.3: why the composer is disabled, above it: the limit in words, then its meter. */
+.limit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+}
+
+.limitText {
+  margin: 0;
 }

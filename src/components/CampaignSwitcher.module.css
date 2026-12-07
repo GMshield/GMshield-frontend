@@ -47,6 +47,24 @@
   color: var(--color-text-muted);
 }
 
+/*
+ * In the bar of a phone the name shares one line with the icons: it stays on that line, its end cut with "…" when it does
+ * not fit (it used to wrap inside its words, one letter a line at 320px). The whole name is in the list it opens.
+ */
+@media (max-width: 767px) {
+  .bar .trigger {
+    gap: var(--space-1);
+    max-width: 100%;
+    padding: 0;
+  }
+
+  .bar .triggerName {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .trigger:hover,
 .trigger[aria-expanded='true'] {
   background-color: var(--color-hover);
@@ -96,6 +114,13 @@
 
 .bar .panel {
   width: min(22rem, calc(100vw - 2 * var(--space-4)));
+}
+
+/* A phone: the list opens right of the menu button, so it ends at the page's right gutter. */
+@media (max-width: 767px) {
+  .bar .panel {
+    width: min(22rem, calc(100vw - var(--space-touch-target) - var(--space-1) - 2 * var(--space-4)));
+  }
 }
 
 .sidebar .panel {
@@ -204,4 +229,15 @@ button.choice:hover {
 .link:hover {
   background-color: var(--color-hover);
   text-decoration: underline;
+}
+
+/* Story 10.4: the sample library's campaign, marked in words beside its system. */
+.sample {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
 }

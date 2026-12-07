@@ -11,15 +11,25 @@ import type { components } from '@/server/backend/generated/public';
  * new one it starts. Story 3.11: a finished answer is dismissed with `PUT /api/v1/turns/{id}/dismissal`, and its
  * dismissal undone with `DELETE` on the same path. Story 3.12: a done answer is saved with
  * `PUT /api/v1/turns/{id}/bookmark` and removed with `DELETE` there, and the saved answers are read a page at a time
- * from `GET /api/v1/saved-answers`. The relays reach the backend; the browser never does.
+ * from `GET /api/v1/saved-answers`. Story 5.3 part A: a question names its kind, a question or a draft. Story 5.4 part A:
+ * a finished draft's `done` carries its proposal, a stored turn its save state, a draft is saved as an artifact with
+ * `POST /api/v1/turns/{id}/artifact`, and its save is declined with `PUT /api/v1/turns/{id}/save-decline` and offered
+ * again with `DELETE` there. The relays reach the backend; the browser never does.
  */
 
 /** The areas of the sidebar a conversation belongs to (Story 3.10). */
 export const AREAS = ['questions', 'rules'] as const;
 export type Area = (typeof AREAS)[number];
 
-/** Where a question goes (Story 3.10): the conversation it continues, else a new one of `area`. */
-export type QuestionTarget = { readonly conversationId?: string | null; readonly area?: Area };
+/** What the GM asks for in a turn (Story 5.3 part A): a question, or a draft written from the sources. */
+export const TURN_KINDS = ['question', 'draft'] as const;
+export type TurnKind = (typeof TURN_KINDS)[number];
+
+/**
+ * Where a question goes (Story 3.10): the conversation it continues, else a new one of `area`. Story 5.3 part A: and
+ * what it asks for (`kind`; absent: a question).
+ */
+export type QuestionTarget = { readonly conversationId?: string | null; readonly area?: Area; readonly kind?: TurnKind };
 
 /** A conversation's stored turn with its events, as the server read it (Story 3.10). */
 export type StoredTurn = components['schemas']['StoredTurn'];
@@ -44,14 +54,16 @@ function isTurn(value: unknown): value is AskedTurn {
 /**
  * Posts a question on the campaign; answers the turn, or the problem the relay answered. Story 3.10: in the
  * conversation `target` names, else in a new one of its area (without either, the campaign's latest questions one).
+ * Story 5.3 part A: with the target's `kind` when it has one (a draft is asked only in the questions area).
  */
 export async function postQuestion(campaignId: string, question: string, target: QuestionTarget = {}): Promise<AskResult> {
   const where = target.conversationId ? { conversationId: target.conversationId } : target.area === undefined ? {} : { area: target.area };
+  const kind = target.kind === undefined ? {} : { kind: target.kind };
   try {
     const response = await fetch(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/turns`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, ...where }),
+      body: JSON.stringify({ question, ...where, ...kind }),
       credentials: 'same-origin',
       cache: 'no-store',
     });
@@ -137,6 +149,98 @@ export async function setBookmark(turnId: string, action: 'save' | 'remove'): Pr
   }
 }
 
+/**
+ * Where a draft's save confirmation stands (Story 5.4 part A, `TurnSaving`): offered (the card shows), declined ("Agora
+ * não": "Salvar como artefato" stays on the turn), or saved as the artifact `artifactId`.
+ */
+export type SaveState = components['schemas']['TurnSaving']['state'];
+export type Saving = { readonly state: SaveState; readonly artifactId: string | null };
+
+const SAVE_STATES: readonly SaveState[] = ['offered', 'declined', 'saved'];
+
+/** A stored turn's save state (Story 5.4 part A); null when it has none (not an offered draft) or it is not one. */
+export function savingOf(stored: StoredTurn): Saving | null {
+  const saving = (stored as { saving?: unknown }).saving;
+  if (typeof saving !== 'object' || saving === null) {
+    return null;
+  }
+  const { state, artifactId } = saving as Record<string, unknown>;
+  const known = SAVE_STATES.find((word) => word === state);
+  if (known === undefined) {
+    return null;
+  }
+  const id = typeof artifactId === 'string' && artifactId !== '' ? artifactId : null;
+  return known === 'saved' && id === null ? null : { state: known, artifactId: known === 'saved' ? id : null };
+}
+
+/**
+ * What a draft is saved as (Story 5.4 part A): its name, its record type's key, and its content when it was edited; from
+ * Story 7.5 part B the newest check of the rule made before the save, and a record the new artifact overrides; from
+ * Story 7.6 part B the newest balance check of its content made before the save.
+ */
+export type DraftSave = {
+  readonly name: string;
+  readonly recordType: string;
+  readonly content?: string;
+  readonly ruleCheckId?: string;
+  readonly overrides?: string;
+  readonly balanceCheckId?: string;
+};
+
+/** What a save gave (Story 5.4 part A): the artifact's id and name (201), or the problem the relay answered. */
+export type DraftSaveResult =
+  | { readonly ok: true; readonly artifactId: string; readonly name: string }
+  | { readonly ok: false; readonly problem: unknown };
+
+/**
+ * Saves a done draft as an artifact of its conversation's campaign (Story 5.4 part A): its name and type, and its
+ * content only when the GM edited it (absent, the backend takes the draft's text as stored). The artifact's id and name
+ * when the relay answered 201; otherwise the problem it answered, or the generic "unavailable" one.
+ */
+export async function saveDraft(turnId: string, save: DraftSave): Promise<DraftSaveResult> {
+  try {
+    const response = await fetch(`/api/v1/turns/${encodeURIComponent(turnId)}/artifact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(save),
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    const body: unknown = await response.json().catch(() => null);
+    if (response.status === 201 && typeof body === 'object' && body !== null) {
+      const { id, name } = body as Record<string, unknown>;
+      if (typeof id === 'string' && typeof name === 'string') {
+        return { ok: true, artifactId: id, name };
+      }
+    }
+    return { ok: false, problem: response.status === 201 ? UNAVAILABLE : (body ?? UNAVAILABLE) };
+  } catch {
+    return { ok: false, problem: UNAVAILABLE };
+  }
+}
+
+/**
+ * "Agora não" on a draft's save confirmation (`decline`, PUT) or "Salvar como artefato", which offers it again
+ * (`reopen`, DELETE) (Story 5.4 part A). Done when the relay answered 204 (also when nothing changed); otherwise the
+ * problem it answered, or the generic "unavailable" one.
+ */
+export async function setSaveDecline(turnId: string, action: 'decline' | 'reopen'): Promise<DismissalResult> {
+  try {
+    const response = await fetch(`/api/v1/turns/${encodeURIComponent(turnId)}/save-decline`, {
+      method: action === 'decline' ? 'PUT' : 'DELETE',
+      credentials: 'same-origin',
+      cache: 'no-store',
+    });
+    if (response.status === 204) {
+      return { ok: true };
+    }
+    const body: unknown = await response.json().catch(() => null);
+    return { ok: false, problem: body ?? UNAVAILABLE };
+  } catch {
+    return { ok: false, problem: UNAVAILABLE };
+  }
+}
+
 /** A saved answer, as the relay lists it (Story 3.12). */
 export type SavedAnswer = components['schemas']['SavedAnswer'];
 
@@ -163,14 +267,74 @@ export async function loadSavedAnswers(offset: number, limit: number): Promise<S
   }
 }
 
-/** A source reference of a finished answer, as the `done` event carries it (Story 2.5, `TurnSourceReference`). */
-export type SourceReference = Readonly<Omit<components['schemas']['TurnSourceReference'], 'sectionPath' | 'passageIds'>> & {
+/** One field of a cited record (Story 4.3 part C, `TurnReferenceField`): its name and its value. */
+export type ReferenceField = Readonly<components['schemas']['TurnReferenceField']>;
+
+/**
+ * A source reference of a finished answer, as the `done` event carries it (Story 2.5, `TurnSourceReference`): one cited
+ * place (`kind` passage), or (Story 4.3 part C) one cited record (`kind` record), with its name, core type and fields
+ * as they were when the answer was written, placed at its first page. Both name a material, a page and passages, which
+ * the contract leaves optional only for an artifact's reference (`ArtifactReference`, contract 1.43.0).
+ */
+export type SourceReference = Readonly<Omit<components['schemas']['TurnSourceReference'], 'kind' | 'materialName' | 'page'
+  | 'sectionPath' | 'passageIds' | 'fields' | 'artifactId' | 'artifactVersion'>> & {
+  readonly kind: 'passage' | 'record';
+  readonly materialName: string;
+  readonly page: number;
   readonly sectionPath: readonly string[];
   readonly passageIds: readonly string[];
+  readonly fields?: readonly ReferenceField[];
 };
 
-/** A citation of the answer: a passage id at a code-point offset of the answer's text (`TurnCitationEvent`). */
-export type Citation = { readonly passageId: string; readonly offset: number };
+/**
+ * Story 5.1 part B: a cited artifact's reference (`kind` artifact, contract 1.43.0): the artifact's id, the version the
+ * answer cited, its record type, name and fields as they were then (never its content), and its tier. It names no
+ * material, page or passage: it opens the artifact's page, never the source view.
+ */
+export type ArtifactReference = {
+  readonly number: number;
+  readonly kind: 'artifact';
+  readonly artifactId: string;
+  readonly artifactVersion: number;
+  readonly recordType: string;
+  readonly name: string;
+  readonly fields: readonly ReferenceField[];
+  readonly removed: boolean;
+  readonly tier?: Tier;
+};
+
+/** Any reference of a finished answer: a cited place's, a cited record's or (Story 5.1 part B) a cited artifact's. */
+export type TurnReference = SourceReference | ArtifactReference;
+
+/** Whether a reference is a cited artifact's (Story 5.1 part B). */
+export function isArtifactReference(reference: TurnReference): reference is ArtifactReference {
+  return reference.kind === 'artifact';
+}
+
+/**
+ * A cited record's reference (Story 4.3 part C): its record's id, name, core type and fields. The type is a core key
+ * the contract names, or (from a newer backend) a key this interface does not know yet, shown as it is.
+ */
+export type RecordReference = Omit<SourceReference, 'recordType'> & {
+  readonly kind: 'record';
+  readonly recordId: string;
+  readonly name: string;
+  readonly recordType: string;
+  readonly fields: readonly ReferenceField[];
+};
+
+/** Whether a reference is a cited record's (Story 4.3 part C); else it is a cited place's. */
+export function isRecordReference(reference: TurnReference): reference is SourceReference & RecordReference {
+  return reference.kind === 'record';
+}
+
+/**
+ * A citation of the answer: a passage id at a code-point offset of the answer's text (`TurnCitationEvent`), or (Story
+ * 4.3 part C) a record id.
+ */
+export type Citation =
+  | { readonly passageId: string; readonly recordId?: undefined; readonly offset: number }
+  | { readonly recordId: string; readonly passageId?: undefined; readonly offset: number };
 
 /** A tier of the campaign's scope, as the backend labels a source (Story 3.7). */
 export type Tier = NonNullable<components['schemas']['TurnSourceReference']['tier']>;
@@ -190,6 +354,15 @@ export const MODEL_TIER = 'model' satisfies TurnTier;
 /** The tier words a turn's `tier` event may carry. */
 export const TURN_TIERS: readonly TurnTier[] = [...TIERS, MODEL_TIER];
 
+/**
+ * The word of a tier pill for an entry the GM wrote (Story 7.2, the item encyclopedia): "Personalizado". It labels an
+ * artifact in a list, never a turn's part or a reference, so it is no {@link TurnTier} and no turn event carries it.
+ */
+export const CUSTOM_TIER = 'custom';
+
+/** What a tier pill may read: a turn's tier word, or (Story 7.2) {@link CUSTOM_TIER} for an entry the GM wrote. */
+export type LabelTier = TurnTier | typeof CUSTOM_TIER;
+
 /** A tier's version of the answer starts at a code-point offset of its text (Story 3.7, `TurnTierEvent`). */
 export type TierStart = { readonly tier: TurnTier; readonly offset: number };
 
@@ -202,31 +375,89 @@ function isTurnTier(value: unknown): value is TurnTier {
 }
 
 /**
+ * A finished draft's proposal (Story 5.4 part A, `TurnDraftProposal`, contract 1.47.0): the name and record type key the
+ * worker suggested (null for none), which the save confirmation offers.
+ */
+export type Proposal = { readonly name: string; readonly recordType: string | null };
+
+/**
  * The `done` event's data: its references, whether the GM stopped the answer (Story 2.6), whether the sources say
  * nothing (no reference, no part from the model's knowledge, and not stopped), and (Story 3.8) whether the turn's model
- * knowledge was on, as frozen when the question was asked.
+ * knowledge was on, as frozen when the question was asked. Story 5.4 part A: a finished draft's proposal, null when it
+ * has none (and always on a stopped or silent turn).
  */
 export type Done = {
   readonly stopped: boolean;
   readonly silent: boolean;
   readonly modelKnowledge: boolean;
-  readonly references: readonly SourceReference[];
+  readonly references: readonly TurnReference[];
+  readonly proposal: Proposal | null;
 };
+
+/** A `done` event's proposal (Story 5.4 part A): a name that is a string, not blank, and a key or null; else none. */
+function proposalOf(value: unknown): Proposal | null {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const { name, recordType } = value as Record<string, unknown>;
+  if (typeof name !== 'string' || name.trim() === '') {
+    return null;
+  }
+  return { name, recordType: typeof recordType === 'string' && recordType !== '' ? recordType : null };
+}
 
 function isStrings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === 'string');
 }
 
-function isReference(value: unknown): value is SourceReference {
+function isFields(value: unknown): value is ReferenceField[] {
+  return Array.isArray(value) && value.every((field) => typeof field === 'object' && field !== null
+    && typeof (field as Record<string, unknown>).name === 'string' && typeof (field as Record<string, unknown>).value === 'string');
+}
+
+function isReference(value: unknown): value is TurnReference {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
   const reference = value as Record<string, unknown>;
-  return Number.isInteger(reference.number) && (reference.number as number) >= 1
+  // Story 5.1 part B: an artifact's reference names its artifact, its version and its record, and no place.
+  if (reference.kind === 'artifact') {
+    return Number.isInteger(reference.number) && (reference.number as number) >= 1
+      && typeof reference.artifactId === 'string' && reference.artifactId !== ''
+      && Number.isInteger(reference.artifactVersion) && (reference.artifactVersion as number) >= 1
+      && typeof reference.name === 'string' && typeof reference.recordType === 'string' && reference.recordType !== ''
+      && isFields(reference.fields) && typeof reference.removed === 'boolean'
+      && (reference.tier === undefined || isTier(reference.tier));
+  }
+  const place = Number.isInteger(reference.number) && (reference.number as number) >= 1
     && typeof reference.materialName === 'string' && isStrings(reference.sectionPath)
     && Number.isInteger(reference.page) && isStrings(reference.passageIds) && typeof reference.removed === 'boolean'
     // Story 3.7: a tier is optional (none on a reference stored before it), and only one the backend writes.
     && (reference.tier === undefined || isTier(reference.tier));
+  if (!place) {
+    return false;
+  }
+  // Story 4.3 part C: a record's reference carries its record; a place's carries none of it.
+  if (reference.kind === 'record') {
+    return typeof reference.recordId === 'string' && typeof reference.name === 'string'
+      // Any type key: a key this interface does not know is shown as it is, never dropped (no numbering gap).
+      && typeof reference.recordType === 'string' && reference.recordType !== '' && isFields(reference.fields);
+  }
+  // A place's reference; one without a kind (a backend before contract 1.37.0) is a place's too.
+  return reference.kind === 'passage' || reference.kind === undefined;
+}
+
+/** A well-formed reference with its kind: a reference that names none is a place's (Story 4.3 part C). */
+function withKind(reference: TurnReference): TurnReference {
+  return (reference.kind as string | undefined) === undefined ? { ...(reference as SourceReference), kind: 'passage' } : reference;
+}
+
+/**
+ * Well-formed references, each with its kind (Story 2.5's rules): a reference that is not well formed is left out. Story
+ * 5.4 part A: an artifact page's "Fontes" (a saved draft's references, in the same shape) reads them this way too.
+ */
+export function parseReferences(value: unknown): TurnReference[] {
+  return Array.isArray(value) ? value.filter(isReference).map(withKind) : [];
 }
 
 /**
@@ -239,22 +470,30 @@ function isReference(value: unknown): value is SourceReference {
 export function parseDone(data: Record<string, unknown> | null, modelPart = false): Done {
   const stopped = data?.stopped === true;
   const modelKnowledge = data?.modelKnowledge === true;
-  const references = Array.isArray(data?.references) ? data.references.filter(isReference) : [];
+  const references = parseReferences(data?.references);
   if (stopped) {
-    return { stopped, silent: false, modelKnowledge, references };
+    return { stopped, silent: false, modelKnowledge, references, proposal: null };
   }
   if (data?.silent === true) {
-    return { stopped, silent: true, modelKnowledge, references: [] };
+    return { stopped, silent: true, modelKnowledge, references: [], proposal: null };
   }
-  return { stopped, silent: references.length === 0 && !modelPart, modelKnowledge, references };
+  const silent = references.length === 0 && !modelPart;
+  return { stopped, silent, modelKnowledge, references, proposal: silent ? null : proposalOf(data?.proposal) };
 }
 
-/** The data of a `citation` event, or null when it is not one. */
+/** The data of a `citation` event, or null when it is not one: a passage id or (Story 4.3 part C) a record id. */
 export function parseCitation(data: Record<string, unknown> | null): Citation | null {
-  if (typeof data?.passageId !== 'string' || !Number.isInteger(data.offset) || (data.offset as number) < 0) {
+  if (data === null || !Number.isInteger(data.offset) || (data.offset as number) < 0) {
     return null;
   }
-  return { passageId: data.passageId, offset: data.offset as number };
+  const offset = data.offset as number;
+  if (typeof data.passageId === 'string' && data.recordId === undefined) {
+    return { passageId: data.passageId, offset };
+  }
+  if (typeof data.recordId === 'string' && data.passageId === undefined) {
+    return { recordId: data.recordId, offset };
+  }
+  return null;
 }
 
 /**

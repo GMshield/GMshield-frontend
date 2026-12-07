@@ -102,6 +102,8 @@ type Queued = QueuedFile | QueuedSet | QueuedReplacement;
 export type Uploads = {
   readonly texts: UploadTexts;
   readonly belonging: Belonging;
+  /** Story 9.3: the largest file the account may send, in bytes; null for none, or when it cannot be read. */
+  readonly fileLimit: () => Promise<number | null>;
   readonly live: readonly LiveUpload[];
   readonly stored: readonly StoredUpload[];
   /** Material ids and stored keys the GM dismissed in this tab. */
@@ -168,6 +170,8 @@ export type UploadsProviderProps = {
   readonly endpoint?: string;
   /** The set calls (Story 1.21): the Server Actions, given by the shell. */
   readonly imageSets?: ImageSetCalls;
+  /** Story 9.3: reads the account's largest file: a Server Action, given by the shell. */
+  readonly fileLimit?: () => Promise<number | null>;
   readonly children: ReactNode;
 };
 
@@ -176,6 +180,9 @@ const NO_SETS: ImageSetCalls = {
   replace: () => Promise.resolve(unavailable()),
   drop: () => Promise.resolve(unavailable()),
 };
+
+/** No limit known: the backend decides. */
+const NO_LIMIT = () => Promise.resolve(null);
 
 /** The problem of a set call that could not be made or threw (the network, the server). */
 function thrown(): SetProblem {
@@ -248,7 +255,7 @@ async function readStored(storage: UrlStorage): Promise<StoredUpload[]> {
  * one: when it starts sending and when its last image is verified; an image that fails is announced at once, and the
  * set waits in the tray for the GM to replace it or go on without it.
  */
-export function UploadsProvider({ texts, belonging, urlStorage, endpoint, imageSets = NO_SETS, children }: UploadsProviderProps) {
+export function UploadsProvider({ texts, belonging, urlStorage, endpoint, imageSets = NO_SETS, fileLimit = NO_LIMIT, children }: UploadsProviderProps) {
   const router = useRouter();
   const storage = urlStorage ?? defaultOptions.urlStorage;
   const [live, setLive] = useState<readonly LiveUpload[]>([]);
@@ -313,11 +320,11 @@ export function UploadsProvider({ texts, belonging, urlStorage, endpoint, imageS
   const failWith = useCallback(
     (key: string, name: string, problem: unknown) => {
       change(key, (upload) => ({ ...upload, phase: 'failed', problem }));
-      // A refusal (the format, the size) is said at once; anything else politely.
+      // A refusal (the format, the size, a limit) is said at once; anything else politely.
       const refused = (problem as { status?: unknown } | null)?.status;
-      const reason = problemText(problem, textsRef.current.errors);
+      const reason = problemText(problem, textsRef.current.errors, textsRef.current.language);
       const words = `${stateWords(name, 'failed')} ${reason}`;
-      announce(words, refused === 415 || refused === 413 || refused === 400 || refused === 422);
+      announce(words, refused === 415 || refused === 413 || refused === 403 || refused === 400 || refused === 422);
       // Usability pass: seen too, wherever the GM is, and kept under the bell. Quiet: the line above already says it.
       const t = translator(textsRef.current.language);
       notifyRef.current({ status: 'danger', message: `${t('feedback.uploadFailed', { name })} ${reason}`, quiet: true });
@@ -579,7 +586,7 @@ export function UploadsProvider({ texts, belonging, urlStorage, endpoint, imageS
       }
       router.refresh();
       if (!dropped.ok) {
-        announce(problemText(dropped.problem, textsRef.current.errors), true);
+        announce(problemText(dropped.problem, textsRef.current.errors, textsRef.current.language), true);
         return dropped.problem;
       }
       const state = dropped.data.state === 'discarded' ? 'failed' : dropped.data.state === 'waiting' ? 'waiting' : 'uploading';
@@ -622,6 +629,7 @@ export function UploadsProvider({ texts, belonging, urlStorage, endpoint, imageS
     () => ({
       texts,
       belonging,
+      fileLimit,
       live,
       stored,
       dismissed,
@@ -637,7 +645,7 @@ export function UploadsProvider({ texts, belonging, urlStorage, endpoint, imageS
       openUpload,
       closeUpload,
     }),
-    [texts, belonging, live, stored, dismissed, send, replaceMaterial, resume, replaceImage, dropImage, dismiss, announce, uploadOpen, replace, openUpload, closeUpload],
+    [texts, belonging, fileLimit, live, stored, dismissed, send, replaceMaterial, resume, replaceImage, dropImage, dismiss, announce, uploadOpen, replace, openUpload, closeUpload],
   );
 
   return (

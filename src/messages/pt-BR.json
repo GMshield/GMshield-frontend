@@ -7,6 +7,58 @@
     "heading": "GMshield",
     "lead": "Assistente de regras para mestres de RPG de mesa."
   },
+  "landing": {
+    "nav": {
+      "label": "Navegação principal",
+      "home": "Início",
+      "campaigns": "Minhas Campanhas",
+      "how": "Como funciona",
+      "contact": "Contato",
+      "about": "Sobre",
+      "signIn": "Login",
+      "signUp": "Criar Conta",
+      "open": "Abrir o GMshield"
+    },
+    "hero": {
+      "tagline": "Mais tempo para se divertir, menos tempo pesquisando as regras.",
+      "title": "O seu assistente para mesas de RPG.",
+      "start": "Começar"
+    },
+    "intro": {
+      "title": "Simplificando a pesquisa de regras, magias e equipamentos",
+      "text": "Pesquisando através de livros de regra ou cenários que forem disponibilizados por você, nossa IA realiza pesquisas para você de regras e funcionamentos para não precisar perder seu tempo e a imersão dos jogadores procurando-as em livro.",
+      "how": "Como Funciona?"
+    },
+    "how": {
+      "title": "Como funciona",
+      "upload": {
+        "title": "Envie seus livros",
+        "text": "Envie os PDFs dos seus livros e cenários. Nenhum outro usuário os vê."
+      },
+      "campaign": {
+        "title": "Monte a campanha",
+        "text": "Escolha quais livros valem na sua mesa."
+      },
+      "ask": {
+        "title": "Pergunte",
+        "text": "O GMshield responde com base nos seus livros e mostra a página de onde tirou cada resposta."
+      }
+    },
+    "about": {
+      "title": "Sobre",
+      "text": "O GMshield foi feito por um mestre, para mestres. Por padrão, ele responde só com os materiais que você envia, e diz quando eles não falam do assunto."
+    },
+    "contact": {
+      "title": "Contato",
+      "text": "Dúvidas, problemas ou sugestões? Escreva para {address}."
+    },
+    "footer": {
+      "label": "Rodapé",
+      "terms": "Termos de uso",
+      "privacy": "Aviso de privacidade",
+      "contact": "Contato"
+    }
+  },
   "shell": {
     "name": "GMshield",
     "signOut": "Sair",
@@ -32,6 +84,9 @@
     },
     "account": "Conta de {username}",
     "accountMenu": "Conta e preferências",
+    "accountPage": "Conta",
+    "administration": "Administração",
+    "administrationNeedsGoogle": "Para administrar, entre com o Google.",
     "signedInLabel": "Conectado como",
     "home": "GMshield, ir para Consultas",
     "skip": "Pular para o conteúdo",
@@ -41,6 +96,7 @@
       "campaign": "Campanha",
       "system": "Sistema",
       "other": "Outros",
+      "custom": "Personalizado",
       "none": "Nenhuma fonte",
       "modelOff": "conhecimento do modelo desligado",
       "modelOn": "conhecimento do modelo ligado",
@@ -50,14 +106,14 @@
       "label": "Buscar nas fontes",
       "placeholder": "Buscar nas fontes",
       "open": "Buscar nas fontes"
-    }
+    },
+    "sampleMark": "Exemplo"
   },
   "placeholder": {
     "questions": "Aqui você vai fazer perguntas sobre os seus livros e ler as respostas com as fontes.",
     "rules": "Aqui você vai escrever suas próprias regras e conteúdos, à mão ou com um agente.",
     "campaigns": "Aqui você vai ver e organizar suas campanhas.",
     "systems": "Aqui você vai ver e organizar seus sistemas de jogo.",
-    "characters": "Aqui você vai guardar os personagens das suas campanhas.",
     "files": "Aqui você vai ver os arquivos que enviou e o estado de cada um."
   },
   "systems": {
@@ -82,22 +138,108 @@
       "sections": "Seções do sistema",
       "campaigns": "Campanhas",
       "materials": "Materiais",
+      "records": "Registros",
+      "proposals": "Ontologia",
       "campaignList": "Campanhas deste sistema",
       "materialList": "Materiais deste sistema",
+      "recordTypeList": "Tipos de registro deste sistema",
+      "proposalList": "Propostas de ontologia deste sistema",
+      "termList": "Termos aprovados deste sistema",
+      "pending": "Propostas pendentes",
+      "terms": "Termos aprovados",
       "noCampaigns": "Este sistema ainda não tem campanhas.",
-      "noMaterials": "Nenhum material está ligado a este sistema ou às suas campanhas."
+      "noMaterials": "Nenhum material está ligado a este sistema ou às suas campanhas.",
+      "noRecordTypes": "Este sistema ainda não tem tipos de registro.",
+      "noProposals": "Nenhuma proposta de ontologia por enquanto. Quando um material propuser tipos de registro ou termos, eles aparecem aqui para você aprovar ou recusar.",
+      "noTerms": "Nenhum termo aprovado ainda. Um termo aparece aqui quando você aprova uma proposta de termo.",
+      "recordsOne": "1 registro",
+      "recordsOther": "{count} registros"
+    },
+    "recordTypes": {
+      "rule": "Regra",
+      "spell": "Magia",
+      "item": "Item",
+      "creature": "Criatura",
+      "character_sheet": "Ficha de personagem",
+      "encounter": "Encontro",
+      "dungeon": "Masmorra",
+      "note": "Nota"
+    },
+    "records": {
+      "list": "Registros deste tipo",
+      "empty": "Os registros aparecem aqui quando um material deste sistema ou das suas campanhas é aceito.",
+      "from": "{material}, p. {page}",
+      "fields": "Campos",
+      "references": "Fontes",
+      "correct": {
+        "open": "Corrigir",
+        "form": "Corrigir «{name}»",
+        "name": "Nome",
+        "type": "Tipo de registro",
+        "fields": "Campos",
+        "fieldName": "Campo",
+        "fieldValue": "Valor",
+        "fieldNameOf": "Nome do campo {number}",
+        "fieldValueOf": "Valor do campo {number}",
+        "noFields": "Este registro não tem campos.",
+        "addField": "Adicionar campo",
+        "removeField": "Remover campo",
+        "removeFieldOf": "Remover campo {number}",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "stale": "Este item mudou em outra aba.",
+        "viewCurrent": "Ver a versão atual",
+        "keepMine": "Manter a minha como nova versão",
+        "toast": "Registro corrigido."
+      },
+      "delete": {
+        "open": "Excluir",
+        "title": "Excluir «{name}»?",
+        "consequence": "O registro sai das listas, das contagens e da busca agora, e das respostas assim que o índice for atualizado. As respostas já dadas continuam como estão. Isso não pode ser desfeito.",
+        "confirm": "Excluir registro",
+        "toast": "Registro excluído."
+      }
     },
     "delete": {
       "title": "Excluir este sistema?",
-      "consequence": "Vão junto: {campaigns}, {conversations} e {materials}. Isso não pode ser desfeito.",
-      "unknown": "Vão junto as campanhas deste sistema, as conversas delas e os materiais ligados só a ele. Isso não pode ser desfeito.",
+      "consequence": "Vão junto: {campaigns}, {conversations}, {materials} e {artifacts}. Isso não pode ser desfeito.",
+      "unknown": "Vão junto as campanhas deste sistema, as conversas e os artefatos delas e os materiais ligados só a ele. Isso não pode ser desfeito.",
       "campaignsOne": "1 campanha",
       "campaignsOther": "{count} campanhas",
       "conversationsOne": "1 conversa",
       "conversationsOther": "{count} conversas",
       "materialsOne": "1 material ligado só a ele",
       "materialsOther": "{count} materiais ligados só a ele",
+      "artifactsOne": "1 artefato",
+      "artifactsOther": "{count} artefatos",
       "confirm": "Excluir sistema"
+    },
+    "proposals": {
+      "kind": {
+        "record_type": "Tipo de registro",
+        "term": "Termo"
+      },
+      "from": "De {material}",
+      "fromIn": "De {material}, em {system}",
+      "materialRemoved": "material removido",
+      "example": "«{quote}», p. {page}",
+      "examples": "Exemplos do material",
+      "definition": "Definição:",
+      "approve": "Aprovar",
+      "rename": "Renomear",
+      "renameLabel": "Novo nome para «{name}»",
+      "approveAs": "Aprovar como",
+      "merge": "Mesclar",
+      "mergeLabel": "Mesclar «{name}» em",
+      "mergeInto": "Mesclar",
+      "noTerms": "Este sistema ainda não tem termos para mesclar. Aprove um termo primeiro.",
+      "reject": "Rejeitar",
+      "cancel": "Cancelar",
+      "stale": "Este item mudou em outra aba.",
+      "viewCurrent": "Ver a versão atual",
+      "actions": "Decidir sobre «{name}»",
+      "heading": "Propostas de ontologia",
+      "aliases": "Também chamado: {aliases}"
     }
   },
   "campaigns": {
@@ -107,7 +249,7 @@
     "filters": "Quais campanhas",
     "inUse": "Em uso",
     "archived": "Arquivadas",
-    "empty": "Uma campanha reúne as conversas e os materiais de uma mesa de jogo.",
+    "empty": "Uma campanha reúne as conversas, os materiais e os artefatos de uma mesa de jogo.",
     "emptyArchived": "Nenhuma campanha arquivada.",
     "systemEdition": "{name} {edition}",
     "form": {
@@ -133,7 +275,10 @@
       "sections": "Seções da campanha",
       "overview": "Visão geral",
       "scope": "Escopo",
+      "shields": "Escudos",
       "conversations": "Conversas",
+      "artifacts": "Artefatos",
+      "items": "Enciclopédia de itens",
       "name": "Nome",
       "system": "Sistema",
       "state": "Situação",
@@ -142,16 +287,34 @@
       "conversationsOther": "{count} conversas",
       "open": "Abrir",
       "restoreToOpen": "Restaure a campanha para abrir a conversa.",
-      "noConversation": "Esta campanha ainda não tem conversas."
+      "noConversation": "Esta campanha ainda não tem conversas.",
+      "partySize": "Jogadores",
+      "partyLevel": "Nível do grupo",
+      "notSet": "Não definido",
+      "partyPurpose": "O número de jogadores e o nível do grupo servem para ajustar tesouros e encontros ao grupo."
+    },
+    "party": {
+      "label": "Grupo",
+      "change": "Alterar",
+      "formLabel": "Grupo da campanha",
+      "size": "Jogadores",
+      "level": "Nível do grupo",
+      "emptyHint": "De 1 a 20. Deixe vazio para não definir.",
+      "levelHint": "Na maioria dos sistemas, de 1 a 20; suplementos podem ir além.",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "stale": "O grupo desta campanha foi alterado em outro lugar. Os campos agora mostram os valores atuais: faça sua alteração de novo e salve."
     },
     "delete": {
       "title": "Excluir esta campanha?",
-      "consequence": "Vão junto: {conversations} e {materials} desta campanha. Isso não pode ser desfeito.",
-      "unknown": "Vão junto as conversas e os materiais desta campanha. Isso não pode ser desfeito.",
+      "consequence": "Vão junto: {conversations}, {materials} e {artifacts} desta campanha. Isso não pode ser desfeito.",
+      "unknown": "Vão junto as conversas, os materiais e os artefatos desta campanha. Isso não pode ser desfeito.",
       "conversationsOne": "1 conversa",
       "conversationsOther": "{count} conversas",
       "materialsOne": "1 material",
       "materialsOther": "{count} materiais",
+      "artifactsOne": "1 artefato",
+      "artifactsOther": "{count} artefatos",
       "confirm": "Excluir campanha"
     },
     "scope": {
@@ -166,7 +329,306 @@
       "pages": "Páginas dos materiais: {tier}",
       "noMaterials": "Nenhum material pronto.",
       "stale": "O escopo foi alterado em outro lugar. Os interruptores agora mostram o escopo atual: faça sua alteração de novo."
+    },
+    "openSample": "Abrir a biblioteca de exemplo"
+  },
+  "artifacts": {
+    "list": "Artefatos desta campanha",
+    "new": "Novo artefato",
+    "empty": "Esta campanha ainda não tem artefatos, como personagens, itens ou notas que você escreve.",
+    "types": "Tipos de registro",
+    "all": "Todos",
+    "form": {
+      "title": "Novo artefato",
+      "content": "Conteúdo",
+      "save": "Salvar",
+      "cancel": "Cancelar"
+    },
+    "edit": {
+      "open": "Editar",
+      "form": "Editar «{name}»",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "saved": "Vale a partir da próxima pergunta.",
+      "offline": "Sem conexão"
+    },
+    "errors": {
+      "name": "O nome precisa ter de {min} a {max} caracteres.",
+      "recordType": "Escolha um tipo de registro do sistema desta campanha.",
+      "fields": "Um artefato pode ter até {max} campos.",
+      "fieldName": "O nome do campo precisa ter de {min} a {max} caracteres.",
+      "fieldValue": "O valor do campo precisa ter de {min} a {max} caracteres.",
+      "content": "O conteúdo pode ter até {max} caracteres."
+    },
+    "page": {
+      "content": "Conteúdo",
+      "sources": "Fontes",
+      "noSources": "Nenhuma fonte: este artefato foi escrito à mão.",
+      "conversation": "Abrir a conversa de onde ele veio",
+      "citedVersion": "Você está vendo a versão {version}, citada numa resposta.",
+      "olderVersion": "Você está vendo a versão {version}."
+    },
+    "versions": {
+      "title": "Versões",
+      "list": "Versões deste artefato",
+      "row": "Versão {number} · {name} · {date}",
+      "current": "atual",
+      "restore": "Restaurar",
+      "restoreOf": "Restaurar a versão {number}",
+      "viewCurrent": "Ver a versão atual",
+      "restoreAnyway": "Restaurar a versão {number} mesmo assim",
+      "typeGone": "O tipo de registro desta versão não existe mais no sistema desta campanha."
+    },
+    "delete": {
+      "action": "Excluir",
+      "title": "Excluir «{name}»?",
+      "consequence": "Todas as versões deste artefato vão junto. As respostas que o citaram mostram «fonte removida». Isso não pode ser desfeito.",
+      "consequenceShared": "Todas as versões deste artefato vão junto. Também sai de: {campaigns}. As respostas que o citaram mostram «fonte removida». Isso não pode ser desfeito.",
+      "confirm": "Excluir artefato",
+      "cancel": "Cancelar"
+    },
+    "override": {
+      "title": "Substituição",
+      "none": "Não substitui nenhum registro.",
+      "open": "Substituir um registro",
+      "replaces": "Nesta campanha, substitui:",
+      "removed": "Este registro saiu do escopo da campanha ou foi excluído: a substituição não tem efeito.",
+      "remove": "Remover substituição",
+      "dialogTitle": "Substituir um registro",
+      "dialogIntro": "Nesta campanha, as respostas leem este artefato no lugar do registro escolhido, que segue como alternativa, sob «Sistema».",
+      "type": "Tipo de registro",
+      "filter": "Filtrar por nome",
+      "list": "Registros do sistema",
+      "empty": "Nenhum registro deste tipo no sistema desta campanha.",
+      "emptyFiltered": "Nenhum registro com esse nome.",
+      "loading": "Carregando registros…",
+      "pages": "Páginas dos registros",
+      "confirm": "Substituir",
+      "cancel": "Cancelar",
+      "pick": "Escolha um registro da lista.",
+      "taken": "Outro artefato desta campanha já substitui esse registro.",
+      "target": "Esse registro não pode ser substituído: escolha outro da lista."
+    },
+    "ruleCheck": {
+      "title": "Conflitos",
+      "intro": "Compare esta regra com as regras em escopo nesta campanha.",
+      "start": "Verificar conflitos",
+      "again": "Verificar de novo",
+      "pending": "Verificando as regras em escopo…",
+      "none": "Nenhuma regra em escopo contradiz esta.",
+      "list": "Regras em conflito",
+      "conflict": "conflito",
+      "override": "Marcar como substituição",
+      "overrideOf": "Marcar esta regra como substituição de «{name}»",
+      "edit": "Editar",
+      "editOf": "Editar esta regra, em conflito com «{name}»",
+      "saveAnyway": "Salvar assim",
+      "overrideTarget": "Esse registro não pode mais ser substituído.",
+      "saveAnywayOf": "Salvar esta regra assim, apesar do conflito com «{name}»",
+      "timeout": "A verificação continua; o resultado aparece na página do artefato depois de salvar.",
+      "checkedVersion": "Verificada na versão {version}. A regra mudou desde então.",
+      "notRule": "Só uma regra pode ser verificada contra as regras em escopo.",
+      "failed": {
+        "unavailable": "O serviço de IA está indisponível agora. Verifique de novo em instantes.",
+        "refused": "O provedor de IA recusou esta verificação.",
+        "truncated": "A verificação ficou longa demais e não terminou.",
+        "other": "A verificação não terminou."
+      }
+    },
+    "balanceCheck": {
+      "title": "Equilíbrio",
+      "intro": "Compare este conteúdo com o conteúdo do mesmo nível em escopo nesta campanha.",
+      "start": "Verificar equilíbrio",
+      "again": "Verificar de novo",
+      "pending": "Comparando com o conteúdo do mesmo nível…",
+      "level": "Nível: {level}",
+      "values": "Valores comparados",
+      "verdict": {
+        "within": "dentro",
+        "above": "acima",
+        "below": "abaixo"
+      },
+      "compared": "Comparado com",
+      "tooFew": "Há menos de três registros do mesmo nível em escopo, então não há veredito.",
+      "noLevel": "As fontes em escopo não dão um nível ou patamar para este conteúdo.",
+      "noValues": "Nenhum valor deste conteúdo aparece nos registros comparados.",
+      "continues": "A verificação continua; o resultado aparece na página do artefato depois de salvar.",
+      "checkedVersion": "Verificado na versão {version}. O conteúdo mudou desde então.",
+      "notOffered": "A verificação de equilíbrio não é oferecida para este tipo de registro.",
+      "failed": {
+        "unavailable": "O serviço de IA está indisponível agora. Verifique de novo em instantes.",
+        "refused": "O provedor de IA recusou esta verificação.",
+        "truncated": "A verificação ficou longa demais e não terminou.",
+        "other": "A verificação não terminou."
+      }
+    },
+    "relations": {
+      "title": "Relacionados",
+      "none": "Não está relacionado a nenhum registro.",
+      "list": "Registros relacionados",
+      "open": "Relacionar um registro",
+      "removed": "fora do escopo da campanha ou excluído",
+      "remove": "Remover",
+      "removeLabel": "Remover a relação com {name}",
+      "artifact": "Artefato desta campanha",
+      "dialogTitle": "Relacionar um registro",
+      "dialogIntro": "Escolha um registro do escopo desta campanha ou outro artefato dela. A relação aparece nas duas páginas.",
+      "type": "Tipo de registro",
+      "filter": "Filtrar por nome",
+      "records": "Registros e artefatos",
+      "empty": "Nenhum registro deste tipo no escopo desta campanha.",
+      "emptyFiltered": "Nenhum registro com esse nome.",
+      "loading": "Carregando registros…",
+      "pages": "Páginas dos registros",
+      "confirm": "Relacionar",
+      "cancel": "Cancelar",
+      "pick": "Escolha um registro da lista.",
+      "target": "Esse registro não pode ser relacionado: escolha outro da lista.",
+      "full": "Este artefato, ou o outro, já tem 50 relações: remova uma antes."
+    },
+    "share": {
+      "title": "Compartilhamento",
+      "intro": "Marque as outras campanhas deste sistema que usam este artefato. Nelas, ele vale como material do sistema e é citado sob «Sistema». Continua um só artefato: só se edita aqui.",
+      "legend": "Campanhas do sistema com este artefato",
+      "none": "Este sistema não tem outra campanha com quem compartilhar este artefato.",
+      "newCampaign": "Nova campanha",
+      "archived": "Arquivada",
+      "save": "Salvar",
+      "target": "Uma das campanhas marcadas não pode mais receber este artefato. Recarregue a página e tente de novo.",
+      "sharedFrom": "Compartilhado da campanha {campaign}.",
+      "openIn": "Abrir na campanha {campaign}",
+      "listedFrom": "Compartilhado de {campaign}"
+    },
+    "export": {
+      "action": "Exportar",
+      "menu": "Formatos de exportação",
+      "pdf": "PDF",
+      "txt": "Texto (TXT)",
+      "markdown": "Markdown",
+      "jpg": "Imagem (JPG)",
+      "done": "Exportação pronta: {file}.",
+      "notFound": "Este artefato não pode mais ser exportado: ele foi excluído ou deixou de ser compartilhado com esta campanha.",
+      "tooLarge": "Este artefato é longo demais para exportar como PDF ou JPG. Exporte como TXT ou Markdown.",
+      "busy": "Outras exportações estão sendo feitas agora. Tente de novo em instantes.",
+      "file": "artefato",
+      "files": "artefatos",
+      "notFoundSeveral": "Um dos artefatos escolhidos não pode mais ser exportado: ele foi excluído ou deixou de ser compartilhado com esta campanha.",
+      "tooLargeSeveral": "Os artefatos escolhidos passam de 200 páginas, longos demais para PDF ou JPG. Escolha menos artefatos ou exporte como TXT ou Markdown.",
+      "title": "Exportar artefatos",
+      "consequence": "Os artefatos marcados vão para um só arquivo, na ordem da lista.",
+      "legend": "Artefatos desta página",
+      "controls": "Escolha rápida",
+      "selectAll": "Selecionar todos",
+      "clear": "Limpar seleção",
+      "row": "{name}, {detail}",
+      "formatLegend": "Formato",
+      "zipNote": "Em JPG, vários artefatos vêm num arquivo zip, com uma imagem para cada um.",
+      "tickNone": "Marque ao menos um artefato para exportar.",
+      "tickedOne": "1 de {total} marcado",
+      "tickedOther": "{count} de {total} marcados"
     }
+  },
+  "shields": {
+    "defaultName": "Escudo do Mestre",
+    "list": "Escudos desta campanha",
+    "new": "Novo escudo",
+    "rename": "Renomear",
+    "empty": "Este escudo ainda não tem notas.",
+    "form": {
+      "newTitle": "Novo escudo",
+      "renameTitle": "Renomear escudo",
+      "name": "Nome",
+      "create": "Criar escudo",
+      "save": "Salvar",
+      "cancel": "Cancelar",
+      "stale": "Este escudo foi alterado em outro lugar. O campo agora mostra o nome atual: faça sua alteração de novo e salve."
+    },
+    "delete": {
+      "action": "Excluir",
+      "title": "Excluir «{name}»?",
+      "empty": "O escudo está vazio.",
+      "consequence": "Vão junto: {notes} e {rolls} deste escudo. Isso não pode ser desfeito.",
+      "unknown": "Vão junto as notas e as rolagens deste escudo. Isso não pode ser desfeito.",
+      "notesOne": "1 nota",
+      "notesOther": "{count} notas",
+      "rollsOne": "1 rolagem",
+      "rollsOther": "{count} rolagens",
+      "last": "Uma campanha precisa de pelo menos um escudo.",
+      "confirm": "Excluir escudo"
+    },
+    "notes": {
+      "new": "Nova nota",
+      "list": "Notas deste escudo",
+      "inShield": "No escudo «{name}»",
+      "move": {
+        "open": "Mover",
+        "to": "Mover para",
+        "submit": "Mover",
+        "none": "Esta campanha não tem outro escudo.",
+        "cancel": "Cancelar"
+      },
+      "form": {
+        "title": "Nova nota",
+        "name": "Título",
+        "content": "Texto",
+        "save": "Salvar nota",
+        "cancel": "Cancelar"
+      },
+      "errors": {
+        "name": "O título precisa ter de {min} a {max} caracteres.",
+        "content": "O texto pode ter até {max} caracteres."
+      }
+    },
+    "dice": {
+      "title": "Dados",
+      "formula": "Fórmula",
+      "roll": "Rolar",
+      "invalid": "Use o formato 2d6+3.",
+      "sentence": "{formula}: {dice}, total {total}",
+      "die": "Rolar um dado",
+      "label": "Rótulo",
+      "log": "Rolagens",
+      "empty": "Nenhuma rolagem ainda.",
+      "unsaved": "ainda não salva",
+      "failed": "não foi possível salvar",
+      "remove": "Remover a rolagem {formula} das {time}",
+      "more": "Mostrar mais",
+      "moreFailed": "Não foi possível carregar mais rolagens.",
+      "loadFailed": "Não foi possível carregar as rolagens salvas. As novas rolagens funcionam e são salvas.",
+      "clear": "Limpar rolagens",
+      "clearTitle": "Limpar {rolls}?",
+      "clearConsequence": "Elas saem do registro em todos os dispositivos. Isso não pode ser desfeito.",
+      "clearConfirm": "Limpar rolagens",
+      "cleared": "Rolagens limpas.",
+      "clearFailed": "Não foi possível limpar as rolagens. Tente de novo.",
+      "rollsOne": "1 rolagem",
+      "rollsOther": "{count} rolagens",
+      "offline": "Sem conexão. As rolagens serão salvas quando ela voltar."
+    }
+  },
+  "items": {
+    "list": "Itens desta campanha",
+    "filter": "Filtrar por nome",
+    "apply": "Filtrar",
+    "clear": "Limpar filtro",
+    "scope": "no escopo desta campanha ({tiers})",
+    "scopeUnread": "no escopo desta campanha",
+    "empty": "Nenhum item {scope}; os itens dos livros e os que você salvar aparecem aqui.",
+    "noMatch": "Nenhum item com «{query}» {scope}.",
+    "source": "{material}, p. {page}",
+    "by": "por {username}",
+    "replaces": "Substitui {name}",
+    "record": {
+      "backArtifact": "Artefato"
+    }
+  },
+  "characters": {
+    "list": "Fichas de personagem de {campaign}",
+    "campaign": "Campanha {name}",
+    "noCampaign": "Escolha uma campanha para ver as fichas de personagem dela.",
+    "campaigns": "Ver campanhas",
+    "empty": "Esta campanha ainda não tem fichas de personagem.",
+    "new": "Nova ficha"
   },
   "files": {
     "list": "Seus arquivos",
@@ -197,7 +659,8 @@
     "status": {
       "danger": "Erro",
       "warning": "Atenção",
-      "success": "Pronto"
+      "success": "Pronto",
+      "info": "Aviso"
     },
     "dismiss": "Dispensar aviso",
     "indexing": "Preparando as fontes para busca: faltam {remaining} trechos",
@@ -205,7 +668,9 @@
     "indexingRetrying": "Não foi possível preparar {count} trechos para busca; nova tentativa em alguns minutos.",
     "indexingRetryingOne": "Não foi possível preparar {count} trecho para busca; nova tentativa em alguns minutos.",
     "indexingFailed": "Não foi possível preparar {count} trechos para busca.",
-    "indexingFailedOne": "Não foi possível preparar {count} trecho para busca."
+    "indexingFailedOne": "Não foi possível preparar {count} trecho para busca.",
+    "ceilingReached": "O teto de gasto com IA deste mês foi atingido: todas as contas usam o modelo leve até {reset} (horário de Brasília), ou até o teto aumentar.",
+    "incident": "Incidente de segurança:"
   },
   "errors": {
     "categories": {
@@ -219,7 +684,10 @@
       "page": "Esta página não pôde ser mostrada.",
       "material": "A ação no material não pôde ser feita.",
       "scope": "O escopo não pôde ser alterado.",
-      "conversation": "A ação na conversa não pôde ser feita."
+      "conversation": "A ação na conversa não pôde ser feita.",
+      "ontology": "O vocabulário do sistema não pôde ser alterado.",
+      "record": "O registro não pôde ser corrigido.",
+      "limit": "Um limite da sua conta foi atingido."
     },
     "codes": {
       "request": {
@@ -236,14 +704,50 @@
         "username_taken": "Este nome de usuário já está em uso.",
         "username_invalid": "Use de {min} a {max} caracteres: letras de a a z, maiúsculas ou minúsculas, números, \"_\", \".\" e \"-\".",
         "terms_required": "Aceite os termos de uso e o aviso de privacidade para continuar.",
+        "terms_outdated": "Os termos de uso e o aviso de privacidade mudaram. Leia de novo e aceite a versão atual.",
         "system_name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
         "system_edition_invalid": "A edição pode ter até {max} caracteres.",
         "system_description_invalid": "A descrição pode ter até {max} caracteres.",
         "system_name_taken": "Você já tem um sistema com este nome e esta edição.",
         "campaign_name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
         "campaign_name_taken": "Este sistema já tem uma campanha com este nome, talvez arquivada.",
+        "shield_name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
+        "shield_name_taken": "Esta campanha já tem um escudo com este nome.",
+        "last_shield": "Uma campanha precisa de pelo menos um escudo.",
+        "roll_invalid": "Esta rolagem não pôde ser salva: a fórmula, os dados, o rótulo (até {labelMax} caracteres) ou a hora não conferem.",
+        "roll_key_taken": "Esta rolagem já está salva em outro escudo.",
         "stale_version": "Isto foi alterado em outro lugar. Recarregue a página para ver a versão atual.",
-        "conversation_name_invalid": "O nome precisa ter de {min} a {max} caracteres."
+        "conversation_name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
+        "note_type_fixed": "Uma nota de um escudo continua sendo uma nota: o tipo não pode mudar.",
+        "party_size_invalid": "Informe um número inteiro de {min} a {max}.",
+        "party_level_invalid": "Informe um número inteiro de {min} a {max}.",
+        "email_invalid": "Informe um endereço de e-mail válido.",
+        "password_too_short": "A senha precisa ter pelo menos {min} caracteres.",
+        "password_too_long": "A senha pode ter até {max} caracteres.",
+        "password_breached": "Esta senha aparece em vazamentos conhecidos. Escolha outra.",
+        "confirmation_invalid": "Este link de confirmação não vale mais. Ele expira em 24 horas e funciona uma vez.",
+        "recovery_invalid": "Este link de recuperação não vale mais. Ele vale por 30 minutos e funciona uma vez.",
+        "sign_up_closed": "O cadastro ainda não está aberto.",
+        "pending_invalid": "Este pedido expirou. Cadastre-se de novo.",
+        "password_wrong": "Esta não é a senha que você escolheu no cadastro. Se não lembrar dela, cadastre-se de novo com o mesmo endereço: isso define uma nova senha e envia um novo link.",
+        "account_unconfirmed": "Confirme seu endereço pelo link que enviamos.",
+        "credentials_wrong": "Nome de usuário, e-mail ou senha incorretos.",
+        "account_blocked": "Esta conta está bloqueada.",
+        "address_in_use": "Já existe uma conta com este endereço. Entre com a senha dela. Se não lembrar dela, ou se não foi você que criou a conta, cadastre-se de novo com este endereço.",
+        "current_password_wrong": "A senha atual está incorreta.",
+        "password_not_set": "Esta conta entra com Google e não tem senha.",
+        "preference_invalid": "Esta preferência não existe.",
+        "email_unchanged": "Este já é o e-mail da conta.",
+        "email_change_invalid": "Este link de troca de e-mail não vale mais. Ele vale por 24 horas e funciona uma vez.",
+        "email_managed_by_google": "Esta conta usa o endereço da sua conta Google, que só muda por lá.",
+        "too_many_attempts": "Muitas tentativas. Tente de novo em {wait}.",
+        "mail_limit": "Não conseguimos enviar e-mails agora. Tente de novo em {wait}.",
+        "last_administrator": "Esta é a última conta administradora. Adicione outra à lista de permissão antes.",
+        "account_not_eligible": "Esta conta mudou ou está em um estado que não permite esta ação. Recarregue a página para ver como ela está.",
+        "account_allowlisted": "Esta conta está na lista de permissão. Remova-a da lista antes de bloquear ou excluir.",
+        "notice_published": "Já há um aviso publicado. Retire-o antes de publicar outro.",
+        "notice_not_sendable": "Este aviso já foi enviado por e-mail ou foi retirado.",
+        "sample_unavailable": "A biblioteca de exemplo ainda não está disponível. Tente de novo mais tarde."
       },
       "server": {
         "unexpected": "Algo deu errado no servidor. Tente de novo em instantes.",
@@ -255,7 +759,8 @@
       "session": {
         "required": "Sua sessão terminou.",
         "renewal_required": "Sua sessão precisa ser renovada. Tente de novo.",
-        "already_renewed": "Sua sessão acabou de ser renovada. Tente de novo."
+        "already_renewed": "Sua sessão acabou de ser renovada. Tente de novo.",
+        "reauthentication_required": "Faz mais de 10 minutos que você entrou. Entre de novo para continuar."
       },
       "service": {
         "unauthenticated": "O GMshield não reconheceu este acesso ao servidor. Tente de novo em instantes."
@@ -277,7 +782,8 @@
       "ingestion": {
         "password_required": "Este PDF é protegido por senha. Remova a senha e envie o arquivo de novo.",
         "file_unreadable": "Não foi possível ler este arquivo como PDF. Confira se ele abre e envie-o de novo.",
-        "too_many_steps": "O processamento deste arquivo precisa de mais etapas do que suas páginas permitem."
+        "too_many_steps": "O processamento deste arquivo precisa de mais etapas do que suas páginas permitem.",
+        "page_limit": "Este material passou do limite de páginas do mês da sua conta."
       },
       "page": {
         "ground_unknown": "Esta página não pode ser aberta a partir daqui."
@@ -294,7 +800,34 @@
       },
       "conversation": {
         "turn_running": "Esta resposta ainda está sendo escrita. Espere ela terminar para dispensá-la.",
-        "turn_not_done": "Só uma resposta concluída pode ser salva."
+        "turn_not_done": "Só uma resposta concluída pode ser salva.",
+        "turn_not_saveable": "Só um rascunho concluído, nem interrompido nem sem fontes, pode ser salvo como artefato.",
+        "turn_saved": "Este rascunho já foi salvo como artefato."
+      },
+      "ontology": {
+        "core_record_type": "Os tipos de registro básicos são os mesmos em todo sistema e não podem ser renomeados nem removidos.",
+        "record_type_name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
+        "record_type_name_taken": "Este sistema já tem um tipo de registro com este nome.",
+        "record_type_in_use": "Este tipo de registro é usado por registros ou artefatos e não pode ser removido.",
+        "name_taken": "Este sistema já tem um tipo de registro, um termo ou um tipo básico com este nome.",
+        "name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
+        "merge_target_invalid": "Escolha um item deste sistema do mesmo tipo da proposta."
+      },
+      "record": {
+        "name_invalid": "O nome precisa ter de {min} a {max} caracteres.",
+        "fields_invalid": "Um registro pode ter até {max} campos.",
+        "field_name_invalid": "O nome do campo precisa ter de {min} a {max} caracteres.",
+        "field_value_invalid": "O valor do campo precisa ter de {min} a {max} caracteres.",
+        "type_invalid": "Escolha um tipo de registro deste sistema."
+      },
+      "limit": {
+        "file_size": "Este arquivo passa do limite de {value} por arquivo da sua conta.",
+        "storage": "Este envio não cabe no limite de {value} de materiais da sua conta ({used} em uso). Exclua um material para liberar espaço.",
+        "pages": "Este material não cabe no limite de {value} páginas por mês da sua conta ({used} já usadas). O limite zera em {reset} (horário de Brasília).",
+        "questions": "Você chegou ao limite de {value} perguntas por dia. Ele zera em {reset} (horário de Brasília).",
+        "server_storage": "O servidor está quase sem espaço e não recebe novos arquivos agora. Não é um limite da sua conta. Tente de novo mais tarde.",
+        "account_unreadable": "Não foi possível conferir os limites da sua conta, então nada foi feito. Tente de novo em instantes.",
+        "request_rate": "Muitas requisições. Tente de novo em {wait}."
       }
     }
   },
@@ -303,7 +836,19 @@
     "google": "Continuar com Google",
     "legal": "Ao continuar, você lê os termos de uso e o aviso de privacidade antes de criar a conta.",
     "terms": "Termos de uso",
-    "privacy": "Aviso de privacidade"
+    "privacy": "Aviso de privacidade",
+    "signUp": "Criar conta com e-mail e senha",
+    "login": "Nome de usuário ou e-mail",
+    "password": "Senha",
+    "submit": "Entrar",
+    "or": "ou",
+    "contact": "Fale conosco: {address}",
+    "forgot": "Esqueci minha senha",
+    "notices": {
+      "reauthenticate": "Entre de novo para confirmar a exclusão da conta.",
+      "deleted": "Conta excluída."
+    },
+    "blockedUntil": "Esta conta está bloqueada até {until}."
   },
   "username": {
     "title": "Escolha um nome de usuário",
@@ -314,26 +859,279 @@
     "readPrivacy": "Ler o aviso de privacidade",
     "submit": "Criar conta"
   },
+  "signUp": {
+    "title": "Criar conta",
+    "lead": "Crie sua conta com um nome de usuário, seu e-mail e uma senha. Enviamos um link para confirmar o endereço.",
+    "username": "Nome de usuário",
+    "usernameHint": "De 3 a 24 caracteres: letras de a a z, números, \"_\", \".\" e \"-\".",
+    "email": "E-mail",
+    "password": "Senha",
+    "passwordHint": "De 12 a 128 caracteres. Senhas conhecidas de vazamentos não são aceitas.",
+    "terms": "Li e aceito os termos de uso e o aviso de privacidade.",
+    "readTerms": "Ler os termos de uso",
+    "readPrivacy": "Ler o aviso de privacidade",
+    "submit": "Criar conta",
+    "or": "ou",
+    "haveAccount": "Já tem uma conta?",
+    "signIn": "Entrar",
+    "closedTitle": "O cadastro ainda não está aberto",
+    "closedLead": "Por enquanto, entre com sua conta Google.",
+    "sentTitle": "Confirme seu endereço",
+    "sentLead": "Confirme seu endereço pelo link que enviamos.",
+    "sentDetail": "O link vale por 24 horas e funciona uma vez. Se o e-mail não chegar, confira a caixa de spam.",
+    "resend": "Enviar de novo",
+    "resent": "Enviamos o link de novo.",
+    "pendingExpired": "Este pedido expirou.",
+    "signUpAgain": "Cadastre-se de novo.",
+    "back": "Voltar para a entrada"
+  },
+  "confirm": {
+    "title": "Confirme sua conta",
+    "lead": "Digite a senha que você escolheu no cadastro para ativar a conta.",
+    "password": "Senha",
+    "submit": "Confirmar"
+  },
+  "recovery": {
+    "forgotTitle": "Esqueci minha senha",
+    "forgotLead": "Informe o e-mail da sua conta. Enviamos um link para você definir uma nova senha.",
+    "email": "E-mail",
+    "send": "Enviar link",
+    "sentTitle": "Confira seu e-mail",
+    "sentLead": "Se houver uma conta com este endereço, enviamos um link. Ele vale por 30 minutos.",
+    "sentDetail": "O link funciona uma vez. Se o e-mail não chegar, confira a caixa de spam.",
+    "resetTitle": "Nova senha",
+    "resetLead": "Escolha uma nova senha. Ao salvar, todas as sessões da conta terminam e você entra com a nova senha.",
+    "password": "Nova senha",
+    "submit": "Salvar senha",
+    "invalidTitle": "Este link não vale mais",
+    "invalidLead": "Um link de recuperação vale por 30 minutos e funciona uma vez. Peça outro para definir uma nova senha.",
+    "requestAgain": "Pedir outro link",
+    "closedTitle": "A recuperação de senha ainda não está aberta",
+    "unavailableTitle": "Não foi possível abrir este link",
+    "back": "Voltar para a entrada"
+  },
+  "account": {
+    "title": "Conta",
+    "lead": "Seus dados de acesso e preferências.",
+    "details": "Dados da conta",
+    "username": "Nome de usuário",
+    "email": "E-mail",
+    "methods": {
+      "label": "Formas de entrar",
+      "password": "Senha",
+      "google": "Google",
+      "both": "Senha e Google"
+    },
+    "tier": "Plano",
+    "tiers": {
+      "ordinary": "Comum",
+      "allowlisted": "Lista de permissão"
+    },
+    "password": "Senha",
+    "currentPassword": "Senha atual",
+    "newPassword": "Nova senha",
+    "savePassword": "Salvar senha",
+    "passwordChanged": "Senha alterada.",
+    "googleOnly": "Esta conta entra com Google. Ela não tem senha para alterar.",
+    "preferences": "Preferências",
+    "preferencesNotStored": "A preferência vale neste navegador, mas não foi salva na conta. Tente de novo em instantes.",
+    "legal": "Documentos",
+    "emailHeading": "E-mail",
+    "emailLead": "O novo endereço só passa a valer quando você abrir o link que enviaremos para ele.",
+    "newEmail": "Novo e-mail",
+    "sendEmailLink": "Enviar link",
+    "emailLinkSent": "Enviamos um link para o novo endereço. Ele vale por 24 horas.",
+    "emailLinkSentDetail": "Até você abrir o link, a conta continua com o endereço atual. Se o e-mail não chegar, confira a caixa de spam.",
+    "emailGoogle": "Este endereço vem da sua conta Google e só muda por lá.",
+    "emailAdministrator": "O e-mail de uma conta administradora não muda por aqui. Para trocá-lo, tire a conta da lista de permissão antes.",
+    "emailChanged": "E-mail alterado.",
+    "export": {
+      "heading": "Exportar dados",
+      "lead": "Uma cópia de tudo o que você guardou aqui: os dados da conta, os sistemas e as campanhas, os artefatos com todas as versões, as conversas, os registros que você corrigiu, a lista de materiais e as rolagens de dados, em um arquivo ZIP.",
+      "prepare": "Preparar exportação",
+      "preparing": "Preparando a exportação. Esta página se atualiza sozinha quando ela ficar pronta.",
+      "download": "Baixar exportação",
+      "downloadLabel": "Baixar exportação (ZIP, {size})",
+      "downloading": "Baixando a exportação… ela é removida do servidor quando o download termina.",
+      "downloadAgain": "O download falhou? Baixar de novo",
+      "removed": "A exportação foi removida do servidor. Se o download não terminou, prepare outra.",
+      "until": "Disponível até {time}. Ela é apagada depois do primeiro download completo.",
+      "failed": "Não foi possível preparar a exportação.",
+      "retry": "Tentar de novo",
+      "requested": "Exportação em preparo.",
+      "originals": "Originais dos materiais",
+      "originalsLead": "Os arquivos originais não vão no ZIP. Baixe cada um aqui ou na página do material.",
+      "originalsEmpty": "Nenhum material tem um original para baixar.",
+      "originalsList": "Materiais com original",
+      "originalLabel": "Baixar original de {name}"
+    },
+    "delete": {
+      "heading": "Excluir conta",
+      "lead": "A conta e tudo o que há nela são apagados para sempre, em até 24 horas: sistemas, campanhas, materiais, artefatos, conversas e rolagens de dados. Não há como desfazer.",
+      "exportFirst": "Para guardar uma cópia dos seus dados, prepare antes a exportação acima.",
+      "reauthenticateLead": "Antes, você entra de novo, com sua senha ou com o Google.",
+      "start": "Excluir conta",
+      "title": "Excluir conta?",
+      "consequence": "Vão junto, para sempre: {items}. Tudo é apagado em até 24 horas e não há como desfazer.",
+      "unknown": "Vão junto, para sempre, todos os seus sistemas, campanhas, materiais, artefatos, conversas e rolagens de dados. Tudo é apagado em até 24 horas e não há como desfazer.",
+      "empty": "A conta ainda não guarda nada. Ela é apagada em até 24 horas e não há como desfazer.",
+      "systemsOne": "1 sistema",
+      "systemsOther": "{count} sistemas",
+      "campaignsOne": "1 campanha",
+      "campaignsOther": "{count} campanhas",
+      "materialsOne": "1 material",
+      "materialsOther": "{count} materiais",
+      "artifactsOne": "1 artefato",
+      "artifactsOther": "{count} artefatos",
+      "conversationsOne": "1 conversa",
+      "conversationsOther": "{count} conversas",
+      "rollsOne": "1 rolagem de dados",
+      "rollsOther": "{count} rolagens de dados",
+      "confirm": "Excluir conta",
+      "stale": "Faz mais de 10 minutos que você entrou. Entre de novo para excluir.",
+      "signInAgain": "Entrar de novo"
+    },
+    "firstRun": {
+      "heading": "Guia de início",
+      "lead": "Os três passos que levam à primeira resposta com fonte: um sistema, uma campanha e um material.",
+      "show": "Mostrar o guia de início"
+    }
+  },
+  "confirmEmail": {
+    "title": "Confirmar novo e-mail",
+    "lead": "Ao confirmar, a conta passa a usar este endereço para entrar, recuperar a senha e receber avisos. O endereço anterior recebe um aviso.",
+    "submit": "Confirmar novo e-mail",
+    "invalidTitle": "Este link não vale mais",
+    "invalidLead": "Um link de troca de e-mail vale por 24 horas e funciona uma vez. Ele deixa de valer quando você pede outro ou altera a conta. Peça outro na sua conta.",
+    "unavailableTitle": "Não foi possível abrir este link",
+    "back": "Voltar para a conta",
+    "changedSignedOut": "E-mail alterado. Entre com o novo endereço."
+  },
   "legal": {
-    "draft": "Rascunho / Draft",
-    "draftNote": "Este texto é um rascunho. A versão revisada o substitui antes do lançamento público.",
+    "version": "Versão de {date}.",
     "home": "Voltar ao início",
     "terms": {
       "title": "Termos de uso",
-      "p1": "O GMshield é um assistente de regras para mestres de RPG de mesa. Você entra com a sua conta Google e escolhe um nome de usuário.",
-      "p2": "Envie ao GMshield apenas materiais que você tem o direito de usar, como livros que possui ou textos de licença aberta. Cada biblioteca é vista só por quem a criou.",
-      "p3": "As respostas do assistente podem conter erros. Confira a fonte citada antes de decidir uma regra na mesa.",
-      "p4": "O serviço está em construção: funções podem mudar ou ficar fora do ar, sem garantia de disponibilidade.",
-      "p5": "Você pode deixar de usar o GMshield quando quiser. Uma conta que abuse do serviço pode ser bloqueada."
+      "sections": {
+        "s1": {
+          "title": "O que é o GMshield",
+          "text": "Um assistente para quem mestra RPG de mesa. Você envia seus livros, organiza suas campanhas e faz perguntas. Quem opera o GMshield é Dalton Guimarães."
+        },
+        "s2": {
+          "title": "Sua conta",
+          "text": "Você entra com a sua conta Google ou com email e senha. Guarde a sua senha e não empreste a conta: o que for feito com ela conta como feito por você."
+        },
+        "s3": {
+          "title": "O que você pode enviar",
+          "text": "Só envie materiais que você tem o direito de usar, como livros que comprou ou textos de licença aberta. O que você envia continua sendo seu. Você só permite que o GMshield guarde e leia esse material para responder a você."
+        },
+        "s4": {
+          "title": "O que não pode",
+          "text": "Não use o GMshield para quebrar a lei, atacar o serviço, acessar a conta de outra pessoa, fugir dos limites de uso ou enviar arquivos feitos para causar dano."
+        },
+        "s5": {
+          "title": "As respostas",
+          "text": "Quem escreve as respostas é uma inteligência artificial, e ela pode errar. Confira a página citada antes de decidir uma regra."
+        },
+        "s6": {
+          "title": "Limites",
+          "text": "Há limites de uso, e eles podem mudar. Você vê os seus na página Conta."
+        },
+        "s7": {
+          "title": "Bloqueio",
+          "text": "Uma conta que descumpre estes termos pode ser bloqueada ou apagada. Um bloqueio também pode ser automático e por um tempo, quando a conta passa demais dos limites. Se achar que foi engano, escreva para {contact}."
+        },
+        "s8": {
+          "title": "Sem garantia",
+          "text": "O GMshield é gratuito e pode ficar fora do ar, mudar ou acabar. Guarde uma cópia dos seus arquivos. Isto não tira nenhum direito que a lei dá a você."
+        },
+        "s9": {
+          "title": "Sair",
+          "text": "Na página Conta, você pode exportar seus dados e apagar a conta quando quiser."
+        },
+        "s10": {
+          "title": "Mudanças",
+          "text": "Quando estes termos mudam, a data no topo muda e o GMshield pede que você aceite a nova versão."
+        },
+        "s11": {
+          "title": "Lei",
+          "text": "Vale a lei do Brasil."
+        },
+        "s12": {
+          "title": "Contato",
+          "text": "{contact}."
+        }
+      }
     },
     "privacy": {
       "title": "Aviso de privacidade",
-      "p1": "Dos seus dados pessoais, o GMshield guarda apenas o nome de usuário, o endereço de email e o identificador da sua conta Google, os três criptografados. Guarda também quando você aceitou os termos de uso e este aviso, e em qual versão.",
-      "p2": "O Google fica sabendo que você usa o GMshield, porque é ele quem confirma a sua identidade quando você entra.",
-      "p3": "As perguntas que você faz ao assistente, com os trechos dos seus materiais usados para respondê-las, são processadas pelo Azure OpenAI, da Microsoft.",
-      "p4": "Seus materiais e anotações são guardados criptografados, e só você os vê.",
-      "p5": "Tema, idioma e sessão ficam em cookies do seu navegador que só o servidor lê. Não há cookies de publicidade nem de rastreamento.",
-      "p6": "Este rascunho ainda não descreve por quanto tempo os dados são guardados, como apagar a conta, como entrar em contato nem os seus direitos pela LGPD. A versão revisada descreverá."
+      "sections": {
+        "s1": {
+          "title": "Quem cuida dos seus dados",
+          "text": "Dalton Guimarães, que opera o GMshield. Fale pelo email {contact}."
+        },
+        "s2": {
+          "title": "Dados da conta",
+          "text": "Guardamos seu nome de usuário, seu email e, conforme o jeito que você entra, o identificador da sua conta Google ou a sua senha. O nome, o email e o identificador ficam criptografados. Da senha guardamos só um código que não permite descobri-la. Guardamos também o tema e o idioma que você escolheu, e quando você aceitou estes textos e qual versão."
+        },
+        "s3": {
+          "title": "Para que serve o seu email",
+          "text": "Só para entrar, recuperar a conta e receber avisos de segurança. Não mandamos propaganda."
+        },
+        "s4": {
+          "title": "O que você cria",
+          "text": "Guardamos os arquivos que você envia e o texto tirado deles, suas campanhas, perguntas, respostas, anotações e rolagens. O conteúdo fica criptografado. Nenhum outro usuário o vê, e os administradores não têm tela para vê-lo."
+        },
+        "s5": {
+          "title": "Registros de uso",
+          "text": "Guardamos a hora do seu último uso, quanto você usa, os bloqueios da conta e um registro de ações importantes, como mudar a senha ou o email. Para conter ataques, contamos tentativas por endereço IP por pouco tempo (até 24 horas, no padrão), sem guardar o endereço em si."
+        },
+        "s6": {
+          "title": "Inteligência artificial",
+          "text": "Suas perguntas e pedidos são enviados ao Azure OpenAI, da Microsoft. Vão junto mensagens anteriores da conversa, trechos dos seus materiais e o que você criou que sirva para responder, como personagens e o nível do grupo. Os trechos dos livros também são enviados quando o GMshield prepara um livro, para achar regras, magias e itens. Segundo a Microsoft, esse conteúdo não treina os modelos. Ela pode guardar e revisar uma amostra para investigar abusos. Nunca enviamos à inteligência artificial seu nome de usuário, seu email ou sua senha."
+        },
+        "s7": {
+          "title": "Fora do Brasil",
+          "text": "A Microsoft pode processar esse conteúdo em servidores fora do Brasil."
+        },
+        "s8": {
+          "title": "Google",
+          "text": "Se você entra com o Google, ele fica sabendo que você usa o GMshield. Os emails do GMshield saem por uma conta do Gmail, então o Google também os processa."
+        },
+        "s9": {
+          "title": "Cookies",
+          "text": "Só os necessários: sessão, entrada, tema, idioma e suas preferências de tela. Não há cookies de propaganda nem de rastreamento. O navegador também guarda, só no seu aparelho, coisas em andamento: textos que você ainda não enviou, envios e rolagens que não terminaram e escolhas de tela."
+        },
+        "s10": {
+          "title": "Por quanto tempo",
+          "text": "Enquanto a conta existir. Quando você apaga a conta, seus dados são removidos em até 24 horas. Cópias de segurança são apagadas em até 30 dias. Depois disso, ficam só registros de segurança e a lista de contas apagadas, com códigos internos, horários, ações e motivos de bloqueio, sem nome nem email."
+        },
+        "s11": {
+          "title": "Por que podemos usar seus dados",
+          "text": "Para prestar o serviço que você pediu, manter a segurança dele e cumprir a lei."
+        },
+        "s12": {
+          "title": "Seus direitos",
+          "text": "Pela LGPD, você pode ver, corrigir, levar e apagar seus dados, e perguntar com quem eles são compartilhados. Na página Conta você exporta os dados e apaga a conta. Se você entra só com senha, também muda o email ali. Para o resto, escreva para {contact}. Você também pode reclamar à ANPD."
+        },
+        "s13": {
+          "title": "Incidentes",
+          "text": "Se um problema de segurança puder afetar você, avisamos por email e dentro do GMshield."
+        },
+        "s14": {
+          "title": "Mudanças",
+          "text": "Quando este aviso muda, a data no topo muda e o GMshield pede que você aceite a nova versão."
+        }
+      }
+    },
+    "accept": {
+      "title": "Novos termos de uso e aviso de privacidade",
+      "lead": "Os termos de uso e o aviso de privacidade mudaram. Leia os dois e aceite a nova versão para continuar.",
+      "submit": "Aceitar e continuar",
+      "otherwise": "Se você não aceitar, ainda pode abrir a página Conta para exportar seus dados ou excluir a conta, ou sair.",
+      "account": "Abrir Conta",
+      "pending": "Para usar o resto do GMshield, leia e aceite a nova versão dos termos.",
+      "back": "Ler e aceitar"
     }
   },
   "material": {
@@ -384,8 +1182,14 @@
         "outline_empty": {
           "one": "Nenhuma seção foi encontrada no texto.",
           "other": "Nenhuma seção foi encontrada no texto."
+        },
+        "records_unread": {
+          "one": "Os registros de 1 página não puderam ser lidos; os trechos dela foram mantidos.",
+          "other": "Os registros de {count} páginas não puderam ser lidos; os trechos delas foram mantidos."
         }
-      }
+      },
+      "records": "Registros encontrados",
+      "recordsNone": "Nenhum registro."
     },
     "actions": {
       "label": "Ações",
@@ -413,6 +1217,15 @@
       "pagesOne": "1 página lida",
       "pagesOther": "{count} páginas lidas",
       "confirm": "Excluir arquivo"
+    },
+    "original": {
+      "action": "Baixar original",
+      "label": "Baixar original ({format}, {size})",
+      "format": {
+        "pdf": "PDF",
+        "txt": "texto",
+        "markdown": "Markdown"
+      }
     },
     "superseded": {
       "label": "Versões anteriores",
@@ -458,6 +1271,12 @@
       "cancel": "Cancelar",
       "saved": "Vale a partir da próxima pergunta.",
       "stale": "Este arquivo foi alterado em outro lugar. A escolha agora mostra onde ele fica: faça sua alteração de novo e salve."
+    },
+    "pageLimit": {
+      "suspended": "O processamento de páginas está suspenso no momento, então este material não foi processado.",
+      "over": "Este material tem {pages} páginas e não cabe no limite de {value} páginas por mês ({used} já usadas). O limite zera em {reset} (horário de Brasília).",
+      "fits": "Este material tem {pages} páginas e não cabia no limite de {value} páginas por mês. Agora cabe ({used} usadas): tente de novo. O limite zera em {reset} (horário de Brasília).",
+      "never": "Este material tem {pages} páginas, mais do que o limite de {value} páginas por mês permite em qualquer mês. Divida o arquivo em partes menores e envie-as. O limite zera em {reset} (horário de Brasília)."
     }
   },
   "upload": {
@@ -471,7 +1290,7 @@
       "send": "Enviar",
       "files": {
         "question": "Quais arquivos você quer adicionar?",
-        "lead": "Cada arquivo vira um material próprio, e várias fotos podem virar as páginas de um só material. PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP ou HEIC, até 2 GB cada.",
+        "lead": "Cada arquivo vira um material próprio, e várias fotos podem virar as páginas de um só material. PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP ou HEIC, até {limit} cada.",
         "choose": "Escolher arquivos",
         "checking": "Verificando {name}.",
         "none": "Nenhum arquivo escolhido ainda.",
@@ -482,14 +1301,16 @@
         "refused": {
           "empty": "{name} está vazio, então não será enviado.",
           "too_large": "{name} tem mais de 2 GB, o máximo que o GMshield aceita, então não será enviado.",
-          "format": "{name} está num formato que o GMshield não aceita, então não será enviado. Use PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP ou HEIC."
+          "format": "{name} está num formato que o GMshield não aceita, então não será enviado. Use PDF, TXT, Markdown, JPG, PNG, WebP, TIFF, BMP ou HEIC.",
+          "limit": "{name} não será enviado. Limite por arquivo para a sua conta: {limit}."
         },
         "drop": "Arraste os arquivos para cá, ou",
         "dropNow": "Solte para adicionar",
         "chosen": "Arquivos escolhidos",
         "replaceQuestion": "Qual é a nova versão?",
         "replaceLead": "Escolha um arquivo, ou as fotos que viram as páginas da nova versão. Ela é lida e revisada como um arquivo novo, e a versão atual continua em uso até você aceitar a nova.",
-        "replaceOne": "Escolha um só arquivo, ou só fotos."
+        "replaceOne": "Escolha um só arquivo, ou só fotos.",
+        "maximum": "2 GB"
       },
       "set": {
         "question": "Como ficam as {count} fotos?",
@@ -621,17 +1442,34 @@
     "noText": "Nenhum texto foi extraído desta página.",
     "unopened": "Esta página não pôde ser aberta. Ela consta como ilegível no relatório.",
     "citedPassage": "trecho citado",
-    "loadFailed": "Não foi possível carregar esta página."
+    "loadFailed": "Não foi possível carregar esta página.",
+    "fullScreen": "Tela cheia",
+    "leaveFullScreen": "Sair da tela cheia",
+    "zoom": "Zoom",
+    "zoomIn": "Aumentar o zoom",
+    "zoomOut": "Diminuir o zoom",
+    "zoomFit": "{percent}, ajustar a página"
   },
   "conversation": {
     "turns": "Perguntas e respostas",
+    "outline": {
+      "title": "Nesta conversa",
+      "count": "{count} perguntas"
+    },
     "question": "Pergunta",
     "answer": "Resposta",
     "composer": {
       "label": "Sua pergunta",
       "placeholder": "Pergunte sobre as regras da campanha",
+      "draftPlaceholder": "Descreva o que o agente deve escrever, ou uma ideia para expressar nas mecânicas do sistema",
       "send": "Enviar"
     },
+    "mode": {
+      "label": "Modo",
+      "question": "Perguntar",
+      "draft": "Criar rascunho"
+    },
+    "draftLabel": "Rascunho",
     "searching": "Procurando nas fontes…",
     "answering": "Respondendo…",
     "answerIn": "Resposta em {language}",
@@ -644,9 +1482,14 @@
     "modelSource": "Do conhecimento do modelo, sem fonte.",
     "offer": "Ampliar as fontes ou ligar o conhecimento do modelo",
     "openScope": "Abrir o escopo",
+    "partyMissing": {
+      "text": "O grupo desta campanha não está definido, então saques e encontros não são ajustados a ele.",
+      "link": "Abrir visão geral"
+    },
     "references": "Fontes",
     "citation": "fonte",
     "sourceRemoved": "fonte removida",
+    "artifactSource": "Artefato da campanha, versão {version}",
     "page": "p. {page}",
     "stop": "Parar",
     "stopped": "Interrompida",
@@ -690,7 +1533,25 @@
         "three": "Quais regras da casa esta campanha tem?"
       }
     },
-    "rename": "Renomear"
+    "rename": "Renomear",
+    "save": {
+      "title": "Salvar como artefato?",
+      "name": "Nome",
+      "type": "Tipo de registro",
+      "noType": "Escolha um tipo",
+      "editContent": "Editar conteúdo",
+      "content": "Conteúdo do rascunho",
+      "save": "Salvar",
+      "decline": "Agora não",
+      "saveAs": "Salvar como artefato",
+      "saved": "Salvo como artefato: «{name}»",
+      "savedPlain": "Salvo como artefato",
+      "offered": "Você pode salvar este rascunho como artefato: o cartão está logo abaixo dele.",
+      "declined": "Rascunho não salvo. «Salvar como artefato» continua sob ele.",
+      "reopened": "Cartão de salvamento aberto de novo."
+    },
+    "limitReached": "Você já fez todas as perguntas de hoje. Seu texto fica guardado aqui até você poder enviar de novo. Os horários são de Brasília.",
+    "questionsSuspended": "As perguntas estão suspensas no momento. Seu texto fica guardado aqui até você poder enviar de novo."
   },
   "feedback": {
     "systemCreated": "Sistema «{name}» criado.",
@@ -714,7 +1575,47 @@
     "uploadFailed": "O envio de «{name}» falhou.",
     "viewSaved": "Exibição salva neste navegador.",
     "conversationRenamed": "Conversa renomeada para «{name}».",
-    "conversationDeleted": "Conversa «{name}» excluída."
+    "conversationDeleted": "Conversa «{name}» excluída.",
+    "proposal": {
+      "typeApproved": "Tipo de registro «{name}» aprovado.",
+      "termApproved": "Termo «{name}» aprovado.",
+      "merged": "«{name}» mesclado.",
+      "rejected": "«{name}» rejeitado. Ele não volta a ser proposto por este material."
+    },
+    "artifactSaved": "Artefato salvo.",
+    "artifactUpdated": "Artefato atualizado.",
+    "artifactRestored": "Versão {number} restaurada.",
+    "artifactDeleted": "Artefato «{name}» excluído.",
+    "artifactOverrideSet": "Substituição salva.",
+    "artifactOverrideRemoved": "Substituição removida.",
+    "ruleCheckStarted": "Verificação de conflitos iniciada.",
+    "balanceCheckStarted": "Verificação de equilíbrio iniciada.",
+    "artifactRelationSet": "Relação salva.",
+    "artifactRelationRemoved": "Relação removida.",
+    "artifactShared": "Compartilhamento salvo.",
+    "shieldCreated": "Escudo «{name}» criado.",
+    "shieldRenamed": "Escudo renomeado para «{name}».",
+    "shieldDeleted": "Escudo excluído.",
+    "noteCreated": "Nota «{name}» criada.",
+    "noteMoved": "Nota «{name}» movida.",
+    "partySaved": "Grupo salvo.",
+    "allowlistAdded": "Conta adicionada à lista de permissão.",
+    "allowlistRemoved": "Conta removida da lista de permissão.",
+    "allowlistLeft": "Você saiu da lista de permissão.",
+    "accountNotChanged": "A alteração não foi feita. Tente de novo.",
+    "accountBlocked": "Conta bloqueada.",
+    "accountUnblocked": "Conta desbloqueada.",
+    "accountDeleting": "Exclusão da conta iniciada.",
+    "accountKept": "Conta mantida bloqueada, sem prazo.",
+    "settingsSaved": "Limites salvos. Valem a partir do próximo pedido.",
+    "incidentPublished": "Aviso publicado. Ele aparece em todas as telas.",
+    "incidentPublishedMailing": "Aviso publicado. O envio por e-mail começou.",
+    "incidentMailing": "Envio por e-mail iniciado.",
+    "incidentWithdrawn": "Aviso retirado.",
+    "sampleOpened": "Biblioteca de exemplo aberta.",
+    "firstRunSkipped": "Guia de início fechado. Ele pode ser aberto de novo em Conta.",
+    "firstRunDone": "Guia de início concluído.",
+    "firstRunReopened": "Guia de início aberto."
   },
   "notifications": {
     "title": "Notificações",
@@ -799,6 +1700,8 @@
     "allTiers": "Todas",
     "material": "Material",
     "allMaterials": "Todos os materiais",
+    "type": "Tipo",
+    "allTypes": "Todos os tipos",
     "empty": "Nada encontrado para «{query}» em {scope}.",
     "emptyFiltered": "{scope}, só {filter}",
     "start": "Escreva o que procura e pressione Enter.",
@@ -807,7 +1710,11 @@
     "retry": "Tentar de novo",
     "notFound": "Não encontrado.",
     "noCampaign": "Escolha ou crie uma campanha para buscar nas fontes dela.",
-    "newCampaign": "Nova campanha"
+    "newCampaign": "Nova campanha",
+    "record": {
+      "related": "Relacionados",
+      "relatedList": "Artefatos relacionados"
+    }
   },
   "conversations": {
     "new": "Nova conversa",
@@ -832,6 +1739,22 @@
       "consequenceOne": "Vai junto: 1 pergunta e sua resposta. Isso não pode ser desfeito.",
       "consequenceOther": "Vão junto: {count} perguntas e suas respostas. Isso não pode ser desfeito.",
       "unknown": "Vão junto: as perguntas desta conversa e suas respostas. Isso não pode ser desfeito.",
+      "consequenceOneWithArtifacts": "Vão junto: 1 pergunta e sua resposta, e {artifacts}. Isso não pode ser desfeito.",
+      "consequenceOtherWithArtifacts": "Vão junto: {count} perguntas e suas respostas, e {artifacts}. Isso não pode ser desfeito.",
+      "unknownWithArtifacts": "Vão junto: as perguntas desta conversa e suas respostas, e {artifacts}. Isso não pode ser desfeito.",
+      "artifactsOne": "1 artefato salvo",
+      "artifactsOther": "{count} artefatos salvos",
+      "artifactsLegend": "Artefatos salvos desta conversa",
+      "artifactsHint": "Os marcados são excluídos com a conversa. Os outros ficam na campanha.",
+      "artifactsControls": "Escolha rápida",
+      "keepAll": "Manter todos",
+      "selectAll": "Selecionar todos",
+      "artifactRow": "{name}, {type}",
+      "artifactOverrides": "Substitui um registro",
+      "artifactRowOverrides": "{name}, {type}, substitui um registro",
+      "artifactShared": "Compartilhado",
+      "artifactRowShared": "{name}, {type}, compartilhado",
+      "artifactRowBoth": "{name}, {type}, substitui um registro, compartilhado",
       "confirm": "Excluir conversa"
     }
   },
@@ -848,5 +1771,372 @@
     "retry": "Tentar de novo",
     "pages": "Páginas dos itens salvos",
     "separator": " › "
+  },
+  "administration": {
+    "title": "Administração",
+    "subtitle": "O que aconteceu com as contas e os limites, do mais recente ao mais antigo. Nada aqui pode ser alterado nem apagado.",
+    "list": "Registros de auditoria",
+    "empty": "Nenhum registro ainda. Aqui aparecem as ações sobre as contas e os limites.",
+    "none": "Nenhum registro com esses filtros.",
+    "clear": "Limpar filtros",
+    "action": "Ação",
+    "allActions": "Todas as ações",
+    "account": "Conta",
+    "accountPlaceholder": "Nome de usuário",
+    "apply": "Filtrar",
+    "filters": "Filtros",
+    "detail": "Quem: {who} · Conta: {account}",
+    "deleted": "Conta excluída",
+    "system": "Sistema",
+    "installation": "Instalação",
+    "unrecorded": "Não registrado",
+    "noAccount": "—",
+    "allowlistedAtInstallation": "Conta adicionada à lista de permissão na instalação",
+    "actions": {
+      "accountAllowlisted": "Conta adicionada à lista de permissão",
+      "accountAllowlistRemoved": "Conta removida da lista de permissão",
+      "accountConfirmed": "Conta confirmada",
+      "accountGoogleLinked": "Conta do Google vinculada",
+      "accountEmailChanged": "E-mail alterado",
+      "accountPasswordChanged": "Senha alterada",
+      "accountPasswordReset": "Senha redefinida",
+      "accountTermsAccepted": "Termos aceitos",
+      "accountDeletionRequested": "Exclusão da conta pedida",
+      "accountDeletionReplayed": "Exclusão da conta refeita",
+      "sessionTokenReused": "Sessão encerrada por reúso de um token",
+      "accountBlocked": "Conta bloqueada",
+      "accountUnblocked": "Conta desbloqueada",
+      "accountBlockedAutomatically": "Conta bloqueada automaticamente",
+      "accountBlockEnded": "Bloqueio automático terminou",
+      "accountBlockKept": "Bloqueio mantido sem prazo",
+      "settingChanged": "Limite alterado",
+      "incidentPublished": "Aviso de incidente publicado",
+      "incidentMailStarted": "Envio do aviso de incidente por e-mail iniciado",
+      "incidentMailFinished": "Envio do aviso de incidente por e-mail terminado",
+      "incidentWithdrawn": "Aviso de incidente retirado"
+    },
+    "tabs": {
+      "accounts": "Contas",
+      "limits": "Limites",
+      "server": "Servidor",
+      "audit": "Registro de auditoria",
+      "incident": "Aviso de incidente"
+    },
+    "accounts": {
+      "subtitle": "Quem usa o GMshield e quanto, da conta mais nova à mais antiga. Perguntas e custo são deste mês.",
+      "list": "Contas",
+      "empty": "Nenhuma conta ainda.",
+      "none": "Nenhuma conta com esses filtros.",
+      "allTiers": "Todos os níveis",
+      "allStates": "Todos os estados",
+      "unreadable": "Conta ilegível",
+      "noUsername": "Sem nome de usuário",
+      "columns": {
+        "username": "Conta",
+        "tier": "Nível",
+        "state": "Estado",
+        "created": "Criada em",
+        "lastActivity": "Última atividade",
+        "storage": "Materiais",
+        "questions": "Perguntas no mês",
+        "cost": "Custo de IA no mês",
+        "actions": "Ações"
+      },
+      "states": {
+        "active": "Ativa",
+        "unconfirmed": "Não confirmada",
+        "blocked": "Bloqueada",
+        "deleting": "Em exclusão"
+      },
+      "actions": {
+        "menu": "Ações",
+        "add": "Adicionar à lista de permissão",
+        "addTitle": "Adicionar «{name}» à lista de permissão?",
+        "addConsequence": "A conta passa a ser administradora, com o modelo completo e sem limites predefinidos.",
+        "addConfirm": "Adicionar",
+        "remove": "Remover da lista de permissão",
+        "removeTitle": "Remover «{name}» da lista de permissão?",
+        "removeConsequence": "A conta perde a Administração e passa a ter os limites e o modelo das contas comuns.",
+        "removeSelfConsequence": "Esta é a sua conta: você perde a Administração e passa a ter os limites e o modelo das contas comuns.",
+        "removeConfirm": "Remover",
+        "block": "Bloquear",
+        "blockTitle": "Bloquear «{name}»?",
+        "blockConsequence": "A conta sai de todas as sessões e só volta a entrar quando for desbloqueada: o bloqueio não tem prazo. A biblioteca fica como está, e o que já estava em andamento termina.",
+        "blockConfirm": "Bloquear",
+        "unblock": "Desbloquear",
+        "unblockTitle": "Desbloquear «{name}»?",
+        "unblockConsequence": "A conta volta a poder entrar e encontra a biblioteca como estava. As sessões de antes não voltam.",
+        "unblockConfirm": "Desbloquear",
+        "delete": "Excluir conta",
+        "deleteTitle": "Excluir a conta «{name}»?",
+        "deleteConsequence": "A conta sai de todas as sessões, e ela e tudo o que há nela são apagados para sempre, em até 24 horas. Não há como desfazer.",
+        "deleteConfirm": "Excluir conta",
+        "signInAgain": "Entrar de novo",
+        "viewBlock": "Ver bloqueio",
+        "keep": "Manter bloqueada"
+      },
+      "blockedAutomatically": "bloqueada (automático)",
+      "block": {
+        "title": "Bloqueio de «{name}»",
+        "close": "Fechar",
+        "started": "Bloqueada em",
+        "ends": "Termina em",
+        "timeLeft": "Tempo restante",
+        "left": "{hours} h {minutes} min",
+        "over": "O prazo acabou; a conta é liberada em instantes.",
+        "events": "Últimas ocorrências",
+        "reasons": {
+          "limit": "A conta tentou passar dos limites {count} vezes.",
+          "upload": "A conta enviou {count} arquivos rejeitados.",
+          "rate": "A conta passou do ritmo de pedidos em {count} minutos diferentes.",
+          "other": "A conta foi bloqueada por {count} ocorrências."
+        },
+        "limits": {
+          "file_size": "tamanho do arquivo",
+          "storage": "armazenamento",
+          "pages": "páginas do mês",
+          "questions": "perguntas do dia"
+        }
+      }
+    },
+    "server": {
+      "subtitle": "Como o servidor está agora. Recarregue a página para ler de novo.",
+      "jobs": "Processamento de materiais",
+      "waiting": "Esperando",
+      "running": "Em andamento",
+      "failed": "Falharam nos últimos 7 dias",
+      "disk": "Disco",
+      "memory": "Memória",
+      "used": "Em uso",
+      "usedPercent": "{used} ({percent}%)",
+      "total": "Total",
+      "cost": "Gasto com IA",
+      "thisMonth": "Este mês",
+      "ceiling": "Teto",
+      "ceilingUsed": "Usado do teto",
+      "ceilingLevel": "Situação",
+      "ceilingLevels": {
+        "normal": "Abaixo de 80% do teto",
+        "warning": "A partir de 80% do teto",
+        "reached": "Teto atingido"
+      },
+      "unreadable": "Não foi possível ler este dado agora."
+    },
+    "spending": {
+      "warning": "O gasto com IA deste mês chegou a {percent} do teto: {cost} de {ceiling}.",
+      "reached": "O gasto com IA deste mês atingiu o teto: {cost} de {ceiling} ({percent})."
+    },
+    "lastLimit": "O último foi: {limit}.",
+    "blockedUntil": "Bloqueada até:",
+    "lastEvents": "Últimas ocorrências:",
+    "settingChange": "{setting}: de {old} para {new}",
+    "limits": {
+      "subtitle": "Os limites das contas comuns, quando uma conta é bloqueada sozinha e o teto de gasto com IA. Uma mudança vale a partir do próximo pedido.",
+      "save": "Salvar",
+      "nothing": "Nenhum valor foi alterado.",
+      "default": "Padrão: {value}",
+      "noCeiling": "sem teto",
+      "ceilingHint": "Deixe vazio para não ter teto.",
+      "zeroHint": "Com 0, tudo é recusado.",
+      "stale": "Outro administrador mudou este valor para {value}. O que você digitou não foi salvo: confira e salve de novo.",
+      "groups": {
+        "limits": "Limites das contas comuns",
+        "blocks": "Bloqueios automáticos",
+        "ceiling": "Teto de gasto com IA"
+      },
+      "notes": {
+        "limits": "Baixar um limite não apaga nada do que já existe.",
+        "blocks": "A conta é bloqueada por 24 horas quando chega à quantidade dentro da janela.",
+        "ceiling": "Por mês, em dólares, para toda a instalação."
+      },
+      "names": {
+        "file_size": "Tamanho de cada arquivo",
+        "storage": "Armazenamento por conta",
+        "pages": "Páginas por mês",
+        "questions": "Perguntas por dia",
+        "limit_count": "Tentativas de passar de um limite",
+        "limit_window": "Janela das tentativas",
+        "upload_count": "Arquivos rejeitados",
+        "upload_window": "Janela dos arquivos rejeitados",
+        "rate_count": "Minutos com excesso de pedidos",
+        "rate_window": "Janela dos excessos de pedidos",
+        "spending_ceiling": "Teto por mês"
+      },
+      "units": {
+        "size": "MB",
+        "minutes": "minutos",
+        "money": "US$",
+        "pages": "páginas",
+        "questions": "perguntas",
+        "events": "tentativas",
+        "files": "arquivos",
+        "rateMinutes": "minutos"
+      },
+      "amounts": {
+        "minutes": {
+          "one": "{count} minuto",
+          "other": "{count} minutos"
+        },
+        "pages": {
+          "one": "{count} página",
+          "other": "{count} páginas"
+        },
+        "questions": {
+          "one": "{count} pergunta",
+          "other": "{count} perguntas"
+        },
+        "events": {
+          "one": "{count} tentativa",
+          "other": "{count} tentativas"
+        },
+        "files": {
+          "one": "{count} arquivo",
+          "other": "{count} arquivos"
+        },
+        "rateMinutes": {
+          "one": "{count} minuto",
+          "other": "{count} minutos"
+        }
+      },
+      "reasons": {
+        "not_whole": "Digite um número inteiro.",
+        "not_money": "Digite um valor em dólares, com no máximo duas casas decimais.",
+        "too_small": "O mínimo é {least}.",
+        "too_large": "O máximo é {most}.",
+        "over_storage": "Um arquivo não pode ser maior que o armazenamento da conta.",
+        "under_file_size": "O armazenamento não pode ser menor que o tamanho de um arquivo.",
+        "never_reached": "A quantidade passa dos minutos da janela e nunca seria atingida."
+      }
+    },
+    "incident": {
+      "subtitle": "Um aviso sobre um incidente de segurança, no topo de todas as telas de quem entrou, até ser retirado. Ele não pode ser editado: retire-o e publique outro.",
+      "publishHeading": "Publicar um aviso",
+      "textPtBr": "Texto em português",
+      "textEn": "Texto em inglês",
+      "textHint": "De 1 a 500 caracteres, numa linha só. Aparece como texto, sem formatação nem links.",
+      "mail": "Também enviar por e-mail",
+      "mailHint": "Para as contas confirmadas, ativas ou bloqueadas, no idioma de cada uma, aos poucos, dentro do limite diário de e-mails.",
+      "publish": "Publicar",
+      "reasons": {
+        "empty": "Escreva o texto.",
+        "long": "Use no máximo {max} caracteres (agora são {count}).",
+        "line": "Escreva numa linha só, sem quebras de linha.",
+        "invalid": "Escreva de {min} a {max} caracteres, numa linha só."
+      },
+      "currentHeading": "Aviso publicado",
+      "lastHeading": "Último aviso, já retirado",
+      "none": "Nenhum aviso foi publicado.",
+      "publishedAt": "Publicado em",
+      "withdrawnAt": "Retirado em",
+      "inPtBr": "Em português",
+      "inEn": "Em inglês",
+      "mailHeading": "Envio por e-mail",
+      "notMailed": "Não foi enviado por e-mail.",
+      "state": "Situação",
+      "sent": "Enviados",
+      "failed": "Falharam",
+      "total": "Total",
+      "continuesBy": "Retoma a partir de",
+      "states": {
+        "sending": "Enviando",
+        "waiting": "Em pausa: a parte do limite diário para avisos acabou, ou uma entrega falhou e espera para tentar de novo",
+        "finished": "Terminado",
+        "stopped": "Parado depois de {sent} de {total}"
+      },
+      "refresh": "Recarregue a página para ver o andamento.",
+      "sendMail": "Enviar por e-mail",
+      "mailTitle": "Enviar o aviso por e-mail?",
+      "mailConsequence": "O aviso vai para cada conta confirmada, ativa ou bloqueada, no idioma dela, aos poucos, dentro do limite diário de e-mails. Um e-mail enviado não pode ser desfeito.",
+      "mailConfirm": "Enviar",
+      "withdraw": "Retirar",
+      "withdrawTitle": "Retirar o aviso?",
+      "withdrawConsequence": "Ele sai de todas as telas na próxima leitura de cada uma.",
+      "withdrawSendingConsequence": "Ele sai de todas as telas na próxima leitura de cada uma, e os e-mails ainda não enviados não serão mais enviados.",
+      "withdrawConfirm": "Retirar aviso"
+    }
+  },
+  "usage": {
+    "heading": "Uso e limites",
+    "unavailable": "O uso da conta não está disponível agora. Tente de novo em instantes.",
+    "unlimited": "Sem limites",
+    "upTo": "até {value}",
+    "resets": "Zera em {reset}",
+    "zone": "Os horários são de Brasília.",
+    "labels": {
+      "fileSize": "Tamanho de cada arquivo",
+      "storage": "Materiais guardados",
+      "pages": "Páginas processadas no mês",
+      "questions": "Perguntas hoje"
+    },
+    "amounts": {
+      "storage": "{used} de {value}",
+      "pages": "{used} de {value} páginas",
+      "questions": "{used} de {value} perguntas"
+    },
+    "levels": {
+      "warning": "Perto do limite",
+      "reached": "Limite atingido"
+    },
+    "suspendedWord": "Suspensas",
+    "suspended": {
+      "pages": "O processamento de páginas está suspenso no momento.",
+      "questions": "As perguntas estão suspensas no momento."
+    }
+  },
+  "sample": {
+    "attributionLabel": "Atribuição",
+    "readOnly": "Biblioteca de exemplo: somente leitura. Nada aqui pode ser alterado ou enviado.",
+    "materials": "Materiais",
+    "records": "Registros",
+    "sections": "Seções da biblioteca de exemplo",
+    "materialList": "Materiais da biblioteca de exemplo",
+    "recordTypeList": "Tipos de registro da biblioteca de exemplo",
+    "recordList": "Registros deste tipo",
+    "noMaterials": "A biblioteca de exemplo ainda não tem material pronto.",
+    "noRecords": "Este tipo ainda não tem registro na biblioteca de exemplo.",
+    "attribution": "Este trabalho inclui material do System Reference Document 5.2.1 (“SRD 5.2.1”) da Wizards of the Coast LLC, disponível em https://www.dndbeyond.com/srd. O SRD 5.2.1 está licenciado sob a Licença Creative Commons Atribuição 4.0 Internacional, disponível em https://creativecommons.org/licenses/by/4.0/legalcode."
+  },
+  "firstRun": {
+    "title": "Guia de início",
+    "lead": "Três passos levam à primeira resposta com fonte: um sistema, uma campanha e um material para o GMshield ler.",
+    "openSample": "Abrir a biblioteca de exemplo",
+    "skip": "Pular",
+    "steps": "Passos do guia de início",
+    "stepNumber": "Passo {number}",
+    "doneMark": "Feito",
+    "system": {
+      "title": "Crie um sistema",
+      "lead": "O sistema de jogo das suas regras, como D&D 5e ou Tormenta20. O nome pode mudar depois.",
+      "name": "Nome do sistema",
+      "suggested": "Sistema sem nome",
+      "submit": "Criar",
+      "done": "Sistema «{name}» criado."
+    },
+    "campaign": {
+      "title": "Crie uma campanha",
+      "lead": "A mesa em que você joga. Ela fica no sistema do passo 1 e passa a ser a campanha atual.",
+      "name": "Nome da campanha",
+      "suggested": "Primeira campanha",
+      "submit": "Criar",
+      "done": "Campanha «{name}» criada.",
+      "locked": "Disponível depois do passo 1."
+    },
+    "material": {
+      "title": "Adicione um material",
+      "lead": "Um livro de regras, um suplemento ou suas anotações. O GMshield lê as páginas para responder citando a fonte.",
+      "add": "Adicionar um material",
+      "done": "Material «{name}» enviado.",
+      "locked": "Disponível depois do passo 2.",
+      "failed": "O arquivo «{name}» não pôde ser lido. Envie outro arquivo para concluir este passo."
+    },
+    "finished": {
+      "title": "Pronto para a primeira pergunta",
+      "reading": "O GMshield está lendo o material. O sino, no alto da página, avisa quando ele precisar da sua revisão.",
+      "accept": "Aceite o material na revisão: só depois disso as respostas o usam como fonte.",
+      "ask": "Fazer a primeira pergunta",
+      "review": "O material «{name}» precisa da sua revisão: aceite-o para que as respostas o usem como fonte.",
+      "reviewLink": "Revisar «{name}»",
+      "ready": "O material «{name}» está pronto: as respostas já o usam como fonte."
+    }
   }
 }

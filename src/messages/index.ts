@@ -1,3 +1,5 @@
+import { isSuspended, limitParams } from '../limits';
+
 import en from './en.json';
 import ptBR from './pt-BR.json';
 
@@ -131,14 +133,50 @@ export function problemFields(body: unknown): ProblemFields {
   };
 }
 
+/** Above this many minutes a wait is said in hours. */
+const WAIT_MINUTES_MAX = 90;
+const SECONDS_PER_MINUTE = 60;
+const MINUTES_PER_HOUR = 60;
+
+/**
+ * How long to wait, in words (Story 8.5): whole minutes rounded up, at least one ("1 minuto", "2 minutos"), or whole
+ * hours rounded up above 90 minutes ("3 horas").
+ */
+export function waitText(seconds: number, language: Language): string {
+  const minutes = Math.max(1, Math.ceil(seconds / SECONDS_PER_MINUTE));
+  const [value, unit] = minutes > WAIT_MINUTES_MAX ? [Math.ceil(minutes / MINUTES_PER_HOUR), 'hour'] : [minutes, 'minute'];
+  return new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'long' }).format(value);
+}
+
+/** The refusal whose wait is said in seconds (Story 9.4): it is a few seconds, and a minute would be far too long. */
+const SAID_IN_SECONDS = 'limit.request_rate';
+
+function secondsText(seconds: number, language: Language): string {
+  return new Intl.NumberFormat(language, { style: 'unit', unit: 'second', unitDisplay: 'long' }).format(Math.ceil(seconds));
+}
+
+/** The params of a problem, with `wait` in words when it says how long to wait (`retryAfterSeconds`, Story 8.5). */
+function withWait(params: MessageParams, code: string | null, language: Language): MessageParams {
+  const seconds = params.retryAfterSeconds;
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds <= 0) {
+    return params;
+  }
+  return { ...params, wait: code === SAID_IN_SECONDS ? secondsText(seconds, language) : waitText(seconds, language) };
+}
+
 /**
  * The text for a backend problem detail (`category`, `code`, `params`): the code's own text, else
- * its category's text, else the generic `server` text. A code or category is never shown.
+ * its category's text, else the generic `server` text. A code or category is never shown. A problem that says how long
+ * to wait (`params.retryAfterSeconds`, Story 8.5) fills `{wait}` with it in words, and a `limit` one (Story 9.3) says its
+ * value and use with their units and fills `{reset}` with when it resets.
  */
 export function errorText(body: unknown, language: Language): string {
   const errors = messagesFor(language).errors;
   const generic = errors.categories.server;
-  const { category, code, params } = problemFields(body);
+  const fields = problemFields(body);
+  const { category, code } = fields;
+  const waiting = withWait(fields.params, code, language);
+  const params = category === 'limit' ? limitParams(waiting, language) : waiting;
   if (category === null || !Object.hasOwn(errors.categories, category)) {
     return generic;
   }
@@ -148,6 +186,10 @@ export function errorText(body: unknown, language: Language): string {
   const reason = code?.startsWith(`${known}.`) ? code.slice(known.length + 1) : null;
   if (reason === null || !Object.hasOwn(reasons, reason)) {
     return categoryText;
+  }
+  const suspended: Readonly<Record<string, string>> = messagesFor(language).usage.suspended;
+  if (known === 'limit' && Object.hasOwn(suspended, reason) && typeof fields.params.value === 'number' && isSuspended({ value: fields.params.value })) {
+    return suspended[reason] ?? categoryText;
   }
   const text = interpolate(reasons[reason] ?? '', params);
   // A text whose placeholder the problem did not fill falls back to its category's text.

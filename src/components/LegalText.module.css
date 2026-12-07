@@ -1,0 +1,25 @@
+/* The number is in each heading, so it is read with it. */
+.sections {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.title {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-section-size);
+  font-weight: var(--font-section-weight);
+  line-height: var(--font-section-line-height);
+}
+
+.paragraph {
+  margin: 0 0 var(--space-6);
+  max-width: 72ch;
+}
+
+/* A link inside a sentence: its padding makes the target 44px tall without moving the text. */
+.address {
+  padding-block: var(--space-3);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}

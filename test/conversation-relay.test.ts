@@ -3,8 +3,10 @@ import type { AddressInfo } from 'node:net';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { StoredTurn } from '@/client/conversation';
 import { relayTurnEvents, type StreamRequest } from '@/server/conversations';
 
+import { captureOutput } from './support/capture';
 import { closedAddress, startScripted, type Scripted } from './support/servers';
 
 const CREDENTIAL = 'configured-service-credential-0123456789';
@@ -134,10 +136,35 @@ describe('the turn event stream relay (Story 2.4)', () => {
     });
     const relayed = await GET(request, { params: Promise.resolve({ id: TURN }) });
     expect(relayed.status).toBe(200);
+    // The proxy does not run here: the route gives the stream the F13 headers itself, HSTS only over HTTPS.
+    expect(relayed.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(relayed.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(relayed.headers.get('strict-transport-security')).toBeNull();
+    expect(relayed.headers.get('content-type')).toContain('text/event-stream');
     expect(live.seen[0]!.url).toBe(`/api/v1/turns/${TURN}/events`);
     expect(live.seen[0]!.headers['last-event-id']).toBe('8');
     controller.abort();
     await relayed.body?.cancel().catch(() => undefined);
+  });
+
+  it('answers 421 to a host the site does not serve, before the origin or the backend (F13)', async () => {
+    scripted = await startScripted({});
+    vi.stubEnv('GMSHIELD_BACKEND_URL', scripted.url);
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', 'app.gmshield.example');
+    const { NextRequest } = await import('next/server');
+    const { GET } = await import('@/app/api/v1/turns/[id]/events/route');
+    const output = captureOutput();
+    const request = new NextRequest(`http://evil.example/api/v1/turns/${TURN}/events`, {
+      headers: { host: 'evil.example', origin: 'http://evil.example', cookie: `__Host-gmshield-session=${SESSION}.4102444800` },
+    });
+    const refused = await GET(request, { params: Promise.resolve({ id: TURN }) });
+    expect(refused.status).toBe(421);
+    expect(refused.headers.get('content-type')).toBe('application/problem+json');
+    expect(refused.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(await refused.json()).toMatchObject({ status: 421, code: 'request.misdirected' });
+    expect(scripted.calls).toEqual([]);
+    expect(output.raw()).not.toContain('evil.example');
+    vi.restoreAllMocks();
   });
 
   it('aborts the backend request when the browser leaves', async () => {
@@ -252,6 +279,38 @@ describe('the question relay (Story 2.4)', () => {
     expect(backend.calls).toHaveLength(3);
   });
 
+  it('passes on the kind of a turn, a question or a draft, and refuses any other (Story 5.3 part A)', async () => {
+    const conversationId = '0190a0b0-0000-7000-8000-000000000020';
+    const turn = { id: TURN, conversationId, language: 'pt-BR' };
+    const backend = await useBackend({ [`POST /api/v1/campaigns/${CAMPAIGN}/turns`]: { status: 201, body: turn } });
+    const headers = { origin: 'http://gm.test', cookie: `__Host-gmshield-session=${SESSION}.4102444800` };
+    expect((await post(headers, JSON.stringify({ question: 'Um encontro', area: 'questions', kind: 'draft' }))).status).toBe(201);
+    expect((await post(headers, JSON.stringify({ question: 'Outro', conversationId, kind: 'draft' }))).status).toBe(201);
+    expect((await post(headers, JSON.stringify({ question: 'Quanto?', kind: 'question' }))).status).toBe(201);
+    expect((await post(headers, JSON.stringify({ question: 'Nulo?', kind: null }))).status).toBe(201);
+    expect(backend.calls.map((call) => JSON.parse(call.body))).toEqual([
+      { question: 'Um encontro', area: 'questions', kind: 'draft' },
+      { question: 'Outro', conversationId, kind: 'draft' },
+      { question: 'Quanto?', kind: 'question' },
+      { question: 'Nulo?' },
+    ]);
+    for (const body of [{ question: 'x', kind: 'proposal' }, { question: 'x', kind: 7 }, { question: 'x', kind: 'DRAFT' }]) {
+      expect((await post(headers, JSON.stringify(body))).status).toBe(400);
+    }
+    expect(backend.calls).toHaveLength(4);
+  });
+
+  it('passes on the backend refusal of a draft outside the questions area with its field (Story 5.3 part A)', async () => {
+    const problem = { status: 400, category: 'request', code: 'request.invalid', params: { field: 'kind' } };
+    await useBackend({ [`POST /api/v1/campaigns/${CAMPAIGN}/turns`]: { status: 400, body: problem } });
+    const refused = await post(
+      { origin: 'http://gm.test', cookie: `__Host-gmshield-session=${SESSION}.4102444800` },
+      JSON.stringify({ question: 'Um item', area: 'rules', kind: 'draft' }),
+    );
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: 'request.invalid', params: { field: 'kind' } });
+  });
+
   it('passes the backend refusal on with its status', async () => {
     await useBackend({
       [`POST /api/v1/campaigns/${CAMPAIGN}/turns`]: { status: 400, body: { status: 400, category: 'request', code: 'request.invalid', params: {} } },
@@ -287,6 +346,14 @@ describe("the browser's question call (Story 2.4)", () => {
     expect(send).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ body: '{"question":"E agora?","conversationId":"c"}' }));
     await postQuestion(CAMPAIGN, 'Nova?', { conversationId: null, area: 'rules' });
     expect(send).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ body: '{"question":"Nova?","area":"rules"}' }));
+    // Story 5.3 part A: a draft names its kind.
+    await postQuestion(CAMPAIGN, 'Um encontro', { area: 'questions', kind: 'draft' });
+    expect(send).toHaveBeenLastCalledWith(
+      expect.any(String),
+      expect.objectContaining({ body: '{"question":"Um encontro","area":"questions","kind":"draft"}' }),
+    );
+    await postQuestion(CAMPAIGN, 'Outro', { conversationId: 'c', kind: 'draft' });
+    expect(send).toHaveBeenLastCalledWith(expect.any(String), expect.objectContaining({ body: '{"question":"Outro","conversationId":"c","kind":"draft"}' }));
 
     vi.stubGlobal('fetch', vi.fn(async () => new Response('not json', { status: 502 })));
     expect(await postQuestion(CAMPAIGN, 'Quanto?')).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
@@ -592,6 +659,183 @@ describe('the bookmark and saved answers relays (Story 3.12)', () => {
   });
 });
 
+describe('the draft save relays (Story 5.4 part A)', () => {
+  let scripted: Scripted | undefined;
+  afterEach(async () => {
+    await scripted?.close();
+    scripted = undefined;
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  async function save(body: string, headers: Record<string, string>, id = TURN): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/turns/[id]/artifact/route');
+    const request = new NextRequest(`http://gm.test/api/v1/turns/${id}/artifact`, {
+      method: 'POST',
+      body,
+      headers: { host: 'gm.test', 'content-type': 'application/json', ...headers },
+    });
+    return route.POST(request, { params: Promise.resolve({ id }) });
+  }
+
+  async function decline(method: 'PUT' | 'DELETE', headers: Record<string, string>, id = TURN): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/turns/[id]/save-decline/route');
+    const request = new NextRequest(`http://gm.test/api/v1/turns/${id}/save-decline`, { method, headers: { host: 'gm.test', ...headers } });
+    return route[method](request, { params: Promise.resolve({ id }) });
+  }
+
+  function useBackend(routes: Parameters<typeof startScripted>[0]) {
+    return startScripted(routes).then((running) => {
+      scripted = running;
+      vi.stubEnv('GMSHIELD_MODE', '');
+      vi.stubEnv('GMSHIELD_BACKEND_URL', running.url);
+      vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
+      return running;
+    });
+  }
+
+  const cookie = `__Host-gmshield-session=${SESSION}.4102444800`;
+  const ARTIFACT = {
+    id: '0190a0b0-0000-7000-8000-000000000903',
+    campaignId: CAMPAIGN,
+    recordType: 'encounter',
+    name: 'Emboscada na Cripta',
+    fields: [],
+    content: '## Cripta',
+    version: 1,
+    currentVersion: 1,
+    createdAt: '2026-11-26T12:05:00Z',
+    conversationId: '0190a0b0-0000-7000-8000-000000000020',
+    references: [],
+  };
+
+  it('saves through the typed client with the session and the body as sent, answering 201 with the artifact', async () => {
+    const backend = await useBackend({ [`POST /api/v1/turns/${TURN}/artifact`]: { status: 201, body: ARTIFACT } });
+    const saved = await save(JSON.stringify({ name: 'Cripta', recordType: 'encounter', content: 'Editado.' }), { origin: 'http://gm.test', cookie });
+    expect(saved.status).toBe(201);
+    expect(saved.headers.get('cache-control')).toBe('no-store');
+    expect(await saved.json()).toEqual(ARTIFACT);
+    expect(backend.calls).toHaveLength(1);
+    expect(backend.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(backend.calls[0]!.headers.authorization).toBe(`Bearer ${CREDENTIAL}`);
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual({ name: 'Cripta', recordType: 'encounter', content: 'Editado.' });
+    // Without content, none is sent: the backend takes the draft's text.
+    await save(JSON.stringify({ name: 'Cripta', recordType: 'encounter' }), { origin: 'http://gm.test', cookie });
+    expect(JSON.parse(backend.calls[1]!.body)).toEqual({ name: 'Cripta', recordType: 'encounter' });
+  });
+
+  it('passes a rule check and a record to override on (Story 7.5 part B)', async () => {
+    const backend = await useBackend({ [`POST /api/v1/turns/${TURN}/artifact`]: { status: 201, body: ARTIFACT } });
+    const sent = { name: 'Regra', recordType: 'rule', ruleCheckId: '0190a0b0-0000-7000-8000-000000000a01', overrides: '0190a0b0-0000-7000-8000-000000000700' };
+    expect((await save(JSON.stringify(sent), { origin: 'http://gm.test', cookie })).status).toBe(201);
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual(sent);
+    for (const broken of ['{"name":"R","recordType":"rule","ruleCheckId":5}', '{"name":"R","recordType":"rule","overrides":[]}']) {
+      expect((await save(broken, { origin: 'http://gm.test', cookie })).status, broken).toBe(400);
+    }
+    expect(backend.calls).toHaveLength(1);
+  });
+
+  it('passes a balance check on (Story 7.6 part B)', async () => {
+    const backend = await useBackend({ [`POST /api/v1/turns/${TURN}/artifact`]: { status: 201, body: ARTIFACT } });
+    const sent = { name: 'Espada', recordType: 'item', balanceCheckId: '0190a0b0-0000-7000-8000-000000000a02' };
+    expect((await save(JSON.stringify(sent), { origin: 'http://gm.test', cookie })).status).toBe(201);
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual(sent);
+    expect((await save('{"name":"E","recordType":"item","balanceCheckId":{}}', { origin: 'http://gm.test', cookie })).status).toBe(400);
+    expect(backend.calls).toHaveLength(1);
+  });
+
+  it('refuses another origin, an id that is not one, no session and a malformed body without reaching the backend', async () => {
+    const backend = await useBackend({});
+    const body = JSON.stringify({ name: 'Cripta', recordType: 'encounter' });
+    expect((await save(body, { origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await save(body, { origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await save(body, { origin: 'http://gm.test' })).status).toBe(401);
+    for (const broken of ['nope', '[]', 'null', '{"name":"Cripta"}', '{"name":5,"recordType":"encounter"}', '{"name":"Cripta","recordType":"encounter","content":7}']) {
+      const refused = await save(broken, { origin: 'http://gm.test', cookie });
+      expect(refused.status, broken).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: 'request.invalid' });
+    }
+    for (const method of ['PUT', 'DELETE'] as const) {
+      expect((await decline(method, { origin: 'http://evil.test', cookie })).status).toBe(403);
+      expect((await decline(method, { origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+      expect((await decline(method, { origin: 'http://gm.test' })).status).toBe(401);
+    }
+    expect(backend.calls).toEqual([]);
+  });
+
+  it("passes the backend's refusals on as they are: a field, a draft not offered, one saved already", async () => {
+    await useBackend({
+      [`POST /api/v1/turns/${TURN}/artifact`]: {
+        status: 400,
+        body: { status: 400, category: 'request', code: 'request.invalid', params: { field: 'recordType' } },
+      },
+      [`PUT /api/v1/turns/${TURN}/save-decline`]: {
+        status: 409,
+        body: { status: 409, category: 'conversation', code: 'conversation.turn_saved', params: {} },
+      },
+      [`DELETE /api/v1/turns/${TURN}/save-decline`]: {
+        status: 409,
+        body: { status: 409, category: 'conversation', code: 'conversation.turn_not_saveable', params: {} },
+      },
+    });
+    const refused = await save(JSON.stringify({ name: 'Cripta', recordType: '' }), { origin: 'http://gm.test', cookie });
+    expect(refused.status).toBe(400);
+    expect(refused.headers.get('content-type')).toBe('application/problem+json');
+    expect(await refused.json()).toMatchObject({ params: { field: 'recordType' } });
+    expect(await (await decline('PUT', { origin: 'http://gm.test', cookie })).json()).toMatchObject({ code: 'conversation.turn_saved' });
+    const notOffered = await decline('DELETE', { origin: 'http://gm.test', cookie });
+    expect(notOffered.status).toBe(409);
+    expect(await notOffered.json()).toMatchObject({ code: 'conversation.turn_not_saveable' });
+  });
+
+  it('declines (PUT) and offers again (DELETE) through the typed client with the session, each answering 204', async () => {
+    const backend = await useBackend({
+      [`PUT /api/v1/turns/${TURN}/save-decline`]: { status: 204 },
+      [`DELETE /api/v1/turns/${TURN}/save-decline`]: { status: 204 },
+    });
+    for (const method of ['PUT', 'DELETE'] as const) {
+      const answered = await decline(method, { origin: 'http://gm.test', cookie });
+      expect(answered.status).toBe(204);
+      expect(await answered.text()).toBe('');
+    }
+    expect(backend.calls.map((call) => call.method)).toEqual(['PUT', 'DELETE']);
+    expect(backend.calls.every((call) => call.headers['x-session-token'] === SESSION)).toBe(true);
+  });
+
+  it("the browser's calls go to the relays on this site: the artifact or done, else the problem or the generic one", async () => {
+    const { saveDraft, setSaveDecline, savingOf, parseDone } = await import('@/client/conversation');
+    const send = vi.fn(async () => new Response(JSON.stringify(ARTIFACT), { status: 201 }));
+    vi.stubGlobal('fetch', send);
+    expect(await saveDraft(TURN, { name: 'Cripta', recordType: 'encounter' })).toEqual({ ok: true, artifactId: ARTIFACT.id, name: ARTIFACT.name });
+    expect(send).toHaveBeenLastCalledWith(`/api/v1/turns/${TURN}/artifact`, expect.objectContaining({ method: 'POST', body: '{"name":"Cripta","recordType":"encounter"}' }));
+    const problem = { status: 400, category: 'request', code: 'request.invalid', params: { field: 'content', max: 20000 } };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(problem), { status: 400 })));
+    expect(await saveDraft(TURN, { name: 'Cripta', recordType: 'encounter', content: 'x' })).toEqual({ ok: false, problem });
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+    expect(await saveDraft(TURN, { name: 'Cripta', recordType: 'encounter' })).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
+
+    const toggle = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', toggle);
+    expect(await setSaveDecline(TURN, 'decline')).toEqual({ ok: true });
+    expect(toggle).toHaveBeenLastCalledWith(`/api/v1/turns/${TURN}/save-decline`, expect.objectContaining({ method: 'PUT' }));
+    expect(await setSaveDecline(TURN, 'reopen')).toEqual({ ok: true });
+    expect(toggle).toHaveBeenLastCalledWith(`/api/v1/turns/${TURN}/save-decline`, expect.objectContaining({ method: 'DELETE' }));
+
+    // A stored turn's save state, and a done's proposal: only what they carry, well formed.
+    const turn: StoredTurn = { id: TURN, question: 'q', language: 'pt-BR', createdAt: '2026-11-26T12:00:00Z', events: [], bookmarked: false, kind: 'draft', partySet: true };
+    expect(savingOf({ ...turn, saving: { state: 'offered', artifactId: null } })).toEqual({ state: 'offered', artifactId: null });
+    expect(savingOf({ ...turn, saving: { state: 'saved', artifactId: ARTIFACT.id } })).toEqual({ state: 'saved', artifactId: ARTIFACT.id });
+    expect(savingOf({ ...turn, saving: { state: 'saved', artifactId: null } })).toBeNull();
+    expect(savingOf(turn)).toBeNull();
+    const reference = { number: 1, kind: 'passage', materialName: 'Livro', sectionPath: [], page: 2, passageIds: ['p'], removed: false };
+    expect(parseDone({ references: [reference], proposal: { name: 'Cripta', recordType: null } }).proposal).toEqual({ name: 'Cripta', recordType: null });
+    expect(parseDone({ references: [reference], proposal: { name: '  ', recordType: 'encounter' } }).proposal).toBeNull();
+    expect(parseDone({ silent: true, references: [], proposal: { name: 'Cripta', recordType: null } }).proposal).toBeNull();
+  });
+});
+
 describe("the browser's stop call and stream address (Story 2.6)", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -618,11 +862,38 @@ describe("the browser's stop call and stream address (Story 2.6)", () => {
 
   it('reads a stopped done: never silent, its references kept', async () => {
     const { parseDone } = await import('@/client/conversation');
-    const reference = { number: 1, materialName: 'Livro', sectionPath: [], page: 2, passageIds: ['p'], removed: false };
-    expect(parseDone({ stopped: true, silent: false, references: [] })).toEqual({ stopped: true, silent: false, modelKnowledge: false, references: [] });
-    expect(parseDone({ stopped: true, silent: true, references: [reference] })).toEqual({ stopped: true, silent: false, modelKnowledge: false, references: [reference] });
-    expect(parseDone({ stopped: false, silent: false, references: [] })).toEqual({ stopped: false, silent: true, modelKnowledge: false, references: [] });
-    expect(parseDone({ silent: false, references: [reference] })).toEqual({ stopped: false, silent: false, modelKnowledge: false, references: [reference] });
+    const reference = { number: 1, kind: 'passage', materialName: 'Livro', sectionPath: [], page: 2, passageIds: ['p'], removed: false };
+    expect(parseDone({ stopped: true, silent: false, references: [] })).toEqual({ stopped: true, silent: false, modelKnowledge: false, references: [], proposal: null });
+    expect(parseDone({ stopped: true, silent: true, references: [reference] })).toEqual({ stopped: true, silent: false, modelKnowledge: false, references: [reference], proposal: null });
+    expect(parseDone({ stopped: false, silent: false, references: [] })).toEqual({ stopped: false, silent: true, modelKnowledge: false, references: [], proposal: null });
+    expect(parseDone({ silent: false, references: [reference] })).toEqual({ stopped: false, silent: false, modelKnowledge: false, references: [reference], proposal: null });
+  });
+
+  it('Story 4.3 part C: reads a record citation and a record reference, and a reference without a kind as a place', async () => {
+    const { parseCitation, parseDone, isRecordReference } = await import('@/client/conversation');
+    expect(parseCitation({ recordId: 'r', offset: 4 })).toEqual({ recordId: 'r', offset: 4 });
+    expect(parseCitation({ passageId: 'p', offset: 4 })).toEqual({ passageId: 'p', offset: 4 });
+    expect(parseCitation({ passageId: 'p', recordId: 'r', offset: 4 })).toBeNull();
+    expect(parseCitation({ offset: 4 })).toBeNull();
+    expect(parseCitation({ recordId: 'r', offset: -1 })).toBeNull();
+    const place = { number: 1, materialName: 'Livro', sectionPath: [], page: 2, passageIds: ['p'], removed: false };
+    const record = {
+      ...place,
+      number: 2,
+      kind: 'record',
+      recordId: 'r',
+      recordType: 'spell',
+      name: 'Luz',
+      fields: [{ name: 'Nível', value: '0' }],
+    };
+    const done = parseDone({ stopped: false, silent: false, references: [place, record, { ...record, number: 3, kind: 'thing' }] });
+    expect(done.references).toEqual([{ ...place, kind: 'passage' }, record]);
+    expect(done.references.map(isRecordReference)).toEqual([false, true]);
+    for (const broken of [{ recordType: '' }, { recordType: 5 }, { name: 5 }, { fields: [{ name: 'x' }] }, { recordId: undefined }]) {
+      expect(parseDone({ references: [{ ...record, ...broken }] }).references, JSON.stringify(broken)).toEqual([]);
+    }
+    // A type key this interface does not know yet (a newer backend's) keeps the reference.
+    expect(parseDone({ references: [{ ...record, recordType: 'vehicle' }] }).references).toEqual([{ ...record, recordType: 'vehicle' }]);
   });
 
   it('Story 3.8: reads modelKnowledge, true only when said, and keeps an answer with a model part from being silent', async () => {
@@ -846,5 +1117,246 @@ describe('the current conversation relay and the indexing fetcher (the indexing 
     }
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
     expect(await fetchIndexing()).toEqual({ kind: 'failed' });
+  });
+});
+
+describe('the rule check relays (Story 7.5 part B)', () => {
+  let scripted: Scripted | undefined;
+  afterEach(async () => {
+    await scripted?.close();
+    scripted = undefined;
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const CHECK = '0190a0b0-0000-7000-8000-000000000a01';
+  const cookie = `__Host-gmshield-session=${SESSION}.4102444800`;
+  const READ = { id: CHECK, state: 'done', version: null, conflicts: [] };
+
+  function useBackend(routes: Parameters<typeof startScripted>[0]) {
+    return startScripted(routes).then((running) => {
+      scripted = running;
+      vi.stubEnv('GMSHIELD_MODE', '');
+      vi.stubEnv('GMSHIELD_BACKEND_URL', running.url);
+      vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
+      return running;
+    });
+  }
+
+  async function start(body: string, headers: Record<string, string>, id = CAMPAIGN): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/campaigns/[id]/rule-checks/route');
+    const request = new NextRequest(`http://gm.test/api/v1/campaigns/${id}/rule-checks`, {
+      method: 'POST',
+      body,
+      headers: { host: 'gm.test', 'content-type': 'application/json', ...headers },
+    });
+    return route.POST(request, { params: Promise.resolve({ id }) });
+  }
+
+  async function read(headers: Record<string, string>, id = CHECK): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/rule-checks/[id]/route');
+    const request = new NextRequest(`http://gm.test/api/v1/rule-checks/${id}`, { headers: { host: 'gm.test', ...headers } });
+    return route.GET(request, { params: Promise.resolve({ id }) });
+  }
+
+  it('starts a check of the typed rule and reads it through the typed client with the session, never cached', async () => {
+    const backend = await useBackend({
+      [`POST /api/v1/campaigns/${CAMPAIGN}/rule-checks`]: { status: 202, body: { id: CHECK } },
+      [`GET /api/v1/rule-checks/${CHECK}`]: { status: 200, body: READ },
+    });
+    const rule = { name: 'Sem ataques', fields: [{ name: 'Alcance', value: 'Corpo a corpo' }], content: 'Nunca.' };
+    const started = await start(JSON.stringify(rule), { origin: 'http://gm.test', cookie });
+    expect(started.status).toBe(202);
+    expect(started.headers.get('cache-control')).toBe('no-store');
+    expect(await started.json()).toEqual({ id: CHECK });
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual(rule);
+    expect(backend.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    expect(started.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(started.headers.get('strict-transport-security')).toBeNull();
+    const answered = await read({ origin: 'https://gm.test', cookie, 'x-forwarded-proto': 'https' });
+    expect(answered.status).toBe(200);
+    expect(answered.headers.get('cache-control')).toBe('no-store');
+    expect(answered.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(answered.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(answered.headers.get('strict-transport-security')).toBe('max-age=15552000');
+    expect(await answered.json()).toEqual(READ);
+    expect(backend.calls[1]!.headers['x-session-token']).toBe(SESSION);
+  });
+
+  it("passes the backend's refusal on as it is", async () => {
+    const problem = { type: 'urn:gmshield:problem:request.not_found', title: 'x', status: 404, category: 'request', code: 'request.not_found', params: {}, traceId: 't' };
+    await useBackend({ [`GET /api/v1/rule-checks/${CHECK}`]: { status: 404, body: problem } });
+    const refused = await read({ origin: 'http://gm.test', cookie });
+    expect(refused.status).toBe(404);
+    expect(await refused.json()).toMatchObject({ code: 'request.not_found' });
+  });
+
+  it('answers 421 to a host the site does not serve, before anything else (F13)', async () => {
+    const backend = await useBackend({});
+    vi.stubEnv('GMSHIELD_ALLOWED_HOSTS', 'app.gmshield.example');
+    const output = captureOutput();
+    const started = await start(JSON.stringify({ name: 'Regra', fields: [] }), { origin: 'http://gm.test', cookie });
+    expect(started.status).toBe(421);
+    expect(await started.json()).toMatchObject({ code: 'request.misdirected' });
+    expect((await read({ origin: 'http://gm.test', cookie })).status).toBe(421);
+    expect(backend.calls).toEqual([]);
+    expect(output.raw()).not.toContain('gm.test');
+    vi.restoreAllMocks();
+  });
+
+  it('refuses another origin, an id that is not one, no session and a malformed body without reaching the backend', async () => {
+    const backend = await useBackend({});
+    const body = JSON.stringify({ name: 'Regra', fields: [] });
+    expect((await start(body, { origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await start(body, { origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await start(body, { origin: 'http://gm.test' })).status).toBe(401);
+    for (const broken of ['nope', '[]', 'null', '{"name":"R"}', '{"name":5,"fields":[]}', '{"name":"R","fields":[{"name":"a"}]}', '{"name":"R","fields":[5]}', '{"name":"R","fields":[],"content":7}']) {
+      const refused = await start(broken, { origin: 'http://gm.test', cookie });
+      expect(refused.status, broken).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: 'request.invalid' });
+    }
+    expect((await read({ origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await read({ origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await read({ origin: 'http://gm.test' })).status).toBe(401);
+    expect(backend.calls).toEqual([]);
+  });
+
+  it("the browser's calls go to the relays on this site: the id or the check, else the problem or the generic one", async () => {
+    const { readRuleCheck, startRuleCheck } = await import('@/client/ruleCheck');
+    const send = vi.fn(async () => new Response(JSON.stringify({ id: CHECK }), { status: 202 }));
+    vi.stubGlobal('fetch', send);
+    expect(await startRuleCheck(CAMPAIGN, { name: 'R', fields: [], content: '' })).toEqual({ ok: true, id: CHECK });
+    expect(send).toHaveBeenLastCalledWith(`/api/v1/campaigns/${CAMPAIGN}/rule-checks`, expect.objectContaining({ method: 'POST', cache: 'no-store' }));
+    expect(JSON.parse((send.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ name: 'R', fields: [], content: null });
+    const reading = vi.fn(async () => new Response(JSON.stringify(READ), { status: 200 }));
+    vi.stubGlobal('fetch', reading);
+    expect(await readRuleCheck(CHECK)).toEqual({ ok: true, check: READ });
+    expect(reading).toHaveBeenLastCalledWith(`/api/v1/rule-checks/${CHECK}`, expect.objectContaining({ cache: 'no-store' }));
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ id: CHECK, state: 'odd' }), { status: 200 })));
+    expect(await readRuleCheck(CHECK)).toMatchObject({ ok: false, status: 503 });
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+    expect(await startRuleCheck(CAMPAIGN, { name: 'R', fields: [], content: 'x' })).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
+  });
+});
+
+describe('the balance check relays (Story 7.6 part B)', () => {
+  let scripted: Scripted | undefined;
+  afterEach(async () => {
+    await scripted?.close();
+    scripted = undefined;
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const CHECK = '0190a0b0-0000-7000-8000-000000000a02';
+  const cookie = `__Host-gmshield-session=${SESSION}.4102444800`;
+  const READ = { id: CHECK, state: 'done', version: null, outcome: 'no_level', records: [], values: [] };
+
+  function useBackend(routes: Parameters<typeof startScripted>[0]) {
+    return startScripted(routes).then((running) => {
+      scripted = running;
+      vi.stubEnv('GMSHIELD_MODE', '');
+      vi.stubEnv('GMSHIELD_BACKEND_URL', running.url);
+      vi.stubEnv('GMSHIELD_FRONTEND_CREDENTIAL', CREDENTIAL);
+      return running;
+    });
+  }
+
+  async function start(body: string, headers: Record<string, string>, id = CAMPAIGN): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/campaigns/[id]/balance-checks/route');
+    const request = new NextRequest(`http://gm.test/api/v1/campaigns/${id}/balance-checks`, {
+      method: 'POST',
+      body,
+      headers: { host: 'gm.test', 'content-type': 'application/json', ...headers },
+    });
+    return route.POST(request, { params: Promise.resolve({ id }) });
+  }
+
+  async function read(headers: Record<string, string>, id = CHECK): Promise<Response> {
+    const { NextRequest } = await import('next/server');
+    const route = await import('@/app/api/v1/balance-checks/[id]/route');
+    const request = new NextRequest(`http://gm.test/api/v1/balance-checks/${id}`, { headers: { host: 'gm.test', ...headers } });
+    return route.GET(request, { params: Promise.resolve({ id }) });
+  }
+
+  it("starts a check of the draft's content and reads it through the typed client with the session, never cached", async () => {
+    const backend = await useBackend({
+      [`POST /api/v1/campaigns/${CAMPAIGN}/balance-checks`]: { status: 202, body: { id: CHECK } },
+      [`GET /api/v1/balance-checks/${CHECK}`]: { status: 200, body: READ },
+    });
+    const typed = { name: 'Espada', recordType: 'item', fields: [{ name: 'Bônus', value: '+3' }], content: 'Uma espada.' };
+    const started = await start(JSON.stringify(typed), { origin: 'http://gm.test', cookie });
+    expect(started.status).toBe(202);
+    expect(started.headers.get('cache-control')).toBe('no-store');
+    expect(await started.json()).toEqual({ id: CHECK });
+    expect(JSON.parse(backend.calls[0]!.body)).toEqual(typed);
+    expect(backend.calls[0]!.headers['x-session-token']).toBe(SESSION);
+    const answered = await read({ origin: 'http://gm.test', cookie });
+    expect(answered.status).toBe(200);
+    expect(answered.headers.get('cache-control')).toBe('no-store');
+    expect(await answered.json()).toEqual(READ);
+    expect(backend.calls[1]!.headers['x-session-token']).toBe(SESSION);
+  });
+
+  it("passes the backend's refusal on as it is", async () => {
+    const problem = { type: 'urn:gmshield:problem:balance_check.not_offered', title: 'x', status: 400, category: 'balance_check', code: 'balance_check.not_offered', params: {}, traceId: 't' };
+    await useBackend({ [`POST /api/v1/campaigns/${CAMPAIGN}/balance-checks`]: { status: 400, body: problem } });
+    const refused = await start(JSON.stringify({ name: 'Nota', recordType: 'note', fields: [] }), { origin: 'http://gm.test', cookie });
+    expect(refused.status).toBe(400);
+    expect(refused.headers.get('content-type')).toContain('application/problem+json');
+    expect(await refused.json()).toMatchObject({ code: 'balance_check.not_offered' });
+  });
+
+  it('refuses another origin, an id that is not one, no session and a malformed body without reaching the backend', async () => {
+    const backend = await useBackend({});
+    const body = JSON.stringify({ name: 'Espada', recordType: 'item', fields: [] });
+    expect((await start(body, { origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await start(body, { origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await start(body, { origin: 'http://gm.test' })).status).toBe(401);
+    for (const broken of ['nope', '[]', 'null', '{"name":"E","fields":[]}', '{"name":"E","recordType":5,"fields":[]}', '{"name":"E","recordType":"item"}', '{"name":"E","recordType":"item","fields":[{"value":"a"}]}', '{"name":"E","recordType":"item","fields":[],"content":7}']) {
+      const refused = await start(broken, { origin: 'http://gm.test', cookie });
+      expect(refused.status, broken).toBe(400);
+      expect(await refused.json()).toMatchObject({ code: 'request.invalid' });
+    }
+    expect((await read({ origin: 'http://evil.test', cookie })).status).toBe(403);
+    expect((await read({ origin: 'http://gm.test', cookie }, 'nope')).status).toBe(404);
+    expect((await read({ origin: 'http://gm.test' })).status).toBe(401);
+    expect(backend.calls).toEqual([]);
+  });
+
+  it("the browser's calls go to the relays on this site: the id or the check, else the problem or the generic one", async () => {
+    const { readBalanceCheck, startBalanceCheck } = await import('@/client/balanceCheck');
+    const send = vi.fn(async () => new Response(JSON.stringify({ id: CHECK }), { status: 202 }));
+    vi.stubGlobal('fetch', send);
+    expect(await startBalanceCheck(CAMPAIGN, { name: 'E', recordType: 'item', fields: [], content: '' })).toEqual({ ok: true, id: CHECK });
+    expect(send).toHaveBeenLastCalledWith(`/api/v1/campaigns/${CAMPAIGN}/balance-checks`, expect.objectContaining({ method: 'POST', cache: 'no-store' }));
+    expect(JSON.parse((send.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ name: 'E', recordType: 'item', fields: [], content: null });
+    const verdict = {
+      id: CHECK,
+      state: 'done',
+      version: 1,
+      outcome: 'verdict',
+      level: 'incomum',
+      records: [{ number: 1, recordId: CHECK, recordType: 'item', name: 'Adaga', reference: {} }],
+      values: [{ name: 'Bônus', verdict: 'above', explanation: 'Acima.' }],
+    };
+    for (const check of [READ, verdict]) {
+      const reading = vi.fn(async () => new Response(JSON.stringify(check), { status: 200 }));
+      vi.stubGlobal('fetch', reading);
+      expect(await readBalanceCheck(CHECK)).toEqual({ ok: true, check });
+      expect(reading).toHaveBeenLastCalledWith(`/api/v1/balance-checks/${CHECK}`, expect.objectContaining({ cache: 'no-store' }));
+    }
+    for (const odd of [{ ...READ, state: 'odd' }, { ...READ, outcome: 'odd' }, { ...verdict, values: [{ name: 'B', verdict: 'high', explanation: 'x' }] }, { ...READ, records: 'x' }, { ...READ, level: 5 }]) {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(odd), { status: 200 })));
+      expect(await readBalanceCheck(CHECK)).toMatchObject({ ok: false, status: 503 });
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 'request.not_found' }), { status: 404 })));
+    expect(await readBalanceCheck(CHECK)).toEqual({ ok: false, status: 404, problem: { code: 'request.not_found' } });
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('offline'))));
+    expect(await startBalanceCheck(CAMPAIGN, { name: 'E', recordType: 'item', fields: [], content: 'x' })).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
+    expect(await readBalanceCheck(CHECK)).toMatchObject({ ok: false, problem: { code: 'server.unavailable' } });
   });
 });
