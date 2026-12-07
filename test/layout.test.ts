@@ -135,6 +135,16 @@ describe('the signed-in layout (Story 1.11)', () => {
     expect((await layoutHtml()).includes('href="/administration"')).toBe(administrator);
   });
 
+  it('F15: an administrator signed in with a password gets no link, and the line that says to sign in with Google', async () => {
+    await useBackend({
+      'GET /api/v1/me': { status: 200, body: { ...ME.body, administrator: false, administrationNeedsGoogle: true } },
+      'GET /api/v1/campaigns/current': CAMPAIGN,
+    });
+    const html = await layoutHtml();
+    expect(html.includes('href="/administration"')).toBe(false);
+    expect(html).toContain('Para administrar, entre com o Google.');
+  });
+
   it('the sidebar starts as the cookie says', async () => {
     await useBackend({ 'GET /api/v1/me': ME, 'GET /api/v1/campaigns/current': CAMPAIGN });
     expect(await layoutHtml()).toContain('data-wide="open"');

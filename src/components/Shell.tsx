@@ -37,6 +37,11 @@ export type ShellProps = {
   readonly username: string;
   /** Whether the account is an administrator (Story 9.1): only then the account menu links to "Administração". */
   readonly administrator?: boolean;
+  /**
+   * Whether the account is an administrator in a session not signed in with Google (F15): it administers only once signed
+   * in with Google, and the account menu says so where the link would be.
+   */
+  readonly administrationNeedsGoogle?: boolean;
   /** The current campaign (its id from Story 3.2) and its system, or null when the account has none. */
   readonly current: { readonly id?: string; readonly system: string; readonly campaign: string } | null;
   /** The campaigns in use the switcher offers (Story 3.2), newest first. */
@@ -96,6 +101,7 @@ export function Shell({
   preferences,
   username,
   administrator = false,
+  administrationNeedsGoogle = false,
   current,
   campaigns = [],
   scope = null,
@@ -200,6 +206,9 @@ export function Shell({
                             {t('shell.administration')}
                           </PillLink>
                         </p>
+                      ) : null}
+                      {!administrator && administrationNeedsGoogle ? (
+                        <p className={accountStyles.accountNote}>{t('shell.administrationNeedsGoogle')}</p>
                       ) : null}
                       <PreferencesForm theme={preferences.theme} language={preferences.language} />
                       <SignOutForm className={accountStyles.signOut}>

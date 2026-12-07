@@ -221,6 +221,7 @@ export default async function SignedInLayout({ children }: { readonly children: 
         preferences={preferences}
         username={account.data.username}
         administrator={account.data.administrator}
+        administrationNeedsGoogle={account.data.administrationNeedsGoogle}
         current={current}
         campaigns={choices}
         scope={scope?.ok ? scope.data : null}

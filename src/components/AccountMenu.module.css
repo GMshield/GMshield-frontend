@@ -107,6 +107,14 @@
   flex: 1;
 }
 
+/* F15: why an administrator signed in with a password sees no "Administração" link. */
+.accountNote {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  line-height: var(--font-meta-line-height);
+}
+
 .signOut {
   display: flex;
   margin: 0;

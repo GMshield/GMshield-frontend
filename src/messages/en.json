@@ -86,6 +86,7 @@
     "accountMenu": "Account and preferences",
     "accountPage": "Account",
     "administration": "Administration",
+    "administrationNeedsGoogle": "To administer, sign in with Google.",
     "signedInLabel": "Signed in as",
     "home": "GMshield, go to Questions",
     "skip": "Skip to content",
@@ -941,6 +942,7 @@
     "sendEmailLink": "Send link",
     "emailLinkSent": "We sent a link to the new address. It is valid for 24 hours.",
     "emailLinkSentDetail": "Until you open the link, the account keeps its current address. If the email does not arrive, check the spam folder.",
+    "emailAdministrator": "The address of an administrator account does not change here. To change it, take the account off the allowlist first.",
     "emailGoogle": "This address comes from your Google account and changes only there.",
     "emailChanged": "Email changed.",
     "export": {

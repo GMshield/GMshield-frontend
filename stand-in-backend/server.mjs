@@ -131,6 +131,7 @@
 // sample library chooses the starter campaign, and the sample system's routes read the SRD's one material and Fire Bolt.
 // Story 10.5 (contract 1.90.0): the example account finished its first-run guidance (`firstRun` "done" on GET
 // /api/v1/me), so the conversation screens show no guidance; storing a first-run state answers 204, as any preference.
+// F15 (contract 1.91.0): the example account is no administrator in any session (`administrationNeedsGoogle` false).
 //
 //   node stand-in-backend/server.mjs        PORT (default 8080), STAND_IN_CONTRACT (default ../contracts/public.json)
 import { Buffer } from 'node:buffer';
@@ -453,6 +454,7 @@ export const EXAMPLES = {
     administrator: false,
     termsAccepted: true,
     firstRun: 'done',
+    administrationNeedsGoogle: false,
   },
   'GET /api/v1/administration/audit': {
     items: [

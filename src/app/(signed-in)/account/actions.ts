@@ -97,7 +97,8 @@ export async function changePasswordAction(_previous: ChangePasswordFormState, f
  * went to the new address and is valid for 24 hours; nothing changes on the account until the link is confirmed, so the
  * page keeps showing the current address. An address the backend refuses, or the one the account has now, comes back
  * under the address field as typed; a wrong current password under its own; an account linked to Google
- * (`request.email_managed_by_google`) or any other failure above the form. An ended session goes through
+ * (`request.email_managed_by_google`), an administrator's account (`request.account_allowlisted`, F15: its own words) or
+ * any other failure above the form. An ended session goes through
  * `/sign-in/ended`, a risen seal version through `/session/renew`, both back to `/account`. The proxy and Next.js refuse
  * a cross-origin POST before this runs; nothing here logs the address or the password.
  */
@@ -126,7 +127,9 @@ export async function changeEmailAction(_previous: ChangeEmailFormState, form: F
   } else if (code !== null && EMAIL_CODES.has(code)) {
     field = 'email';
   }
-  return { email, error: errorText(result.problem, language), field, sent: false };
+  const error =
+    code === 'request.account_allowlisted' ? translator(language)('account.emailAdministrator') : errorText(result.problem, language);
+  return { email, error, field, sent: false };
 }
 
 /**

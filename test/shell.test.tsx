@@ -75,13 +75,21 @@ function resizeTo(width: number): void {
   });
 }
 
-function shell(options: { language?: Language; sidebar?: 'open' | 'closed'; current?: typeof CURRENT | null; administrator?: boolean; children?: ReactNode } = {}) {
+function shell(options: {
+  language?: Language;
+  sidebar?: 'open' | 'closed';
+  current?: typeof CURRENT | null;
+  administrator?: boolean;
+  administrationNeedsGoogle?: boolean;
+  children?: ReactNode;
+} = {}) {
   const language = options.language ?? 'pt-BR';
   return (
     <Shell
       preferences={{ theme: 'dark', language }}
       username="Mestre_Ana"
       administrator={options.administrator}
+      administrationNeedsGoogle={options.administrationNeedsGoogle}
       current={options.current === undefined ? CURRENT : options.current}
       sidebar={options.sidebar ?? 'open'}
     >
@@ -349,6 +357,24 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(link()).toBeNull();
     view.rerender(shell());
     expect(link()).toBeNull();
+  });
+
+  it('F15: an administrator signed in with a password reads, where the link would be, to sign in with Google; in both languages', () => {
+    const view = render(shell({ administrationNeedsGoogle: true }));
+    const link = () => document.querySelector('a[href="/administration"]');
+    // The account menu's panel, open or not.
+    const menu = () => document.getElementById(screen.getByRole('button', { name: /Mestre_Ana/ }).getAttribute('aria-controls')!)!;
+    expect(link()).toBeNull();
+    expect(menu().textContent).toContain('Para administrar, entre com o Google.');
+    view.rerender(shell({ administrationNeedsGoogle: true, language: 'en' }));
+    expect(menu().textContent).toContain('To administer, sign in with Google.');
+    // Signed in with Google: the link and no line; an ordinary account: neither.
+    view.rerender(shell({ administrator: true }));
+    expect(link()).not.toBeNull();
+    expect(menu().textContent).not.toContain(ptBR.shell.administrationNeedsGoogle);
+    view.rerender(shell());
+    expect(link()).toBeNull();
+    expect(menu().textContent).not.toContain(ptBR.shell.administrationNeedsGoogle);
   });
 
   it('F19: the account menu\'s "Sair" removes the drafts, modes and save cards before the sign-out runs', async () => {
