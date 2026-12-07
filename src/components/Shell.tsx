@@ -138,6 +138,7 @@ export function Shell({
         summary={scopeSummary(scope, t)}
         label={t('shell.scope.label')}
         panel={t('shell.scope.panel')}
+        close={t('campaigns.scope.closeDialog')}
         campaignId={current.id}
         scope={scope}
         language={preferences.language}

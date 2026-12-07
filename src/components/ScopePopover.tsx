@@ -1,23 +1,25 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type SyntheticEvent } from 'react';
 
 import type { Language } from '@/messages';
 
-import { NamedIcon } from './Icons';
+import { returnFocus, trapTab } from './ConfirmationDialog';
+import { CloseIcon, NamedIcon } from './Icons';
 import type { Scope } from './scope';
-import { ScopeControls, type ScopeControlsProps } from './ScopeControls';
+import { ScopeControls, type ScopeControlsHandle, type ScopeControlsProps } from './ScopeControls';
 import styles from './ScopePopover.module.css';
 import { useScopePopoverRegistry } from './ScopePopoverContext';
-import { useDisclosure } from './useDisclosure';
 
 export type ScopePopoverProps = {
   /** "Campanha + Sistema · conhecimento do modelo desligado": the button's text. */
   readonly summary: string;
   /** "Escopo": spoken before the summary ("Escopo: Campanha + Sistema · …"), so the button says what it opens. */
   readonly label: string;
-  /** The spoken name of the opened popover, "Escopo da campanha". */
+  /** The dialog's title, "Escopo da campanha". */
   readonly panel: string;
+  /** "Fechar o escopo": the spoken name of the dialog's close button. */
+  readonly close: string;
   readonly campaignId: string;
   readonly scope: Scope;
   readonly language: Language;
@@ -25,80 +27,140 @@ export type ScopePopoverProps = {
 };
 
 /**
- * The context bar's scope summary and its popover (Story 3.6): a disclosure button showing the summary (the pattern
- * `useDisclosure` shares), which opens the scope controls in a popover anchored under the context bar. The popover
- * floats over the page (it never pushes it), on the opaque popover colour with an edge and no shadow; Esc closes it and
- * gives focus back to the summary, and a press outside it only closes it. Under 768px the summary is not shown: the bar
- * keeps the campaign's name only. The controls stay mounted while it is closed (the panel is only hidden), so a save
- * still running when it closes shows its answer once it opens again; they are keyed by the campaign, so a campaign
- * chosen meanwhile starts them again. Story 3.8: it hands `ScopePopoverProvider` its opener, so the page can open it
- * (the offer under a silent answer); opened that way, focus goes to its first control, and back to what opened it
- * when Esc closes it. Under 768px the summary is not shown, but the popover still opens that way, under the bar.
+ * The context bar's scope summary and its dialog (Story 3.6; a modal from 2026-12-07): a button showing the summary,
+ * which opens the scope panel in a modal dialog (`showModal()`) titled "Escopo da campanha", with focus on its first
+ * control and Tab kept inside it. Its body is the one thing that scrolls; the title and the panel's bar (the unsaved
+ * changes, "Cancelar" and "Salvar") stay in view. Esc, the close button and a press on the dimmed page ask the panel to
+ * close: with unsaved changes it asks once ("Descartar e fechar" discards), otherwise it closes and gives focus back to what
+ * opened it. The panel stays mounted while the dialog is closed, so a save still running shows its answer once it opens
+ * again; it is keyed by the campaign, so a campaign chosen meanwhile starts it again. Story 3.8: it hands
+ * `ScopePopoverProvider` its opener, so the page can open it (the offer under a silent answer), focus going back to the
+ * offer when it closes. Under 768px the summary is not shown, but the dialog still opens that way.
  */
-export function ScopePopover({ summary, label, panel, campaignId, scope, language, action }: ScopePopoverProps) {
-  const { open, setOpen, container, button } = useDisclosure();
+export function ScopePopover({ summary, label, panel, close, campaignId, scope, language, action }: ScopePopoverProps) {
+  const [open, setOpen] = useState(false);
   const id = useId();
-  const panelRef = useRef<HTMLDivElement>(null);
-  // Each opening from the page asks for focus inside once it is shown, even when it was open already.
-  const [requests, setRequests] = useState(0);
-  const focusWanted = useRef(false);
-  // What had focus when the page opened it (the offer's button): focus goes back there when it closes.
-  const returnTo = useRef<HTMLElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<ScopeControlsHandle>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Where the last press started: a drag from inside the panel that ends on the dimmed page does not close it.
+  const pressedRef = useRef<EventTarget | null>(null);
   const registry = useScopePopoverRegistry();
 
   useEffect(() => {
     if (registry === null) {
       return undefined;
     }
-    registry.register(() => {
-      returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      focusWanted.current = true;
-      setOpen(true);
-      setRequests((count) => count + 1);
-    });
+    registry.register(() => setOpen(true));
     return () => registry.register(null);
-  }, [registry, setOpen]);
+  }, [registry]);
 
   useEffect(() => {
-    if (open && focusWanted.current) {
-      focusWanted.current = false;
-      panelRef.current?.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled)')?.focus();
-    }
-  }, [open, requests]);
-
-  useEffect(() => {
-    const back = returnTo.current;
-    if (open || back === null) {
+    const dialog = dialogRef.current;
+    if (dialog === null) {
       return;
     }
-    returnTo.current = null;
-    // Closed by Esc (focus on the summary, or lost in the hidden panel under 768px), not by a press elsewhere.
-    const active = document.activeElement;
-    if (active === null || active === document.body || container.current?.contains(active)) {
-      back.focus();
+    if (open && !dialog.open) {
+      // Where a click does not focus the button (Safari), the focus is on the page: it goes back to the button then.
+      const active = document.activeElement;
+      openerRef.current = active instanceof HTMLElement && active !== document.body ? active : triggerRef.current;
+      dialog.showModal();
+      // Focus goes to the panel's first control (the first tier's switch), past the title and the close button.
+      contentRef.current?.querySelector<HTMLElement>('button, input')?.focus();
+    } else if (!open && dialog.open) {
+      dialog.close();
+      returnFocus(openerRef);
     }
-  }, [open, container]);
+  }, [open]);
+
+  // Unmounted while open: focus still goes back to the opener.
+  useEffect(() => () => returnFocus(openerRef), []);
+
+  const requestClose = () => controlsRef.current?.requestClose();
+
+  function onKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      requestClose();
+      return;
+    }
+    if (event.key === 'Tab') {
+      trapTab(event);
+    }
+  }
+
+  // The browser's own close request (a back gesture): the panel decides, as for Esc.
+  function onNativeCancel(event: SyntheticEvent<HTMLDialogElement>) {
+    event.preventDefault();
+    requestClose();
+  }
+
+  // Closed by the browser with no cancel event first (or by anything but this component): the state follows, and the
+  // focus goes back to the opener. Closed by this component, `open` is already false.
+  function onNativeClose() {
+    if (open) {
+      setOpen(false);
+      returnFocus(openerRef);
+    }
+  }
+
+  function onPressStart(event: PointerEvent<HTMLDialogElement>) {
+    pressedRef.current = event.target;
+  }
+
+  // The dialog has no padding of its own, so a press on the dialog element itself is a press on the dimmed page; it
+  // closes only when it also started there.
+  function onPress(event: MouseEvent<HTMLDialogElement>) {
+    const started = pressedRef.current;
+    pressedRef.current = null;
+    if (event.target === event.currentTarget && started === event.currentTarget) {
+      requestClose();
+    }
+  }
 
   return (
-    <div ref={container} className={styles.popover}>
+    <div className={styles.popover}>
       <button
-        ref={button}
+        ref={triggerRef}
         type="button"
         className={styles.trigger}
         // Its name holds the words shown (WCAG 2.5.3), after what they summarise.
         aria-label={`${label}: ${summary}`}
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen(!open)}
+        onClick={() => setOpen(true)}
       >
         <span className={styles.summary}>{summary}</span>
         <span className={styles.chevron}>
           <NamedIcon name="chevronDown" size={16} />
         </span>
       </button>
-      <div ref={panelRef} id={id} role="group" aria-label={panel} className={styles.panel} hidden={!open}>
-        <ScopeControls key={campaignId} campaignId={campaignId} scope={scope} language={language} action={action} />
-      </div>
+      <dialog
+        ref={dialogRef}
+        id={id}
+        className={styles.dialog}
+        aria-labelledby={`${id}-title`}
+        onKeyDown={onKeyDown}
+        onCancel={onNativeCancel}
+        onClose={onNativeClose}
+        onPointerDown={onPressStart}
+        onClick={onPress}
+      >
+        <div className={styles.head}>
+          <h2 id={`${id}-title`} className={styles.title}>
+            {panel}
+          </h2>
+          <button type="button" className={styles.close} aria-label={close} onClick={requestClose}>
+            <CloseIcon />
+          </button>
+        </div>
+        <div ref={contentRef} className={styles.content}>
+          <ScopeControls key={campaignId} ref={controlsRef} campaignId={campaignId} scope={scope} language={language} action={action} onClose={() => setOpen(false)} />
+        </div>
+      </dialog>
     </div>
   );
 }
