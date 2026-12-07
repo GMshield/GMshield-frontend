@@ -150,6 +150,12 @@ describe('"Enviar link" on /account (Story 8.4 part B)', () => {
       [problem(400, 'request.email_unchanged'), 'Este já é o e-mail da conta.', 'email'],
       [problem(400, 'request.current_password_wrong'), 'A senha atual está incorreta.', 'current'],
       [problem(400, 'request.email_managed_by_google'), 'Esta conta usa o endereço da sua conta Google, que só muda por lá.', null],
+      // F15: an administrator's address does not move; its own words, not those of the allowlist's block and delete.
+      [
+        problem(409, 'request.account_allowlisted'),
+        'O e-mail de uma conta administradora não muda por aqui. Para trocá-lo, tire a conta da lista de permissão antes.',
+        null,
+      ],
       [problem(503, 'server.unavailable'), 'O serviço está indisponível agora. Tente de novo em instantes.', null],
     ];
     for (const [answer, text, field] of cases) {

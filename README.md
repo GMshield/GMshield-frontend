@@ -1634,6 +1634,17 @@ they sit in `src/`.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.78.0. The stand-in's account is ordinary and its log holds two entries; the
     demo backend's account is an administrator unless `DEMO_ORDINARY=1`.
   - Deploy order: the backend (public contract 1.78.0) first, then the frontend.
+  - **Only with Google (security report F15, public contract 1.91.0).** The backend says `administrator` only in a
+    session signed in with Google. For an administrator in a password session it says `administrationNeedsGoogle`
+    instead, and the account menu shows, where the link would be, "Para administrar, entre com o Google." / "To
+    administer, sign in with Google." (`shell.administrationNeedsGoogle`). The second factor is the two-step setting of
+    the administrator's Google account, which neither the backend nor the frontend can see; passkeys or TOTP remain the
+    proper fix. An administrator's address does not change: the Account page's "Enviar link" answers
+    `request.account_allowlisted` with its own words (`account.emailAdministrator`: take the account off the allowlist
+    first). `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.91.0; the stand-in's account is ordinary in every session. Deploy
+    order: the backend first, then the frontend. Rolling back: the frontend first, then the backend (this frontend
+    requires 1.91.0). A session the earlier backend renews loses its sign-in method, so after rolling forward again
+    administrators sign in again with Google.
 - **Administration: the accounts and the server (Story 9.5, public contract 1.81.0).** "Administração" has three tabs:
   Contas (`/administration/accounts`, where it opens), Servidor (`/administration/server`) and Registro de auditoria.
   Anyone but an administrator gets the not-found page.

@@ -86,6 +86,7 @@
     "accountMenu": "Conta e preferências",
     "accountPage": "Conta",
     "administration": "Administração",
+    "administrationNeedsGoogle": "Para administrar, entre com o Google.",
     "signedInLabel": "Conectado como",
     "home": "GMshield, ir para Consultas",
     "skip": "Pular para o conteúdo",
@@ -942,6 +943,7 @@
     "emailLinkSent": "Enviamos um link para o novo endereço. Ele vale por 24 horas.",
     "emailLinkSentDetail": "Até você abrir o link, a conta continua com o endereço atual. Se o e-mail não chegar, confira a caixa de spam.",
     "emailGoogle": "Este endereço vem da sua conta Google e só muda por lá.",
+    "emailAdministrator": "O e-mail de uma conta administradora não muda por aqui. Para trocá-lo, tire a conta da lista de permissão antes.",
     "emailChanged": "E-mail alterado.",
     "export": {
       "heading": "Exportar dados",
