@@ -167,7 +167,7 @@ describe("a record's correction (Story 4.5)", () => {
     expect(value.getAttribute('aria-invalid')).toBe('false');
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(screen.getByRole('alert').textContent).toBe('O pedido não pôde ser atendido.');
+    expect((await screen.findByRole('alert')).textContent).toBe('O pedido não pôde ser atendido.');
     expect(screen.getByRole('form')).toBeTruthy();
   });
 
@@ -201,7 +201,7 @@ describe("a record's correction (Story 4.5)", () => {
     correction(action);
     await user.click(screen.getByRole('button', { name: 'Corrigir' }));
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
-    await user.click(screen.getByRole('button', { name: 'Ver a versão atual' }));
+    await user.click(await screen.findByRole('button', { name: 'Ver a versão atual' }));
     expect(routerRefresh).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('form')).toBeNull();
 
