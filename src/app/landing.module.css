@@ -87,7 +87,7 @@
 }
 
 .start {
-  margin: var(--space-8) 0 0;
+  margin: var(--space-10) 0 0;
 }
 
 .start > a {
@@ -95,42 +95,55 @@
   font-size: var(--font-section-size);
 }
 
+/*
+ * The page under the picture (spacing pass, 2026-12-07): each part has room of its own, more between parts than inside
+ * one, so the eye takes them one at a time: the gap between sections is three to four times a section's inner gaps.
+ */
+.page {
+  /* The navigation pill's width (1160px less its own 16px sides), so every part lines up with its edges. */
+  --content-width: 1128px;
+  --gutter: var(--space-12);
+  --section-gap: clamp(96px, 6vw + 48px, 144px);
+}
+
 .main {
   display: flex;
   flex-direction: column;
-  gap: var(--space-16);
+  gap: var(--section-gap);
   width: 100%;
-  max-width: 1160px;
+  max-width: calc(var(--content-width) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: calc(var(--space-16) * 1.5) var(--space-4);
+  padding: var(--section-gap) var(--gutter);
 }
 
 .intro {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 40rem) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-8);
-  padding-bottom: var(--space-8);
+  gap: var(--space-12);
   text-align: center;
 }
 
 .heading {
-  margin: 0 0 var(--space-6);
+  margin: 0 0 var(--space-12);
   font-size: var(--font-headline-size);
   font-weight: var(--font-headline-weight);
   line-height: var(--font-headline-line-height);
+  text-wrap: balance;
 }
 
 .introText .heading {
-  padding-bottom: var(--space-6);
+  margin-bottom: var(--space-8);
+  padding-bottom: var(--space-8);
   border-bottom: 1px solid var(--color-text);
 }
 
 .paragraph {
-  max-width: 44rem;
+  max-width: 40rem;
   margin: 0 auto;
   font-size: var(--font-section-size);
-  line-height: var(--font-body-line-height);
+  line-height: 1.7;
+  text-wrap: pretty;
 }
 
 .drawings {
@@ -165,29 +178,39 @@
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .step {
-  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-8);
   border: 1px solid var(--color-text);
   border-radius: var(--radius-md);
   text-align: left;
 }
 
+/* The step's number in a ring: it marks the order without outweighing the step's title. */
 .number {
-  display: block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-12);
+  height: var(--space-12);
   margin-bottom: var(--space-3);
-  font-size: var(--font-headline-size);
-  font-weight: var(--font-headline-weight);
-  line-height: var(--font-headline-line-height);
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius-full);
+  font-size: var(--font-title-size);
+  font-weight: var(--font-title-weight);
+  line-height: 1;
 }
 
 .stepTitle {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font-size: var(--font-title-size);
   font-weight: var(--font-title-weight);
   line-height: var(--font-title-line-height);
@@ -195,6 +218,40 @@
 
 .stepText {
   margin: 0;
+  line-height: 1.6;
+}
+
+/* About and contact: one panel, two columns with a rule between them, each read from its left edge. */
+.info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--color-text);
+  border-radius: var(--radius-md);
+}
+
+.infoPart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-12);
+}
+
+.infoPart + .infoPart {
+  border-left: 1px solid var(--color-text);
+}
+
+.infoHeading {
+  margin: 0;
+  font-size: var(--font-headline-size);
+  font-weight: var(--font-headline-weight);
+  line-height: var(--font-headline-line-height);
+}
+
+.infoText {
+  margin: 0;
+  font-size: var(--font-section-size);
+  line-height: 1.7;
+  text-wrap: pretty;
 }
 
 /* A link inside a sentence: its padding makes the target 44px tall without moving the text. */
@@ -213,17 +270,17 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4) var(--space-6);
+  gap: var(--space-4) var(--space-8);
   width: 100%;
-  max-width: 1160px;
+  max-width: calc(var(--content-width) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-8) var(--gutter);
 }
 
 .footerLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-6);
+  gap: 0 var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -237,17 +294,23 @@
 }
 
 @media (max-width: 959px) {
+  .page {
+    --gutter: var(--space-6);
+    --section-gap: var(--space-24);
+  }
+
   /* Taller, so the words, in more lines here, still start under the torches. */
   .hero {
     min-height: 760px;
   }
 
   .welcome {
-    padding: 0 var(--space-4) var(--space-16);
+    padding: 0 var(--gutter) var(--space-16);
   }
 
   .intro {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-8);
   }
 
   .drawings,
@@ -262,5 +325,37 @@
 
   .steps {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .info {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .infoPart {
+    padding: var(--space-8) var(--space-6);
+  }
+
+  .infoPart + .infoPart {
+    border-top: 1px solid var(--color-text);
+    border-left: 0;
+  }
+
+  .heading {
+    margin-bottom: var(--space-8);
+  }
+}
+
+/* On a phone the headings step down, so a word like "equipamentos" fits its line. */
+@media (max-width: 479px) {
+  .heading,
+  .infoHeading {
+    font-size: var(--font-title-size);
+    font-weight: var(--font-title-weight);
+  }
+
+  .paragraph,
+  .infoText {
+    font-size: var(--font-body-size);
   }
 }

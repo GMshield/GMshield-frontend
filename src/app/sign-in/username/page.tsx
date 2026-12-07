@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
+import { legalTextsFor } from '@/components/LegalText';
 import { UsernameForm } from '@/components/UsernameForm';
 import { translator } from '@/messages';
 import { currentPreferences } from '@/preferences';
@@ -27,7 +28,7 @@ export default async function UsernamePage() {
         <div className={styles.card}>
           <h1 className={styles.heading}>{t('username.title')}</h1>
           <p className={styles.lead}>{t('username.lead')}</p>
-          <UsernameForm language={language} action={completeSignInAction} />
+          <UsernameForm language={language} action={completeSignInAction} legal={legalTextsFor(language)} />
         </div>
       </div>
     </main>

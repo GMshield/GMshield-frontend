@@ -855,8 +855,6 @@
     "lead": "É assim que você aparece no GMshield. Use de 3 a 24 caracteres: letras de a a z, maiúsculas ou minúsculas, números, \"_\", \".\" e \"-\".",
     "label": "Nome de usuário",
     "terms": "Li e aceito os termos de uso e o aviso de privacidade.",
-    "readTerms": "Ler os termos de uso",
-    "readPrivacy": "Ler o aviso de privacidade",
     "submit": "Criar conta"
   },
   "signUp": {
@@ -868,8 +866,6 @@
     "password": "Senha",
     "passwordHint": "De 12 a 128 caracteres. Senhas conhecidas de vazamentos não são aceitas.",
     "terms": "Li e aceito os termos de uso e o aviso de privacidade.",
-    "readTerms": "Ler os termos de uso",
-    "readPrivacy": "Ler o aviso de privacidade",
     "submit": "Criar conta",
     "or": "ou",
     "haveAccount": "Já tem uma conta?",
@@ -1132,6 +1128,16 @@
       "account": "Abrir Conta",
       "pending": "Para usar o resto do GMshield, leia e aceite a nova versão dos termos.",
       "back": "Ler e aceitar"
+    },
+    "consent": {
+      "sentence": "Li e aceito os {terms} e o {privacy}.",
+      "terms": "termos de uso",
+      "privacy": "aviso de privacidade"
+    },
+    "dialog": {
+      "title": "Termos de uso e aviso de privacidade",
+      "close": "Fechar",
+      "accept": "Li e aceito"
     }
   },
   "material": {

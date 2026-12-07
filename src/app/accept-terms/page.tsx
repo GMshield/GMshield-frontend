@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { AcceptTermsForm } from '@/components/AcceptTermsForm';
+import { legalTextsFor } from '@/components/LegalText';
 import { PillButton } from '@/components/PillButton';
 import { PillLink } from '@/components/PillLink';
 import { PreferencesForm } from '@/components/PreferencesForm';
@@ -69,7 +70,7 @@ export default async function AcceptTermsPage({
           <div className={styles.card}>
             <h1 className={styles.heading}>{t('legal.accept.title')}</h1>
             <p className={styles.lead}>{t('legal.accept.lead')}</p>
-            <AcceptTermsForm language={language} next={next} action={acceptTermsAction} />
+            <AcceptTermsForm language={language} next={next} action={acceptTermsAction} legal={legalTextsFor(language)} />
             <p className={styles.divider}>{t('legal.accept.otherwise')}</p>
             <div className={styles.actions}>
               <PillLink href="/account" prefetch={false}>

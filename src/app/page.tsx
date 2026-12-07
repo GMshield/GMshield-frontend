@@ -120,24 +120,27 @@ export default async function LandingPage({ searchParams }: { readonly searchPar
             ))}
           </ol>
         </section>
-        <section className={styles.section} id="about" aria-labelledby="about-title">
-          <h2 className={styles.heading} id="about-title">
-            {t('landing.about.title')}
-          </h2>
-          <p className={styles.paragraph}>{t('landing.about.text')}</p>
-        </section>
-        <section className={styles.section} id="contact" aria-labelledby="contact-title">
-          <h2 className={styles.heading} id="contact-title">
-            {t('landing.contact.title')}
-          </h2>
-          <p className={styles.paragraph}>
-            {beforeAddress}
-            <a className={styles.address} href={`mailto:${address}`}>
-              {address}
-            </a>
-            {afterAddress}
-          </p>
-        </section>
+        {/* About and contact are one paragraph each: side by side in one panel, not two thin sections. */}
+        <div className={styles.info}>
+          <section className={styles.infoPart} id="about" aria-labelledby="about-title">
+            <h2 className={styles.infoHeading} id="about-title">
+              {t('landing.about.title')}
+            </h2>
+            <p className={styles.infoText}>{t('landing.about.text')}</p>
+          </section>
+          <section className={styles.infoPart} id="contact" aria-labelledby="contact-title">
+            <h2 className={styles.infoHeading} id="contact-title">
+              {t('landing.contact.title')}
+            </h2>
+            <p className={styles.infoText}>
+              {beforeAddress}
+              <a className={styles.address} href={`mailto:${address}`}>
+                {address}
+              </a>
+              {afterAddress}
+            </p>
+          </section>
+        </div>
       </main>
       <footer className={styles.footer}>
         <div className={styles.footerRow}>

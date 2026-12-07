@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
+import { legalTextsFor } from '@/components/LegalText';
 import { PillButton } from '@/components/PillButton';
 import { PillLink } from '@/components/PillLink';
 import { PreferencesForm } from '@/components/PreferencesForm';
@@ -45,7 +46,7 @@ export default async function SignUpPage() {
               <>
                 <h1 className={styles.heading}>{t('signUp.title')}</h1>
                 <p className={styles.lead}>{t('signUp.lead')}</p>
-                <SignUpForm language={language} action={signUpAction} />
+                <SignUpForm language={language} action={signUpAction} legal={legalTextsFor(language)} />
                 <p className={styles.divider}>{t('signUp.or')}</p>
                 {/* The same plain post as on the sign-in screen: the browser goes to Google in full. */}
                 <form method="post" action="/sign-in/google" className={styles.signIn} aria-label={t('signIn.title')}>

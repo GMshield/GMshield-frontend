@@ -855,8 +855,6 @@
     "lead": "This is how you appear in GMshield. Use 3 to 24 characters: letters a to z in upper or lower case, digits, \"_\", \".\" and \"-\".",
     "label": "Username",
     "terms": "I have read and accept the terms of use and the privacy notice.",
-    "readTerms": "Read the terms of use",
-    "readPrivacy": "Read the privacy notice",
     "submit": "Create account"
   },
   "signUp": {
@@ -868,8 +866,6 @@
     "password": "Password",
     "passwordHint": "12 to 128 characters. Passwords known from breaches are not accepted.",
     "terms": "I have read and accept the terms of use and the privacy notice.",
-    "readTerms": "Read the terms of use",
-    "readPrivacy": "Read the privacy notice",
     "submit": "Create account",
     "or": "or",
     "haveAccount": "Already have an account?",
@@ -1132,6 +1128,16 @@
       "account": "Open Account",
       "pending": "To use the rest of GMshield, read and accept the new version of the terms.",
       "back": "Read and accept"
+    },
+    "consent": {
+      "sentence": "I have read and accept the {terms} and the {privacy}.",
+      "terms": "terms of use",
+      "privacy": "privacy notice"
+    },
+    "dialog": {
+      "title": "Terms of use and privacy notice",
+      "close": "Close",
+      "accept": "I accept"
     }
   },
   "material": {
