@@ -7,19 +7,22 @@ import { INITIAL_USERNAME_FORM } from '@/app/sign-in/form-state';
 import { translator, type Language } from '@/messages';
 
 import { SolidPillButton } from './PillButton';
+import { TermsConsent, type LegalTexts } from './TermsConsent';
 import styles from './UsernameForm.module.css';
 
 export type UsernameFormProps = {
   readonly language: Language;
   readonly action: (previous: UsernameFormState, form: FormData) => Promise<UsernameFormState>;
+  /** The terms of use and the privacy notice, for the dialog the acceptance opens. */
+  readonly legal: LegalTexts;
 };
 
 /**
  * The username step of a first sign-in: the username, the acceptance of the terms and the privacy notice
- * (both linked), and "Criar conta". A refusal comes back as a message under the field it is about, with
+ * (both open in a dialog over the form, `TermsConsent`), and "Criar conta". A refusal comes back as a message under the field it is about, with
  * what was typed kept. Without JavaScript the form still posts to the Server Action.
  */
-export function UsernameForm({ language, action }: UsernameFormProps) {
+export function UsernameForm({ language, action, legal }: UsernameFormProps) {
   const t = translator(language);
   const [state, formAction, pending] = useActionState(action, INITIAL_USERNAME_FORM);
   const id = useId();
@@ -51,25 +54,14 @@ export function UsernameForm({ language, action }: UsernameFormProps) {
       </div>
       <div className={styles.field}>
         <input type="hidden" name="termsVersion" value={state.termsVersion} />
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            name="terms"
-            value="accepted"
-            defaultChecked={state.termsAccepted}
-            aria-invalid={termsError}
-            aria-describedby={termsError ? `${id}-terms-error` : undefined}
-          />
-          {t('username.terms')}
-        </label>
-        <p className={styles.links}>
-          <a href="/terms" target="_blank" rel="noopener">
-            {t('username.readTerms')}
-          </a>
-          <a href="/privacy" target="_blank" rel="noopener">
-            {t('username.readPrivacy')}
-          </a>
-        </p>
+        <TermsConsent
+          language={language}
+          legal={legal}
+          version={state.termsVersion}
+          defaultChecked={state.termsAccepted}
+          invalid={termsError}
+          describedBy={termsError ? `${id}-terms-error` : undefined}
+        />
         {termsError ? (
           <p id={`${id}-terms-error`} role="alert" className={styles.error}>
             {state.error}

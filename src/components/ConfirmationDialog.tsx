@@ -143,7 +143,7 @@ export function ConfirmationDialog({
   );
 }
 
-function returnFocus(openerRef: { current: HTMLElement | null }) {
+export function returnFocus(openerRef: { current: HTMLElement | null }) {
   const opener = openerRef.current;
   openerRef.current = null;
   if (opener?.isConnected) {
@@ -151,7 +151,7 @@ function returnFocus(openerRef: { current: HTMLElement | null }) {
   }
 }
 
-function trapTab(event: KeyboardEvent<HTMLDialogElement>) {
+export function trapTab(event: KeyboardEvent<HTMLDialogElement>) {
   const dialog = event.currentTarget;
   const focusable = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
   const first = focusable[0];

@@ -368,8 +368,15 @@ describe('the sign-up screens', () => {
     for (const name of ['username', 'email', 'password', 'terms']) {
       expect(html).toContain(`name="${name}"`);
     }
-    expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
-    expect(html).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Criar conta</);
+    // The terms' dialog is a layer of its own, with its own one solid pill; the screen under it has one.
+    const [screenHtml, dialog = ''] = html.split(/<dialog[^>]*>|<\/dialog>/).reduce<[string, string?]>(
+      ([outside, inside], part, index) => (index % 2 === 0 ? [outside + part, inside] : [outside, (inside ?? '') + part]),
+      [''],
+    );
+    expect(screenHtml.match(/data-variant="solid"/g)).toHaveLength(1);
+    expect(screenHtml).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Criar conta</);
+    expect(dialog.match(/data-variant="solid"/g)).toHaveLength(1);
+    expect(dialog).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Li e aceito</);
     expect(html).toContain('action="/sign-in/google"');
     expect(html).toContain('Continuar com Google');
     expect(html).toContain('href="/sign-in"');

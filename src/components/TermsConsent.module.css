@@ -1,0 +1,37 @@
+/*
+ * The acceptance of the terms in one line: the box at the top of the sentence, and the names of the two texts as links
+ * that open them in a dialog. The links are underlined and bold, so they read as what can be pressed.
+ */
+.consent {
+  min-width: 0;
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  line-height: var(--font-body-line-height);
+  cursor: pointer;
+}
+
+/* A ticked box uses the text colour, never the accent. It is centred on the first line of the sentence. */
+.check input {
+  width: 20px;
+  height: 20px;
+  margin: calc((1lh - 20px) / 2) 0 0;
+  flex: none;
+  accent-color: var(--color-text);
+  cursor: pointer;
+}
+
+.link {
+  color: var(--color-text);
+  font-weight: var(--font-label-weight);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.link:hover {
+  text-decoration-thickness: 2px;
+}
