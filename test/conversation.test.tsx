@@ -6,6 +6,8 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 
 import { NO_PLACES } from '@/components/uploads/types';
 
+import { installDialogStandIn } from './support/dialog';
+
 const navigation = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: navigation.refresh }), usePathname: () => '/questions' }));
 
@@ -1868,6 +1870,7 @@ describe('the campaign\'s version leads (Story 3.7)', () => {
 });
 
 describe('model knowledge only when I turn it on (Story 3.8)', () => {
+  beforeAll(installDialogStandIn);
 
   beforeEach(() => {
     streams = [];
@@ -1891,6 +1894,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
           summary="Campanha + Sistema · conhecimento do modelo desligado"
           label="Escopo"
           panel="Escopo da campanha"
+          close="Fechar"
           campaignId={CAMPAIGN}
           scope={SCOPE}
           language={language}
@@ -2039,14 +2043,16 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     expect(offer.closest('li')).not.toBeNull();
     expect(polite()).toBe('As fontes não dizem nada sobre isso. Ampliar as fontes ou ligar o conhecimento do modelo.');
     const trigger = screen.getByRole('button', { name: /^Escopo:/u });
-    const group = document.getElementById(trigger.getAttribute('aria-controls')!)!;
-    expect(group.hidden).toBe(true);
+    const dialog = document.getElementById(trigger.getAttribute('aria-controls')!) as HTMLDialogElement;
+    expect(dialog.open).toBe(false);
 
     await userEvent.setup().click(within(offer).getByRole('button', { name: 'Abrir o escopo' }));
 
-    expect(group.hidden).toBe(false);
+    // 2026-12-07: the scope opens as a modal dialog, with focus inside it.
+    expect(dialog.open).toBe(true);
+    expect(screen.getByRole('dialog', { name: 'Escopo da campanha' })).toBe(dialog);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    await waitFor(() => expect(group.contains(document.activeElement)).toBe(true));
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
   });
 
   it('opens the popover from the keyboard with focus inside it (en)', async () => {
@@ -2059,12 +2065,12 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     button.focus();
     await userEvent.setup().keyboard('{Enter}');
 
-    const group = screen.getByRole('group', { name: 'Escopo da campanha' });
-    await waitFor(() => expect(group.contains(document.activeElement)).toBe(true));
+    const dialog = screen.getByRole('dialog', { name: 'Escopo da campanha' }) as HTMLDialogElement;
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     expect(document.activeElement?.getAttribute('role')).toBe('switch');
     // Esc closes it and gives focus back to the offer's button (the summary is hidden under 768px).
     await userEvent.setup().keyboard('{Escape}');
-    expect(group.hidden).toBe(true);
+    expect(dialog.open).toBe(false);
     await waitFor(() => expect(document.activeElement).toBe(button));
   });
 

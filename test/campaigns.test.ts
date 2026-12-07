@@ -68,10 +68,10 @@ const SCOPE = {
   otherTier: false,
   modelKnowledge: false,
   materials: [
-    { id: NOTES, name: 'Notas da sessão 12.md', tier: 'campaign' as const, on: true },
-    { id: BOOK, name: 'Livro do Jogador.pdf', tier: 'system' as const, on: true },
-    { id: BESTIARY, name: 'Bestiário.pdf', tier: 'system' as const, on: false },
-    { id: ATLAS, name: 'Atlas de outra mesa.pdf', tier: 'other' as const, on: true },
+    { id: NOTES, name: 'Notas da sessão 12.md', tier: 'campaign' as const, on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign' as const, name: 'Mesa de quinta' } },
+    { id: BOOK, name: 'Livro do Jogador.pdf', tier: 'system' as const, on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'system' as const, name: 'D&D' } },
+    { id: BESTIARY, name: 'Bestiário.pdf', tier: 'system' as const, on: false, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'system' as const, name: 'D&D' } },
+    { id: ATLAS, name: 'Atlas de outra mesa.pdf', tier: 'other' as const, on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign' as const, name: 'Outra mesa' } },
   ],
 };
 const NO_SCOPE_ANSWER: ScopeFormState = { scope: null, error: null, saved: false };

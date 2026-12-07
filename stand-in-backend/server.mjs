@@ -272,10 +272,10 @@ export const STARTING_SCOPE = {
   otherTier: false,
   modelKnowledge: false,
   materials: [
-    { id: '0190a0b0-0000-7000-8000-000000000060', name: 'Notas da campanha.md', tier: 'campaign', on: true },
-    { id: '0190a0b0-0000-7000-8000-000000000003', name: 'Livro do Jogador.pdf', tier: 'campaign', on: true },
-    { id: '0190a0b0-0000-7000-8000-000000000061', name: 'Guia do Mestre.pdf', tier: 'system', on: true },
-    { id: '0190a0b0-0000-7000-8000-000000000062', name: 'Bestiário de outra mesa.pdf', tier: 'other', on: true },
+    { id: '0190a0b0-0000-7000-8000-000000000060', name: 'Notas da campanha.md', tier: 'campaign', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign', name: 'Mesa de quinta' } },
+    { id: '0190a0b0-0000-7000-8000-000000000003', name: 'Livro do Jogador.pdf', tier: 'campaign', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign', name: 'Mesa de quinta' } },
+    { id: '0190a0b0-0000-7000-8000-000000000061', name: 'Guia do Mestre.pdf', tier: 'system', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'system', name: 'D&D' } },
+    { id: '0190a0b0-0000-7000-8000-000000000062', name: 'Bestiário de outra mesa.pdf', tier: 'other', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign', name: 'Outra mesa' } },
   ],
 };
 

@@ -41,10 +41,10 @@ const SCOPE: Scope = {
   otherTier: false,
   modelKnowledge: false,
   materials: [
-    { id: NOTES, name: 'Notas da campanha.md', tier: 'campaign', on: true },
-    { id: BOOK, name: 'Livro do Jogador.pdf', tier: 'campaign', on: false },
-    { id: GUIDE, name: 'Guia do Mestre.pdf', tier: 'system', on: true },
-    { id: '0190a0b0-0000-7000-8000-000000000062', name: 'Bestiário de outra mesa.pdf', tier: 'other', on: true },
+    { id: NOTES, name: 'Notas da campanha.md', tier: 'campaign', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign' as const, name: 'Mesa de quinta' } },
+    { id: BOOK, name: 'Livro do Jogador.pdf', tier: 'campaign', on: false, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign' as const, name: 'Mesa de quinta' } },
+    { id: GUIDE, name: 'Guia do Mestre.pdf', tier: 'system', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'system' as const, name: 'D&D' } },
+    { id: '0190a0b0-0000-7000-8000-000000000062', name: 'Bestiário de outra mesa.pdf', tier: 'other', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign' as const, name: 'Outra mesa' } },
   ],
 };
 

@@ -1793,6 +1793,19 @@ they sit in `src/`.
     artifact.
   - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.62.0. The stand-in answers one system record and the stand-in artifact;
     the demo backend lists each campaign's items from its records and artifacts, with `q` and paging.
+- **The scope panel (2026-12-07, public contract 1.92.0).** The context bar's scope summary opens a modal dialog
+  (`ScopePopover`, `showModal()`, Tab kept inside, focus on the first switch and back to the opener on close; the
+  Conversation's "Abrir o escopo" offer still opens it through `ScopePopoverProvider`). The campaign page's scope tab
+  shows the same panel (`ScopeControls`) inline. At the top, a sentence says what the next answer will use
+  (`scopeSentence`), with a warning when every tier and model knowledge are off. Each tier is a section: switch, info
+  tooltip (`InfoTip`: `role="tooltip"` through `aria-describedby`, on hover and focus, Esc hides it), description, "X
+  de Y ligados"; while on, a bordered filter field, "Ligar todos"/"Desligar todos" (on what the filter found, when one
+  is typed) and the materials ten a page (`pageOf`, `Pager compact`), each with its date added and its place
+  (`addedAt`, `place`). Model knowledge has its section, with the model tier label as an example. Presses change a
+  draft: the bar counts the unsaved changes, "Salvar" sends the full settings once on the version read (stale: the
+  current settings with the danger line; another refusal keeps the draft). In the dialog "Cancelar" discards and
+  closes; Esc with unsaved changes asks once, Esc again discards. The dialog's body is its one scroll area.
+  - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.92.0.
 - **Text.** `translator(language)` gives `t(path, params)`, with `{name}` placeholders.
   `errorText(problem, language)` turns a problem detail into text: the code's text, else its
   category's (`request`, `server`, `integrity`, `session`, `service`, `upload`, `ingestion`, `page`, `material`,

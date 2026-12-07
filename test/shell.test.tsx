@@ -6,6 +6,8 @@ import userEvent from '@testing-library/user-event';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { installDialogStandIn } from './support/dialog';
+
 let pathname = '/questions';
 const refresh = vi.fn();
 const push = vi.fn();
@@ -119,6 +121,8 @@ afterEach(() => {
 const area = () => screen.getByTestId('sidebar').parentElement!;
 
 describe('the signed-in shell (Story 1.11)', () => {
+  beforeAll(installDialogStandIn);
+
   it('lists the logo, the current campaign, the six entries in order and "Adicionar Arquivo" last', () => {
     const { container } = render(shell());
     const sidebar = screen.getByTestId('sidebar');
@@ -499,7 +503,7 @@ describe('the signed-in shell (Story 1.11)', () => {
       systemTier: false,
       otherTier: false,
       modelKnowledge: false,
-      materials: [{ id: '0190a0b0-0000-7000-8000-000000000003', name: 'Livro do Jogador.pdf', tier: 'campaign' as const, on: true }],
+      materials: [{ id: '0190a0b0-0000-7000-8000-000000000003', name: 'Livro do Jogador.pdf', tier: 'campaign' as const, on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign' as const, name: 'Mesa de quinta' } }],
     };
     const withScope = (language: Language, current: typeof CURRENT & { id?: string } | null, value: typeof scope | null) => (
       <Shell preferences={{ theme: 'dark', language }} username="Mestre_Ana" current={current} scope={value} sidebar="open">
@@ -514,12 +518,20 @@ describe('the signed-in shell (Story 1.11)', () => {
     // After the campaign switcher, in the bar.
     const switcher = within(context).getByRole('button', { name: 'First campaign' });
     expect(switcher.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(summary.getAttribute('aria-haspopup')).toBe('dialog');
     await user.click(summary);
-    const group = within(context).getByRole('group', { name: ptBR.shell.scope.panel });
-    expect(within(group).getByRole('switch', { name: 'Livro do Jogador.pdf' }).getAttribute('aria-checked')).toBe('true');
-    expect(within(group).getByRole('switch', { name: ptBR.campaigns.scope.system }).getAttribute('aria-checked')).toBe('false');
-    // The popover floats in the bar, before the page: it never pushes the main column.
-    expect(screen.getByRole('main').contains(group)).toBe(false);
+    // 2026-12-07: a modal dialog, with focus inside it.
+    const dialog = within(context).getByRole('dialog', { name: ptBR.shell.scope.panel }) as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(within(dialog).getByRole('switch', { name: 'Livro do Jogador.pdf' }).getAttribute('aria-checked')).toBe('true');
+    expect(within(dialog).getByRole('switch', { name: ptBR.campaigns.scope.system }).getAttribute('aria-checked')).toBe('false');
+    // It opens over the page, never inside the main column.
+    expect(screen.getByRole('main').contains(dialog)).toBe(false);
+    // Esc closes it and gives focus back to the summary.
+    await user.keyboard('{Escape}');
+    expect(dialog.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
     rerender(withScope('en', { ...CURRENT, id: '0190a0b0-0000-7000-8000-000000000002' }, { ...scope, campaignTier: false }));
     expect(within(context).getByRole('button', { name: 'Scope: No sources · model knowledge off' })).toBeTruthy();
     // Matrix rows "Scope unreadable" and "No campaign": no summary.
@@ -548,16 +560,16 @@ describe('the signed-in shell (Story 1.11)', () => {
     const { rerender } = render(withScope(scope));
     await userEvent.setup().click(within(screen.getByRole('main')).getByRole('button', { name: 'abrir' }));
     const context = screen.getByRole('navigation', { name: ptBR.shell.context });
-    const group = within(context).getByRole('group', { name: ptBR.shell.scope.panel });
-    expect(group.hidden).toBe(false);
-    expect(group.contains(document.activeElement)).toBe(true);
+    const dialog = within(context).getByRole('dialog', { name: ptBR.shell.scope.panel }) as HTMLDialogElement;
+    expect(dialog.open).toBe(true);
+    expect(dialog.contains(document.activeElement)).toBe(true);
     rerender(withScope(null));
     expect(screen.queryByRole('button', { name: 'abrir' })).toBeNull();
   });
 
-  it('Story 3.6: under 768px the summary is not shown (the campaign name only), and its popover floats under the bar', () => {
+  it('Story 3.6: under 768px the summary is not shown (the campaign name only), and its dialog stays to open', () => {
     const css = (name: string) => readFileSync(join(process.cwd(), 'src/components', name), 'utf8');
-    // Story 3.8: only the summary's button goes; the popover stays, so the offer under a silent answer opens it.
+    // Story 3.8: only the summary's button goes; the dialog stays, so the offer under a silent answer opens it.
     const narrow = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css('ScopePopover.module.css'))?.[1] ?? '';
     expect(narrow).toMatch(/\.trigger \{\s*display: none;/);
     expect(narrow).not.toMatch(/\.popover \{[^}]*display: none;/);
@@ -566,12 +578,17 @@ describe('the signed-in shell (Story 1.11)', () => {
     // A phone: the campaign's name stays on one line, its end cut, never wrapped inside its words.
     const phone = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css('CampaignSwitcher.module.css'))?.[1] ?? '';
     expect(phone).toMatch(/\.bar \.triggerName \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
-    const panel = /^\.panel \{([^}]*)\}/m.exec(css('ScopePopover.module.css'))?.[1] ?? '';
-    expect(panel).toMatch(/position: absolute;/);
-    expect(panel).toMatch(/z-index: 12;/);
-    expect(panel).toMatch(/background-color: var\(--color-popover\);/);
-    expect(panel).toMatch(/border: 1px solid var\(--color-border\);/);
-    expect(panel).toMatch(/width: min\(32rem, 100%\);/);
+    // 2026-12-07: a modal dialog on the opaque popover colour, never wider or taller than the window; only the panel's
+    // body scrolls (the dialog itself hides its overflow), and the page behind does not scroll while it is open.
+    const dialog = /^\.dialog \{([^}]*)\}/m.exec(css('ScopePopover.module.css'))?.[1] ?? '';
+    expect(dialog).toMatch(/background-color: var\(--color-popover\);/);
+    expect(dialog).toMatch(/width: min\(var\(--width-prose\), calc\(100vw - 2 \* var\(--space-4\)\)\);/);
+    expect(dialog).toMatch(/max-height: calc\(100dvh - 2 \* var\(--space-6\)\);/);
+    expect(dialog).toMatch(/overflow: hidden;/);
+    expect(css('ScopePopover.module.css')).toMatch(/:root:has\(\.dialog\[open\]\) \{\s*overflow: hidden;/);
+    const body = /^\.inDialog \.body \{([^}]*)\}/m.exec(css('ScopeControls.module.css'))?.[1] ?? '';
+    expect(body).toMatch(/overflow-y: auto;/);
+    expect(body).toMatch(/min-height: 0;/);
   });
 
   it('Story 3.9: "/" focuses the search field when no field, editable text or dialog has focus', async () => {
@@ -878,17 +895,7 @@ describe('the source view in the shell\'s panel slot (Story 2.7)', () => {
 });
 
 describe('the shell hands the guided upload its campaign and system (Story 1.14)', () => {
-  // jsdom has no modal dialogs: the smallest stand-in for showModal() and close().
-  beforeAll(() => {
-    if (typeof HTMLDialogElement.prototype.showModal !== 'function') {
-      HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
-        this.setAttribute('open', '');
-      };
-      HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
-        this.removeAttribute('open');
-      };
-    }
-  });
+  beforeAll(installDialogStandIn);
   const CAMPAIGN_ID = '0190a0b0-0000-7000-8000-000000000002';
   const SYSTEM_ID = '0190a0b0-0000-7000-8000-000000000001';
   const OTHER_SYSTEM_ID = '0190a0b0-0000-7000-8000-000000000030';
