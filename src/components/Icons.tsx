@@ -78,7 +78,14 @@ export type IconName =
   | 'fullScreenExit'
   | 'zoomIn'
   | 'zoomOut'
-  | 'shield';
+  | 'shield'
+  | 'help'
+  | 'plus'
+  | 'more'
+  | 'edit'
+  | 'trash'
+  | 'download'
+  | 'copy';
 
 const PATHS: Readonly<Record<IconName, string>> = {
   questions: 'M4 5h16v11H9l-5 4z',
@@ -122,6 +129,14 @@ const PATHS: Readonly<Record<IconName, string>> = {
   zoomOut: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6',
   // Story 6.1: a Shield (Escudo do Mestre).
   shield: 'M12 3l8 3v6c0 4.5-3.4 7.8-8 9-4.6-1.2-8-4.5-8-9V6z',
+  /* Modernization pass (2026-12-10): the guides' question mark, and the marks of the commonest actions. */
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.1 1-1.1 1.8M12 17h.01',
+  plus: 'M12 5v14M5 12h14',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+  download: 'M12 4v12M7 11l5 5 5-5M5 20h14',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
 };
 
 /** Story 3.12: the icons drawn filled as well as stroked. */

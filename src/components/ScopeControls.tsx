@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useActionState, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { startTransition, useActionState, useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react';
 
 import { MODEL_TIER } from '@/client/conversation';
 import { uploadDay } from '@/dates';
@@ -8,6 +8,7 @@ import { translator, type Language, type Translate } from '@/messages';
 import { pageOf } from '@/paging';
 
 import { InfoTip } from './InfoTip';
+import { useNotifications } from './notifications/NotificationsProvider';
 import { Pager } from './Pager';
 import { PillButton, SolidPillButton } from './PillButton';
 import { changesBetween, foldedName, SCOPE_TIERS, scopeSentence, tierCounts, type Scope, type ScopeMaterial, type TierCount } from './scope';
@@ -108,6 +109,22 @@ export function ScopeControls({ campaignId, scope, language, action, onClose, re
   // Each closing starts the sections again (no filter, first pages) for the next opening.
   const [openings, setOpenings] = useState(0);
   const keepRef = useRef<HTMLButtonElement>(null);
+  // Modernization pass (2026-12-10): a save answered after the dialog was closed has no line to show in: a toast says it.
+  const closed = useRef(false);
+  const { notify } = useNotifications();
+  useEffect(() => {
+    if (!closed.current || state === NO_SCOPE_ANSWER) {
+      return;
+    }
+    closed.current = false;
+    if (state.saved) {
+      notify({ status: 'success', message: t('campaigns.scope.saved') });
+    } else if (state.error !== null) {
+      notify({ status: 'danger', message: state.error });
+    }
+    // Only a new answer speaks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state]);
   const statusId = useId();
   const answer = state === closedOn ? NO_SCOPE_ANSWER : state;
   const states = { on: t('campaigns.scope.on'), off: t('campaigns.scope.off') };
@@ -174,6 +191,8 @@ export function ScopeControls({ campaignId, scope, language, action, onClose, re
     if (!pending) {
       discard();
     }
+    // Only a save still running can answer after the closing.
+    closed.current = pending;
     setAsking(false);
     setClosedOn(state);
     setOpenings((count) => count + 1);

@@ -45,6 +45,7 @@ export type DiceRollerLabels = RollLogLabels & {
   readonly cleared: string;
   /** The toast when they could not be. */
   readonly clearFailed: string;
+  readonly clearWaiting: string;
 };
 
 export type DiceRollerProps = {
@@ -267,6 +268,7 @@ export function DiceRoller({ labels, language, campaignId, shieldId, accountId, 
   async function clear() {
     // A send that started after the dialog opened (the connection came back) would race the DELETE: no clear then.
     if (sendingFor(accountId, shieldId)) {
+      notify({ status: 'info', message: labels.clearWaiting, transient: true });
       return;
     }
     // This browser's pending and refused rolls of the Shield go first, so this tab sends none of them after the clear

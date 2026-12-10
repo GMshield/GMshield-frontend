@@ -126,7 +126,7 @@ export function QualityReport({
         ))}
       </dl>
       {warnings.length === 0 ? null : (
-        <section className={styles.part} aria-labelledby="report-warnings">
+        <div role="group" className={styles.part} aria-labelledby="report-warnings">
           <h3 id="report-warnings" className={styles.meta}>
             {t('material.report.warnings')}
           </h3>
@@ -135,9 +135,9 @@ export function QualityReport({
               <li key={text}>{text}</li>
             ))}
           </ul>
-        </section>
+        </div>
       )}
-      <section className={styles.part} aria-labelledby="report-records">
+      <div role="group" className={styles.part} aria-labelledby="report-records">
         <h3 id="report-records" className={styles.meta}>
           {t('material.report.records')}
         </h3>
@@ -153,9 +153,9 @@ export function QualityReport({
             ))}
           </ul>
         )}
-      </section>
+      </div>
       {report.unreadable.length === 0 ? null : (
-        <section className={styles.part} aria-labelledby="report-unreadable">
+        <div role="group" className={styles.part} aria-labelledby="report-unreadable">
           <div className={styles.partHead}>
             <h3 id="report-unreadable" className={styles.meta}>
               {t('material.report.unreadablePages')}
@@ -181,10 +181,10 @@ export function QualityReport({
               </li>
             ))}
           </ul>
-        </section>
+        </div>
       )}
       {report.outline.length === 0 ? null : (
-        <section className={styles.part} aria-labelledby="report-outline">
+        <div role="group" className={styles.part} aria-labelledby="report-outline">
           <div className={styles.partHead}>
             <h3 id="report-outline" className={styles.meta}>
               {t('material.report.outline')}
@@ -213,7 +213,7 @@ export function QualityReport({
               </li>
             ))}
           </ul>
-        </section>
+        </div>
       )}
     </section>
   );

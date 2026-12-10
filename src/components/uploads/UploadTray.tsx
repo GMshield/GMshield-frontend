@@ -288,7 +288,7 @@ export function UploadTray({ rows }: { readonly rows: readonly Material[] }) {
     return null;
   }
   return (
-    <section className={styles.tray} aria-label={texts.upload.tray.label}>
+    <section className={styles.tray} data-guide="tray" aria-label={texts.upload.tray.label}>
       <h2 className={styles.trayLabel}>{texts.upload.tray.label}</h2>
       <ul className={styles.rows}>
         {shown.map((row) => (
@@ -524,7 +524,7 @@ function FailedImage({ image, target, texts }: { readonly image: TraySetImage; r
         <PillButton aria-label={fill(t.replaceName, { position: image.position, name: image.name })} onClick={() => input.current?.click()}>
           {t.replace}
         </PillButton>
-        <PillButton aria-label={fill(t.skipName, { position: image.position, name: image.name })} disabled={busy} onClick={() => void onSkip()}>
+        <PillButton aria-label={fill(t.skipName, { position: image.position, name: image.name })} pending={busy} disabled={busy} onClick={() => void onSkip()}>
           {t.skip}
         </PillButton>
       </div>

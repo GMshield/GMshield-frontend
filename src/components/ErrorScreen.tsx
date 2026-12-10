@@ -9,6 +9,7 @@ import styles from './ErrorScreen.module.css';
 import { NamedIcon } from './Icons';
 import { PillButton } from './PillButton';
 import { PillLink } from './PillLink';
+import { useProgress } from './useProgress';
 
 /** The page's language, as the server declared it on `<html lang>`; the default while the server renders. */
 function pageLanguage(): Language {
@@ -41,6 +42,7 @@ export function ErrorScreen({
   );
   const language = given ?? declared;
   const t = translator(language);
+  const [retrying, run] = useProgress();
   return (
     <div className={styles.screen} role="alert">
       <span className={styles.icon}>
@@ -53,7 +55,7 @@ export function ErrorScreen({
       </h1>
       {wait === null ? <p className={styles.text}>{t('errorPage.lead')}</p> : null}
       <div className={styles.actions}>
-        <PillButton variant="solid" onClick={() => retry()}>
+        <PillButton variant="solid" pending={retrying} disabled={retrying} onClick={() => run(() => retry())}>
           {t('errorPage.retry')}
         </PillButton>
         {wait === null ? <PillLink href="/">{t('errorPage.home')}</PillLink> : null}

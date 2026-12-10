@@ -37,17 +37,18 @@ describe('preferences', () => {
   it('names the cookies with the __Host- prefix', () => {
     expect(THEME_COOKIE).toBe('__Host-gmshield-theme');
     expect(LANGUAGE_COOKIE).toBe('__Host-gmshield-lang');
-    expect(DEFAULT_THEME).toBe('illustrated');
+    expect(DEFAULT_THEME).toBe('dark');
   });
 
   it('accepts only the allowlisted values', () => {
-    for (const theme of ['illustrated', 'dark', 'light']) {
+    for (const theme of ['dark', 'light']) {
       expect(themeFrom(theme)).toBe(theme);
     }
     for (const language of ['pt-BR', 'en']) {
       expect(languageFrom(language)).toBe(language);
     }
-    for (const value of ['<script>', 'Dark', ' dark', 'dark ', '', 'constructor', '__proto__', null, undefined, 1, {}, ['dark']]) {
+    // `illustrated` was a theme until the modernization pass of 2026-12-10: a cookie that still holds it is no choice.
+    for (const value of ['illustrated', '<script>', 'Dark', ' dark', 'dark ', '', 'constructor', '__proto__', null, undefined, 1, {}, ['dark']]) {
       expect(themeFrom(value), String(value)).toBeNull();
     }
     for (const value of ['fr', 'pt', 'pt-br', 'EN', 'en-US', '', 'toString', null, undefined]) {
@@ -56,7 +57,7 @@ describe('preferences', () => {
   });
 
   it('first visit: no cookies, Accept-Language en-US', () => {
-    expect(preferencesFor({}, 'en-US')).toEqual({ theme: 'illustrated', language: 'en' });
+    expect(preferencesFor({}, 'en-US')).toEqual({ theme: 'dark', language: 'en' });
   });
 
   it('stored choice: the cookies, whatever the browser sends', () => {
@@ -64,8 +65,8 @@ describe('preferences', () => {
   });
 
   it('tampered cookies: the default theme and the browser language', () => {
-    expect(preferencesFor({ theme: '<script>', language: 'fr' }, 'en')).toEqual({ theme: 'illustrated', language: 'en' });
-    expect(preferencesFor({ theme: '<script>', language: 'fr' }, null)).toEqual({ theme: 'illustrated', language: 'pt-BR' });
+    expect(preferencesFor({ theme: '<script>', language: 'fr' }, 'en')).toEqual({ theme: 'dark', language: 'en' });
+    expect(preferencesFor({ theme: '<script>', language: 'fr' }, null)).toEqual({ theme: 'dark', language: 'pt-BR' });
   });
 
   it('reads the request cookies and headers', async () => {

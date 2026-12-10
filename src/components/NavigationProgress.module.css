@@ -1,0 +1,58 @@
+/*
+ * The line along the top of the window while a page is on its way (modernization pass, 2026-12-10). It grows fast at
+ * first and ever more slowly, never reaching the end until the page is there; then it fills and fades. No style
+ * attribute sets its width (the CSP blocks them): the phases are animations.
+ */
+.line {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: var(--layer-progress);
+  height: 3px;
+  background-color: var(--color-indicator);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.line[data-phase='idle'] {
+  display: none;
+}
+
+.line[data-phase='loading'] {
+  animation: grow 12s cubic-bezier(0.1, 0.6, 0.2, 1) forwards;
+}
+
+.line[data-phase='done'] {
+  animation: finish 240ms ease-out forwards;
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0.05);
+  }
+
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
+@keyframes finish {
+  from {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+
+  to {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+/* Reduced motion: the whole line, still, while the page loads. */
+@media (prefers-reduced-motion: reduce) {
+  .line[data-phase='loading'],
+  .line[data-phase='done'] {
+    animation: none;
+  }
+}

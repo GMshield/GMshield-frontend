@@ -68,7 +68,7 @@ export function UsernameForm({ language, action, legal }: UsernameFormProps) {
           </p>
         ) : null}
       </div>
-      <SolidPillButton type="submit" disabled={pending}>
+      <SolidPillButton type="submit" pending={pending} disabled={pending}>
         {t('username.submit')}
       </SolidPillButton>
     </form>

@@ -4,9 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { errorText, problemFields } from '@/messages';
-import { currentPreferences, setPreferenceCookies } from '@/preferences';
+import { errorText, problemFields, translator } from '@/messages';
+import { currentPreferences, languageFrom, setPreferenceCookies } from '@/preferences';
 import { endSession, resetPassword } from '@/server/accounts';
+import { flash } from '@/server/flash';
 import {
   EXPIRED_COOKIE_OPTIONS,
   PENDING_COOKIE,
@@ -64,6 +65,9 @@ export async function resetPasswordAction(_previous: ResetPasswordFormState, for
     jar.set(PENDING_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     // Another account may have been signed in here: the shell's layout is rendered again for this one.
     revalidatePath('/', 'layout');
+    // In the account's own language where it has one stored, else the one this browser shows.
+    const spoken = languageFrom(result.data.language) ?? (await currentPreferences()).language;
+    await flash('success', translator(spoken)('feedback.passwordChanged'));
     redirect(SIGNED_IN_HOME);
   }
   const { code } = problemFields(result.problem);

@@ -13,7 +13,6 @@
   border-radius: var(--radius-sm);
   background-color: var(--color-surface);
   color: var(--color-text);
-  backdrop-filter: var(--glass-blur);
   font-size: var(--font-body-size);
   font-weight: var(--font-body-weight);
   line-height: var(--font-body-line-height);
@@ -91,7 +90,7 @@
   margin-left: auto;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   background-color: transparent;
   color: var(--color-text);
   cursor: pointer;

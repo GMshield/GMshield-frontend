@@ -12,7 +12,7 @@
   min-height: var(--space-touch-target);
   padding: 0 var(--space-6);
   border: 1px solid var(--color-control-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   background-color: var(--color-control);
   color: var(--color-text);
   font-size: var(--font-label-size);

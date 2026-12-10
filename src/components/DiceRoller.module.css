@@ -22,7 +22,6 @@
   border-radius: var(--radius-md);
   background-color: var(--color-control);
   color: var(--color-text);
-  backdrop-filter: var(--glass-blur);
   font-family: inherit;
   font-size: var(--font-label-size);
   font-weight: var(--font-label-weight);

@@ -92,7 +92,7 @@ export type ReferencesProps = {
  */
 export function References({ references, campaignId, t, onOpen, recordTypes = [], sampleMark }: ReferencesProps) {
   return (
-    <ol className={styles.references} aria-label={t('conversation.references')}>
+    <ol className={styles.references} data-guide="references" aria-label={t('conversation.references')}>
       {references.map((reference) => {
         if (isArtifactReference(reference)) {
           return <ArtifactEntry key={reference.number} reference={reference} campaignId={campaignId} t={t} recordTypes={recordTypes} />;

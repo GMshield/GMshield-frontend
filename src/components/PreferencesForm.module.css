@@ -87,7 +87,6 @@
 .form[data-layout='inline'] .segments {
   flex-wrap: nowrap;
   background-color: var(--color-surface);
-  backdrop-filter: var(--glass-blur);
 }
 
 .form[data-layout='inline'] .segment {

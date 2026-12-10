@@ -16,7 +16,6 @@
   padding: var(--space-1);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-full);
-  /* Opaque in every theme: the illustrated theme's surface is glass, and the page's lines showed through the level. */
   background-color: var(--color-canvas);
 }
 

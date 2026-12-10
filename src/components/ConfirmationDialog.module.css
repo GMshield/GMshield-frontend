@@ -6,9 +6,10 @@
   width: min(var(--width-dialog), calc(100vw - 2 * var(--space-4)));
   max-width: none;
   padding: var(--space-6);
-  border: 1px solid var(--color-field-border);
-  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-dialog);
   background-color: var(--color-popover);
+  box-shadow: var(--shadow-dialog);
   color: var(--color-text);
 }
 

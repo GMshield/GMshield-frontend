@@ -135,7 +135,7 @@ export default async function ShieldPage({ params, searchParams }: Props) {
 function diceLabels(t: Translate): DiceRollerLabels {
   const keys = [
     'title', 'formula', 'roll', 'invalid', 'sentence', 'die', 'label', 'log', 'empty', 'unsaved', 'failed', 'remove', 'more',
-    'moreFailed', 'loadFailed', 'clear', 'clearTitle', 'clearConsequence', 'clearConfirm', 'cleared', 'clearFailed', 'rollsOne',
+    'moreFailed', 'loadFailed', 'clear', 'clearTitle', 'clearConsequence', 'clearConfirm', 'cleared', 'clearFailed', 'clearWaiting', 'rollsOne',
     'rollsOther', 'offline',
   ] as const satisfies readonly (keyof DiceRollerLabels)[];
   return Object.fromEntries(keys.map((key) => [key, t(`shields.dice.${key}`)])) as DiceRollerLabels;

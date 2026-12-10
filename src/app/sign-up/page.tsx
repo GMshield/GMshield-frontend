@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 
 import { legalTextsFor } from '@/components/LegalText';
-import { PillButton } from '@/components/PillButton';
+import { SubmitButton } from '@/components/SubmitButton';
 import { PillLink } from '@/components/PillLink';
 import { PreferencesForm } from '@/components/PreferencesForm';
 import { SignUpForm } from '@/components/SignUpForm';
@@ -50,7 +50,7 @@ export default async function SignUpPage() {
                 <p className={styles.divider}>{t('signUp.or')}</p>
                 {/* The same plain post as on the sign-in screen: the browser goes to Google in full. */}
                 <form method="post" action="/sign-in/google" className={styles.signIn} aria-label={t('signIn.title')}>
-                  <PillButton type="submit">{t('signIn.google')}</PillButton>
+                  <SubmitButton native>{t('signIn.google')}</SubmitButton>
                 </form>
                 <p className={styles.legal}>
                   {t('signUp.haveAccount')}{' '}

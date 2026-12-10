@@ -172,6 +172,10 @@ describe('the signed-in shell (Story 1.11)', () => {
     const account = screen.getByRole('button', { name: 'Conta de Mestre_Ana' });
     // Story 3.12: the saved items button comes first at the bar's end, before the bell.
     const saved = screen.getByRole('button', { name: ptBR.saved.open });
+    // Modernization pass (2026-12-10): the guides' menu opens the bar's end, before the saved items.
+    const guides = screen.getByRole('button', { name: ptBR.guides.open });
+    expect(guides.getAttribute('aria-expanded')).toBe('false');
+    expect(guides.compareDocumentPosition(saved) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const skip = screen.getByRole('link', { name: ptBR.shell.skip });
     const search = screen.getByRole('search', { name: ptBR.shell.search.label });
     const searchButton = screen.getByRole('link', { name: ptBR.shell.search.open });
@@ -198,7 +202,7 @@ describe('the signed-in shell (Story 1.11)', () => {
         place = 'main';
       } else if (search.contains(focused) || focused === searchButton) {
         place = 'search';
-      } else if (focused === saved || focused === bell || focused === account) {
+      } else if (focused === guides || focused === saved || focused === bell || focused === account) {
         place = 'bar end';
       } else if (focused === skip) {
         place = 'skip';
@@ -575,9 +579,10 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(narrow).not.toMatch(/\.popover \{[^}]*display: none;/);
     expect(css('ContextBar.module.css')).toMatch(/@media \(max-width: 767px\) \{[\s\S]*?\.system,\s*\.separator \{\s*display: none;/);
     expect(css('ContextBar.module.css')).toMatch(/^\.bar \{[^}]*position: relative;/m);
-    // A phone: the campaign's name stays on one line, its end cut, never wrapped inside its words.
-    const phone = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css('CampaignSwitcher.module.css'))?.[1] ?? '';
-    expect(phone).toMatch(/\.bar \.triggerName \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/);
+    // The campaign's name stays on one line in the bar, its end cut, never wrapped inside its words: at every width since
+    // the modernization pass (2026-12-10), where the bar is one line.
+    expect(css('CampaignSwitcher.module.css')).toMatch(/^\.bar \.triggerName \{[^}]*text-overflow: ellipsis;[^}]*white-space: nowrap;/m);
+    expect(css('ContextBar.module.css')).toMatch(/^\.bar \{[^}]*flex-wrap: nowrap;/m);
     // 2026-12-07: a modal dialog on the opaque popover colour, never wider or taller than the window; only the panel's
     // body scrolls (the dialog itself hides its overflow), and the page behind does not scroll while it is open.
     const dialog = /^\.dialog \{([^}]*)\}/m.exec(css('ScopePopover.module.css'))?.[1] ?? '';
@@ -663,7 +668,11 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(screen.getByRole('link', { name: ptBR.shell.search.open }).getAttribute('href')).toBe('/search');
     const css = readFileSync(join(process.cwd(), 'src/components/search/SearchField.module.css'), 'utf8');
     const narrow = /@media \(max-width: 767px\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
-    expect(narrow).toMatch(/\.form \{\s*display: none;/);
+    // Accessibility pass (2026-12-10): the button is inside the form, the page's search landmark, so the form stays and
+    // everything in it but the button goes.
+    expect(form.contains(screen.getByRole('link', { name: ptBR.shell.search.open }))).toBe(true);
+    expect(narrow).toMatch(/\.form > :not\(\.open\) \{\s*display: none;/);
+    expect(narrow).not.toMatch(/\.form \{[^}]*display: none;/);
     expect(narrow).toMatch(/\.open \{\s*display: inline-flex;/);
     expect(css).toMatch(/^\.open \{[^}]*display: none;/m);
   });

@@ -41,7 +41,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
-  backdrop-filter: var(--glass-blur);
 }
 
 .sectionHeading {
@@ -145,7 +144,7 @@
   min-height: var(--space-touch-target);
   padding: 0 var(--space-5);
   border: 1px solid var(--color-control-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   background-color: var(--color-control);
   color: var(--color-text);
   font-size: var(--font-label-size);

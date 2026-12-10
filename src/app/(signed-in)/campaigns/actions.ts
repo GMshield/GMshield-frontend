@@ -280,6 +280,8 @@ export async function openConversationAction(previous: CampaignActionState, form
   }
   const result = await chooseCampaign((await currentSessionToken()) ?? '', id);
   if (result.ok) {
+    // The current campaign changed under the GM's feet: say which one the conversations now belong to.
+    await flash('success', translator(language)('feedback.campaignChosen', { name: result.data.name }));
     revalidatePath('/', 'layout');
     redirect(`/${area}`);
   }

@@ -33,7 +33,11 @@ export function PageHeader({ title, back, actions, children }: PageHeaderProps) 
           <h1 className={styles.title}>{title}</h1>
           {children}
         </div>
-        {actions === undefined ? null : <div className={styles.actions}>{actions}</div>}
+        {actions === undefined ? null : (
+          <div className={styles.actions} data-guide="page-actions">
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   );
@@ -59,11 +63,11 @@ export type TabsProps = {
 export function Tabs({ label, tabs, variant = 'tabs' }: TabsProps) {
   const chips = variant === 'chips';
   return (
-    <nav className={chips ? styles.chips : styles.tabs} aria-label={label}>
+    <nav className={chips ? styles.chips : styles.tabs} aria-label={label} data-guide={chips ? undefined : 'tabs'}>
       <ul className={chips ? styles.chipList : styles.tabList}>
         {tabs.map((tab) => (
           <li key={tab.key}>
-            <Link className={chips ? styles.chip : styles.tab} href={tab.href} aria-current={tab.current ? 'page' : undefined}>
+            <Link className={chips ? styles.chip : styles.tab} href={tab.href} aria-current={tab.current ? 'page' : undefined} data-guide={chips ? undefined : `tab-${tab.key}`}>
               {tab.label}
             </Link>
           </li>

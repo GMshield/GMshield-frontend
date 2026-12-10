@@ -20,6 +20,7 @@ import { StatePill, type PillState } from './StatePill';
 import { Thumbnail } from './Thumbnail';
 import { TierLabel } from './TierLabel';
 import { ViewMenu } from './ViewMenu';
+import { useProgress } from './useProgress';
 
 /**
  * One row of a list (Story 3.1): its text, an optional muted detail, the page it opens, and a material's state. From
@@ -104,6 +105,7 @@ export function ItemList({
   preview,
 }: ItemListProps) {
   const router = useRouter();
+  const [, go] = useProgress();
   const [view, setView] = useState(initialView);
   const [previewing, setPreviewing] = useState<ListRow | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -116,11 +118,14 @@ export function ItemList({
     }
     if (next.size !== view.size && listPages !== undefined) {
       // Another number of rows a page: the server cuts the pages again, from the first one.
-      if (listPages.paging.page > 1) {
-        router.replace(pageHref(listPages.path, listPages.query ?? {}, 1, listPages.field));
-      } else {
-        router.refresh();
-      }
+      // Run as one tracked change: the line along the top shows until the new pages are there.
+      go(() => {
+        if (listPages.paging.page > 1) {
+          router.replace(pageHref(listPages.path, listPages.query ?? {}, 1, listPages.field));
+        } else {
+          router.refresh();
+        }
+      });
     }
   };
   const closePreview = () => {
@@ -159,7 +164,7 @@ export function ItemList({
           </div>
         </div>
       )}
-      <ul className={styles.list} aria-label={label} data-layout={view.layout} data-density={view.density}>
+      <ul className={styles.list} aria-label={label} data-guide="list" data-layout={view.layout} data-density={view.density}>
         {shown.map((row) => {
           const thumbnail = view.previews && typeof row.thumbnail === 'string' ? row.thumbnail : null;
           const content = (

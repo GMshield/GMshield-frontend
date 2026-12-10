@@ -85,7 +85,7 @@
   justify-content: center;
   width: var(--space-touch-target);
   height: var(--space-touch-target);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   color: var(--color-text);
 }
 
@@ -93,8 +93,14 @@
   background-color: var(--color-hover);
 }
 
+/* A phone: the field gives way to the search button, which stays inside the form (the page's search landmark). */
 @media (max-width: 767px) {
   .form {
+    flex: none;
+    min-width: 0;
+  }
+
+  .form > :not(.open) {
     display: none;
   }
 
@@ -109,6 +115,11 @@
  */
 @container bar (max-width: 560px) {
   .form {
+    flex: none;
+    min-width: 0;
+  }
+
+  .form > :not(.open) {
     display: none;
   }
 

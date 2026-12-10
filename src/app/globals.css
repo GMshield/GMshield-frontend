@@ -12,6 +12,9 @@
 }
 
 html {
+  /* While a guide's card is a sheet at the bottom of a phone (GuideLayer sets the room it takes): what is scrolled into
+     view stops above it. */
+  scroll-padding-bottom: var(--guide-sheet-room, 0);
   background-color: var(--color-canvas);
   color: var(--color-text);
   font-family: var(--font-family);
@@ -19,35 +22,16 @@ html {
   text-size-adjust: 100%;
 }
 
-/* No body background: html paints the canvas, and the illustrated backdrop sits between them. */
 body {
   min-height: 100vh;
   margin: 0;
+  /* ...and the page has that much more to scroll, so nothing stays under the sheet. */
+  padding-bottom: var(--guide-sheet-room, 0);
   color: var(--color-text);
   font-family: var(--font-family);
   font-size: var(--font-body-size);
   font-weight: var(--font-body-weight);
   line-height: var(--font-body-line-height);
-}
-
-/*
- * Illustrated: the scrim over the backdrop, on a layer fixed to the viewport behind the page. The
- * scrim is uniform and sized by the brightest pixel of the whole backdrop (test/contrast.test.ts),
- * so any crop at any width keeps text at 4.5:1 or better. The backdrop is pixel art: it scales
- * without smoothing, and only this layer is pixelated (pictures inside the page are not).
- */
-:root[data-theme='illustrated'] body::before {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background-color: var(--color-canvas);
-  background-image: linear-gradient(var(--color-scrim), var(--color-scrim)), url('./assets/backdrop.webp');
-  background-position: center;
-  background-size: cover;
-  background-repeat: no-repeat;
-  image-rendering: pixelated;
-  pointer-events: none;
 }
 
 button,
