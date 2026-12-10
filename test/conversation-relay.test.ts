@@ -288,16 +288,19 @@ describe('the question relay (Story 2.4)', () => {
     expect((await post(headers, JSON.stringify({ question: 'Outro', conversationId, kind: 'draft' }))).status).toBe(201);
     expect((await post(headers, JSON.stringify({ question: 'Quanto?', kind: 'question' }))).status).toBe(201);
     expect((await post(headers, JSON.stringify({ question: 'Nulo?', kind: null }))).status).toBe(201);
+    // Contract 1.93.0: `auto` leaves the service to tell a question from a request to create, in any area.
+    expect((await post(headers, JSON.stringify({ question: 'Crie um monstro', area: 'monsters', kind: 'auto' }))).status).toBe(201);
     expect(backend.calls.map((call) => JSON.parse(call.body))).toEqual([
       { question: 'Um encontro', area: 'questions', kind: 'draft' },
       { question: 'Outro', conversationId, kind: 'draft' },
       { question: 'Quanto?', kind: 'question' },
       { question: 'Nulo?' },
+      { question: 'Crie um monstro', area: 'monsters', kind: 'auto' },
     ]);
     for (const body of [{ question: 'x', kind: 'proposal' }, { question: 'x', kind: 7 }, { question: 'x', kind: 'DRAFT' }]) {
       expect((await post(headers, JSON.stringify(body))).status).toBe(400);
     }
-    expect(backend.calls).toHaveLength(4);
+    expect(backend.calls).toHaveLength(5);
   });
 
   it('passes on the backend refusal of a draft outside the questions area with its field (Story 5.3 part A)', async () => {
@@ -863,10 +866,14 @@ describe("the browser's stop call and stream address (Story 2.6)", () => {
   it('reads a stopped done: never silent, its references kept', async () => {
     const { parseDone } = await import('@/client/conversation');
     const reference = { number: 1, kind: 'passage', materialName: 'Livro', sectionPath: [], page: 2, passageIds: ['p'], removed: false };
-    expect(parseDone({ stopped: true, silent: false, references: [] })).toEqual({ stopped: true, silent: false, modelKnowledge: false, references: [], proposal: null });
-    expect(parseDone({ stopped: true, silent: true, references: [reference] })).toEqual({ stopped: true, silent: false, modelKnowledge: false, references: [reference], proposal: null });
-    expect(parseDone({ stopped: false, silent: false, references: [] })).toEqual({ stopped: false, silent: true, modelKnowledge: false, references: [], proposal: null });
-    expect(parseDone({ silent: false, references: [reference] })).toEqual({ stopped: false, silent: false, modelKnowledge: false, references: [reference], proposal: null });
+    expect(parseDone({ stopped: true, silent: false, references: [] })).toEqual({ stopped: true, silent: false, modelKnowledge: false, references: [], proposal: null, kind: null });
+    expect(parseDone({ stopped: true, silent: true, references: [reference] })).toEqual({ stopped: true, silent: false, modelKnowledge: false, references: [reference], proposal: null, kind: null });
+    expect(parseDone({ stopped: false, silent: false, references: [] })).toEqual({ stopped: false, silent: true, modelKnowledge: false, references: [], proposal: null, kind: null });
+    expect(parseDone({ silent: false, references: [reference] })).toEqual({ stopped: false, silent: false, modelKnowledge: false, references: [reference], proposal: null, kind: null });
+    // Contract 1.93.0: the kind the worker decided for a turn asked as `auto`; any other word is none.
+    expect(parseDone({ stopped: false, silent: false, references: [], kind: 'draft' }).kind).toBe('draft');
+    expect(parseDone({ stopped: false, silent: false, references: [], kind: 'question' }).kind).toBe('question');
+    expect(parseDone({ stopped: false, silent: false, references: [], kind: 'auto' }).kind).toBeNull();
   });
 
   it('Story 4.3 part C: reads a record citation and a record reference, and a reference without a kind as a place', async () => {

@@ -46,9 +46,14 @@ export function CloseIcon() {
 export type IconName =
   | 'questions'
   | 'rules'
+  | 'stories'
+  | 'character-creation'
+  | 'monsters'
+  | 'encounters'
   | 'campaigns'
   | 'systems'
   | 'characters'
+  | 'account'
   | 'files'
   | 'file'
   | 'back'
@@ -90,9 +95,19 @@ export type IconName =
 const PATHS: Readonly<Record<IconName, string>> = {
   questions: 'M4 5h16v11H9l-5 4z',
   rules: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h6M9 17h6',
+  // An open book: the story being prepared.
+  stories: 'M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2zM12 6v14',
+  // A person and a plus: a character being made, told from the library's characters.
+  'character-creation': 'M10 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM3 21a7 7 0 0 1 11-5.7M18 14v6M15 17h6',
+  // A horned head with one eye and a row of teeth.
+  monsters: 'M6 11a6 6 0 0 1 12 0v4a6 6 0 0 1-12 0zM7.6 6.9L5 2.5l4.6 3M16.4 6.9L19 2.5l-4.6 3M12 13a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM8.6 16.2l1.7 1.5 1.7-1.5 1.7 1.5 1.7-1.5',
+  // Two crossed swords.
+  encounters: 'M4 4l11 11M13 17l4-4M16 16l3 3M20 4L9 15M7 13l4 4M8 16l-3 3',
   campaigns: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14',
   systems: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',
   characters: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  // A person in a circle: the account, told from a character's sheet.
+  account: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.2 18a6.5 6.5 0 0 1 11.6 0',
   files: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   file: 'M7 3h7l5 5v13H7zM14 3v5h5',
   back: 'M19 12H5M11 6l-6 6 6 6',

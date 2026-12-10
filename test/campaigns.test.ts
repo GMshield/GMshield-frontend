@@ -410,14 +410,22 @@ describe('a campaign page (Story 3.2)', () => {
   });
 
   it('the conversations tab counts the conversations of each area with "Abrir" for each, or one sentence when there is none', async () => {
-    const QUESTIONS = `GET /api/v1/campaigns/${ID}/conversations?area=questions&limit=1`;
-    const RULES = `GET /api/v1/campaigns/${ID}/conversations?area=rules&limit=1`;
-    const listed = (total: number) => ({ status: 200, body: { items: total === 0 ? [] : [{ id: CONVERSATION, area: 'questions', name: 'x', questions: 1, createdAt: '2026-11-22T12:00:00Z', lastAskedAt: '2026-11-22T12:00:00Z', version: 0 }], total } });
+    // One read for every area (contract 1.93.0): the first conversation of each and the area's total.
+    const RECENT = `GET /api/v1/campaigns/${ID}/conversations/recent?limit=1`;
+    const AREAS = ['questions', 'rules', 'stories', 'character-creation', 'monsters', 'encounters'] as const;
+    const listed = (totals: Partial<Record<(typeof AREAS)[number], number>>) => ({
+      status: 200,
+      body: {
+        areas: AREAS.map((area) => {
+          const total = totals[area] ?? 0;
+          return { area, items: total === 0 ? [] : [{ id: CONVERSATION, area, name: 'x', questions: 1, createdAt: '2026-11-22T12:00:00Z', lastAskedAt: '2026-11-22T12:00:00Z', version: 0 }], total };
+        }),
+      },
+    });
     const routes: Record<string, { status: number; body: unknown }> = {
       [`GET /api/v1/campaigns/${ID}`]: current(THURSDAY),
       'GET /api/v1/campaigns/current': current(FIRST),
-      [QUESTIONS]: listed(3),
-      [RULES]: listed(1),
+      [RECENT]: listed({ questions: 3, rules: 1, stories: 2, monsters: 4 }),
     };
     const server = await useBackend(routes);
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
@@ -427,15 +435,26 @@ describe('a campaign page (Story 3.2)', () => {
       expect(html).toContain(`aria-label="${messages.campaigns.page.conversationList}"`);
       // One row per area, in the sidebar's order, each with its count and an "Abrir" that carries its area.
       expect(html.indexOf(messages.shell.entries.questions)).toBeLessThan(html.indexOf(messages.shell.entries.rules));
+      // Chat sidebar (2026-12-10): the story creation assistant's area is the third.
+      expect(html.indexOf(messages.shell.entries.rules)).toBeLessThan(html.indexOf(messages.shell.entries.stories));
       expect(html).toContain(language === 'en' ? '3 conversations<' : '3 conversas<');
       expect(html).toContain(language === 'en' ? '1 conversation<' : '1 conversa<');
-      expect(html.match(new RegExp(`<button[^>]*>${messages.campaigns.page.open}</button>`, 'g'))).toHaveLength(2);
+      expect(html).toContain(language === 'en' ? '2 conversations<' : '2 conversas<');
+      // The creation assistants for characters, monsters and encounters follow, each by its full name.
+      expect(html.indexOf(messages.shell.entries.stories)).toBeLessThan(html.indexOf(messages.shell.entries['character-creation']));
+      expect(html.indexOf(messages.shell.entries['character-creation'])).toBeLessThan(html.indexOf(messages.shell.entries.monsters));
+      expect(html.indexOf(messages.shell.entries.monsters)).toBeLessThan(html.indexOf(messages.shell.entries.encounters));
+      expect(html).toContain(language === 'en' ? '4 conversations<' : '4 conversas<');
+      expect(html.match(new RegExp(`<button[^>]*>${messages.campaigns.page.open}</button>`, 'g'))).toHaveLength(6);
+      expect(html).toContain('<input type="hidden" name="area" value="character-creation"/>');
       expect(html).toContain('<input type="hidden" name="area" value="questions"/>');
       expect(html).toContain('<input type="hidden" name="area" value="rules"/>');
+      expect(html).toContain('<input type="hidden" name="area" value="stories"/>');
     }
-    expect(calls(server)).toEqual(expect.arrayContaining([QUESTIONS, RULES]));
+    expect(calls(server)).toContain(RECENT);
+    expect(calls(server).filter((call) => call.includes('/conversations?'))).toEqual([]);
     // A campaign with only rule conversations still lists them; Consultas shows 0.
-    routes[QUESTIONS] = listed(0);
+    routes[RECENT] = listed({ rules: 1 });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
     const rulesOnly = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query({ tab: 'conversations' }) }));
     expect(rulesOnly).toContain('0 conversas<');
@@ -451,11 +470,11 @@ describe('a campaign page (Story 3.2)', () => {
     expect(ptBR.campaigns.page.restoreToOpen).toBe('Restaure a campanha para abrir a conversa.');
     expect(en.campaigns.page.restoreToOpen).toBe('Restore the campaign to open the conversation.');
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    routes[RULES] = listed(0);
+    routes[RECENT] = listed({});
     const none = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query({ tab: 'conversations' }) }));
     expect(none).toContain('Esta campanha ainda não tem conversas.');
     // A list that cannot be read says why.
-    routes[RULES] = problem(503, 'server.unavailable');
+    routes[RECENT] = problem(503, 'server.unavailable');
     const down = renderToStaticMarkup(await CampaignPage({ params: params(ID), searchParams: query({ tab: 'conversations' }) }));
     expect(down).toContain('O serviço está indisponível agora. Tente de novo em instantes.');
   });
@@ -511,15 +530,16 @@ describe('a campaign\'s actions (Story 3.2)', () => {
     expect(server.calls).toHaveLength(count);
   });
 
-  it('"Abrir" makes the campaign current and opens the list of its area', async () => {
+  it('"Abrir" makes the campaign current and opens the list of its area (its history, since the chat sidebar)', async () => {
     const routes: Record<string, { status: number; body: unknown }> = { 'PUT /api/v1/campaigns/current': { status: 200, body: THURSDAY } };
     const server = await useBackend(routes);
-    expect(await thrownDigest(() => openConversationAction(START, form({ id: ID, area: 'questions' })))).toMatch(/^NEXT_REDIRECT;[a-z]+;\/questions;/);
+    expect(await thrownDigest(() => openConversationAction(START, form({ id: ID, area: 'questions' })))).toMatch(/^NEXT_REDIRECT;[a-z]+;\/questions\/history;/);
     // The shared layout (switcher, context bar) is rendered again with the new current campaign or name.
     expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
     revalidatePath.mockClear();
     expect(JSON.parse(server.calls[0]!.body)).toEqual({ campaignId: ID });
-    expect(await thrownDigest(() => openConversationAction(START, form({ id: ID, area: 'rules' })))).toMatch(/^NEXT_REDIRECT;[a-z]+;\/rules;/);
+    expect(await thrownDigest(() => openConversationAction(START, form({ id: ID, area: 'rules' })))).toMatch(/^NEXT_REDIRECT;[a-z]+;\/rules\/history;/);
+    expect(await thrownDigest(() => openConversationAction(START, form({ id: ID, area: 'stories' })))).toMatch(/^NEXT_REDIRECT;[a-z]+;\/stories\/history;/);
     // An area that is not one never reaches the backend.
     const count = server.calls.length;
     for (const fields of [{ id: ID }, { id: ID, area: 'search' }, { id: ID, area: '../campaigns' }] as Record<string, string>[]) {

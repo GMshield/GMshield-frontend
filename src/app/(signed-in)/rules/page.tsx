@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-import { conversationListPage } from '../conversation-pages';
+import { areaHomePage } from '../conversation-pages';
 import { sectionMetadata } from '../section-metadata';
 
 /** The page's title, after its sidebar entry (usability pass, 2026-11-21). */
@@ -8,11 +8,10 @@ export function generateMetadata(): Promise<Metadata> {
   return sectionMetadata('rules');
 }
 
-/** Criação de Regras (Story 3.10): the current campaign's conversations of this area, the most recently asked first. */
-export default function RulesPage({
-  searchParams,
-}: {
-  readonly searchParams: Promise<Readonly<Record<string, string | string[] | undefined>>>;
-}) {
-  return conversationListPage('rules', searchParams);
+/**
+ * Criação de Regras, chosen in the sidebar (chat sidebar, 2026-12-10): a new conversation of the area, with its suggestions; the
+ * area's earlier conversations are in the sidebar and, all of them, on `/rules/history`.
+ */
+export default function RulesPage() {
+  return areaHomePage('rules');
 }

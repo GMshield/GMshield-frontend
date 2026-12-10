@@ -121,7 +121,6 @@ function flashed() {
   return flashFrom(call![1]);
 }
 
-const query = () => Promise.resolve({});
 /** The solid pills of a page: links or buttons whose variant is solid. */
 const solids = (html: string) => [...html.matchAll(/<(a|button)[^>]*data-variant="solid"[^>]*>(.*?)<\/\1>/g)].map((match) => match[2]);
 const steps = (html: string) => [...html.matchAll(/<li[^>]*data-state="(open|done)"[^>]*data-first-run-step="(\d)"/g)].map((match) => `${match[2]}:${match[1]}`);
@@ -145,7 +144,7 @@ describe('the guidance on the conversation screens', () => {
     await withBackend(progress(0));
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar['__Host-gmshield-lang'] = language;
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(html).toContain(`<h1`);
       expect(html).toContain(`>${messages.firstRun.title}</h1>`);
@@ -169,9 +168,9 @@ describe('the guidance on the conversation screens', () => {
     await withBackend(progress(0));
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
     for (const html of [
-      renderToStaticMarkup(await QuestionsPage({ searchParams: query() })),
+      renderToStaticMarkup(await QuestionsPage()),
       renderToStaticMarkup(await NewQuestionsConversationPage()),
-      renderToStaticMarkup(await RulesPage({ searchParams: query() })),
+      renderToStaticMarkup(await RulesPage()),
       renderToStaticMarkup(await NewRulesConversationPage()),
     ]) {
       expect(html).toContain(`>${ptBR.firstRun.title}</h1>`);
@@ -181,7 +180,7 @@ describe('the guidance on the conversation screens', () => {
   it('step 1 done: checked with the system\'s name, step 2 open with its guide', async () => {
     await withBackend(progress(1));
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:open', '3:open']);
     expect(html).toContain('Sistema «Sistema sem nome» criado.');
@@ -194,7 +193,7 @@ describe('the guidance on the conversation screens', () => {
   it('step 2 done: step 3 offers the guide to adding a material', async () => {
     await withBackend(progress(2));
     cookieJar['__Host-gmshield-lang'] = 'en';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:done', '3:open']);
     expect(html).toContain('Campaign «Primeira campanha» created.');
@@ -206,7 +205,7 @@ describe('the guidance on the conversation screens', () => {
     await withBackend(progress(3));
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar['__Host-gmshield-lang'] = language;
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(steps(html)).toEqual(['1:done', '2:done', '3:done']);
       expect(html).toContain('«Livro do Jogador.pdf»');
@@ -221,7 +220,7 @@ describe('the guidance on the conversation screens', () => {
     await withBackend({ ...progress(3), [MATERIALS]: page([{ ...material, state: 'needs_review' }]) });
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar['__Host-gmshield-lang'] = language;
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(steps(html)).toEqual(['1:done', '2:done', '3:done']);
       expect(html).toContain(messages.firstRun.finished.review.replace('{name}', 'Livro do Jogador.pdf'));
@@ -236,7 +235,7 @@ describe('the guidance on the conversation screens', () => {
       const server = await withBackend({ ...progress(3), [MATERIALS]: page([{ ...material, state }]) });
       for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
         cookieJar['__Host-gmshield-lang'] = language;
-        const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+        const html = renderToStaticMarkup(await QuestionsPage());
 
         expect(html, state).toContain(messages.firstRun.finished.ready.replace('{name}', 'Livro do Jogador.pdf'));
         expect(html).not.toContain(messages.firstRun.finished.reading);
@@ -253,7 +252,7 @@ describe('the guidance on the conversation screens', () => {
     await withBackend({ ...progress(2), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar['__Host-gmshield-lang'] = language;
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(steps(html)).toEqual(['1:done', '2:done', '3:open']);
       expect(html).toContain(messages.firstRun.material.failed.replace('{name}', 'Scan.pdf'));
@@ -265,7 +264,7 @@ describe('the guidance on the conversation screens', () => {
   it('a failed file is not mentioned while step 3 is locked', async () => {
     await withBackend({ ...progress(1), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:open', '3:open']);
     expect(html).toContain(ptBR.firstRun.material.locked);
@@ -279,7 +278,7 @@ describe('the guidance on the conversation screens', () => {
       [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]),
     });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:done', '3:open']);
     expect(html).not.toContain('Scan.pdf');
@@ -288,7 +287,7 @@ describe('the guidance on the conversation screens', () => {
   it('a failed file beside one that counts: step 3 is done and the failure is not mentioned', async () => {
     await withBackend({ ...progress(3), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:done', '3:done']);
     expect(html).not.toContain('Scan.pdf');
@@ -297,7 +296,7 @@ describe('the guidance on the conversation screens', () => {
   it('a list that cannot be read leaves its step not done', async () => {
     await withBackend({ [ME]: me('open'), [SYSTEMS]: problem(503, 'server.unavailable') });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
     expect(steps(html)).toEqual(['1:open', '2:open', '3:open']);
   });
 
@@ -305,7 +304,7 @@ describe('the guidance on the conversation screens', () => {
     for (const state of ['skipped', 'done']) {
       const server = await withBackend({ [ME]: me(state) });
       cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(html).not.toContain(ptBR.firstRun.title);
       expect(html).toContain(ptBR.conversation.noCampaign);
@@ -319,7 +318,7 @@ describe('the guidance on the conversation screens', () => {
     for (const reply of [me(), problem(503, 'server.unavailable')]) {
       const server = await withBackend({ [ME]: reply });
       cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-      const list = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const list = renderToStaticMarkup(await QuestionsPage());
       const fresh = renderToStaticMarkup(await NewRulesConversationPage());
 
       expect(list).not.toContain(ptBR.firstRun.title);

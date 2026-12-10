@@ -57,6 +57,7 @@
   /* Landing page (Story 10.1): the same in every theme */
   --landing-canvas: #1a1a1a;
   --landing-text: #ffffff;
+  --landing-text-muted: #c4c4cc;
   --landing-cta-solid: #ffffff;
   --landing-cta-solid-text: #121212;
 
@@ -143,8 +144,10 @@
   --motion-slide: 200ms;
   --motion-fade: 120ms;
 
-  /* Layers, lowest first: the bar that stays above the page, floating layers, a guide's steps, toasts, the progress line. */
+  /* Layers, lowest first: the bar that stays above the page, the files in progress, floating layers, a guide's steps,
+     toasts, the progress line. */
   --layer-bar: 10;
+  --layer-activity: 12;
   --layer-popover: 30;
   --layer-tour: 60;
   --layer-toast: 70;
@@ -203,6 +206,10 @@
   --color-landing-cta-solid-text: var(--landing-cta-solid-text);
   --color-landing-accent: var(--dark-accent);
   --color-landing-glass: color-mix(in srgb, var(--landing-text) 10%, transparent);
+  /* The landing refactor (2026-12-10): a quieter text for paragraphs, a quiet edge and a card's tone. */
+  --color-landing-text-muted: var(--landing-text-muted);
+  --color-landing-border: color-mix(in srgb, var(--landing-text) 20%, transparent);
+  --color-landing-panel: color-mix(in srgb, var(--landing-text) 5%, transparent);
 }
 
 :root[data-theme='light'] {
@@ -257,4 +264,8 @@
   --color-landing-cta-solid-text: var(--landing-cta-solid-text);
   --color-landing-accent: var(--dark-accent);
   --color-landing-glass: color-mix(in srgb, var(--landing-text) 10%, transparent);
+  /* The landing refactor (2026-12-10): a quieter text for paragraphs, a quiet edge and a card's tone. */
+  --color-landing-text-muted: var(--landing-text-muted);
+  --color-landing-border: color-mix(in srgb, var(--landing-text) 20%, transparent);
+  --color-landing-panel: color-mix(in srgb, var(--landing-text) 5%, transparent);
 }

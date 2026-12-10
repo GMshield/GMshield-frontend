@@ -37,7 +37,7 @@ export type GuideStep = {
   readonly until?: RegExp;
 };
 
-export type GuideId = 'system' | 'campaign' | 'material' | 'ask' | 'scope' | 'search' | 'records' | 'characters' | 'shield' | 'rules';
+export type GuideId = 'system' | 'campaign' | 'material' | 'ask' | 'stories' | 'creation' | 'scope' | 'search' | 'records' | 'characters' | 'shield' | 'rules';
 
 export type Guide = {
   readonly id: GuideId;
@@ -46,7 +46,17 @@ export type Guide = {
 
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const exactly = (path: string) => new RegExp(`^${path}(\\?.*)?$`);
+/** A chat type's entry in the sidebar; while the sidebar is closed, the handle that opens it. */
 const NAV = (key: string): readonly string[] => [`[data-guide="nav-${key}"]`, '[data-guide="menu"]'];
+/**
+ * A library page's row in the profile menu (chat sidebar, 2026-12-10); while the menu is closed, the button that opens
+ * it. The step's own button leads to the page either way (`leads`).
+ */
+const LIBRARY = (key: string): readonly string[] => [`[data-guide="nav-${key}"]`, '[data-guide="profile"]'];
+/** A chat type's conversation pages: its new conversation (`/questions`, `/questions/new`) and each conversation, not its history. */
+const CHAT = (area: string) => new RegExp(`^/${area}(/(?!history(\\?|$))[^?]*)?(\\?.*)?$`);
+/** The same pages while the conversation is still new: there the suggestions show. */
+const NEW_CHAT = (area: string) => new RegExp(`^/${area}(/new)?(\\?.*)?$`);
 /** A list's first row, which is what a step about "the list" points at: the whole list would fill the window. */
 const FIRST_ROW: readonly string[] = ['main [data-guide="list"] > li', 'main [data-guide="list"]'];
 const SYSTEM_PAGE = new RegExp(`^/systems/${ID}(\\?.*)?$`);
@@ -56,7 +66,7 @@ export const GUIDES: readonly Guide[] = [
   {
     id: 'system',
     steps: [
-      { id: 'open', kind: 'follow', targets: NAV('systems'), leads: '/systems', until: exactly('/systems') },
+      { id: 'open', kind: 'follow', targets: LIBRARY('systems'), leads: '/systems', until: exactly('/systems') },
       { id: 'new', kind: 'follow', targets: ['main a[href="/systems/new"]'], where: exactly('/systems'), to: '/systems', leads: '/systems/new', until: exactly('/systems/new') },
       { id: 'save', kind: 'wait', targets: ['main form'], where: exactly('/systems/new'), to: '/systems/new', until: SYSTEM_PAGE },
       { id: 'done', kind: 'next', targets: ['[data-guide="tabs"]'] },
@@ -65,7 +75,7 @@ export const GUIDES: readonly Guide[] = [
   {
     id: 'campaign',
     steps: [
-      { id: 'open', kind: 'follow', targets: NAV('campaigns'), leads: '/campaigns', until: exactly('/campaigns') },
+      { id: 'open', kind: 'follow', targets: LIBRARY('campaigns'), leads: '/campaigns', until: exactly('/campaigns') },
       { id: 'new', kind: 'follow', targets: ['main a[href="/campaigns/new"]'], where: exactly('/campaigns'), to: '/campaigns', leads: '/campaigns/new', until: exactly('/campaigns/new') },
       { id: 'save', kind: 'wait', targets: ['main form'], where: exactly('/campaigns/new'), to: '/campaigns/new', until: CAMPAIGN_PAGE },
       { id: 'switcher', kind: 'next', targets: ['[data-guide="campaign"]'] },
@@ -74,22 +84,44 @@ export const GUIDES: readonly Guide[] = [
   {
     id: 'material',
     steps: [
-      { id: 'add', kind: 'next', targets: ['[data-guide="add-file"]', '[data-guide="menu"]'] },
-      { id: 'progress', kind: 'next', targets: ['[data-guide="tray"]', '[data-guide="add-file"]', '[data-guide="menu"]'] },
+      // "Adicionar Arquivo" is the files page's main action and a row of the profile menu.
+      { id: 'add', kind: 'next', targets: ['[data-guide="add-file"]', '[data-guide="profile"]'] },
+      // The activity panel shows only while a file is on its way: without one the card stands in the middle.
+      { id: 'progress', kind: 'next', targets: ['[data-guide="tray"]'] },
       { id: 'bell', kind: 'next', targets: ['[data-guide="bell"]'] },
-      { id: 'files', kind: 'follow', targets: NAV('files'), leads: '/files', until: exactly('/files') },
+      { id: 'files', kind: 'follow', targets: LIBRARY('files'), leads: '/files', until: exactly('/files') },
       { id: 'review', kind: 'next', targets: FIRST_ROW, where: exactly('/files'), to: '/files' },
     ],
   },
   {
     id: 'ask',
     steps: [
-      // On the list of conversations the step points at "Nova conversa"; anywhere else, at the sidebar's entry.
-      { id: 'open', kind: 'follow', targets: ['main a[href="/questions/new"]', ...NAV('questions')], leads: '/questions/new', until: /^\/questions\/./ },
-      { id: 'compose', kind: 'next', targets: ['[data-guide="composer"]'], where: /^\/questions\/./, to: '/questions/new' },
-      { id: 'mode', kind: 'next', targets: ['[data-guide="composer-mode"]'], where: /^\/questions\/./, to: '/questions/new' },
+      // The chat type's entry opens a new conversation of the type; on one already, the step is done.
+      { id: 'open', kind: 'follow', targets: NAV('questions'), leads: '/questions', until: CHAT('questions') },
+      { id: 'suggestions', kind: 'next', targets: ['[data-guide="suggestions"]'], where: NEW_CHAT('questions'), to: '/questions' },
+      { id: 'compose', kind: 'next', targets: ['[data-guide="composer"]'], where: CHAT('questions'), to: '/questions' },
       { id: 'sources', kind: 'next', targets: ['[data-guide="references"]'] },
       { id: 'save', kind: 'next', targets: ['[data-guide="saved"]'] },
+      { id: 'history', kind: 'next', targets: ['[data-guide="recent-chats"]', '[data-guide="menu"]'] },
+    ],
+  },
+  {
+    id: 'stories',
+    steps: [
+      { id: 'open', kind: 'follow', targets: NAV('stories'), leads: '/stories', until: CHAT('stories') },
+      // The first step's card: the six of them would fill the window, with no room left for the guide's own card.
+      { id: 'steps', kind: 'next', targets: ['[data-guide="suggestions"] > li', '[data-guide="suggestions"]'], where: NEW_CHAT('stories'), to: '/stories' },
+      { id: 'compose', kind: 'next', targets: ['[data-guide="composer"]'], where: CHAT('stories'), to: '/stories' },
+    ],
+  },
+  {
+    // The assistants for characters, monsters and encounters work alike: the guide walks the first and names the others.
+    id: 'creation',
+    steps: [
+      { id: 'open', kind: 'follow', targets: NAV('character-creation'), leads: '/character-creation', until: CHAT('character-creation') },
+      { id: 'suggestions', kind: 'next', targets: ['[data-guide="suggestions"]'], where: NEW_CHAT('character-creation'), to: '/character-creation' },
+      { id: 'compose', kind: 'next', targets: ['[data-guide="composer"]'], where: CHAT('character-creation'), to: '/character-creation' },
+      { id: 'others', kind: 'next', targets: NAV('monsters') },
     ],
   },
   {
@@ -97,7 +129,7 @@ export const GUIDES: readonly Guide[] = [
     steps: [
       { id: 'summary', kind: 'next', targets: ['[data-guide="scope"]', '[data-guide="campaign"]'] },
       { id: 'tiers', kind: 'next', targets: ['[data-guide="scope"]', '[data-guide="campaign"]'] },
-      { id: 'page', kind: 'next', targets: NAV('campaigns') },
+      { id: 'page', kind: 'next', targets: LIBRARY('campaigns') },
     ],
   },
   {
@@ -111,7 +143,7 @@ export const GUIDES: readonly Guide[] = [
   {
     id: 'records',
     steps: [
-      { id: 'open', kind: 'follow', targets: NAV('systems'), leads: '/systems', until: exactly('/systems') },
+      { id: 'open', kind: 'follow', targets: LIBRARY('systems'), leads: '/systems', until: exactly('/systems') },
       // No `leads`: the card's button presses the first system of the list, as the GM would.
       { id: 'system', kind: 'follow', targets: ['main [data-guide="list"] a'], where: exactly('/systems'), to: '/systems', until: SYSTEM_PAGE },
       { id: 'types', kind: 'follow', targets: ['[data-guide="tab-records"]'], where: SYSTEM_PAGE, until: /[?&]tab=records/ },
@@ -123,16 +155,16 @@ export const GUIDES: readonly Guide[] = [
   {
     id: 'characters',
     steps: [
-      { id: 'open', kind: 'follow', targets: NAV('characters'), leads: '/characters', until: exactly('/characters') },
+      { id: 'open', kind: 'follow', targets: LIBRARY('characters'), leads: '/characters', until: exactly('/characters') },
       { id: 'new', kind: 'next', targets: ['main [data-guide="page-actions"]'], where: exactly('/characters'), to: '/characters' },
-      { id: 'artifacts', kind: 'next', targets: NAV('campaigns') },
-      { id: 'drafts', kind: 'next', targets: NAV('questions') },
+      { id: 'artifacts', kind: 'next', targets: LIBRARY('campaigns') },
+      { id: 'drafts', kind: 'next', targets: NAV('character-creation') },
     ],
   },
   {
     id: 'shield',
     steps: [
-      { id: 'open', kind: 'follow', targets: NAV('campaigns'), leads: '/campaigns', until: exactly('/campaigns') },
+      { id: 'open', kind: 'follow', targets: LIBRARY('campaigns'), leads: '/campaigns', until: exactly('/campaigns') },
       { id: 'campaign', kind: 'follow', targets: ['main [data-guide="list"] a'], where: exactly('/campaigns'), to: '/campaigns', until: CAMPAIGN_PAGE },
       { id: 'tab', kind: 'follow', targets: ['[data-guide="tab-shields"]'], where: CAMPAIGN_PAGE, until: /[?&]tab=shields/ },
       { id: 'create', kind: 'next', targets: ['main [data-guide="page-actions"]', ...FIRST_ROW], where: /[?&]tab=shields/ },
@@ -142,8 +174,8 @@ export const GUIDES: readonly Guide[] = [
   {
     id: 'rules',
     steps: [
-      { id: 'open', kind: 'follow', targets: ['main a[href="/rules/new"]', ...NAV('rules')], leads: '/rules/new', until: /^\/rules\/./ },
-      { id: 'compose', kind: 'next', targets: ['[data-guide="composer"]'], where: /^\/rules\/./, to: '/rules/new' },
+      { id: 'open', kind: 'follow', targets: NAV('rules'), leads: '/rules', until: CHAT('rules') },
+      { id: 'compose', kind: 'next', targets: ['[data-guide="composer"]'], where: CHAT('rules'), to: '/rules' },
       { id: 'checks', kind: 'next' },
     ],
   },

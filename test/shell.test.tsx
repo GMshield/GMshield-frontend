@@ -38,7 +38,7 @@ const startUpload = vi.fn<StartUpload>(() => ({ done: new Promise<never>(() => u
 vi.mock('@/client/upload', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/client/upload')>()), startUpload }));
 
 const { Shell } = await import('@/components/Shell');
-const { SIDEBAR_ENTRIES } = await import('@/components/shell-entries');
+const { CHAT_ENTRIES, CONVERSATION_STARTED, LIBRARY_ENTRIES } = await import('@/components/shell-entries');
 const { ShellPanel } = await import('@/components/ShellPanel');
 const { useOptionalScopePopover } = await import('@/components/ScopePopoverContext');
 const ptBR = (await import('@/messages/pt-BR.json')).default;
@@ -83,6 +83,7 @@ function shell(options: {
   current?: typeof CURRENT | null;
   administrator?: boolean;
   administrationNeedsGoogle?: boolean;
+  recents?: Parameters<typeof Shell>[0]['recents'];
   children?: ReactNode;
 } = {}) {
   const language = options.language ?? 'pt-BR';
@@ -93,6 +94,7 @@ function shell(options: {
       administrator={options.administrator}
       administrationNeedsGoogle={options.administrationNeedsGoogle}
       current={options.current === undefined ? CURRENT : options.current}
+      recents={options.recents}
       sidebar={options.sidebar ?? 'open'}
     >
       {options.children ?? <h1>Página</h1>}
@@ -119,45 +121,161 @@ afterEach(() => {
 });
 
 const area = () => screen.getByTestId('sidebar').parentElement!;
+/** The profile menu's panel, open or not. */
+const profileMenu = () => document.getElementById(screen.getByRole('button', { name: /Mestre_Ana/ }).getAttribute('aria-controls')!)!;
 
 describe('the signed-in shell (Story 1.11)', () => {
   beforeAll(installDialogStandIn);
 
-  it('lists the logo, the current campaign, the six entries in order and "Adicionar Arquivo" last', () => {
-    const { container } = render(shell());
+  // Chat sidebar (2026-12-10): the sidebar holds the conversations alone.
+  it('lists the logo, "Nova conversa", the chat types in order (Consultas, then the creation assistants under "Criação") and the chosen type\'s recent conversations; nothing else', () => {
+    const recents = {
+      questions: { items: [{ id: 'c-2', name: 'Viagens pelo deserto' }, { id: 'c-1', name: 'Descanso dos personagens' }], total: 2 },
+      rules: { items: [{ id: 'r-1', name: 'Fabricar itens' }], total: 1 },
+    };
+    const { container } = render(shell({ recents }));
     const sidebar = screen.getByTestId('sidebar');
-    const nav = within(sidebar).getByRole('navigation', { name: ptBR.shell.navigation });
+    const nav = within(sidebar).getByRole('navigation', { name: ptBR.shell.chatTypes });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Consultas', 'Criação de Regras', 'Minhas Mesas', 'Sistemas', 'Personagens', 'Meus Arquivos']);
-    expect(links.map((link) => link.getAttribute('href'))).toEqual(SIDEBAR_ENTRIES.map((entry) => entry.href));
-    // Story 1.14: "Adicionar Arquivo" opens the guided upload; it is no longer a page.
-    expect(within(sidebar).queryByRole('link', { name: 'Adicionar Arquivo' })).toBeNull();
-    const add = within(sidebar).getByRole('button', { name: 'Adicionar Arquivo' });
-    expect(add.getAttribute('aria-haspopup')).toBe('dialog');
-    expect(add.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
-    expect(nav.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The logo and name come first, then the current campaign.
-    // Usability pass: the logo is a link to the conversation, the home screen; it opens no menu.
+    // The creation assistants show their short name under the heading "Criação" and are spoken by their full one.
+    expect(links.map((link) => link.textContent)).toEqual(['Nova conversa', 'Consultas', 'Regras', 'Histórias', 'Personagens', 'Monstros', 'Encontros']);
+    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual([
+      null,
+      null,
+      'Criação de Regras',
+      'Criação de Histórias',
+      'Criação de Personagens',
+      'Criação de Monstros',
+      'Criação de Encontros',
+    ]);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/questions/new', ...CHAT_ENTRIES.map((entry) => entry.href)]);
+    expect(CHAT_ENTRIES.map((entry) => entry.href)).toEqual(['/questions', '/rules', '/stories', '/character-creation', '/monsters', '/encounters']);
+    const creation = within(nav).getByRole('list', { name: ptBR.shell.creation });
+    expect(within(nav).getByRole('heading', { name: 'Criação' })).toBeTruthy();
+    expect(within(creation).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/rules', '/stories', '/character-creation', '/monsters', '/encounters']);
+    expect(within(creation).queryByRole('link', { name: 'Consultas' })).toBeNull();
+    // On Consultas: its entry is the current page and the chosen type, and "Recentes" lists its conversations alone.
+    expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Consultas']);
+    expect(links.filter((link) => link.hasAttribute('data-chosen')).map((link) => link.textContent)).toEqual(['Consultas']);
+    const recent = within(sidebar).getByRole('region', { name: `${ptBR.shell.recent} · Consultas` });
+    const chats = within(recent).getAllByRole('link');
+    expect(chats.map((link) => link.textContent)).toEqual(['Viagens pelo deserto', 'Descanso dos personagens']);
+    expect(chats.map((link) => link.getAttribute('href'))).toEqual(['/questions/c-2', '/questions/c-1']);
+    // All of them are listed: no "Ver todas".
+    expect(within(recent).queryByRole('link', { name: /Ver todas/ })).toBeNull();
+    expect(nav.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The logo and name come first. Usability pass: the logo is a link to the conversation, the home screen.
     const logo = within(sidebar).getByRole('link', { name: ptBR.shell.home });
     expect(logo.getAttribute('href')).toBe('/questions');
     expect(logo.textContent).toBe('GMshield');
     expect(logo.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(sidebar).getByText('First campaign')).toBeTruthy();
-    expect(within(sidebar).getByText(ptBR.shell.currentCampaign)).toBeTruthy();
+    // What left it: the library's pages, the upload, the files in progress and the campaign switcher.
+    for (const name of ['Minhas Mesas', 'Sistemas', 'Meus Arquivos']) {
+      expect(within(sidebar).queryByRole('link', { name })).toBeNull();
+    }
+    // "Personagens" in the sidebar is the creation assistant, never the library's page of characters.
+    for (const href of ['/campaigns', '/systems', '/characters', '/files']) {
+      expect(sidebar.querySelector(`a[href="${href}"]`)).toBeNull();
+    }
+    expect(within(sidebar).queryByRole('button', { name: 'Adicionar Arquivo' })).toBeNull();
+    expect(within(sidebar).queryByText('First campaign')).toBeNull();
     expect(container.querySelectorAll('[style]')).toHaveLength(0);
   });
 
+  it('"Recentes" follows the chosen chat type, keeps it on a page that is no conversation, and links to the rest', () => {
+    const many = Array.from({ length: 7 }, (_unused, index) => ({ id: `r-${index}`, name: `Regra ${index}` }));
+    const recents = { questions: { items: [{ id: 'c-1', name: 'Descanso' }], total: 1 }, rules: { items: many, total: 12 } };
+    pathname = '/rules/r-3';
+    const view = render(shell({ recents }));
+    const sidebar = screen.getByTestId('sidebar');
+    const recent = () => within(sidebar).getByRole('region', { name: `${ptBR.shell.recent} · Regras` });
+    // The opened conversation is the current page among them; its type's entry is too (a page below it).
+    expect(within(recent()).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Regra 3']);
+    expect(within(sidebar).getByRole('link', { name: 'Nova conversa' }).getAttribute('href')).toBe('/rules/new');
+    // Five are listed of twelve: the rest are one press away.
+    const all = within(recent()).getByRole('link', { name: ptBR.shell.allChats.replace('{count}', '12') });
+    expect(all.getAttribute('href')).toBe('/rules/history');
+
+    // A library page: no chat type is the current page, and the last one chosen stays chosen, with its conversations.
+    pathname = '/systems';
+    view.rerender(shell({ recents }));
+    const entries = within(within(sidebar).getByRole('navigation', { name: ptBR.shell.chatTypes })).getAllByRole('link');
+    expect(entries.filter((link) => link.getAttribute('aria-current') === 'page')).toEqual([]);
+    expect(entries.filter((link) => link.hasAttribute('data-chosen')).map((link) => link.getAttribute('aria-label'))).toEqual(['Criação de Regras']);
+    expect(within(recent()).getAllByRole('link')).toHaveLength(6);
+
+    // A type with no conversation says so; without a campaign, that one is needed first.
+    pathname = '/stories';
+    view.rerender(shell({ recents }));
+    const stories = within(sidebar).getByRole('region', { name: `${ptBR.shell.recent} · Histórias` });
+    expect(stories.textContent).toContain(ptBR.shell.noRecent);
+    expect(within(stories).queryAllByRole('link')).toEqual([]);
+    view.rerender(shell({ current: null }));
+    expect(within(sidebar).getByRole('region', { name: `${ptBR.shell.recent} · Histórias` }).textContent).toContain(ptBR.shell.noRecentCampaign);
+
+    // Each of the newer assistants is a chat type as the others: its own "Nova conversa" and its own conversations.
+    for (const [path, name, short, chat] of [
+      ['/character-creation', 'Criação de Personagens', 'Personagens', 'Classe: caçador de relíquias'],
+      ['/monsters', 'Criação de Monstros', 'Monstros', 'Guardião do pântano'],
+      ['/encounters', 'Criação de Encontros', 'Encontros', 'Ponte estreita'],
+    ] as const) {
+      pathname = path;
+      view.rerender(shell({ recents: { ...recents, [path.slice(1)]: { items: [{ id: 'x-1', name: chat }], total: 1 } } }));
+      expect(within(sidebar).getByRole('link', { name: 'Nova conversa' }).getAttribute('href')).toBe(`${path}/new`);
+      expect(within(sidebar).getByRole('link', { name }).getAttribute('aria-current')).toBe('page');
+      const listed = within(within(sidebar).getByRole('region', { name: `${ptBR.shell.recent} · ${short}` })).getAllByRole('link');
+      expect(listed.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([[chat, `${path}/x-1`]]);
+    }
+  });
+
+  it('a conversation started on the page leads "Recentes" at once, until the server lists it', () => {
+    const recents = { questions: { items: [{ id: 'c-1', name: 'Descanso' }], total: 1 } };
+    const view = render(shell({ recents }));
+    const names = () => within(within(screen.getByTestId('sidebar')).getByRole('region', { name: `${ptBR.shell.recent} · Consultas` })).getAllByRole('link').map((link) => link.textContent);
+    act(() => {
+      window.dispatchEvent(new CustomEvent(CONVERSATION_STARTED, { detail: { id: 'c-9', area: 'questions', name: 'Como funciona a iniciativa?' } }));
+      // Another type's new conversation is not of this list; told twice, a conversation is listed once.
+      window.dispatchEvent(new CustomEvent(CONVERSATION_STARTED, { detail: { id: 's-1', area: 'stories', name: 'O cerco' } }));
+      window.dispatchEvent(new CustomEvent(CONVERSATION_STARTED, { detail: { id: 'c-9', area: 'questions', name: 'Como funciona a iniciativa?' } }));
+    });
+    expect(names()).toEqual(['Como funciona a iniciativa?', 'Descanso']);
+    // The server's next list has it: it is listed once, in the server's order.
+    view.rerender(shell({ recents: { questions: { items: [{ id: 'c-9', name: 'Iniciativa' }, { id: 'c-1', name: 'Descanso' }], total: 2 } } }));
+    expect(names()).toEqual(['Iniciativa', 'Descanso']);
+  });
+
+  // Chat sidebar (2026-12-10): the library's pages are rows of the profile menu, and a row of chips on its four lists.
+  it('on a library list, the other three lists are one press away; on any other page that row is absent', () => {
+    pathname = '/systems';
+    const view = render(shell());
+    const row = within(screen.getByRole('main')).getByRole('navigation', { name: ptBR.shell.libraryNav });
+    const links = within(row).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(['Minhas Mesas', 'Sistemas', 'Personagens', 'Meus Arquivos']);
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(LIBRARY_ENTRIES.map((entry) => entry.href));
+    expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Sistemas']);
+    // It comes before the page's own content.
+    expect(row.compareDocumentPosition(screen.getByRole('heading', { name: 'Página' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const path of ['/systems/new', '/systems/0190a0b0-0000-7000-8000-000000000001', '/questions', '/account']) {
+      pathname = path;
+      view.rerender(shell());
+      expect(within(screen.getByRole('main')).queryByRole('navigation', { name: ptBR.shell.libraryNav }), path).toBeNull();
+    }
+  });
+
   it('marks the current entry, and only it, on its page and every page below it (Story 3.1)', () => {
+    // A library page's entry is a row of the profile menu (closed here, so hidden).
+    const marked = () => [...profileMenu().querySelectorAll('a[aria-current="page"]')].map((link) => link.textContent);
     for (const path of ['/systems', '/systems/new', '/systems/0190a0b0-0000-7000-8000-000000000001', '/systems/0190a0b0-0000-7000-8000-000000000001/edit']) {
       pathname = path;
       const { unmount } = render(shell());
-      const current = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
-      expect(current.map((link) => link.textContent), path).toEqual(['Sistemas']);
+      expect(marked(), path).toEqual(['Sistemas']);
+      expect(within(screen.getByTestId('sidebar')).getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page'), path).toEqual([]);
       unmount();
     }
     // A path that only starts with the same letters is another page.
     pathname = '/systemsx';
     render(shell());
+    expect(marked()).toEqual([]);
     expect(screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page')).toEqual([]);
   });
 
@@ -216,6 +334,7 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(regions).toEqual(['skip', 'sidebar', 'context', 'search', 'bar end', 'main']);
     expect(skip.getAttribute('href')).toBe('#content');
     expect(main.id).toBe('content');
+    // The logo, the collapse control, "Nova conversa" and the six chat types.
     expect(visited.filter((place) => place === 'sidebar').length).toBeGreaterThanOrEqual(9);
   });
 
@@ -262,8 +381,8 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(cookieLines).toEqual([]);
 
     // A choice: the link closes the sheet, and the new page (another path) finds it closed.
-    await user.click(screen.getByRole('link', { name: 'Personagens' }));
-    pathname = '/characters';
+    await user.click(screen.getByRole('link', { name: 'Criação de Regras' }));
+    pathname = '/rules';
     view.rerender(shell({ sidebar: 'open' }));
     expect(area().dataset.narrow).toBe('closed');
 
@@ -327,8 +446,8 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(area().dataset.narrow).toBe('open');
     expect(area().dataset.wide).toBe('closed');
     expect(screen.getByRole('main', { hidden: true }).parentElement!.hasAttribute('inert')).toBe(true);
-    await user.click(screen.getByRole('link', { name: 'Meus Arquivos' }));
-    pathname = '/files';
+    await user.click(screen.getByRole('link', { name: 'Criação de Histórias' }));
+    pathname = '/stories';
     view.rerender(shell({ sidebar: 'closed' }));
     expect(area().dataset.narrow).toBe('closed');
     expect(screen.getByRole('main').parentElement!.hasAttribute('inert')).toBe(false);
@@ -343,12 +462,19 @@ describe('the signed-in shell (Story 1.11)', () => {
         expect(button.getAttribute('aria-label')).toBe(name);
         expect(button.textContent).toBe('');
       }
-      expect(screen.getByRole('navigation', { name: messages.shell.navigation })).toBeTruthy();
+      expect(screen.getByRole('navigation', { name: messages.shell.chatTypes })).toBeTruthy();
       expect(screen.getByRole('navigation', { name: messages.shell.context })).toBeTruthy();
-      for (const key of ['questions', 'rules', 'campaigns', 'systems', 'characters', 'files'] as const) {
+      expect(screen.getByRole('region', { name: `${messages.shell.recent} · ${messages.shell.entries.questions}` })).toBeTruthy();
+      for (const key of ['questions', 'rules', 'stories'] as const) {
         expect(screen.getByRole('link', { name: messages.shell.entries[key] })).toBeTruthy();
       }
-      expect(screen.getByRole('button', { name: messages.shell.entries.addFile })).toBeTruthy();
+      // The profile menu's groups and rows, in its closed panel.
+      expect(screen.getByRole('navigation', { name: messages.shell.library, hidden: true })).toBeTruthy();
+      expect(screen.getByRole('region', { name: messages.shell.accountGroup, hidden: true })).toBeTruthy();
+      for (const key of ['campaigns', 'systems', 'characters', 'files'] as const) {
+        expect(screen.getByRole('link', { name: messages.shell.entries[key], hidden: true })).toBeTruthy();
+      }
+      expect(screen.getByRole('button', { name: messages.shell.entries.addFile, hidden: true })).toBeTruthy();
       cleanup();
     }
     expect(en.shell.openMenu).toBe('Open menu');
@@ -423,9 +549,25 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(within(group).getByRole('button', { name: ptBR.preferences.themes.dark }).getAttribute('aria-pressed')).toBe('true');
     expect(within(group).getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('false');
     expect(group.textContent).toContain('Conectado comoMestre_Ana');
-    // Story 8.4: "Conta" opens the Account page; it is the menu's one link for a user who is not an administrator (Story 9.1).
-    expect(within(group).getAllByRole('link')).toHaveLength(1);
-    expect(within(group).getByRole('link', { name: ptBR.shell.accountPage }).getAttribute('href')).toBe('/account');
+    // Chat sidebar (2026-12-10): three groups in order. "Biblioteca": the four library pages, then "Adicionar Arquivo".
+    const library = within(group).getByRole('navigation', { name: ptBR.shell.library });
+    expect(within(library).getByRole('heading', { level: 2, name: ptBR.shell.library })).toBeTruthy();
+    expect(within(library).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Minhas Mesas', '/campaigns'],
+      ['Sistemas', '/systems'],
+      ['Personagens', '/characters'],
+      ['Meus Arquivos', '/files'],
+    ]);
+    expect(within(library).getByRole('button', { name: 'Adicionar Arquivo' }).getAttribute('aria-haspopup')).toBe('dialog');
+    // "Conta": the account's page (Story 8.4), its one link for a user who is not an administrator (Story 9.1), then
+    // the theme and the language.
+    const accountGroup = within(group).getByRole('region', { name: ptBR.shell.accountGroup });
+    expect(within(accountGroup).getAllByRole('link')).toHaveLength(1);
+    expect(within(accountGroup).getByRole('link', { name: ptBR.shell.accountPage }).getAttribute('href')).toBe('/account');
+    expect(accountGroup.contains(within(group).getByRole('button', { name: ptBR.preferences.themes.dark }))).toBe(true);
+    expect(library.compareDocumentPosition(accountGroup) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Then the way out, last.
+    expect(accountGroup.compareDocumentPosition(within(group).getByRole('button', { name: 'Sair' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     await user.keyboard('{Escape}');
     expect(menu.hidden).toBe(true);
@@ -465,24 +607,20 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(menu.hidden).toBe(true);
   });
 
-  it('under 1280px, Esc in a menu open inside the sidebar closes that menu only; the next Esc closes the sidebar', async () => {
+  it('the profile menu\'s "Adicionar Arquivo" closes the menu, opens the guided upload, and Esc gives focus back to the menu\'s button', async () => {
     const user = userEvent.setup();
-    atWidth(1000);
     render(shell());
-    await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
-    expect(area().dataset.narrow).toBe('open');
-    // The campaign switcher under the logo (the logo itself is a link since the usability pass).
-    const switcher = within(screen.getByTestId('sidebar')).getByRole('button', { name: 'First campaign' });
-    await user.click(switcher);
-    expect(switcher.getAttribute('aria-expanded')).toBe('true');
-
+    const account = screen.getByRole('button', { name: 'Conta de Mestre_Ana' });
+    await user.click(account);
+    await user.click(within(profileMenu()).getByRole('button', { name: 'Adicionar Arquivo' }));
+    const modal = screen.getByRole('dialog', { hidden: true }) as HTMLDialogElement;
+    expect(modal.open).toBe(true);
+    // The menu is not left open behind the dialog.
+    expect(profileMenu().hidden).toBe(true);
+    expect(account.getAttribute('aria-expanded')).toBe('false');
     await user.keyboard('{Escape}');
-    expect(switcher.getAttribute('aria-expanded')).toBe('false');
-    expect(document.activeElement).toBe(switcher);
-    expect(area().dataset.narrow).toBe('open');
-
-    await user.keyboard('{Escape}');
-    expect(area().dataset.narrow).toBe('closed');
+    expect(modal.open).toBe(false);
+    expect(document.activeElement).toBe(account);
   });
 
   it('the context bar reads "system › campaign", or says there is no campaign', () => {
@@ -496,7 +634,8 @@ describe('the signed-in shell (Story 1.11)', () => {
     const none = screen.getByRole('navigation', { name: ptBR.shell.context });
     expect(within(none).getByRole('button', { name: ptBR.shell.noCampaign })).toBeTruthy();
     expect(within(none).queryByRole('link', { name: 'Untitled system' })).toBeNull();
-    expect(within(screen.getByTestId('sidebar')).getByRole('button', { name: ptBR.shell.noCampaign })).toBeTruthy();
+    // Chat sidebar (2026-12-10): the switcher is in the bar alone.
+    expect(within(screen.getByTestId('sidebar')).queryByRole('button', { name: ptBR.shell.noCampaign })).toBeNull();
   });
 
   it('Story 3.6: after the campaign, the scope summary opens the scope popover; none without a campaign or a scope', async () => {
@@ -931,6 +1070,7 @@ describe('the shell hands the guided upload its campaign and system (Story 1.14)
           <h1>Página</h1>
         </Shell>,
       );
+      await user.click(screen.getByRole('button', { name: 'Conta de Mestre_Ana' }));
       await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
       const modal = screen.getByRole('dialog', { hidden: true });
       const bytes = new Uint8Array(6000);

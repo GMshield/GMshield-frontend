@@ -611,6 +611,18 @@ export const EXAMPLES = {
     ],
     total: 1,
   },
+  // Contract 1.93.0: every area's latest conversations in one read, for the sidebar's "Recentes": the questions
+  // conversation above, and no other area has one.
+  'GET /api/v1/campaigns/{campaignId}/conversations/recent': {
+    areas: ['questions', 'rules', 'stories', 'character-creation', 'monsters', 'encounters'].map((area) => ({
+      area,
+      items:
+        area === 'questions'
+          ? [{ id: CONVERSATION_ID, area, name: CONVERSATION.name, questions: 2, createdAt: '2026-11-22T12:00:00Z', lastAskedAt: '2026-11-22T12:02:00Z', version: 0 }]
+          : [],
+      total: area === 'questions' ? 1 : 0,
+    })),
+  },
   'GET /api/v1/conversations/{conversationId}': CONVERSATION,
   'PATCH /api/v1/conversations/{conversationId}': { ...CONVERSATION, name: 'Viagem ao norte', version: 1 },
   // Story 5.4 part B: its deletion lists the artifacts saved from it; Story 5.6 part B: one, shared with another

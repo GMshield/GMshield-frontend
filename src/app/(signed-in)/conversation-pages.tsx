@@ -38,10 +38,24 @@ import { sampleNamedTypes } from './systems/[id]/sample';
 import { systemRecordTypes } from './systems/rows';
 
 /**
- * The pages of the two conversation areas, Consultas (`/questions`) and Criação de Regras (`/rules`) (Story 3.10): the
- * area's list of the current campaign's conversations, a new conversation (`/{area}/new`), an opened one
- * (`/{area}/[id]`) and its rename (`/{area}/[id]/edit`). Each area's route files call these with their area.
+ * The pages of the conversation areas, Consultas (`/questions`), Criação de Regras (`/rules`) (Story 3.10) and, from
+ * 2026-12-10, Criação de Histórias (`/stories`), de Personagens (`/character-creation`), de Monstros (`/monsters`) and de
+ * Encontros (`/encounters`): a new conversation (`/{area}/new`), an opened one (`/{area}/[id]`), its rename
+ * (`/{area}/[id]/edit`) and the list of the current campaign's conversations. Each area's route files call these with
+ * their area. Chat sidebar (2026-12-10): the area's own address (`/{area}`), which its sidebar entry leads to, is a new
+ * conversation with its suggestions, and the list of all its conversations is `/{area}/history`, where the sidebar's
+ * "Ver todas" leads; the latest ones are in the sidebar.
  */
+
+/** The list's spoken name and its empty sentence, by area. */
+const LISTS = {
+  questions: { label: 'conversations.listQuestions', empty: 'conversations.emptyQuestions' },
+  rules: { label: 'conversations.listRules', empty: 'conversations.emptyRules' },
+  stories: { label: 'conversations.listStories', empty: 'conversations.emptyStories' },
+  'character-creation': { label: 'conversations.listCharacterCreation', empty: 'conversations.emptyCharacterCreation' },
+  monsters: { label: 'conversations.listMonsters', empty: 'conversations.emptyMonsters' },
+  encounters: { label: 'conversations.listEncounters', empty: 'conversations.emptyEncounters' },
+} as const;
 
 /** A date as a list row shows it: day, short month and year, in the interface's language. */
 function dateOf(value: string, language: Language): string {
@@ -66,7 +80,8 @@ export function conversationListRow(conversation: ConversationSummary, area: Are
 }
 
 /**
- * An area's list (Story 3.10): its title and "Nova conversa" (the one solid pill), then the current campaign's
+ * An area's list (Story 3.10; `/{area}/history` since the chat sidebar): the way back to the area, the title "Todas as
+ * conversas" and "Nova conversa" (the one solid pill), then the current campaign's
  * conversations of the area, the most recently asked first, paged (`?page=`) with the "Exibição" menu. An empty list
  * says so in one sentence, with "Nova conversa". With no campaign, the sentence says one is needed and links to a new
  * campaign. A list that cannot be loaded says why. Story 10.5: while the account's first run is open, the first-run
@@ -84,13 +99,14 @@ export async function conversationListPage(area: Area, searchParams: Promise<Rea
       {t('conversations.new')}
     </PillLink>
   );
-  const header = <PageHeader title={t(`shell.entries.${area}`)} actions={newConversation} />;
+  const back = { href: `/${area}`, label: t(`shell.entries.${area}`) };
+  const header = <PageHeader title={t('conversations.history')} back={back} actions={newConversation} />;
   // The signed-in layout has already sent a visitor without a session to the sign-in screen.
   const current = await currentConversation(token ?? '');
   if (!current.ok && problemFields(current.problem).code === 'request.not_found') {
     return (
       <>
-        <PageHeader title={t(`shell.entries.${area}`)} />
+        <PageHeader title={t('conversations.history')} back={back} />
         <EmptyState icon={area} text={t('conversation.noCampaign')}>
           <PillLink href="/campaigns/new">{t('conversation.newCampaign')}</PillLink>
         </EmptyState>
@@ -114,7 +130,7 @@ export async function conversationListPage(area: Area, searchParams: Promise<Rea
       <>
         {header}
         {/* The sentence's own action is outlined: the header's pill stays the screen's one solid pill. */}
-        <EmptyState icon={area} text={t(area === 'rules' ? 'conversations.emptyRules' : 'conversations.emptyQuestions')}>
+        <EmptyState icon={area} text={t(LISTS[area].empty)}>
           <PillLink href={`/${area}/new`}>{t('conversations.new')}</PillLink>
         </EmptyState>
       </>
@@ -124,9 +140,9 @@ export async function conversationListPage(area: Area, searchParams: Promise<Rea
     <>
       {header}
       <ItemList
-        label={t(area === 'rules' ? 'conversations.listRules' : 'conversations.listQuestions')}
+        label={t(LISTS[area].label)}
         rows={page.rows.map((conversation) => conversationListRow(conversation, area, t, language))}
-        pages={{ paging: page.paging, path: `/${area}` }}
+        pages={{ paging: page.paging, path: `/${area}/history` }}
         icon={area}
         viewKey="conversations"
         view={views.conversations}
@@ -207,6 +223,14 @@ async function savedArtifactNames(token: string, campaignId: string, turns: read
 async function questionUse(token: string): Promise<LimitUse | null> {
   const usage = await accountUsage(token);
   return usage.ok && !usage.data.unlimited ? usage.data.questions : null;
+}
+
+/**
+ * The area's own page (chat sidebar, 2026-12-10), where its sidebar entry and the sign-in lead: a new conversation of
+ * the area, as `/{area}/new` is.
+ */
+export function areaHomePage(area: Area) {
+  return newConversationPage(area);
 }
 
 /**

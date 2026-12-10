@@ -92,3 +92,35 @@
 .form[data-layout='inline'] .segment {
   flex: none;
 }
+
+/*
+ * In the profile menu (chat sidebar, 2026-12-10): one line each, the name on the left and its choices on the right, as
+ * the rows of a settings list are. A legend takes no part in a flex line, so the two float inside their fieldset.
+ */
+.form[data-layout='rows'] {
+  gap: var(--space-2);
+}
+
+.form[data-layout='rows'] .group {
+  display: flow-root;
+}
+
+.form[data-layout='rows'] .legend {
+  float: left;
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-body-size);
+  font-weight: var(--font-nav-weight);
+  line-height: calc(var(--space-touch-target) + 2 * var(--space-1) + 2px);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.form[data-layout='rows'] .segments {
+  float: right;
+  flex-wrap: nowrap;
+}
+
+.form[data-layout='rows'] .segment {
+  padding: 0 var(--space-2);
+}

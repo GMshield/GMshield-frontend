@@ -1,6 +1,6 @@
 /**
- * The landing page's white line drawings (Story 10.1), as in the prototype: a sword, an open book and a few dots.
- * Decorative, drawn in the text colour.
+ * The landing page's line drawings (Story 10.1), as in the prototype: a sword and an open book, on each side of the
+ * closing invitation. Decorative, drawn in the text colour.
  */
 type DrawingProps = { readonly className?: string };
 
@@ -33,17 +33,6 @@ export function OpenBook({ className }: DrawingProps) {
       <path d="M6 103c30-11 62-9 86 9M166 109c-26-13-50-12-68 3M186 20l-20 89" />
       {/* Lines of text. */}
       <path d="M48 34c14-6 26-4 36 4M40 52c16-6 30-4 40 5M33 70c17-6 32-4 43 6M120 36c14-7 26-8 42-4M116 55c14-6 28-7 43-3M112 74c15-5 29-6 44-2" />
-    </svg>
-  );
-}
-
-export function Dots({ className }: DrawingProps) {
-  return (
-    <svg className={className} viewBox="0 0 100 100" fill="currentColor" aria-hidden="true" focusable="false">
-      <circle cx="54" cy="14" r="7" />
-      <circle cx="14" cy="42" r="13" />
-      <circle cx="34" cy="86" r="13" />
-      <circle cx="88" cy="84" r="7" />
     </svg>
   );
 }

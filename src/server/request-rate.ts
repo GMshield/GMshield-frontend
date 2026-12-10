@@ -20,12 +20,16 @@ export const SIGNED_IN_SECTIONS: readonly string[] = [
   'account',
   'administration',
   'campaigns',
+  'character-creation',
   'characters',
+  'encounters',
   'files',
+  'monsters',
   'questions',
   'records',
   'rules',
   'search',
+  'stories',
   'systems',
 ];
 

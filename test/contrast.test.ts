@@ -282,7 +282,7 @@ describe('contrast (WCAG 2.1 AA, 4.5:1)', () => {
   });
 
   it('the landing page (Story 10.1): the same colours in every theme, 4.5:1 on its flat page and on its solid pill', () => {
-    const names = ['canvas', 'text', 'cta-solid', 'cta-solid-text', 'accent', 'glass'].map((name) => `--color-landing-${name}`);
+    const names = ['canvas', 'text', 'text-muted', 'cta-solid', 'cta-solid-text', 'accent', 'glass', 'border', 'panel'].map((name) => `--color-landing-${name}`);
     for (const name of names) {
       expect(new Set(THEMES.map((theme) => ROLES.get(theme)?.get(name))).size, name).toBe(1);
     }
@@ -296,6 +296,18 @@ describe('contrast (WCAG 2.1 AA, 4.5:1)', () => {
     expect(ratio(colour('cta-solid-text'), colour('cta-solid'))).toBeGreaterThanOrEqual(AA);
     expect(ratio(colour('accent'), page)).toBeGreaterThanOrEqual(NON_TEXT);
     expect(PRIMITIVES.get('--landing-canvas')).toBe('#1a1a1a');
+    // Landing refactor (2026-12-10): a card's tone, and on it a square of glass behind an icon. The quieter text (a
+    // paragraph) and the accent as text (a section's label, a step's number, a source's number, an icon) are read on
+    // the page, on a card and on the glass over a card.
+    const panel = over(role('dark', 'landing-panel'), page);
+    const grounds: [string, Rgb][] = [['the page', page], ['a card', panel], ['glass', glass], ['glass on a card', over(role('dark', 'landing-glass'), panel)]];
+    for (const [where, ground] of grounds) {
+      for (const name of ['text', 'text-muted', 'accent']) {
+        expect(ratio(colour(name), ground), `${name} on ${where}`).toBeGreaterThanOrEqual(AA);
+      }
+    }
+    // A card's edge is decoration: the card is told apart by its tone and its place, so the edge has no ratio to keep.
+    expect(ROLES.get('dark')?.get('--color-landing-border')).toBe('color-mix(in srgb, var(--landing-text) 20%, transparent)');
   });
 
   it('the landing page hero (Story 10.1): white text on the picture at full brightness, and on the glass over it', async () => {
@@ -426,9 +438,16 @@ describe('stylesheets', () => {
       // Story 10.1: the landing page.
       ['components/landing/LandingNav.module.css', '.link'],
       ['app/landing.module.css', '.footerLink'],
+      // Landing refactor (2026-12-10): "Ver como funciona", beside the hero's button.
+      ['app/landing.module.css', '.more'],
       // Story 1.11: the shell's controls.
       ['components/Sidebar.module.css', '.entry'],
-      ['components/Sidebar.module.css', '.add'],
+      // Chat sidebar (2026-12-10): "Nova conversa", a recent conversation and "Ver todas" (one rule for both), a row of
+      // the profile menu, and a suggestion's card on a new conversation.
+      ['components/Sidebar.module.css', '.newChat'],
+      ['components/Sidebar.module.css', '.chat,\n.allChats'],
+      ['components/AccountMenu.module.css', '.item'],
+      ['components/conversation/Conversation.module.css', '.example'],
       // Usability pass: the logo is a link home, and the account menu sits in the bar.
       ['components/Sidebar.module.css', '.home'],
       ['components/AccountMenu.module.css', '.trigger'],

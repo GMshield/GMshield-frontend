@@ -7,7 +7,7 @@ import { translator } from '@/messages';
 import type { Preferences } from '@/preferences';
 import type { SidebarState } from '@/sidebar-cookie';
 
-import { AccountMenu } from './AccountMenu';
+import { AccountMenu, AccountMenuLink } from './AccountMenu';
 import accountStyles from './AccountMenu.module.css';
 import { CampaignSwitcher, type CampaignSwitcherLabels, type SwitcherCampaign } from './CampaignSwitcher';
 import { ContextBar } from './ContextBar';
@@ -16,9 +16,9 @@ import { GuideProvider } from './guides/GuideProvider';
 import { GuidesMenu } from './guides/GuidesMenu';
 import { GuidesOpener } from './guides/GuidesOpener';
 import { NamedIcon } from './Icons';
+import { LibraryNav } from './LibraryNav';
 import { NotificationCenter } from './notifications/NotificationCenter';
 import { NotificationsProvider, type NotificationInput } from './notifications/NotificationsProvider';
-import { PillLink } from './PillLink';
 import { PreferencesForm } from './PreferencesForm';
 import { SavedItemsButton, SavedItemsProvider } from './saved/SavedItems';
 import { SavedItemsPanel } from './saved/SavedItemsPanel';
@@ -28,10 +28,12 @@ import { ScopePopoverProvider } from './ScopePopoverContext';
 import { SearchField } from './search/SearchField';
 import styles from './Shell.module.css';
 import { ShellFrame } from './ShellPanel';
-import { ADD_FILE, SIDEBAR_ENTRIES, type EntryKey } from './shell-entries';
+import { CHAT_ENTRIES, LIBRARY_ENTRIES, type ChatEntryKey, type CreationEntryKey, type LibraryEntryKey, type RecentChats } from './shell-entries';
 import { Sidebar } from './Sidebar';
 import { SubmitButton } from './SubmitButton';
 import { SignOutForm } from './SignOutForm';
+import { ActivityPanel } from './uploads/ActivityPanel';
+import { AddFileMenuItem } from './uploads/AddFileMenuItem';
 import { NO_PLACES, type Belonging, type Material } from './uploads/types';
 import { uploadTexts } from './uploads/upload-texts';
 import { UploadsProvider } from './uploads/UploadsProvider';
@@ -55,6 +57,11 @@ export type ShellProps = {
    * when there is no campaign or they could not be read.
    */
   readonly scope?: Scope | null;
+  /**
+   * Each chat type's latest conversations in the current campaign (chat sidebar, 2026-12-10), for the sidebar's
+   * "Recentes"; a type left out has none.
+   */
+  readonly recents?: Readonly<Partial<Record<ChatEntryKey, RecentChats>>>;
   readonly sidebar: SidebarState;
   /**
    * Lines at the top of the main column, one each, in the order given, such as a failure to load the current campaign.
@@ -89,8 +96,8 @@ const IMAGE_SETS = { create: createImageSetAction, replace: replaceSetImageActio
  * (and so in Tab order), and room for one right panel. The main column is centred and never wider than the
  * reading width. Around it, the uploads of this tab (Story 1.14), which go on while the GM moves inside the app.
  * Story 2.7: the grid and its panel slot are `ShellFrame`'s, which a page's source view fills from the browser.
- * Story 3.2: the campaign switcher under the logo and on the context bar's campaign name; picking a campaign makes it
- * current through a Server Action, which refreshes the page.
+ * Story 3.2: the campaign switcher on the context bar's campaign name; picking a campaign makes it current through a
+ * Server Action, which refreshes the page.
  * Usability pass (2026-11-21): the notifications are around everything (their toasts are told from any page and from
  * the uploads), and the bar above the page holds the system and campaign on the left and, on the right, the bell and
  * the account menu (the account, the theme and the language, "Sair").
@@ -103,6 +110,12 @@ const IMAGE_SETS = { create: createImageSetAction, replace: replaceSetImageActio
  * Modernization pass (2026-12-10): the guides. Their state is around everything but the notifications (a guide says
  * in a toast that it started, ended or finished), their menu is the first control at the right end of the bar, and the
  * step under way is drawn over the page (`GuideLayer`).
+ * Chat sidebar (2026-12-10): the sidebar holds the conversations alone (the chat types, "Nova conversa" and the chosen
+ * type's latest conversations). The library's pages are a group of the account menu, now the profile menu, in a
+ * hierarchy of three labelled groups: "Biblioteca" (the tables, the systems, the characters, the files), "Conta" (the
+ * account's page, the administration for an administrator, the theme and the language), then the way out. The files in
+ * progress float at the bottom right of every page, with the guided upload's dialog (`ActivityPanel`); the campaign is
+ * switched in the bar alone.
  */
 export function Shell({
   preferences,
@@ -112,6 +125,7 @@ export function Shell({
   current,
   campaigns = [],
   scope = null,
+  recents,
   sidebar,
   notices = [],
   attention = [],
@@ -130,12 +144,11 @@ export function Shell({
     create: t('shell.newCampaign'),
     sample: t('shell.sampleMark'),
   };
-  const switcher = (placement: 'sidebar' | 'bar') => (
+  const switcher = (
     <CampaignSwitcher
       labels={switcherLabels}
       current={current === null ? null : { id: current.id ?? '', name: current.campaign }}
       campaigns={campaigns}
-      placement={placement}
       action={chooseCampaignAction}
     />
   );
@@ -152,9 +165,11 @@ export function Shell({
         action={changeScopeAction}
       />
     );
-  const entries = Object.fromEntries(
-    [...SIDEBAR_ENTRIES, ADD_FILE].map(({ key }) => [key, t(`shell.entries.${key}`)]),
-  ) as Record<EntryKey, string>;
+  const entries = Object.fromEntries(CHAT_ENTRIES.map(({ key }) => [key, t(`shell.entries.${key}`)])) as Record<ChatEntryKey, string>;
+  const shortEntries = Object.fromEntries(
+    CHAT_ENTRIES.flatMap((entry) => ('creation' in entry ? [[entry.key, t(`shell.shortEntries.${entry.key}`)]] : [])),
+  ) as Record<CreationEntryKey, string>;
+  const library = Object.fromEntries(LIBRARY_ENTRIES.map(({ key }) => [key, t(`shell.entries.${key}`)])) as Record<LibraryEntryKey, string>;
   return (
     <NotificationsProvider language={preferences.language}>
       <GuideProvider language={preferences.language}>
@@ -172,13 +187,19 @@ export function Shell({
                     home: t('shell.home'),
                     openMenu: t('shell.openMenu'),
                     closeMenu: t('shell.closeMenu'),
-                    navigation: t('shell.navigation'),
-                    currentCampaign: t('shell.currentCampaign'),
+                    navigation: t('shell.chatTypes'),
                     entries,
+                    creation: t('shell.creation'),
+                    shortEntries,
+                    newChat: t('conversations.new'),
+                    recent: t('shell.recent'),
+                    noRecent: t('shell.noRecent'),
+                    noCampaign: t('shell.noRecentCampaign'),
+                    allChats: t('shell.allChats'),
                   }}
-                  campaign={switcher('sidebar')}
+                  recents={recents}
+                  hasCampaign={current !== null}
                   initialState={sidebar}
-                  trayRows={trayRows}
                 />
                 <div className={styles.column} data-behind-sidebar="" data-behind-panel="">
                   <div className={styles.bar}>
@@ -186,7 +207,7 @@ export function Shell({
                       label={t('shell.context')}
                       current={current}
                       none={t('shell.noCampaign')}
-                      switcher={switcher('bar')}
+                      switcher={switcher}
                       scope={scopePopover}
                       search={
                         <SearchField
@@ -204,34 +225,67 @@ export function Shell({
                           <span className={accountStyles.accountLabel}>{t('shell.signedInLabel')}</span>
                           <span className={accountStyles.accountName}>{username}</span>
                         </p>
-                        <p className={accountStyles.accountLink}>
-                          <PillLink href="/account">
-                            <NamedIcon name="characters" size={18} />
-                            {t('shell.accountPage')}
-                          </PillLink>
-                        </p>
-                        {administrator ? (
-                          <p className={accountStyles.accountLink}>
-                            <PillLink href="/administration">
-                              <NamedIcon name="settings" size={18} />
-                              {t('shell.administration')}
-                            </PillLink>
-                          </p>
-                        ) : null}
-                        {!administrator && administrationNeedsGoogle ? (
-                          <p className={accountStyles.accountNote}>{t('shell.administrationNeedsGoogle')}</p>
-                        ) : null}
+                        {/* The library: the pages that left the sidebar, in the order they had there. */}
+                        <nav className={accountStyles.group} aria-labelledby="profile-menu-library">
+                          <h2 id="profile-menu-library" className={accountStyles.groupTitle}>
+                            {t('shell.library')}
+                          </h2>
+                          <ul className={accountStyles.items}>
+                            {LIBRARY_ENTRIES.map(({ key, href }) => (
+                              <li key={key}>
+                                <AccountMenuLink href={href} guide={`nav-${key}`}>
+                                  <NamedIcon name={key} size={20} />
+                                  {library[key]}
+                                </AccountMenuLink>
+                              </li>
+                            ))}
+                            {/* Not a page: it opens the guided upload, from any page. */}
+                            <li>
+                              <AddFileMenuItem>
+                                <NamedIcon name="plus" size={20} />
+                                {t('shell.entries.addFile')}
+                              </AddFileMenuItem>
+                            </li>
+                          </ul>
+                        </nav>
+                        {/* The account: its page, the administration, then how the interface looks and speaks. */}
+                        <section className={accountStyles.group} aria-labelledby="profile-menu-account">
+                          <h2 id="profile-menu-account" className={accountStyles.groupTitle}>
+                            {t('shell.accountGroup')}
+                          </h2>
+                          <ul className={accountStyles.items}>
+                            <li>
+                              <AccountMenuLink href="/account">
+                                <NamedIcon name="account" size={20} />
+                                {t('shell.accountPage')}
+                              </AccountMenuLink>
+                            </li>
+                            {administrator ? (
+                              <li>
+                                <AccountMenuLink href="/administration">
+                                  <NamedIcon name="settings" size={20} />
+                                  {t('shell.administration')}
+                                </AccountMenuLink>
+                              </li>
+                            ) : null}
+                          </ul>
+                          {!administrator && administrationNeedsGoogle ? (
+                            <p className={accountStyles.accountNote}>{t('shell.administrationNeedsGoogle')}</p>
+                          ) : null}
+                          <div className={accountStyles.preferences}>
+                            <PreferencesForm theme={preferences.theme} language={preferences.language} layout="rows" />
+                          </div>
+                        </section>
                         {/* A phone only (CSS): the bar there has no room for the guides' own button. */}
                         <p className={`${accountStyles.accountLink} ${accountStyles.phoneOnly}`}>
                           <GuidesOpener>
-                            <NamedIcon name="help" size={18} />
+                            <NamedIcon name="help" size={20} />
                             {t('guides.title')}
                           </GuidesOpener>
                         </p>
-                        <PreferencesForm theme={preferences.theme} language={preferences.language} />
                         <SignOutForm className={accountStyles.signOut}>
                           <SubmitButton>
-                            <NamedIcon name="signOut" size={18} />
+                            <NamedIcon name="signOut" size={20} />
                             {t('shell.signOut')}
                           </SubmitButton>
                         </SignOutForm>
@@ -240,10 +294,14 @@ export function Shell({
                   </div>
                   <main id="content" className={styles.main}>
                     {notices}
+                    {/* On the library's four lists alone: the way to the other three. */}
+                    <LibraryNav label={t('shell.libraryNav')} entries={library} />
                     {children}
                   </main>
                 </div>
                 <SavedItemsPanel language={preferences.language} action={openSavedAnswerAction} />
+                {/* Inside the frame: the tray stands beside an open right panel (its track, `--panel-track`). */}
+                <ActivityPanel rows={trayRows} />
               </ShellFrame>
             </SavedItemsProvider>
           </ScopePopoverProvider>

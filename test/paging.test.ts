@@ -379,10 +379,16 @@ describe('one thing scrolls at a time', () => {
 
   it('a menu floats over what is under it: the campaign switcher never pushes the navigation down', () => {
     const switcher = css('components/CampaignSwitcher.module.css');
-    // One rule for the sidebar and the bar: the list is out of the flow, under its button.
+    // The list is out of the flow, under its button (in the bar alone since the chat sidebar, 2026-12-10).
     expect(every(switcher, '.panel')).toMatch(/position: absolute;[\s\S]*top: 100%/);
-    expect(rule(switcher, '.sidebar .panel')).toMatch(/right: 0/);
+    expect(switcher).not.toMatch(/\.sidebar/);
     expect(switcher).not.toMatch(/\.bar \.panel \{[^}]*position:/);
+    // The files in progress float too, over the page's bottom right corner, clear of the composer and of a right panel.
+    const tray = rule(css('components/uploads/Uploads.module.css'), '.tray');
+    expect(tray).toMatch(/position: fixed;/);
+    expect(tray).toMatch(/right: calc\(var\(--panel-track, 0px\) \+ var\(--space-6\)\)/);
+    expect(tray).toMatch(/bottom: calc\(var\(--dock-room, 0px\) \+ var\(--space-6\)\)/);
+    expect(tray).toMatch(/z-index: var\(--layer-activity\)/);
   });
 
   it('a closed sidebar is opened from a menu button at the top left, in the bar, at every width', () => {

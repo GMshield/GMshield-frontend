@@ -13,7 +13,7 @@ export type PreferencesFormProps = Preferences & {
    * `stack` (the default): each group under its label, for the account menu. `inline`: the two groups side by side
    * with their labels spoken and not shown, for the top of the sign-in screen.
    */
-  readonly layout?: 'stack' | 'inline';
+  readonly layout?: 'stack' | 'inline' | 'rows';
   /** The language alone, for the landing page, which looks the same in every theme (Story 10.1). */
   readonly languageOnly?: boolean;
 };

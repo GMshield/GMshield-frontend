@@ -8,12 +8,13 @@ import { Notice } from '@/components/Notice';
 import { PendingRollsSync } from '@/components/PendingRollsSync';
 import { RateGate } from '@/components/RateGate';
 import { Shell } from '@/components/Shell';
+import { NO_RECENT_CHATS, RECENT_CHATS, type ChatEntryKey, type RecentChats } from '@/components/shell-entries';
 import { SpendingNotice } from '@/components/SpendingNotice';
 import { errorText, problemFields, translator } from '@/messages';
 import { currentPreferences, currentSidebar } from '@/preferences';
 import { RequestRateError, rateRefusal, rateWaitOf, type RateRefusal } from '@/request-rate';
 import { requestAccount } from '@/server/accounts';
-import { currentConversation } from '@/server/conversations';
+import { AREAS, currentConversation, recentConversations } from '@/server/conversations';
 import { shownIncidentNotice } from '@/server/incident-notice';
 import { currentCampaign, getCampaignScope, listAllCampaigns, listAllSystems } from '@/server/library';
 import { listMaterials, TRAY_STATES } from '@/server/materials';
@@ -78,6 +79,10 @@ import { systemLabel } from './campaigns/rows';
  * Story 10.2: an account on an older version of the terms is asked on `/accept-terms` before any page but Account, which
  * opens without the shell ({@link AccountOnly}), so that its data can be exported and the account deleted.
  *
+ * Chat sidebar (2026-12-10): each chat type's latest conversations in the current campaign are read here, beside its
+ * scope, for the sidebar's "Recentes". A Server Action that renames or deletes a conversation renders the layout again,
+ * and so does the files' refresh; a conversation started on the page is added by the sidebar itself until then.
+ *
  * Story 10.3: the security-incident notice an administrator published is read here for every account and shown above
  * the other notices, in the Account-only mode too; {@link IncidentNotice} keeps it current and it cannot be closed. When
  * it cannot be read there is no such line, and the page still renders.
@@ -91,11 +96,36 @@ const IN_MOTION: ReadonlySet<string> = new Set(['uploading', 'waiting', 'process
 /** The one page an account opens before accepting the terms again (Story 10.2). */
 const ACCOUNT_PATH = '/account';
 
+/** No conversation of any chat type: an account without a campaign. */
+const NO_RECENTS = Object.fromEntries(AREAS.map((area) => [area, NO_RECENT_CHATS])) as Readonly<Record<ChatEntryKey, RecentChats>>;
+
+/**
+ * Each chat type's latest conversations in the campaign (chat sidebar, 2026-12-10), for the sidebar's "Recentes", and
+ * how many the type has: one read for all the types. When it cannot be read every list is empty, and the page still
+ * renders; a type the answer leaves out is empty too.
+ */
+async function recentChats(token: string, campaignId: string): Promise<Readonly<Record<ChatEntryKey, RecentChats>>> {
+  const read = await recentConversations(token, campaignId, RECENT_CHATS);
+  if (!read.ok) {
+    return NO_RECENTS;
+  }
+  return Object.fromEntries(
+    AREAS.map((area) => {
+      const found = read.data.areas.find((one) => one.area === area);
+      return [area, found === undefined ? NO_RECENT_CHATS : { items: found.items.map(({ id, name }) => ({ id, name })), total: found.total }];
+    }),
+  ) as Record<ChatEntryKey, RecentChats>;
+}
+
 /** Everything the shell reads, side by side. */
 function layoutReads(token: string) {
   return Promise.all([
     requestAccount(token),
-    currentCampaign(token).then(async (found) => [found, found.ok ? await getCampaignScope(token, found.data.id) : null] as const),
+    currentCampaign(token).then(async (found) =>
+      found.ok
+        ? ([found, ...(await Promise.all([getCampaignScope(token, found.data.id), recentChats(token, found.data.id)]))] as const)
+        : ([found, null, NO_RECENTS] as const),
+    ),
     listMaterials(token, TRAY_STATES, { limit: 50 }),
     currentConversation(token),
     listAllCampaigns(token),
@@ -121,7 +151,7 @@ export default async function SignedInLayout({ children }: { readonly children: 
   if (!Array.isArray(reads)) {
     return <RateGate refused={reads} language={preferences.language} />;
   }
-  const [account, [campaign, scope], materials, conversation, campaigns, systems, until, shownIncident] = reads;
+  const [account, [campaign, scope, recents], materials, conversation, campaigns, systems, until, shownIncident] = reads;
   const incident = (
     <IncidentNotice
       key="incident"
@@ -225,6 +255,7 @@ export default async function SignedInLayout({ children }: { readonly children: 
         current={current}
         campaigns={choices}
         scope={scope?.ok ? scope.data : null}
+        recents={recents}
         sidebar={sidebar}
         notices={notices}
         attention={attention}

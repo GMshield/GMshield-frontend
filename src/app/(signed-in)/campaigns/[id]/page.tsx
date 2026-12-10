@@ -19,7 +19,7 @@ import { currentPreferences, currentViews } from '@/preferences';
 import { isRecordTypeKey, typeLabel } from '@/record-types';
 import { requestAccount } from '@/server/accounts';
 import { artifactsPage, itemsPage, type ArtifactSummary, type ArtifactTypeCount } from '@/server/artifacts';
-import { AREAS, listConversations } from '@/server/conversations';
+import { AREAS, recentConversations } from '@/server/conversations';
 import { campaignDeletion, currentCampaign, getCampaign, getCampaignScope, type Scope } from '@/server/library';
 import { shieldsPage, type Shield } from '@/server/shields';
 import type { ListPage } from '@/server/list-page';
@@ -79,8 +79,8 @@ function scopeText(scope: Scope | null, language: Language, t: Translate): strin
  * - scope (Story 3.6): the scope controls inline, the same as the context bar's popover ({@link ScopeControls}): the
  *   three tier switches, the materials of each tier that is on with a switch each, and the model-knowledge switch (disabled until
  *   Story 3.8); a press saves at once. When the scope cannot be read, a notice says why;
- * - conversations: from Story 3.10 one row per area (Consultas, Criação de Regras) with how many conversations the
- *   campaign has there and "Abrir", which makes the campaign current and opens that area's list (for an archived
+ * - conversations: from Story 3.10 one row per area (Consultas and the creation assistants: Regras, Histórias,
+ *   Personagens, Monstros, Encontros) with how many conversations the campaign has there and "Abrir", which makes the campaign current and opens that area's list (for an archived
  *   campaign, which cannot be current, a sentence asks to restore it instead); one sentence when it has none in either.
  * - artifacts (Story 5.1): the campaign's artifacts, newest first, paged (`?page=`, rows a page from the "Exibição"
  *   menu), each opening its page and named by its name with its record type under it; the type chips ("Todos", then
@@ -139,9 +139,8 @@ export default async function CampaignPage({
   const type = typeof query.type === 'string' && isRecordTypeKey(query.type) ? query.type : null;
   const q = tab === 'items' ? queryOf(query.q) : '';
   const [areas, scope, artifacts, recordTypes, shields, items, account] = await Promise.all([
-    tab === 'conversations'
-      ? Promise.all(AREAS.map(async (area) => ({ area, list: await listConversations(token ?? '', campaignId, area, { limit: 1 }) })))
-      : null,
+    // Every area's count in one read (contract 1.93.0); the conversations themselves are not shown here.
+    tab === 'conversations' ? recentConversations(token ?? '', campaignId, 1) : null,
     // Story 7.2: the encyclopedia's empty sentences name the scope it searched.
     tab === 'scope' || tab === 'items' ? getCampaignScope(token ?? '', campaignId) : null,
     tab === 'artifacts' ? artifactsPage(token ?? '', campaignId, type, pageParam(query.page), views.artifacts.size) : null,
@@ -152,8 +151,7 @@ export default async function CampaignPage({
     // Story 7.2: a custom item's detail names its author, the session's GM ("por {username}"); the layout read it too.
     tab === 'items' ? requestAccount(token ?? '') : null,
   ]);
-  const refused = areas?.map(({ list }) => list).find((list) => !list.ok);
-  const counted = areas?.map(({ area, list }) => ({ area, total: list.ok ? list.data.total : 0 })) ?? [];
+  const counted = AREAS.map((area) => ({ area, total: areas?.ok ? (areas.data.areas.find((one) => one.area === area)?.total ?? 0) : 0 }));
   return (
     <>
       <PageHeader
@@ -261,8 +259,8 @@ export default async function CampaignPage({
       ) : (
         <Notice status="danger" language={language} message={errorText(scope.problem, language)} dismissible={false} />
       )}
-      {areas === null ? null : refused !== undefined && !refused.ok ? (
-        <Notice status="danger" language={language} message={errorText(refused.problem, language)} dismissible={false} />
+      {areas === null ? null : !areas.ok ? (
+        <Notice status="danger" language={language} message={errorText(areas.problem, language)} dismissible={false} />
       ) : counted.every(({ total }) => total === 0) ? (
         <EmptyState icon="questions" text={t('campaigns.page.noConversation')} />
       ) : (

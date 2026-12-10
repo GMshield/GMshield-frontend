@@ -32,6 +32,13 @@ const { uploadTexts } = await import('@/components/uploads/upload-texts');
 const { NO_PLACES } = await import('@/components/uploads/types');
 const { default: QuestionsPage } = await import('@/app/(signed-in)/questions/page');
 const { default: RulesPage } = await import('@/app/(signed-in)/rules/page');
+const { default: StoriesPage } = await import('@/app/(signed-in)/stories/page');
+const { default: CharacterCreationPage } = await import('@/app/(signed-in)/character-creation/page');
+const { default: MonstersPage } = await import('@/app/(signed-in)/monsters/page');
+const { default: EncountersPage } = await import('@/app/(signed-in)/encounters/page');
+const { default: QuestionsHistoryPage } = await import('@/app/(signed-in)/questions/history/page');
+const { default: RulesHistoryPage } = await import('@/app/(signed-in)/rules/history/page');
+const { default: StoriesHistoryPage } = await import('@/app/(signed-in)/stories/history/page');
 const { default: NewRulesConversationPage } = await import('@/app/(signed-in)/rules/new/page');
 const { default: QuestionsConversationPage } = await import('@/app/(signed-in)/questions/[id]/page');
 const { default: RulesConversationPage } = await import('@/app/(signed-in)/rules/[id]/page');
@@ -147,7 +154,7 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-describe('each area lists its conversations (Story 3.10)', () => {
+describe('each area lists its conversations on its history page (Story 3.10; chat sidebar, 2026-12-10)', () => {
   it('Consultas lists only the questions conversations, most recently asked first, with "Nova conversa" and a pager', async () => {
     const server = await useBackend({
       'GET /api/v1/conversations/current': CURRENT,
@@ -163,12 +170,14 @@ describe('each area lists its conversations (Story 3.10)', () => {
       },
     });
 
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsHistoryPage({ searchParams: query() }));
 
     // Only the questions area is asked for, of the current campaign, with the session.
     expect(calls(server)).toContain(`GET /api/v1/campaigns/${CAMPAIGN}/conversations?area=questions&limit=10`);
     expect(server.calls.at(-1)?.headers['x-session-token']).toBe(SESSION);
-    expect(html).toContain(`<h1`);
+    // The title says what the list is, and the way back leads to the area: its new conversation.
+    expect(html).toMatch(new RegExp(`<h1[^>]*>${ptBR.conversations.history}</h1>`));
+    expect(linkTo(html, '/questions')).not.toBe('');
     expect(html).toContain(ptBR.shell.entries.questions);
     expect(solids(html)).toEqual([ptBR.conversations.new]);
     expect(linkTo(html, '/questions/new')).toContain('data-variant="solid"');
@@ -193,7 +202,7 @@ describe('each area lists its conversations (Story 3.10)', () => {
       },
     });
 
-    const html = renderToStaticMarkup(await RulesPage({ searchParams: query({ page: '2' }) }));
+    const html = renderToStaticMarkup(await RulesHistoryPage({ searchParams: query({ page: '2' }) }));
 
     expect(calls(server)).toContain(`GET /api/v1/campaigns/${CAMPAIGN}/conversations?area=rules&limit=10&offset=10`);
     expect(html).toContain(en.shell.entries.rules);
@@ -201,8 +210,9 @@ describe('each area lists its conversations (Story 3.10)', () => {
     expect(linkTo(html, '/rules/new')).not.toBe('');
     expect(html).toContain(`href="/rules/${RULES_ID}"`);
     expect(html).toContain('2 questions · last on Nov 22, 2026');
-    // The pager names the page, and leads back to the first one.
-    expect(html).toContain('href="/rules"');
+    // The pager names the page, and leads back to the first one, on the history's own address.
+    expect(html).toContain('href="/rules/history"');
+    expect(html).not.toContain('href="/rules?');
   });
 
   it('an empty list says so in one sentence with "Nova conversa"; with no campaign it offers a new campaign', async () => {
@@ -210,7 +220,7 @@ describe('each area lists its conversations (Story 3.10)', () => {
       'GET /api/v1/conversations/current': CURRENT,
       'GET /api/v1/campaigns/0190a0b0-0000-7000-8000-000000000002/conversations?area=rules&limit=10': { status: 200, body: { items: [], total: 0 } },
     });
-    let html = renderToStaticMarkup(await RulesPage({ searchParams: query() }));
+    let html = renderToStaticMarkup(await RulesHistoryPage({ searchParams: query() }));
     expect(html).toContain(ptBR.conversations.emptyRules);
     // One solid pill, in the header; the sentence's own "Nova conversa" is outlined.
     expect(solids(html)).toEqual([ptBR.conversations.new]);
@@ -219,7 +229,7 @@ describe('each area lists its conversations (Story 3.10)', () => {
     await backend!.close();
 
     await useBackend({ 'GET /api/v1/conversations/current': problem(404, 'request.not_found') });
-    html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    html = renderToStaticMarkup(await QuestionsHistoryPage({ searchParams: query() }));
     expect(html).toContain(ptBR.conversation.noCampaign);
     expect(html).toContain('href="/campaigns/new"');
     expect(html).not.toContain('href="/questions/new"');
@@ -231,14 +241,14 @@ describe('each area lists its conversations (Story 3.10)', () => {
       'GET /api/v1/conversations/current': CURRENT,
       'GET /api/v1/campaigns/0190a0b0-0000-7000-8000-000000000002/conversations?area=questions&limit=10': problem(503, 'server.unavailable'),
     });
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsHistoryPage({ searchParams: query() }));
     expect(html).toContain('O serviço está indisponível agora. Tente de novo em instantes.');
     expect(solids(html)).toEqual([ptBR.conversations.new]);
   });
 });
 
 describe('a new and an opened conversation (Story 3.10)', () => {
-  it('a new conversation of Criação de Regras shows its heading, its three examples and the way back, and no name', async () => {
+  it('a new conversation of Criação de Regras shows its heading and its three examples, and no name or way back', async () => {
     await useBackend({ 'GET /api/v1/conversations/current': CURRENT, [REVIEW]: NO_REVIEW });
 
     const html = inShell(await NewRulesConversationPage());
@@ -247,10 +257,93 @@ describe('a new and an opened conversation (Story 3.10)', () => {
     for (const example of Object.values(ptBR.conversation.examples.rules)) {
       expect(html).toContain(`>${example}</button>`);
     }
-    expect(html).toContain('href="/rules"');
-    expect(html).toContain(`>${ptBR.shell.entries.rules}</a>`);
+    // Chat sidebar (2026-12-10): a new conversation has no top line; the sidebar marks its type and lists the others.
+    expect(html).not.toContain('href="/rules/history"');
+    expect(html).not.toContain(`>${ptBR.shell.entries.rules}</a>`);
     expect(html).not.toContain(ptBR.conversation.rename);
     expect(html).toContain('<textarea');
+  });
+
+  it("an area's own address is a new conversation of it, with its suggestions (chat sidebar, 2026-12-10)", async () => {
+    const server = await useBackend({ 'GET /api/v1/conversations/current': CURRENT, [REVIEW]: NO_REVIEW });
+
+    const questions = inShell(await QuestionsPage());
+    expect(questions).toContain(ptBR.conversation.intro.title);
+    for (const example of Object.values(ptBR.conversation.examples.questions)) {
+      expect(questions).toContain(`>${example}</button>`);
+    }
+    expect(questions).toContain('<textarea');
+    expect(questions).toContain('data-guide="suggestions"');
+
+    const rules = inShell(await RulesPage());
+    expect(rules).toContain(ptBR.conversation.intro.rulesTitle);
+
+    // No list is read for it: the sidebar holds the latest conversations.
+    expect(calls(server).filter((call) => call.includes('/conversations?'))).toEqual([]);
+  });
+
+  it('Criação de Histórias opens on the six preparation steps, numbered, each with its question (2026-12-10)', async () => {
+    await useBackend({ 'GET /api/v1/conversations/current': CURRENT, [REVIEW]: NO_REVIEW });
+
+    const html = inShell(await StoriesPage());
+
+    expect(html).toContain(ptBR.conversation.intro.storiesTitle);
+    expect(html).toMatch(new RegExp(`<ol[^>]*data-guide="suggestions"[^>]*aria-label="${ptBR.conversation.intro.steps}"`));
+    const steps = Object.keys(ptBR.conversation.steps) as (keyof typeof ptBR.conversation.steps)[];
+    expect(steps).toEqual(['problem', 'antagonist', 'challenge', 'world', 'paths', 'places']);
+    let from = 0;
+    steps.forEach((step, index) => {
+      // In Dalton's order, each named and numbered, then its question.
+      const at = html.indexOf(`${index + 1} · </span>${ptBR.conversation.steps[step]}`, from);
+      expect(at).toBeGreaterThan(from);
+      expect(html).toContain(ptBR.conversation.examples.stories[step]);
+      from = at;
+    });
+    // No switch between asking and creating: the intro says a request to create gets a draft.
+    expect(html).toContain(ptBR.conversation.intro.auto);
+    expect(html).not.toContain('aria-pressed');
+    expect(html).toContain(`placeholder="${ptBR.conversation.composer.placeholders.stories}"`);
+  });
+
+  it('the assistants for characters, monsters and encounters each open on their own intro, suggestions and placeholder (2026-12-10)', async () => {
+    await useBackend({ 'GET /api/v1/conversations/current': CURRENT, [REVIEW]: NO_REVIEW });
+
+    for (const [page, area, intro] of [
+      [CharacterCreationPage, 'character-creation', 'characters'],
+      [MonstersPage, 'monsters', 'monsters'],
+      [EncountersPage, 'encounters', 'encounters'],
+    ] as const) {
+      const html = inShell(await page());
+      expect(html).toContain(ptBR.conversation.intro[`${intro}Title`]);
+      expect(html).toContain(ptBR.conversation.intro[`${intro}Text`]);
+      expect(html).toContain(ptBR.conversation.intro.auto);
+      expect(html).toMatch(new RegExp(`<ul[^>]*data-guide="suggestions"[^>]*aria-label="${ptBR.conversation.intro.examples}"`));
+      for (const example of Object.values(ptBR.conversation.examples[area])) {
+        expect(html).toContain(`>${example}</button>`);
+      }
+      expect(html).toContain(`placeholder="${ptBR.conversation.composer.placeholders[area]}"`);
+      expect(html).not.toContain('aria-pressed');
+    }
+    // Criação de Regras answers only: it says nothing about drafts.
+    expect(inShell(await RulesPage())).not.toContain(ptBR.conversation.intro.auto);
+  });
+
+  it("the stories' history lists the stories area alone", async () => {
+    const server = await useBackend({
+      'GET /api/v1/conversations/current': CURRENT,
+      'GET /api/v1/campaigns/0190a0b0-0000-7000-8000-000000000002/conversations?area=stories&limit=10': {
+        status: 200,
+        body: { items: [summary(SECOND, 'O cerco de Vila Rasa', 2, '2026-12-09T09:00:00Z', 'stories')], total: 1 },
+      },
+    });
+
+    const html = renderToStaticMarkup(await StoriesHistoryPage({ searchParams: query() }));
+
+    expect(calls(server)).toContain(`GET /api/v1/campaigns/${CAMPAIGN}/conversations?area=stories&limit=10`);
+    expect(html).toContain(`href="/stories/${SECOND}"`);
+    expect(html).toContain(`aria-label="${ptBR.conversations.listStories}"`);
+    expect(linkTo(html, '/stories')).not.toBe('');
+    expect(linkTo(html, '/stories/new')).toContain('data-variant="solid"');
   });
 
   it('an opened conversation shows its stored turns with their references, its name and "Renomear"', async () => {
@@ -271,7 +364,8 @@ describe('a new and an opened conversation (Story 3.10)', () => {
     expect(html).toContain('Fabricar itens');
     expect(linkTo(html, `/rules/${RULES_ID}/edit`)).not.toBe('');
     expect(html).toContain(`>${ptBR.conversation.rename}</a>`);
-    expect(html).toContain('href="/rules"');
+    // The way back leads to all of the area's conversations (chat sidebar, 2026-12-10).
+    expect(linkTo(html, '/rules/history')).not.toBe('');
     // A conversation with turns shows no intro and no examples.
     expect(html).not.toContain('Que regra você quer criar?');
   });

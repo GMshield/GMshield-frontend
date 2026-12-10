@@ -12,35 +12,138 @@
   border: 0;
 }
 
-/* --- the tray, above "Adicionar Arquivo" --- */
+/* --- the tray: a panel floating at the bottom right while files are in progress (chat sidebar, 2026-12-10) --- */
+
+/* The tray's place in the shell: no box of its own (the tray floats), only what makes it inert with the page. */
+.trayHost {
+  display: contents;
+}
 
 .tray {
-  flex: none;
+  position: fixed;
+  right: calc(var(--panel-track, 0px) + var(--space-6));
+  bottom: calc(var(--dock-room, 0px) + var(--space-6));
+  z-index: var(--layer-activity);
+  display: flex;
+  flex-direction: column;
+  width: min(22rem, calc(100vw - 2 * var(--space-4)));
   margin: 0;
   padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+  color: var(--color-text);
+}
+
+/*
+ * Folded: a files mark, the count and the control that opens it, narrow enough for the margin right of the reading
+ * column, so it covers nothing of a conversation on a laptop's window. The sentence stays for a screen reader.
+ */
+.tray[data-folded] {
+  width: auto;
+}
+
+.trayMark {
+  display: none;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+}
+
+.tray[data-folded] .trayMark {
+  display: inline-flex;
+}
+
+.tray[data-folded] .trayLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tray[data-folded] .trayHead {
+  padding-left: var(--space-3);
+}
+
+/* A phone: across the window's width, above the composer; folded, its mark alone at the right. */
+@media (max-width: 767px) {
+  .tray {
+    right: var(--space-3);
+    left: var(--space-3);
+    bottom: calc(var(--dock-room, 0px) + var(--space-3));
+    width: auto;
+  }
+
+  .tray[data-folded] {
+    left: auto;
+  }
+}
+
+/* The header: how many files are in progress, and the control that folds the rows away. */
+.trayHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+  background-color: var(--color-surface-active);
 }
 
 .trayLabel {
-  margin: 0 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-meta-size);
-  font-weight: var(--font-meta-weight);
-  line-height: var(--font-meta-line-height);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  margin: 0;
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+}
+
+.trayFold {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-touch-target);
+  height: var(--space-touch-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.trayFold:hover {
+  background-color: var(--color-hover);
+}
+
+.trayFold svg {
+  transition: transform var(--motion-fade) ease-out;
+}
+
+.tray[data-folded] .trayFold svg {
+  transform: rotate(180deg);
 }
 
 .rows {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  max-height: 17rem;
+  max-height: min(17rem, calc(100dvh - var(--dock-room, 0px) - var(--height-bar) - 2 * var(--space-touch-target)));
   margin: 0;
-  padding: 0;
+  padding: var(--space-3);
   overflow-y: auto;
   list-style: none;
   scrollbar-width: thin;
   scrollbar-color: var(--color-field-border) transparent;
+}
+
+.rows[hidden] {
+  display: none;
 }
 
 /* One file on its way: a small card, its name over its state, then its progress. */
