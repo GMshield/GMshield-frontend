@@ -4,7 +4,7 @@ import { translator, type Language } from '@/messages';
 import styles from './AccountDeleteCard.module.css';
 import { AccountDeleteDialog, type AccountDeletionCounts } from './AccountDeleteDialog';
 import { Card } from './PageHeader';
-import { PillButton } from './PillButton';
+import { SubmitButton } from './SubmitButton';
 
 export type AccountDeleteCardProps = {
   /**
@@ -34,9 +34,9 @@ export function AccountDeleteCard({ confirm, startAction, deleteAction, language
         <p className={styles.lead}>{t('account.delete.exportFirst')}</p>
         <p className={styles.lead}>{t('account.delete.reauthenticateLead')}</p>
         <form action={startAction} className={styles.form}>
-          <PillButton type="submit" variant="danger" data-account-delete="">
+          <SubmitButton variant="danger" data-account-delete="">
             {t('account.delete.start')}
-          </PillButton>
+          </SubmitButton>
         </form>
       </div>
       {confirm === undefined ? null : (

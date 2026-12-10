@@ -61,10 +61,10 @@ describe('the layout, the sign-in screen and the public pages', () => {
     }
   });
 
-  it('first visit: the illustrated theme and the browser language', async () => {
+  it('first visit: the dark theme and the browser language', async () => {
     acceptLanguage = 'en-US';
     const props = await renderLayout();
-    expect(props['data-theme']).toBe('illustrated');
+    expect(props['data-theme']).toBe('dark');
     expect(props.lang).toBe('en');
   });
 
@@ -81,7 +81,7 @@ describe('the layout, the sign-in screen and the public pages', () => {
     acceptLanguage = 'en';
     cookieJar = { '__Host-gmshield-theme': '<script>', '__Host-gmshield-lang': 'fr' };
     const props = await renderLayout();
-    expect(props['data-theme']).toBe('illustrated');
+    expect(props['data-theme']).toBe('dark');
     expect(props.lang).toBe('en');
   });
 

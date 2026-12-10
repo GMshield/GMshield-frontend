@@ -32,6 +32,8 @@ export type ConfirmationDialogProps = {
    * ignores presses, so it stays inside the Tab trap. Absent: it can always be pressed.
    */
   readonly confirmDisabled?: boolean;
+  /** Modernization pass (2026-12-10): what the confirmation started is still running; it turns and says it is busy. */
+  readonly confirmPending?: boolean;
   /**
    * Story 5.7 part B: what the confirmation does. `danger` (the default) removes something and is filled in the danger
    * colour; `solid` is a confirmation that removes nothing (an export), filled in the text colour.
@@ -59,6 +61,7 @@ export function ConfirmationDialog({
   onCancel,
   children,
   confirmDisabled = false,
+  confirmPending = false,
   confirmTone = 'danger',
   confirmDescribedBy,
   secondary,
@@ -129,6 +132,7 @@ export function ConfirmationDialog({
           variant={confirmTone}
           className={confirmTone === 'danger' ? styles.confirm : undefined}
           aria-disabled={confirmDisabled || undefined}
+          pending={confirmPending}
           aria-describedby={confirmDescribedBy}
           onClick={() => {
             if (!confirmDisabled) {

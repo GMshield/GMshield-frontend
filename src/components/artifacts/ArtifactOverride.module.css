@@ -2,18 +2,24 @@
  * Story 5.5 part A: "Substituição" on an artifact's page, laid out as its other sections (artifacts.module.css): a
  * label-type heading, one line naming the record or saying there is none, then its one pill.
  */
+/* Modernization pass (2026-12-10): what can be done with the artifact is a card of its own under its content, so the
+   page reads as the artifact first and its settings after, each one apart. */
 .section {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
   max-width: 72ch;
   margin: 0;
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
 }
 
 .heading {
   margin: 0;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: var(--font-label-size);
   font-weight: var(--font-label-weight);
   line-height: var(--font-label-line-height);

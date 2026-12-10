@@ -741,7 +741,7 @@ describe("a Shield's dice roller (Story 6.3)", () => {
   it('keeps the same keys in both languages, and the same spoken sentence', () => {
     expect(Object.keys(en.shields.dice).sort()).toEqual(Object.keys(ptBR.shields.dice).sort());
     expect(Object.keys(ptBR.shields.dice).sort()).toEqual([
-      'clear', 'clearConfirm', 'clearConsequence', 'clearFailed', 'clearTitle', 'cleared', 'die', 'empty', 'failed', 'formula',
+      'clear', 'clearConfirm', 'clearConsequence', 'clearFailed', 'clearTitle', 'clearWaiting', 'cleared', 'die', 'empty', 'failed', 'formula',
       'invalid', 'label', 'loadFailed', 'log', 'more', 'moreFailed', 'offline', 'remove', 'roll', 'rollsOne', 'rollsOther',
       'sentence', 'title', 'unsaved',
     ]);

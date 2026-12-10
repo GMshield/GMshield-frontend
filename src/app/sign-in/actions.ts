@@ -142,7 +142,8 @@ export async function passwordSignInAction(_previous: PasswordSignInFormState, f
     redirect(homeWithProblem(result.ok ? null : result.problem));
   }
   if (code === 'request.sign_up_closed') {
-    redirect(SIGN_IN_PATH);
+    // Back at the sign-in screen with the reason, not with nothing (modernization pass, 2026-12-10).
+    redirect(homeWithNotice('request.sign_up_closed'));
   }
   // An answer this frontend cannot read is shown as unexpected.
   return { login, error: errorText(result.ok ? null : result.problem, language) };

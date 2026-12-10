@@ -62,7 +62,7 @@ describe('build guard', () => {
     const origin = `http://127.0.0.1:${port}`;
     try {
       await waitUntilServing(origin);
-      for (const theme of ['illustrated', 'dark', 'light']) {
+      for (const theme of ['dark', 'light']) {
         for (const path of ['/', '/sign-in']) {
           const response = await fetch(`${origin}${path}`, { headers: { cookie: `__Host-gmshield-theme=${theme}; __Host-gmshield-lang=en` } });
           expect(response.status, path).toBe(200);
@@ -73,7 +73,10 @@ describe('build guard', () => {
         }
       }
       const first = await fetch(`${origin}/`, { headers: { 'accept-language': 'en-US' } });
-      expect(await first.text()).toContain('<html lang="en" data-theme="illustrated"');
+      expect(await first.text()).toContain('<html lang="en" data-theme="dark"');
+      // A cookie left from the removed illustrated theme (2026-12-10) falls back to the default.
+      const stale = await fetch(`${origin}/`, { headers: { cookie: '__Host-gmshield-theme=illustrated; __Host-gmshield-lang=en' } });
+      expect(await stale.text()).toContain('<html lang="en" data-theme="dark"');
 
       const html = await (await fetch(`${origin}/`)).text();
       expect(html).not.toMatch(/<[^>]+\sstyle=/);

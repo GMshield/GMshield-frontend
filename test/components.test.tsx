@@ -330,11 +330,10 @@ describe('PreferencesForm', () => {
     const language = screen.getByRole('group', { name: 'Idioma' });
     const themes = within(theme).getAllByRole('button') as HTMLButtonElement[];
     expect(themes.map((button) => [button.name, button.value, button.type])).toEqual([
-      ['theme', 'illustrated', 'submit'],
       ['theme', 'dark', 'submit'],
       ['theme', 'light', 'submit'],
     ]);
-    expect(themes.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    expect(themes.map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     // Each theme has an icon beside its name; the name alone names the button.
     expect(themes.every((button) => button.querySelector('svg[aria-hidden="true"]') !== null)).toBe(true);
     expect(within(language).getByRole('button', { name: 'Português (Brasil)' }).getAttribute('aria-pressed')).toBe('true');
@@ -347,13 +346,15 @@ describe('PreferencesForm', () => {
   });
 
   it('labels everything in English', () => {
-    render(<PreferencesForm theme="illustrated" language="en" />);
+    render(<PreferencesForm theme="light" language="en" />);
     expect(screen.getByRole('form', { name: 'Preferences' })).toBeTruthy();
-    expect(within(screen.getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Illustrated' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(screen.getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Light' }).getAttribute('aria-pressed')).toBe('true');
+    // The illustrated theme is gone (modernization pass, 2026-12-10).
+    expect(screen.queryByRole('button', { name: 'Illustrated' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Language' })).toBeTruthy();
     cleanup();
     // At the top of the sign-in screen: the same groups, side by side.
-    render(<PreferencesForm theme="illustrated" language="en" layout="inline" />);
+    render(<PreferencesForm theme="light" language="en" layout="inline" />);
     expect(screen.getByRole('form', { name: 'Preferences' }).dataset.layout).toBe('inline');
     expect(screen.getByRole('group', { name: 'Theme' })).toBeTruthy();
   });
@@ -361,7 +362,7 @@ describe('PreferencesForm', () => {
   it('a press posts that one choice to the Server Action, which sets its cookie and leaves the other alone', async () => {
     const user = userEvent.setup();
     setCalls.length = 0;
-    render(<PreferencesForm theme="illustrated" language="pt-BR" />);
+    render(<PreferencesForm theme="dark" language="pt-BR" />);
     await user.click(screen.getByRole('button', { name: 'Claro' }));
     await vi.waitFor(() => expect(setCalls).toHaveLength(1));
     expect(setCalls.map(({ name, value }) => [name, value])).toEqual([['__Host-gmshield-theme', 'light']]);

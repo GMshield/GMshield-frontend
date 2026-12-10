@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { sidebarCookieLine, type SidebarState } from '@/sidebar-cookie';
 
@@ -60,6 +60,7 @@ function isWide(): boolean {
  */
 export function Sidebar({ labels, campaign, initialState, trayRows = [] }: SidebarProps) {
   const pathname = usePathname();
+  const campaignLabelId = useId();
   const [wideState, setWideState] = useState<SidebarState>(initialState);
   // Under 1280px: the path the sidebar was opened on. Navigating elsewhere closes it, with no effect to run.
   const [openedOn, setOpenedOn] = useState<string | null>(null);
@@ -149,6 +150,7 @@ export function Sidebar({ labels, campaign, initialState, trayRows = [] }: Sideb
     <Link
       href={href}
       className={className}
+      data-guide={`nav-${key}`}
       aria-current={pathname === href || (pathname ?? '').startsWith(`${href}/`) ? 'page' : undefined}
       onClick={() => setOpenedOn(null)}
     >
@@ -162,7 +164,9 @@ export function Sidebar({ labels, campaign, initialState, trayRows = [] }: Sideb
   return (
     <div className={styles.area} data-wide={wideState} data-narrow={narrowOpen ? 'open' : 'closed'}>
       <div className={styles.panel} id="sidebar" data-testid="sidebar">
-        <div className={styles.header}>
+        {/* Landmarks (accessibility pass, 2026-12-10): the logo is the page's banner, and the current campaign a named
+            region, so nothing of the sidebar is outside a landmark. */}
+        <header className={styles.header}>
           <Link href="/questions" className={styles.home} aria-label={labels.home} onClick={() => setOpenedOn(null)}>
             <Logo name={labels.name} />
           </Link>
@@ -177,11 +181,13 @@ export function Sidebar({ labels, campaign, initialState, trayRows = [] }: Sideb
           >
             <ChevronLeftIcon />
           </button>
-        </div>
-        <div className={styles.campaign}>
-          <span className={styles.campaignLabel}>{labels.currentCampaign}</span>
+        </header>
+        <section className={styles.campaign} aria-labelledby={campaignLabelId}>
+          <span id={campaignLabelId} className={styles.campaignLabel}>
+            {labels.currentCampaign}
+          </span>
           <div className={styles.campaignName}>{campaign}</div>
-        </div>
+        </section>
         <nav aria-label={labels.navigation} className={styles.nav}>
           <ul className={styles.entries}>
             {SIDEBAR_ENTRIES.map(({ key, href }) => (
@@ -194,6 +200,7 @@ export function Sidebar({ labels, campaign, initialState, trayRows = [] }: Sideb
           ref={addFile}
           type="button"
           className={styles.add}
+          data-guide="add-file"
           aria-haspopup="dialog"
           onClick={() => {
             // Under 1280px the sheet closes first: the dialog never stacks on it.
@@ -218,6 +225,7 @@ export function Sidebar({ labels, campaign, initialState, trayRows = [] }: Sideb
         ref={handle}
         type="button"
         className={styles.handle}
+        data-guide="menu"
         aria-label={labels.openMenu}
         aria-controls="sidebar"
         aria-expanded="false"

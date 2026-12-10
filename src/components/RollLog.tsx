@@ -7,6 +7,7 @@ import type { Language } from '@/messages';
 
 import { ConfirmationDialog } from './ConfirmationDialog';
 import { CloseIcon } from './Icons';
+import { useNotifications } from './notifications/NotificationsProvider';
 import { PillButton } from './PillButton';
 import styles from './RollLog.module.css';
 
@@ -33,6 +34,8 @@ export type RollLogLabels = {
   readonly clearTitle: string;
   readonly clearConsequence: string;
   readonly clearConfirm: string;
+  /** Said when "Limpar rolagens" is pressed while a roll is still being sent. */
+  readonly clearWaiting: string;
   /** "1 rolagem". */
   readonly rollsOne: string;
   /** "{count} rolagens". */
@@ -111,6 +114,7 @@ export function RollLog({
 }: RollLogProps) {
   const headingId = useId();
   const [confirming, setConfirming] = useState(false);
+  const { notify } = useNotifications();
   const inBrowser = useSyncExternalStore(subscribeNothing, () => true, () => false);
   const rolls = count === 1 ? labels.rollsOne : fill(labels.rollsOther, { count: String(count ?? 0) });
   return (
@@ -126,7 +130,10 @@ export function RollLog({
             aria-disabled={clearing || sending || undefined}
             pending={clearing}
             onClick={() => {
-              if (!clearing && !sending) {
+              if (sending) {
+                // Not available for a reason the button cannot show: say it (modernization pass, 2026-12-10).
+                notify({ status: 'info', message: labels.clearWaiting, transient: true });
+              } else if (!clearing) {
                 setConfirming(true);
               }
             }}

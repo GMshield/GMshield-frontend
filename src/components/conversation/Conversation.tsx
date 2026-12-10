@@ -36,6 +36,7 @@ import { errorText, problemFields, translator, type Language, type Translate } f
 import { balanceOffered, type NamedRecordType } from '@/record-types';
 
 import { useNotifications } from '../notifications/NotificationsProvider';
+import { Spinner } from '../Spinner';
 import type { EditorTypeOption } from '../RecordFieldsEditor';
 import { useSavedItems } from '../saved/SavedItems';
 import { useOptionalScopePopover } from '../ScopePopoverContext';
@@ -618,7 +619,7 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
             {t('conversation.newCampaign')}
           </Link>
         </p>
-        <form className={styles.composer}>
+        <form className={styles.composer} data-guide="composer">
           <label className={styles.visuallyHidden} htmlFor="conversation-question">
             {t('conversation.composer.label')}
           </label>
@@ -757,6 +758,8 @@ export function Conversation({
   const t = translator(language);
   const savedItems = useSavedItems();
   const { notify } = useNotifications();
+  // The turn whose stop was asked and not yet answered: its button turns until the answer ends or the stop is refused.
+  const [stopping, setStopping] = useState<number | null>(null);
   const router = useRouter();
   const uploads = useUploads();
   const scopePopover = useOptionalScopePopover();
@@ -1171,7 +1174,12 @@ export function Conversation({
   const sendStop = useCallback(
     async (key: number, turnId: string) => {
       if (!(await stopTurn(turnId))) {
-        announce(errorText({ category: 'server', code: 'server.unavailable' }, language));
+        // Said where everyone reads it, not only to a screen reader (modernization pass, 2026-12-10); the button is
+        // ready for another press.
+        const refused = errorText({ category: 'server', code: 'server.unavailable' }, language);
+        announce(refused);
+        notify({ status: 'danger', message: refused });
+        setStopping(null);
         return;
       }
       const follower = followers.current.get(key);
@@ -1179,7 +1187,7 @@ export function Conversation({
         follower.reopen();
       }
     },
-    [announce, language],
+    [announce, language, notify],
   );
 
   /** Story 3.11: whether focus is on the undo pill of the turn `key`. */
@@ -1526,12 +1534,14 @@ export function Conversation({
   const active = turns.find((turn) => RUNNING.has(turn.status));
   const running = active !== undefined;
   const activeKey = active?.key;
+  const stopAsked = activeKey !== undefined && stopping === activeKey;
 
   /** Stops the running answer (Story 2.6); before its id is known, once it is. */
   const stop = useCallback(() => {
     if (activeKey === undefined) {
       return;
     }
+    setStopping(activeKey);
     const turnId = turnIds.current.get(activeKey);
     if (turnId === undefined) {
       pendingStops.current.add(activeKey);
@@ -2059,7 +2069,7 @@ export function Conversation({
             )}
             {drafts ? (
               // Story 5.3 part A: ask a question or have the agent write a draft; each choice is a button pressed in words.
-              <div className={styles.modes} role="group" aria-label={t('conversation.mode.label')} data-testid="conversation-mode">
+              <div className={styles.modes} role="group" aria-label={t('conversation.mode.label')} data-testid="conversation-mode" data-guide="composer-mode">
                 {(['question', 'draft'] as const).map((choice) => (
                   <button
                     key={choice}
@@ -2080,7 +2090,7 @@ export function Conversation({
                 <UsageMeter limit="questions" use={use} language={language} />
               </div>
             ) : null}
-            <form className={styles.composer} onSubmit={onSubmit}>
+            <form className={styles.composer} data-guide="composer" onSubmit={onSubmit}>
               <label className={styles.visuallyHidden} htmlFor="conversation-question">
                 {t('conversation.composer.label')}
               </label>
@@ -2104,17 +2114,23 @@ export function Conversation({
                 <button
                   type="button"
                   className={styles.send}
-                  aria-label={t('conversation.stop')}
+                  aria-label={stopAsked ? t('conversation.stopping') : t('conversation.stop')}
+                  aria-busy={stopAsked || undefined}
+                  aria-disabled={stopAsked || undefined}
                   onClick={(event) => {
                     // A double-click on Send lands its second click here: only a single click stops.
-                    if (event.detail <= 1) {
+                    if (event.detail <= 1 && !stopAsked) {
                       stop();
                     }
                   }}
                 >
-                  <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24">
-                    <rect className={styles.stopGlyph} x="7" y="7" width="10" height="10" rx="1" />
-                  </svg>
+                  {stopAsked ? (
+                    <Spinner />
+                  ) : (
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24">
+                      <rect className={styles.stopGlyph} x="7" y="7" width="10" height="10" rx="1" />
+                    </svg>
+                  )}
                 </button>
               ) : (
                 <button type="submit" className={styles.send} aria-label={t('conversation.composer.send')} disabled={limited}>

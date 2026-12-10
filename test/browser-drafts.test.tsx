@@ -84,8 +84,9 @@ describe('clearBrowserDrafts (F19)', () => {
     expectOnlyKeptLeft();
   });
 
-  it('removes the three prefixes, never the rolls\'', () => {
-    expect(BROWSER_DRAFT_PREFIXES).toEqual(['gmshield:draft:', 'gmshield:mode:', 'gmshield:save:']);
+  it('removes the drafts and the guide under way, never the rolls\' nor the finished guides', () => {
+    expect(BROWSER_DRAFT_PREFIXES).toEqual(['gmshield:draft:', 'gmshield:mode:', 'gmshield:save:', 'gmshield:guide:active']);
+    expect(BROWSER_DRAFT_PREFIXES.some((prefix) => 'gmshield:guide:done'.startsWith(prefix))).toBe(false);
     expect(BROWSER_DRAFT_PREFIXES.some((prefix) => 'gmshield:rolls:'.startsWith(prefix))).toBe(false);
   });
 

@@ -6,7 +6,7 @@ import { ClearBrowserDrafts } from '@/components/ClearBrowserDrafts';
 import { LogoMark } from '@/components/Logo';
 import { Notice } from '@/components/Notice';
 import { PasswordSignInForm } from '@/components/PasswordSignInForm';
-import { PillButton, SolidPillButton } from '@/components/PillButton';
+import { SubmitButton } from '@/components/SubmitButton';
 import { PreferencesForm } from '@/components/PreferencesForm';
 import { RateGate } from '@/components/RateGate';
 import { errorText, problemFields, translator, type Language } from '@/messages';
@@ -140,9 +140,11 @@ function SignInScreen({
                 form it is outlined, as on /sign-up; alone it is the one way in. */}
             <form method="post" action="/sign-in/google" className={styles.signIn} aria-label={t('signIn.google')}>
               {signUp ? (
-                <PillButton type="submit">{t('signIn.google')}</PillButton>
+                <SubmitButton native>{t('signIn.google')}</SubmitButton>
               ) : (
-                <SolidPillButton type="submit">{t('signIn.google')}</SolidPillButton>
+                <SubmitButton native variant="solid">
+                  {t('signIn.google')}
+                </SubmitButton>
               )}
               <p className={styles.legal}>
                 {t('signIn.legal')}{' '}

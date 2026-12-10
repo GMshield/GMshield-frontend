@@ -48,20 +48,34 @@
 }
 
 /*
- * In the bar of a phone the name shares one line with the icons: it stays on that line, its end cut with "…" when it does
- * not fit (it used to wrap inside its words, one letter a line at 320px). The whole name is in the list it opens.
+ * In the bar the name shares one line with the scope, the search and the icons: it stays on that line, its end cut with
+ * "…" when it does not fit (it used to wrap inside its words). The whole name is in the list it opens. The scope summary
+ * beside it gives way first (ScopePopover.module.css).
  */
+.bar {
+  flex: 0 1 auto;
+  max-width: 45%;
+}
+
+.bar .trigger {
+  max-width: 100%;
+}
+
+.bar .triggerName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 767px) {
-  .bar .trigger {
-    gap: var(--space-1);
+  /* A phone: the system and the scope summary are not in the bar, so the name takes all the room the icons leave. */
+  .bar {
     max-width: 100%;
-    padding: 0;
   }
 
-  .bar .triggerName {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .bar .trigger {
+    gap: var(--space-1);
+    padding: 0;
   }
 }
 
@@ -97,6 +111,7 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-popover);
+  box-shadow: var(--shadow-popover);
   color: var(--color-text);
   text-align: start;
 }

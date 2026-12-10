@@ -21,12 +21,10 @@
   padding: var(--space-3) var(--space-4) var(--space-5);
   overflow-y: auto;
   border-right: 1px solid var(--color-border);
-  border-radius: 0 var(--radius-md) var(--radius-md) 0;
   background-color: var(--color-surface);
   scrollbar-width: thin;
   scrollbar-color: var(--color-field-border) transparent;
   color: var(--color-text);
-  backdrop-filter: var(--glass-blur);
 }
 
 /* Never shrunk by the column: the open logo menu makes the header taller, and the sidebar scrolls instead. */
@@ -48,7 +46,7 @@
   height: var(--space-touch-target);
   padding: 0;
   border: 0;
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   background: none;
   color: var(--color-text);
   cursor: pointer;
@@ -157,7 +155,7 @@
   left: 0;
   width: 3px;
   border-radius: var(--radius-full);
-  background-color: var(--color-text);
+  background-color: var(--color-indicator);
 }
 
 /* "Adicionar Arquivo": an outlined pill across the sidebar's width, with an upload icon; it opens the guided upload (Story 1.14). */
@@ -169,9 +167,9 @@
   flex: none;
   min-width: var(--space-touch-target);
   min-height: var(--space-touch-target);
-  padding: 0 var(--space-6);
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-control-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   background-color: var(--color-control);
   color: var(--color-text);
   font-family: inherit;
@@ -184,7 +182,7 @@
 }
 
 .add:hover {
-  border-color: var(--color-text);
+  border-color: var(--color-text-muted);
   background-image: linear-gradient(var(--color-hover), var(--color-hover));
 }
 
@@ -205,11 +203,12 @@
   left: var(--space-3);
   z-index: 10;
   border: 1px solid var(--color-control-border);
+  border-radius: var(--radius-control);
   background-color: var(--color-control);
 }
 
 .handle:hover {
-  border-color: var(--color-text);
+  border-color: var(--color-text-muted);
   background-image: linear-gradient(var(--color-hover), var(--color-hover));
 }
 

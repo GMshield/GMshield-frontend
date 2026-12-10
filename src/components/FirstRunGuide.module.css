@@ -22,7 +22,6 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
-  backdrop-filter: var(--glass-blur);
 }
 
 .finished {
@@ -94,14 +93,6 @@
 }
 
 /* A name form: the field (its refusal under it), then "Criar", as every form's action sits under its fields. */
-.form {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-4);
-  width: 100%;
-  max-width: var(--width-form);
-}
 
 /* The header's actions are forms (each posts to its Server Action): they sit in a row like the pills they hold. */
 .inline {

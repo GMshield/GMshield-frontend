@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useId, type ReactNode } from 'react';
 
 import styles from './AccountMenu.module.css';
+import { GUIDES_OPEN } from './guides/guides';
 import { NamedIcon } from './Icons';
 import { useDisclosure } from './useDisclosure';
 
@@ -33,6 +34,12 @@ export function AccountMenu({ username, label, title, children }: AccountMenuPro
   useEffect(() => {
     setOpen(false);
   }, [pathname, setOpen]);
+  // "Guias" (a row of this menu on a phone) opens the guides' list in this menu's place.
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener(GUIDES_OPEN, close);
+    return () => window.removeEventListener(GUIDES_OPEN, close);
+  }, [setOpen]);
   const id = useId();
   // The first letter or digit of the username, as a person's initial would be shown.
   const initial = [...username].find((character) => /[\p{L}\p{N}]/u.test(character))?.toLocaleUpperCase() ?? '';

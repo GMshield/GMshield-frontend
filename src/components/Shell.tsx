@@ -11,10 +11,13 @@ import { AccountMenu } from './AccountMenu';
 import accountStyles from './AccountMenu.module.css';
 import { CampaignSwitcher, type CampaignSwitcherLabels, type SwitcherCampaign } from './CampaignSwitcher';
 import { ContextBar } from './ContextBar';
+import { GuideLayer } from './guides/GuideLayer';
+import { GuideProvider } from './guides/GuideProvider';
+import { GuidesMenu } from './guides/GuidesMenu';
+import { GuidesOpener } from './guides/GuidesOpener';
 import { NamedIcon } from './Icons';
 import { NotificationCenter } from './notifications/NotificationCenter';
 import { NotificationsProvider, type NotificationInput } from './notifications/NotificationsProvider';
-import { PillButton } from './PillButton';
 import { PillLink } from './PillLink';
 import { PreferencesForm } from './PreferencesForm';
 import { SavedItemsButton, SavedItemsProvider } from './saved/SavedItems';
@@ -27,6 +30,7 @@ import styles from './Shell.module.css';
 import { ShellFrame } from './ShellPanel';
 import { ADD_FILE, SIDEBAR_ENTRIES, type EntryKey } from './shell-entries';
 import { Sidebar } from './Sidebar';
+import { SubmitButton } from './SubmitButton';
 import { SignOutForm } from './SignOutForm';
 import { NO_PLACES, type Belonging, type Material } from './uploads/types';
 import { uploadTexts } from './uploads/upload-texts';
@@ -96,6 +100,9 @@ const IMAGE_SETS = { create: createImageSetAction, replace: replaceSetImageActio
  * page.
  * Story 3.12: before the bell, the saved items button (or Ctrl+Shift+S / ⌘⇧S from any screen), which opens the saved
  * items panel in the right panel slot; its state is beside the frame (`SavedItemsProvider`).
+ * Modernization pass (2026-12-10): the guides. Their state is around everything but the notifications (a guide says
+ * in a toast that it started, ended or finished), their menu is the first control at the right end of the bar, and the
+ * step under way is drawn over the page (`GuideLayer`).
  */
 export function Shell({
   preferences,
@@ -150,87 +157,100 @@ export function Shell({
   ) as Record<EntryKey, string>;
   return (
     <NotificationsProvider language={preferences.language}>
-      <UploadsProvider texts={uploadTexts(preferences.language)} belonging={belonging} imageSets={IMAGE_SETS} fileLimit={fileLimitAction}>
-        <ScopePopoverProvider>
-          {/* The first stop of the keyboard: past the sidebar and the bar, straight to the page (WCAG 2.4.1). */}
-          <a className={styles.skip} href="#content">
-            {t('shell.skip')}
-          </a>
-          <SavedItemsProvider currentCampaignId={current?.id === undefined || current.id === '' ? null : current.id}>
-            <ShellFrame panel={panel}>
-              <Sidebar
-                labels={{
-                  name: t('shell.name'),
-                  home: t('shell.home'),
-                  openMenu: t('shell.openMenu'),
-                  closeMenu: t('shell.closeMenu'),
-                  navigation: t('shell.navigation'),
-                  currentCampaign: t('shell.currentCampaign'),
-                  entries,
-                }}
-                campaign={switcher('sidebar')}
-                initialState={sidebar}
-                trayRows={trayRows}
-              />
-              <div className={styles.column} data-behind-sidebar="" data-behind-panel="">
-                <div className={styles.bar}>
-                  <ContextBar
-                    label={t('shell.context')}
-                    current={current}
-                    none={t('shell.noCampaign')}
-                    switcher={switcher('bar')}
-                    scope={scopePopover}
-                    search={
-                      <SearchField
-                        labels={{ label: t('shell.search.label'), placeholder: t('shell.search.placeholder'), open: t('shell.search.open') }}
-                      />
-                    }
-                  />
-                  <div className={styles.barEnd}>
-                    <SavedItemsButton language={preferences.language} />
-                    <NotificationCenter language={preferences.language} attention={attention} />
-                    <AccountMenu username={username} label={t('shell.account', { username })} title={t('shell.accountMenu')}>
-                      <p className={accountStyles.account}>
-                        <span className={accountStyles.accountLabel}>{t('shell.signedInLabel')}</span>
-                        <span className={accountStyles.accountName}>{username}</span>
-                      </p>
-                      <p className={accountStyles.accountLink}>
-                        <PillLink href="/account">
-                          <NamedIcon name="characters" size={18} />
-                          {t('shell.accountPage')}
-                        </PillLink>
-                      </p>
-                      {administrator ? (
+      <GuideProvider language={preferences.language}>
+        <UploadsProvider texts={uploadTexts(preferences.language)} belonging={belonging} imageSets={IMAGE_SETS} fileLimit={fileLimitAction}>
+          <ScopePopoverProvider>
+            {/* The first stop of the keyboard: past the sidebar and the bar, straight to the page (WCAG 2.4.1). */}
+            <a className={styles.skip} href="#content">
+              {t('shell.skip')}
+            </a>
+            <SavedItemsProvider currentCampaignId={current?.id === undefined || current.id === '' ? null : current.id}>
+              <ShellFrame panel={panel}>
+                <Sidebar
+                  labels={{
+                    name: t('shell.name'),
+                    home: t('shell.home'),
+                    openMenu: t('shell.openMenu'),
+                    closeMenu: t('shell.closeMenu'),
+                    navigation: t('shell.navigation'),
+                    currentCampaign: t('shell.currentCampaign'),
+                    entries,
+                  }}
+                  campaign={switcher('sidebar')}
+                  initialState={sidebar}
+                  trayRows={trayRows}
+                />
+                <div className={styles.column} data-behind-sidebar="" data-behind-panel="">
+                  <div className={styles.bar}>
+                    <ContextBar
+                      label={t('shell.context')}
+                      current={current}
+                      none={t('shell.noCampaign')}
+                      switcher={switcher('bar')}
+                      scope={scopePopover}
+                      search={
+                        <SearchField
+                          labels={{ label: t('shell.search.label'), placeholder: t('shell.search.placeholder'), open: t('shell.search.open') }}
+                        />
+                      }
+                    />
+                    {/* A named region (accessibility pass, 2026-12-10): the menus these buttons open are inside a landmark. */}
+                    <section className={styles.barEnd} aria-label={t('shell.tools')}>
+                      <GuidesMenu language={preferences.language} />
+                      <SavedItemsButton language={preferences.language} />
+                      <NotificationCenter language={preferences.language} attention={attention} />
+                      <AccountMenu username={username} label={t('shell.account', { username })} title={t('shell.accountMenu')}>
+                        <p className={accountStyles.account}>
+                          <span className={accountStyles.accountLabel}>{t('shell.signedInLabel')}</span>
+                          <span className={accountStyles.accountName}>{username}</span>
+                        </p>
                         <p className={accountStyles.accountLink}>
-                          <PillLink href="/administration">
-                            <NamedIcon name="settings" size={18} />
-                            {t('shell.administration')}
+                          <PillLink href="/account">
+                            <NamedIcon name="characters" size={18} />
+                            {t('shell.accountPage')}
                           </PillLink>
                         </p>
-                      ) : null}
-                      {!administrator && administrationNeedsGoogle ? (
-                        <p className={accountStyles.accountNote}>{t('shell.administrationNeedsGoogle')}</p>
-                      ) : null}
-                      <PreferencesForm theme={preferences.theme} language={preferences.language} />
-                      <SignOutForm className={accountStyles.signOut}>
-                        <PillButton type="submit">
-                          <NamedIcon name="signOut" size={18} />
-                          {t('shell.signOut')}
-                        </PillButton>
-                      </SignOutForm>
-                    </AccountMenu>
+                        {administrator ? (
+                          <p className={accountStyles.accountLink}>
+                            <PillLink href="/administration">
+                              <NamedIcon name="settings" size={18} />
+                              {t('shell.administration')}
+                            </PillLink>
+                          </p>
+                        ) : null}
+                        {!administrator && administrationNeedsGoogle ? (
+                          <p className={accountStyles.accountNote}>{t('shell.administrationNeedsGoogle')}</p>
+                        ) : null}
+                        {/* A phone only (CSS): the bar there has no room for the guides' own button. */}
+                        <p className={`${accountStyles.accountLink} ${accountStyles.phoneOnly}`}>
+                          <GuidesOpener>
+                            <NamedIcon name="help" size={18} />
+                            {t('guides.title')}
+                          </GuidesOpener>
+                        </p>
+                        <PreferencesForm theme={preferences.theme} language={preferences.language} />
+                        <SignOutForm className={accountStyles.signOut}>
+                          <SubmitButton>
+                            <NamedIcon name="signOut" size={18} />
+                            {t('shell.signOut')}
+                          </SubmitButton>
+                        </SignOutForm>
+                      </AccountMenu>
+                    </section>
                   </div>
+                  <main id="content" className={styles.main}>
+                    {notices}
+                    {children}
+                  </main>
                 </div>
-                <main id="content" className={styles.main}>
-                  {notices}
-                  {children}
-                </main>
-              </div>
-              <SavedItemsPanel language={preferences.language} action={openSavedAnswerAction} />
-            </ShellFrame>
-          </SavedItemsProvider>
-        </ScopePopoverProvider>
-      </UploadsProvider>
+                <SavedItemsPanel language={preferences.language} action={openSavedAnswerAction} />
+              </ShellFrame>
+            </SavedItemsProvider>
+          </ScopePopoverProvider>
+        </UploadsProvider>
+        {/* The step of the guide under way, over the page (modernization pass, 2026-12-10). */}
+        <GuideLayer language={preferences.language} />
+      </GuideProvider>
     </NotificationsProvider>
   );
 }

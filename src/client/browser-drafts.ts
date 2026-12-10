@@ -23,8 +23,15 @@ export const MODE_PREFIX = 'gmshield:mode:';
  */
 export const SAVE_PREFIX = 'gmshield:save:';
 
+/**
+ * Modernization pass (2026-12-10): the interactive guide under way and its step. It ends with the session, so the next
+ * account to sign in on this browser does not land in the middle of someone else's guide. The list of finished guides
+ * (`gmshield:guide:done`) says nothing about an account's data and is kept.
+ */
+export const GUIDE_ACTIVE_KEY = 'gmshield:guide:active';
+
 /** The prefixes {@link clearBrowserDrafts} removes, and only these. */
-export const BROWSER_DRAFT_PREFIXES: readonly string[] = Object.freeze([DRAFT_PREFIX, MODE_PREFIX, SAVE_PREFIX]);
+export const BROWSER_DRAFT_PREFIXES: readonly string[] = Object.freeze([DRAFT_PREFIX, MODE_PREFIX, SAVE_PREFIX, GUIDE_ACTIVE_KEY]);
 
 /**
  * F19: removes from `localStorage` every key that starts with one of {@link BROWSER_DRAFT_PREFIXES}, and nothing else.

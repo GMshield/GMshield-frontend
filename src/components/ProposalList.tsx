@@ -10,6 +10,8 @@ import { NamedIcon } from './Icons';
 import { Pager } from './Pager';
 import { PillButton } from './PillButton';
 import styles from './ProposalList.module.css';
+import { SubmitButton } from './SubmitButton';
+import { useProgress } from './useProgress';
 
 /** One pending ontology proposal as a row shows it (Story 4.4): read by the server, every word already translated. */
 export type ProposalItem = {
@@ -103,6 +105,7 @@ export function ProposalList({ label, items, texts, action, pages, language }: P
       <ul
         ref={list}
         className={styles.list}
+        data-guide="proposals"
         aria-label={label}
         onFocus={(event) => {
           const row = (event.target as HTMLElement).closest('li');
@@ -136,6 +139,7 @@ function ProposalRow({
   readonly action: ProposalListProps['action'];
 }) {
   const router = useRouter();
+  const [refreshing, refresh] = useProgress();
   const [state, formAction, pending] = useActionState(action, NO_DECISION);
   const [mode, setMode] = useState<Mode>('idle');
   const input = useRef<HTMLInputElement>(null);
@@ -241,9 +245,7 @@ function ProposalRow({
           <form action={formAction}>
             {hidden}
             <input type="hidden" name="decision" value="approve" />
-            <PillButton type="submit" pending={pending} disabled={pending}>
-              {texts.approve}
-            </PillButton>
+            <SubmitButton disabled={pending}>{texts.approve}</SubmitButton>
           </form>
           <PillButton
             ref={opener}
@@ -267,16 +269,16 @@ function ProposalRow({
           <form action={formAction}>
             {hidden}
             <input type="hidden" name="decision" value="reject" />
-            <PillButton type="submit" variant="danger" disabled={pending}>
+            <SubmitButton variant="danger" disabled={pending}>
               {texts.reject}
-            </PillButton>
+            </SubmitButton>
           </form>
         </div>
       )}
       {state.stale ? (
         <div role="alert" className={styles.stale}>
           <span>{texts.stale}</span>
-          <PillButton variant="quiet" onClick={() => router.refresh()}>
+          <PillButton variant="quiet" pending={refreshing} disabled={refreshing} onClick={() => refresh(() => router.refresh())}>
             {texts.viewCurrent}
           </PillButton>
         </div>

@@ -11,6 +11,7 @@ import styles from './DataTable.module.css';
 import type { ListPaging } from './ItemList';
 import { Pager } from './Pager';
 import { ViewMenu } from './ViewMenu';
+import { useProgress } from './useProgress';
 
 /** A column: its heading, and whether it holds numbers (right-aligned, so they can be compared). */
 export type TableColumn = { readonly key: string; readonly label: string; readonly numeric?: boolean };
@@ -41,6 +42,7 @@ export type DataTableProps = {
  */
 export function DataTable({ label, columns, rows, pages, viewKey, view: initialView = DEFAULT_VIEW, language, toolbar }: DataTableProps) {
   const router = useRouter();
+  const [, go] = useProgress();
   const t = translator(language);
   const [view, setView] = useState(initialView);
   const { paging, path, query, field } = pages;
@@ -50,11 +52,14 @@ export function DataTable({ label, columns, rows, pages, viewKey, view: initialV
     document.cookie = viewCookieLine({ ...viewsIn(document.cookie), [viewKey]: next });
     if (next.size !== view.size) {
       // Another number of rows a page: the server cuts the pages again, from the first one.
-      if (paging.page > 1) {
-        router.replace(pageHref(path, query ?? {}, 1, field));
-      } else {
-        router.refresh();
-      }
+      // Run as one tracked change: the line along the top shows until the new pages are there.
+      go(() => {
+        if (paging.page > 1) {
+          router.replace(pageHref(path, query ?? {}, 1, field));
+        } else {
+          router.refresh();
+        }
+      });
     }
   };
   return (

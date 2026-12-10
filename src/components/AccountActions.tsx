@@ -9,6 +9,7 @@ import { ConfirmationDialog } from './ConfirmationDialog';
 import { NamedIcon } from './Icons';
 import { BlockDetails, reasonText, type AutomaticBlock } from './BlockDetails';
 import { PillButton } from './PillButton';
+import { SubmitButton } from './SubmitButton';
 import { useDisclosure } from './useDisclosure';
 
 /**
@@ -189,7 +190,7 @@ export function AccountActions({ accountId, name, self, changes, automaticBlock,
       {state.reauthenticate && !pending ? (
         <form action={signInAgain} className={styles.again}>
           <input type="hidden" name="path" value={path} />
-          <PillButton type="submit">{t('administration.accounts.actions.signInAgain')}</PillButton>
+          <SubmitButton>{t('administration.accounts.actions.signInAgain')}</SubmitButton>
         </form>
       ) : null}
       <ConfirmationDialog

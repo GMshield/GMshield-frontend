@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -7,13 +7,17 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * WCAG 2.1 AA contrast of the design tokens, read from src/app/styles/tokens.css, and the rules
- * every stylesheet keeps (roles only, the focus ring, no shadows, nothing from another host).
+ * every stylesheet keeps (roles only, the focus ring, shadows from the tokens only, nothing from another host).
+ *
+ * Modernization pass (2026-12-10): two themes, dark and light (the illustrated theme and its backdrop scrim are gone;
+ * the backdrop is now the landing page's hero only), a new neutral scale in each, the accent as the mark of what is
+ * current (`indicator`), its tint (`accent-soft`), and one shadow under a floating layer, defined in the tokens.
  */
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const TOKENS = readFileSync(join(ROOT, 'src/app/styles/tokens.css'), 'utf8');
 const GLOBALS = readFileSync(join(ROOT, 'src/app/globals.css'), 'utf8');
 const BACKDROP = join(ROOT, 'src/app/assets/backdrop.webp');
-const THEMES = ['dark', 'light', 'illustrated'] as const;
+const THEMES = ['dark', 'light'] as const;
 type Theme = (typeof THEMES)[number];
 const AA = 4.5;
 /** Non-text contrast (WCAG 1.4.11), for the focus ring the accent draws on the page. */
@@ -96,7 +100,7 @@ function opaque(colour: Rgba): Rgb {
 
 /**
  * Every pair that carries text (or the light theme's field outline) in one theme, over `page`:
- * the colour the canvas shows. In the illustrated theme that is the scrim over the backdrop.
+ * the colour the canvas shows.
  */
 function pairs(theme: Theme, page: Rgb): [string, Rgb, Rgb][] {
   const text = opaque(role(theme, 'text'));
@@ -144,6 +148,13 @@ function pairs(theme: Theme, page: Rgb): [string, Rgb, Rgb][] {
     list.push([`text on the ${status} tint over canvas`, text, over(tint, page)]);
     list.push([`${status} word on its tint over surface`, opaque(role(theme, status)), over(tint, surface)]);
   }
+  // Modernization pass (2026-12-10): the accent's tint behind what is chosen (the guide under way in the guides' menu,
+  // on the floating surface), with the text and the muted text over it; and a guide's card, a floating surface.
+  const chosen = over(role(theme, 'accent-soft'), popover);
+  list.push(['text on the accent tint over popover', text, chosen]);
+  list.push(['muted text on the accent tint over popover', muted, chosen]);
+  list.push(['text on the accent tint over surface', text, over(role(theme, 'accent-soft'), surface)]);
+  list.push(['accent word on popover', opaque(role(theme, 'accent')), popover]);
   const fieldBorder = role(theme, 'field-border');
   if (fieldBorder[3] > 0) {
     list.push(['field outline on canvas', opaque(fieldBorder), page]);
@@ -192,13 +203,18 @@ function expectAA(theme: Theme, page: Rgb) {
   for (const [name, ground] of [['surface', surface], ['hover over surface', over(role(theme, 'hover'), surface)]] as const) {
     expect(ratio(opaque(role(theme, 'text-muted')), ground), `${theme}: saved item meta-line on ${name}`).toBeGreaterThanOrEqual(AA);
   }
+  // Modernization pass (2026-12-10): the mark of what is current (the line beside a sidebar entry, under a tab, along the
+  // top while a page loads, around what a guide points at) is a graphic: 3:1 on the canvas, a panel, a floating surface
+  // and the dimmed canvas a guide lays around its target (WCAG 1.4.11).
+  const indicator = opaque(role(theme, 'indicator'));
+  for (const [name, ground] of [['canvas', page], ['surface', surface], ['popover', popover], ['dimmed canvas', over(role(theme, 'dim'), page)], ['active row', over(role(theme, 'surface-active'), surface)]] as const) {
+    expect(ratio(indicator, ground), `${theme}: indicator on ${name}`).toBeGreaterThanOrEqual(NON_TEXT);
+  }
+  // The shadow under a floating layer is its own colour, see-through: it never stands in for the layer's edge.
+  expect(role(theme, 'shade')[3], `${theme}: shade is translucent`).toBeLessThan(1);
+  expect(role(theme, 'skeleton')[3], `${theme}: skeleton is translucent`).toBeLessThan(1);
   // The current sidebar entry is found by more than tone, but the tone alone must still be seen on the panel.
   expect(ratio(over(role(theme, 'surface-active'), surface), surface), `${theme}: active row on surface`).toBeGreaterThan(1.15);
-}
-
-/** The canvas the illustrated theme shows: the scrim over one backdrop pixel (opaque). */
-function illustratedPage(pixel: Rgb): Rgb {
-  return over(role('illustrated', 'scrim'), pixel);
 }
 
 describe('contrast (WCAG 2.1 AA, 4.5:1)', () => {
@@ -218,45 +234,25 @@ describe('contrast (WCAG 2.1 AA, 4.5:1)', () => {
   it('matches the pairs DESIGN.md measured', () => {
     const p = (name: string) => hex(PRIMITIVES.get(`--${name}`) ?? '');
     const measured: [string, string, number][] = [
-      ['dark-text', 'dark-canvas', 18.7],
-      ['dark-text-muted', 'dark-surface', 8.1],
-      ['dark-accent', 'dark-surface', 8.0],
-      ['light-text', 'light-canvas', 20.1],
-      ['light-text-muted', 'light-surface', 7.4],
-      ['light-accent', 'light-surface', 6.0],
-      ['light-field-border', 'light-canvas', 5.1],
+      // Revision of 2026-12-10 (the modernization pass's palette).
+      ['dark-text', 'dark-canvas', 18.3],
+      ['dark-text-muted', 'dark-surface', 7.9],
+      ['dark-accent', 'dark-surface', 8.5],
+      ['dark-control-edge', 'dark-popover', 3.2],
+      ['light-text', 'light-canvas', 17.5],
+      ['light-text-muted', 'light-surface', 7.7],
+      ['light-accent', 'light-surface', 5.5],
+      ['light-field-border', 'light-canvas', 4.6],
+      ['light-control-edge', 'light-canvas', 3.2],
     ];
     for (const [foreground, background, expected] of measured) {
-      expect(ratio(p(foreground), p(background)), `${foreground} on ${background}`).toBeCloseTo(expected, 0);
+      expect(Math.abs(ratio(p(foreground), p(background)) - expected), `${foreground} on ${background}`).toBeLessThan(0.06);
     }
   });
 
   it('dark and light: every text pair, status colour and pill', () => {
     expectAA('dark', opaque(role('dark', 'canvas')));
     expectAA('light', opaque(role('light', 'canvas')));
-  });
-
-  it('illustrated, before the backdrop loads: the scrim over the canvas colour', () => {
-    expectAA('illustrated', illustratedPage(opaque(role('illustrated', 'canvas'))));
-  });
-
-  // The scrim is uniform and sized by the brightest pixel of the whole backdrop: any crop at any
-  // width (1280, 1024 or 390 pixels) is at most that bright, and resampling never makes a pixel
-  // brighter than the brightest one, so this one check covers every viewport.
-  it('illustrated: the brightest backdrop pixel, under the scrim and under the glass', async () => {
-    expect(existsSync(BACKDROP), 'src/app/assets/backdrop.webp').toBe(true);
-    expect(GLOBALS).toMatch(/background-image: linear-gradient\(var\(--color-scrim\), var\(--color-scrim\)\), url\('\.\/assets\/backdrop\.webp'\);/);
-    const { data, info } = await sharp(BACKDROP).flatten({ background: '#1a0a05' }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-    expect(info.channels).toBe(3);
-    // The worst pixel is the brightest one after the scrim, the colour text actually sits on.
-    let worst = illustratedPage([0, 0, 0]);
-    for (let i = 0; i + 2 < data.length; i += 3) {
-      const page = illustratedPage([data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0]);
-      if (luminance(page) > luminance(worst)) {
-        worst = page;
-      }
-    }
-    expectAA('illustrated', worst);
   });
 
   it('the edge of a cited passage on a page picture: 3:1 over white and over yellowed paper, in every theme', () => {
@@ -358,15 +354,37 @@ describe('stylesheets', () => {
     for (const path of STYLESHEETS.filter((p) => !p.endsWith('/styles/tokens.css'))) {
       const css = readFileSync(path, 'utf8');
       expect(css, relative(ROOT, path)).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
-      expect(css, relative(ROOT, path)).not.toMatch(/var\(--(dark|light|illustrated|landing)-/);
+      expect(css, relative(ROOT, path)).not.toMatch(/var\(--(dark|light|landing)-/);
     }
   });
 
-  it('never use shadows or the accent as a fill', () => {
-    for (const path of STYLESHEETS) {
+  it('take a shadow from the tokens only, and never use the accent as a fill', () => {
+    // Modernization pass (2026-12-10): a floating layer (a menu, a dialog, a toast, a guide's card) has one shadow, and
+    // a guide's mark has the one that dims the rest of the screen; each is a token, so no stylesheet draws its own.
+    // The accent's tint (`accent-soft`) and the mark of what is current (`indicator`) are their own roles.
+    for (const path of STYLESHEETS.filter((p) => !p.endsWith('/styles/tokens.css'))) {
       const css = readFileSync(path, 'utf8');
-      expect(css, relative(ROOT, path)).not.toMatch(/box-shadow|text-shadow|drop-shadow/);
-      expect(css, relative(ROOT, path)).not.toMatch(/background(-color)?:[^;]*--color-accent/);
+      expect(css, relative(ROOT, path)).not.toMatch(/text-shadow|drop-shadow/);
+      for (const [declaration] of css.matchAll(/box-shadow:[^;]*;/g)) {
+        expect(declaration, relative(ROOT, path)).toMatch(/^box-shadow: var\(--shadow-(popover|dialog|spotlight)\);$/);
+      }
+      expect(css, relative(ROOT, path)).not.toMatch(/background(-color)?:[^;]*--color-accent\)/);
+    }
+    for (const theme of THEMES) {
+      const roles = ROLES.get(theme);
+      expect([...(roles?.keys() ?? [])].filter((name) => name.startsWith('--shadow-')).sort(), theme).toEqual(['--shadow-dialog', '--shadow-popover', '--shadow-spotlight']);
+      // Every shadow is made of the theme's own shade, or of its dim: no colour of its own.
+      for (const name of ['--shadow-popover', '--shadow-dialog']) {
+        expect(roles?.get(name), `${theme} ${name}`).toMatch(/^(-?\d+(px)? ){4}var\(--color-shade\), (-?\d+(px)? ){4}var\(--color-shade\)$/);
+      }
+      expect(roles?.get('--shadow-spotlight'), theme).toBe('0 0 0 200vmax var(--color-dim)');
+    }
+    // A floating layer keeps its edge: the shadow is added to the border, never in its place.
+    for (const path of STYLESHEETS.filter((p) => !p.endsWith('/styles/tokens.css'))) {
+      const css = readFileSync(path, 'utf8');
+      for (const [, body] of css.matchAll(/\{([^{}]*box-shadow: var\(--shadow-(?:popover|dialog)\);[^{}]*)\}/g)) {
+        expect(body, relative(ROOT, path)).toMatch(/border: 1px solid var\(--color-border\);/);
+      }
     }
   });
 
@@ -423,6 +441,8 @@ describe('stylesheets', () => {
       // Story 3.6: a switch (the whole row) and the scope summary in the context bar.
       ['components/Switch.module.css', '.switch'],
       ['components/ScopePopover.module.css', '.trigger'],
+      // Modernization pass (2026-12-10): the guides' menu (its rows) and a guide's card (its buttons are pills).
+      ['components/guides/Guides.module.css', '.guide'],
       ['app/(signed-in)/files/[id]/pages/[page]/page.module.css', '.jumpInput'],
     ] as const) {
       const body = hitArea(rules(file), selector);

@@ -126,6 +126,7 @@ export function ScopePopover({ summary, label, panel, close, campaignId, scope, 
         ref={triggerRef}
         type="button"
         className={styles.trigger}
+        data-guide="scope"
         // Its name holds the words shown (WCAG 2.5.3), after what they summarise.
         aria-label={`${label}: ${summary}`}
         aria-haspopup="dialog"
@@ -133,6 +134,9 @@ export function ScopePopover({ summary, label, panel, close, campaignId, scope, 
         aria-controls={id}
         onClick={() => setOpen(true)}
       >
+        <span className={styles.chevron}>
+          <NamedIcon name="view" size={16} />
+        </span>
         <span className={styles.summary}>{summary}</span>
         <span className={styles.chevron}>
           <NamedIcon name="chevronDown" size={16} />

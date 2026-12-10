@@ -99,9 +99,7 @@
   z-index: 15;
   width: var(--width-panel);
   overflow-y: auto;
-  border-radius: var(--radius-panel) 0 0 var(--radius-panel);
   background-color: var(--color-surface);
-  backdrop-filter: var(--glass-blur);
 }
 
 /*
@@ -162,7 +160,7 @@
   align-items: center;
   min-height: var(--space-touch-target);
   padding: 0 var(--space-5);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   background-color: var(--color-solid);
   color: var(--color-on-solid);
   font-size: var(--font-label-size);

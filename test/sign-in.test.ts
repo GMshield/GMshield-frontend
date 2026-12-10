@@ -807,9 +807,11 @@ describe('password sign-in on /sign-in (Story 8.2)', () => {
     expect(html).not.toContain('mailto:');
   });
 
-  it('a closed sign-up sends the form back to /sign-in, which then has none', async () => {
+  it('a closed sign-up sends the form back to /sign-in, which then has none and says why', async () => {
     await useBackend({ 'POST /api/v1/sign-in/password': problem(404, 'request.sign_up_closed') });
-    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/sign-in');
+    // Modernization pass (2026-12-10): the screen comes back with the reason, not with nothing.
+    expect(await redirectOf(() => passwordSignInAction(INITIAL_PASSWORD_SIGN_IN_FORM, signInForm('mestre_ana')))).toBe('/sign-in?signIn=request.sign_up_closed');
+    expect(signInNoticeFrom('request.sign_up_closed')).toBe('request.sign_up_closed');
     expect(setCalls).toEqual([]);
   });
 });

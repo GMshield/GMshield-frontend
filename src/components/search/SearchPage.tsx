@@ -31,6 +31,7 @@ import { ShellPanel } from '../ShellPanel';
 import { SourceView, type LoadScopePage } from '../SourceView';
 import { SampleMark } from '../SampleAttribution';
 import { TierLabel, tierWord } from '../TierLabel';
+import { useProgress } from '../useProgress';
 import { searchHref, searchQuery, searchRecordHref } from './search-address';
 import styles from './SearchPage.module.css';
 
@@ -174,6 +175,7 @@ export function SearchPage({
   const t = useMemo(() => translator(language), [language]);
   const typeOptions = useMemo(() => typeOptionsOf(recordTypes, recordType), [recordTypes, recordType]);
   const router = useRouter();
+  const [, go] = useProgress();
   const fieldId = useId();
   const errorId = useId();
   const [draft, setDraft] = useState(query);
@@ -319,7 +321,7 @@ export function SearchPage({
       return;
     }
     started.current = null;
-    router.push(searchHref({ query: asked, tier, materialId, recordType }));
+    go(() => router.push(searchHref({ query: asked, tier, materialId, recordType })));
   }
 
   function onFieldKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -520,7 +522,10 @@ export function SearchPage({
               <select
                 className={styles.select}
                 value={materialId ?? ''}
-                onChange={(event) => router.push(filtered({ tier, materialId: event.target.value === '' ? null : event.target.value }))}
+                onChange={(event) => {
+                  const chosen = event.target.value === '' ? null : event.target.value;
+                  go(() => router.push(filtered({ tier, materialId: chosen })));
+                }}
               >
                 <option value="">{t('search.allMaterials')}</option>
                 {materials.map((material) => (
@@ -536,9 +541,10 @@ export function SearchPage({
             <select
               className={styles.select}
               value={recordType ?? ''}
-              onChange={(event) =>
-                router.push(filtered({ tier, materialId, recordType: event.target.value === '' ? null : (event.target.value as RecordTypeKey) }))
-              }
+              onChange={(event) => {
+                const chosen = event.target.value === '' ? null : (event.target.value as RecordTypeKey);
+                go(() => router.push(filtered({ tier, materialId, recordType: chosen })));
+              }}
             >
               <option value="">{t('search.allTypes')}</option>
               {typeOptions.map((key) => (

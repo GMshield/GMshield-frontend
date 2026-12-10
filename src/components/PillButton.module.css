@@ -1,11 +1,12 @@
 /*
- * The buttons (usability pass, 2026-11-21): three levels that read apart at a glance.
- * - `.pill`: the default, an outlined tonal pill for secondary actions.
+ * The buttons: four levels that read apart at a glance (usability pass, 2026-11-21; shape and weight from the
+ * modernization pass, 2026-12-10: a rounded rectangle, a quieter edge, and a press that is felt).
+ * - `.pill`: the default, a tonal button with an edge, for secondary actions.
  * - `.solid`: the single main action of a screen, filled with the text colour.
  * - `.danger`: a destructive action, outlined in the danger colour, so that it never outweighs the main action beside
  *   it; the confirmation dialog fills its own (ConfirmationDialog.module.css), the last step before the thing goes.
  * - `.quiet`: no outline, for an action inside a row or a toolbar.
- * Every one shows hover, pressed and disabled states.
+ * Every one shows hover, pressed, pending and disabled states.
  */
 .pill {
   display: inline-flex;
@@ -15,12 +16,11 @@
   gap: var(--space-2);
   min-width: var(--space-touch-target);
   min-height: var(--space-touch-target);
-  padding: 0 var(--space-5);
+  padding: 0 var(--space-4);
   border: 1px solid var(--color-control-border);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   background-color: var(--color-control);
   color: var(--color-text);
-  backdrop-filter: var(--glass-blur);
   font-family: inherit;
   font-size: var(--font-label-size);
   font-weight: var(--font-label-weight);
@@ -28,46 +28,56 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
+  user-select: none;
   transition:
     background-color var(--motion-fade) ease-out,
-    border-color var(--motion-fade) ease-out;
+    border-color var(--motion-fade) ease-out,
+    color var(--motion-fade) ease-out,
+    opacity var(--motion-fade) ease-out,
+    scale var(--motion-fade) ease-out;
 }
 
 .pill:hover:not(:disabled, [aria-disabled='true']) {
-  border-color: var(--color-text);
+  border-color: var(--color-text-muted);
   background-image: linear-gradient(var(--color-hover), var(--color-hover));
 }
 
+/* Pressed: the fill darkens and the button gives a little, so a press is felt before its answer comes. */
 .pill:active:not(:disabled, [aria-disabled='true']) {
   background-image: linear-gradient(var(--color-pressed), var(--color-pressed));
+  scale: 0.98;
 }
 
 .pill:disabled {
   cursor: not-allowed;
 }
 
+/* What it started has not answered yet: the spinner turns before its text, and the pointer says to wait. */
+.pill[data-pending='true'] {
+  cursor: progress;
+}
+
 .solid {
   border-color: var(--color-solid);
   background-color: var(--color-solid);
   color: var(--color-on-solid);
-  backdrop-filter: none;
 }
 
 .solid:hover:not(:disabled, [aria-disabled='true']) {
+  border-color: var(--color-solid);
   background-image: none;
-  opacity: 0.86;
+  opacity: 0.88;
 }
 
 .solid:active:not(:disabled, [aria-disabled='true']) {
   background-image: none;
-  opacity: 0.74;
+  opacity: 0.76;
 }
 
 .danger {
   border-color: var(--color-danger);
   background-color: transparent;
   color: var(--color-danger);
-  backdrop-filter: none;
 }
 
 /* Hovered, it fills: the danger colour under the canvas colour is a pair measured in every theme. */
@@ -81,14 +91,19 @@
 .quiet {
   border-color: transparent;
   background-color: transparent;
-  backdrop-filter: none;
 }
 
 .quiet:hover:not(:disabled, [aria-disabled='true']) {
   border-color: transparent;
 }
 
-/* A smaller pill inside a row or a toolbar: 36px to the eye, 44px to the pointer (its margin is part of the target). */
+/* A smaller button inside a row or a toolbar: 36px to the eye, 44px to the pointer (its margin is part of the target). */
 .compact {
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill:active:not(:disabled, [aria-disabled='true']) {
+    scale: none;
+  }
 }

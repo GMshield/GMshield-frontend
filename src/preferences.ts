@@ -10,10 +10,13 @@ import { VIEW_COOKIE, viewsFrom, type ListViews } from './view-cookie';
  * never flashes another one. Only values on the allowlists below are ever used. Story 8.4: a signed-in choice is also
  * stored on the account (see `src/app/preferences-action.ts`), and every sign-in writes the account's stored values into
  * these cookies ({@link setPreferenceCookies}); a value the account never chose leaves its cookie alone.
+ *
+ * Modernization pass (2026-12-10): the illustrated theme is gone. A cookie or an account that still holds `illustrated`
+ * is not on the allowlist, so the page is rendered in the default theme (dark) until a theme is chosen again.
  */
-export const THEMES = ['illustrated', 'dark', 'light'] as const;
+export const THEMES = ['dark', 'light'] as const;
 export type Theme = (typeof THEMES)[number];
-export const DEFAULT_THEME: Theme = 'illustrated';
+export const DEFAULT_THEME: Theme = 'dark';
 
 export const THEME_COOKIE = '__Host-gmshield-theme';
 export const LANGUAGE_COOKIE = '__Host-gmshield-lang';

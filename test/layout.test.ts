@@ -448,7 +448,7 @@ describe("the context bar's scope summary (Story 3.6)", () => {
     body: { version: 0, campaignTier: true, systemTier: true, otherTier: false, modelKnowledge: false, materials: [], ...fields },
   });
   /** The scope summary's button: its spoken name and the summary shown. */
-  const summaryOf = (html: string) => /<button[^>]*aria-label="(?:Escopo|Scope): ([^"]*)"[^>]*aria-expanded="false"[^>]*><span[^>]*>([^<]*)<\/span>/.exec(html);
+  const summaryOf = (html: string) => /<button[^>]*aria-label="(?:Escopo|Scope): ([^"]*)"[^>]*aria-expanded="false"[^>]*>(?:<span[^>]*><svg[\s\S]*?<\/svg><\/span>)?<span[^>]*>([^<]*)<\/span>/.exec(html);
 
   it('reads the current campaign\'s scope with the session and shows its summary after the campaign, in both languages', async () => {
     const routes: Record<string, { status: number; body: unknown }> = { 'GET /api/v1/me': ME, 'GET /api/v1/campaigns/current': CAMPAIGN, [SCOPE]: scope({}) };

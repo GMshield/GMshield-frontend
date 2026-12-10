@@ -13,6 +13,8 @@ export const SIGN_IN_NOTICES = [
   'request.sign_in_refused',
   // Story 8.1: a confirmation link that is malformed, unknown, expired or used already.
   'request.confirmation_invalid',
+  // A password sign-in or sign-up where password accounts are not open: the screen says so.
+  'request.sign_up_closed',
   // Story 8.2: a blocked account, after Google or a password; shown with the contact address.
   'request.account_blocked',
   // Story 8.2 part B: Google at an address it does not host, where a password account is (nothing linked or made).
