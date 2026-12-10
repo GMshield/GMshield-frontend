@@ -57,7 +57,8 @@ vi.mock('@/client/upload', async (importOriginal) => {
   };
 });
 
-const { Sidebar } = await import('@/components/Sidebar');
+const { ActivityPanel } = await import('@/components/uploads/ActivityPanel');
+const { AddFileButton } = await import('@/components/AddFileButton');
 const { UploadsProvider, UPLOAD_LIFETIME_MS } = await import('@/components/uploads/UploadsProvider');
 const { uploadTexts } = await import('@/components/uploads/upload-texts');
 const { trayRows, REFRESH_MS } = await import('@/components/uploads/UploadTray');
@@ -75,15 +76,18 @@ const BELONGING: Belonging = {
   systems: [{ id: SYSTEM_ID, name: 'Sistema sem nome' }],
   current: CAMPAIGN_ID,
 };
-const LABELS = {
-  name: 'GMshield',
-  home: 'GMshield, ir para Consultas',
-  openMenu: 'Abrir menu',
-  closeMenu: 'Fechar menu',
-  navigation: 'Navegação principal',
-  currentCampaign: 'Campanha atual',
-  entries: { questions: 'Consultas', rules: 'Criação de Regras', campaigns: 'Minhas Mesas', systems: 'Sistemas', characters: 'Personagens', files: 'Meus Arquivos', addFile: 'Adicionar Arquivo' },
-};
+/**
+ * What the shell holds of the uploads since the chat sidebar (2026-12-10): "Adicionar Arquivo" (the files page's main
+ * action; the profile menu has the same) and the activity panel, which is the tray and the guided upload's dialog.
+ */
+function UploadParts({ rows }: { readonly rows: Material[] }) {
+  return (
+    <>
+      <AddFileButton label="Adicionar Arquivo" />
+      <ActivityPanel rows={rows} />
+    </>
+  );
+}
 type Material = Parameters<typeof trayRows>[0][number];
 
 function memoryStorage(entries: (PreviousUpload & { urlStorageKey: string })[] = []): UrlStorage & { removed: string[] } {
@@ -150,7 +154,7 @@ function view(
       {...(options.sets === undefined ? {} : { imageSets: options.sets })}
       {...(options.fileLimit === undefined ? {} : { fileLimit: options.fileLimit })}
     >
-      <Sidebar labels={LABELS} campaign="Primeira campanha" initialState="open" trayRows={rows} />
+      <UploadParts rows={rows} />
     </UploadsProvider>
   );
   const rendered = render(tree(options.rows ?? []));
@@ -426,36 +430,11 @@ describe('the guided upload (Story 1.14)', () => {
     expect(uploads[0]!.options.metadata).toEqual({ kind: 'rulebook', language: 'detect', systems: `${PATHFINDER},${SYSTEM_ID}` });
   });
 
-  it('under 1280px, opening it closes the sidebar sheet first, so no dialog sits on another', async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal('matchMedia', (query: string) => ({ matches: false, media: query, addEventListener: () => undefined, removeEventListener: () => undefined }));
-    try {
-      view();
-      const area = screen.getByTestId('sidebar').parentElement!;
-      await user.click(screen.getByRole('button', { name: 'Abrir menu' }));
-      expect(area.dataset.narrow).toBe('open');
-      await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
-      expect(area.dataset.narrow).toBe('closed');
-      expect(dialog().open).toBe(true);
-      // The dialog is outside the sheet, which hides itself when closed.
-      expect(screen.getByTestId('sidebar').contains(dialog())).toBe(false);
-      // The closed sheet hides "Adicionar Arquivo": focus goes to the handle that opens it.
-      const add = screen.getByRole('button', { name: 'Adicionar Arquivo', hidden: true });
-      Object.defineProperty(add, 'checkVisibility', { configurable: true, value: () => false });
-      await user.keyboard('{Escape}');
-      expect(dialog().open).toBe(false);
-      expect(area.dataset.narrow).toBe('closed');
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Abrir menu' }));
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
-
   it('follows a campaign that arrives while it stays mounted, and sends it', async () => {
     const user = userEvent.setup();
     const tree = (belonging: Belonging) => (
       <UploadsProvider texts={uploadTexts('pt-BR')} belonging={belonging} urlStorage={memoryStorage()}>
-        <Sidebar labels={LABELS} campaign="Primeira campanha" initialState="open" trayRows={[]} />
+        <UploadParts rows={[]} />
       </UploadsProvider>
     );
     const { rerender } = render(tree(NO_PLACES));
@@ -481,12 +460,7 @@ describe('the guided upload (Story 1.14)', () => {
     });
     const tree = (current: string) => (
       <UploadsProvider texts={uploadTexts('pt-BR')} belonging={two(current)} urlStorage={memoryStorage()}>
-        <Sidebar
-          labels={LABELS}
-          campaign={current === OTHER_CAMPAIGN ? 'Mesa de teste' : 'Primeira campanha'}
-          initialState="open"
-          trayRows={[]}
-        />
+        <UploadParts rows={[]} />
       </UploadsProvider>
     );
     const placeChosen = async () => {
@@ -594,6 +568,44 @@ describe('the upload tray (Story 1.14)', () => {
     name: 'Livro do Jogador.pdf',
     state: 'uploading',
     upload: { id: UPLOAD, offset: 2000, length: 6000, expiresAt },
+  });
+
+  it('is the activity panel (chat sidebar, 2026-12-10): absent with nothing in progress, it counts its files and folds', async () => {
+    const user = userEvent.setup();
+    const { rerenderRows } = view();
+    // Nothing in progress: no panel at all.
+    expect(screen.queryByRole('region', { name: ptBR.upload.tray.label })).toBeNull();
+
+    // A file the server is reading by itself needs nothing: the panel shows folded to its header, off the page's way.
+    rerenderRows([{ id: 'other', name: 'Bestiário.pdf', state: 'processing' }]);
+    const quiet = screen.getByRole('region', { name: ptBR.upload.tray.label });
+    expect(within(quiet).getByRole('button', { name: ptBR.upload.tray.expand }).getAttribute('aria-expanded')).toBe('false');
+    expect(within(quiet).queryAllByRole('listitem')).toHaveLength(0);
+
+    // An upload that waits for the GM (interrupted) opens it.
+    rerenderRows([interrupted()]);
+    const tray = screen.getByRole('region', { name: ptBR.upload.tray.label });
+    // What a guide's step finds it by.
+    expect(tray.dataset.guide).toBe('tray');
+    expect(within(tray).getByRole('heading', { level: 2 }).textContent).toBe(ptBR.upload.tray.countOne);
+    const fold = within(tray).getByRole('button', { name: ptBR.upload.tray.collapse });
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    const rows = document.getElementById(fold.getAttribute('aria-controls')!)!;
+    expect(rows.hidden).toBe(false);
+
+    // Folded: the header stays with its count, the rows leave the page and the accessibility tree.
+    await user.click(fold);
+    expect(rows.hidden).toBe(true);
+    const unfold = within(tray).getByRole('button', { name: ptBR.upload.tray.expand });
+    expect(unfold.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(unfold);
+    expect(within(tray).queryAllByRole('listitem')).toHaveLength(0);
+
+    rerenderRows([interrupted(), { id: 'other', name: 'Bestiário.pdf', state: 'processing' }]);
+    expect(within(tray).getByRole('heading', { level: 2 }).textContent).toBe(ptBR.upload.tray.countOther.replace('{count}', '2'));
+    await user.click(unfold);
+    expect(rows.hidden).toBe(false);
+    expect(within(tray).getAllByRole('listitem')).toHaveLength(2);
   });
 
   it('merges a server row with the live upload of this tab: progress, not "interrupted"', async () => {
@@ -752,7 +764,8 @@ describe('the upload tray (Story 1.14)', () => {
         ],
       });
       const tray = screen.getByRole('region', { name: language === 'en' ? en.upload.tray.label : ptBR.upload.tray.label });
-      const [paged, unknown] = within(tray).getAllByRole('listitem');
+      // Files the server is only reading leave the panel folded: the rows are there, out of the accessibility tree.
+      const [paged, unknown] = within(tray).getAllByRole('listitem', { hidden: true });
       expect(paged!.querySelector('[data-state="processing"]')!.textContent).toBe(words);
       const line = paged!.querySelector('progress')!;
       expect([line.getAttribute('value'), line.getAttribute('max')]).toEqual(['0', '320']);
@@ -1407,11 +1420,11 @@ describe('a set in the tray (Story 1.21)', () => {
 });
 
 describe("the conversation's empty state (Story 2.4)", () => {
-  it('opens the guided upload, the same dialog as the sidebar', async () => {
+  it('opens the guided upload, the same dialog as "Adicionar Arquivo"', async () => {
     const user = userEvent.setup();
     render(
       <UploadsProvider texts={uploadTexts('pt-BR')} belonging={BELONGING} urlStorage={memoryStorage()}>
-        <Sidebar labels={LABELS} campaign="Primeira campanha" initialState="open" trayRows={[]} />
+        <UploadParts rows={[]} />
         <Conversation language="pt-BR" campaignId={CAMPAIGN_ID} hasSources={false} review={null} />
       </UploadsProvider>,
     );
@@ -1468,11 +1481,11 @@ describe('a new version of a material (Story 3.4)', () => {
   const MATERIAL_ID = '0190a0b0-0000-7000-8000-000000000003';
   const postAction = vi.fn(async () => ({ error: null }));
 
-  /** The shell's provider and sidebar (the only dialog) beside a ready material's actions. */
+  /** The shell's provider and activity panel (the only dialog) beside a ready material's actions. */
   function replaceView(sets?: ImageSetCalls) {
     return render(
       <UploadsProvider texts={uploadTexts('pt-BR')} belonging={BELONGING} urlStorage={memoryStorage()} {...(sets === undefined ? {} : { imageSets: sets })}>
-        <Sidebar labels={LABELS} campaign="Primeira campanha" initialState="open" trayRows={[]} />
+        <UploadParts rows={[]} />
         <MaterialActions id={MATERIAL_ID} name="Livro.pdf" actions={['reprocess']} pages={10} ready language="pt-BR" action={postAction} />
       </UploadsProvider>,
     );
@@ -1548,7 +1561,7 @@ describe('a new version of a material (Story 3.4)', () => {
     await vi.waitFor(() => expect(sets.created).toEqual([{ name: 'Livro.pdf', material: MATERIAL_ID, images: [{ name: 'a.jpg', length: 6000 }] }]));
     await user.keyboard('{Escape}');
     expect(dialog().open).toBe(false);
-    // Opened by "Substituir", the dialog never sends focus to the sidebar's "Adicionar Arquivo".
+    // Opened by "Substituir", the dialog never sends focus to "Adicionar Arquivo".
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });

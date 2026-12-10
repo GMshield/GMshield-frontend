@@ -1,6 +1,6 @@
 /*
  * The campaign switcher (Story 3.2). Usability pass (2026-11-21): the button looks like what it is, a control that
- * opens a list (a chevron beside the name; in the sidebar, a bordered box across its width), and the list is a floating
+ * opens a list (a chevron beside the name), and the list is a floating
  * surface with an edge, the current campaign marked by a check and a word.
  */
 .switcher {
@@ -8,10 +8,6 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
-}
-
-.sidebar {
-  align-items: stretch;
 }
 
 .bar {
@@ -85,22 +81,6 @@
   color: var(--color-text);
 }
 
-/* In the sidebar: a box across its width, as a field that offers a choice. */
-.sidebar .trigger {
-  width: 100%;
-  padding: var(--space-2) var(--space-3);
-  border-color: var(--color-control-border);
-  border-radius: var(--radius-field);
-  background-color: var(--color-control);
-  color: var(--color-text);
-}
-
-.sidebar .trigger:hover,
-.sidebar .trigger[aria-expanded='true'] {
-  border-color: var(--color-text);
-  background-color: var(--color-control);
-}
-
 .panel {
   display: flex;
   flex-direction: column;
@@ -116,10 +96,7 @@
   text-align: start;
 }
 
-/*
- * The list floats over what is under the button, in the sidebar as in the bar (usability pass, fourth round): in the
- * sidebar it used to open in place and push the navigation down, the fault the logo's menu had before it.
- */
+/* The list floats over what is under the button (usability pass, fourth round). */
 .panel {
   position: absolute;
   top: 100%;
@@ -136,10 +113,6 @@
   .bar .panel {
     width: min(22rem, calc(100vw - var(--space-touch-target) - var(--space-1) - 2 * var(--space-4)));
   }
-}
-
-.sidebar .panel {
-  right: 0;
 }
 
 .panel[hidden] {

@@ -69,7 +69,6 @@ describe('the campaign switcher (Story 3.2)', () => {
         labels={LABELS}
         current={{ id: FIRST, name: 'Primeira campanha' }}
         campaigns={[...CAMPAIGNS, { id: SAMPLE, name: 'Campanha de exemplo', system: 'D&D SRD 5.2.1 (exemplo)', sample: true }]}
-        placement="sidebar"
         action={action}
       />,
     );
@@ -88,7 +87,7 @@ describe('the campaign switcher (Story 3.2)', () => {
     const user = userEvent.setup();
     const { action } = recorder([]);
     const { container } = render(
-      <CampaignSwitcher labels={LABELS} current={{ id: FIRST, name: 'Primeira campanha' }} campaigns={CAMPAIGNS} placement="sidebar" action={action} />,
+      <CampaignSwitcher labels={LABELS} current={{ id: FIRST, name: 'Primeira campanha' }} campaigns={CAMPAIGNS} action={action} />,
     );
     const button = screen.getByRole('button', { name: 'Primeira campanha' });
     expect(button.getAttribute('aria-expanded')).toBe('false');
@@ -114,7 +113,7 @@ describe('the campaign switcher (Story 3.2)', () => {
   it('Esc closes it, gives focus back to the button and is marked handled, so the sidebar does not close too', async () => {
     const user = userEvent.setup();
     const { action } = recorder([]);
-    render(<CampaignSwitcher labels={LABELS} current={{ id: FIRST, name: 'Primeira campanha' }} campaigns={CAMPAIGNS} placement="bar" action={action} />);
+    render(<CampaignSwitcher labels={LABELS} current={{ id: FIRST, name: 'Primeira campanha' }} campaigns={CAMPAIGNS} action={action} />);
     const button = screen.getByRole('button', { name: 'Primeira campanha' });
     await user.click(button);
     await user.tab();
@@ -134,7 +133,7 @@ describe('the campaign switcher (Story 3.2)', () => {
   it('picking a campaign posts it; the list closes once it is current, and stays open with the refusal otherwise', async () => {
     const user = userEvent.setup();
     const { posted, action } = recorder([refuse, succeed]);
-    render(<CampaignSwitcher labels={LABELS} current={{ id: FIRST, name: 'Primeira campanha' }} campaigns={CAMPAIGNS} placement="sidebar" action={action} />);
+    render(<CampaignSwitcher labels={LABELS} current={{ id: FIRST, name: 'Primeira campanha' }} campaigns={CAMPAIGNS} action={action} />);
     const button = screen.getByRole('button', { name: 'Primeira campanha' });
     await user.click(button);
 
@@ -155,7 +154,7 @@ describe('the campaign switcher (Story 3.2)', () => {
     const switcher = () => (
       <div>
         <p>outside</p>
-        <CampaignSwitcher labels={LABELS} current={{ id: FIRST, name: 'Primeira campanha' }} campaigns={CAMPAIGNS} placement="bar" action={action} />
+        <CampaignSwitcher labels={LABELS} current={{ id: FIRST, name: 'Primeira campanha' }} campaigns={CAMPAIGNS} action={action} />
       </div>
     );
     const { rerender } = render(switcher());
@@ -179,14 +178,14 @@ describe('the campaign switcher (Story 3.2)', () => {
   it('with no campaign the button says so, and the list offers only the two links', async () => {
     const user = userEvent.setup();
     const { action } = recorder([]);
-    render(<CampaignSwitcher labels={LABELS} current={null} campaigns={[]} placement="bar" action={action} />);
+    render(<CampaignSwitcher labels={LABELS} current={null} campaigns={[]} action={action} />);
     await user.click(screen.getByRole('button', { name: 'Nenhuma campanha' }));
     const group = screen.getByRole('group', { name: 'Trocar de campanha' });
     expect(within(group).queryByRole('list')).toBeNull();
     expect(within(group).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/campaigns', '/campaigns/new']);
   });
 
-  it('is under the logo and on the context bar\'s campaign name; "Minhas Mesas" is current on a campaign\'s pages', () => {
+  it('is on the context bar\'s campaign name alone; "My Tables" is the profile menu\'s current page on a campaign\'s pages', () => {
     for (const path of ['/campaigns', '/campaigns/new', `/campaigns/${FIRST}`, `/campaigns/${FIRST}/edit`]) {
       pathname = path;
       const { unmount } = render(
@@ -200,11 +199,14 @@ describe('the campaign switcher (Story 3.2)', () => {
           <h1>Page</h1>
         </Shell>,
       );
-      const current = screen.getAllByRole('link').filter((link) => link.getAttribute('aria-current') === 'page');
+      // Chat sidebar (2026-12-10): the library's pages are rows of the profile menu, closed here, so hidden.
+      const menu = document.getElementById(screen.getByRole('button', { name: en.shell.account.replace('{username}', 'u') }).getAttribute('aria-controls')!)!;
+      const current = [...menu.querySelectorAll('a[aria-current="page"]')];
       expect(current.map((link) => link.textContent), path).toEqual(['My Tables']);
       const sidebar = screen.getByTestId('sidebar');
       const context = screen.getByRole('navigation', { name: en.shell.context });
-      expect(within(sidebar).getByRole('button', { name: 'First campaign' }).getAttribute('aria-expanded')).toBe('false');
+      // The sidebar holds the conversations alone: the switcher is in the bar only.
+      expect(within(sidebar).queryByRole('button', { name: 'First campaign' })).toBeNull();
       expect(within(context).getByRole('button', { name: 'First campaign' }).getAttribute('aria-expanded')).toBe('false');
       unmount();
     }

@@ -10,6 +10,7 @@ import { CloseIcon } from './Icons';
 import { useNotifications } from './notifications/NotificationsProvider';
 import { PillButton } from './PillButton';
 import styles from './RollLog.module.css';
+import { RollResults } from './RollResults';
 
 export type RollLogLabels = {
   /** The log's heading ("Rolagens"). */
@@ -166,7 +167,7 @@ export function RollLog({
                 <span className={styles.what}>
                   {entry.label === null ? null : <span className={styles.label}>{entry.label}</span>}
                   <span className={styles.formula}>{entry.formula}</span>
-                  <span className={styles.results}>{entry.results.join(', ')}</span>
+                  <RollResults className={styles.results} formula={entry.formula} results={entry.results} />
                 </span>
                 <span className={styles.total}>{entry.total}</span>
                 {entry.state === 'pending' ? (

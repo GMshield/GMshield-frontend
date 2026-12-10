@@ -61,7 +61,7 @@ vi.mock('@/client/conversation', async (importOriginal) => ({
   setSaveDecline,
 }));
 
-const { Conversation, DRAFT_PREFIX, MODE_PREFIX, RECONNECT_GIVE_UP_MS, SAVE_PREFIX, UNDO_MS } = await import('@/components/conversation/Conversation');
+const { Conversation, DRAFT_PREFIX, RECONNECT_GIVE_UP_MS, SAVE_PREFIX, UNDO_MS } = await import('@/components/conversation/Conversation');
 const { NotificationsProvider } = await import('@/components/notifications/NotificationsProvider');
 const { UploadsProvider, useUploads } = await import('@/components/uploads/UploadsProvider');
 const { uploadTexts } = await import('@/components/uploads/upload-texts');
@@ -239,7 +239,7 @@ describe('the conversation (Story 2.4)', () => {
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: 'c', language: 'pt-BR' } });
     await user.keyboard('{Enter}');
 
-    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Uma\nduas\n\n\n\n\n\n', { area: 'questions' });
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Uma\nduas\n\n\n\n\n\n', { area: 'questions', kind: 'auto' });
     expect(composer().value).toBe('');
     expect(composer().rows).toBe(1);
     await waitFor(() => expect(streams).toHaveLength(1));
@@ -407,7 +407,7 @@ describe('the conversation (Story 2.4)', () => {
     expect(document.body.innerHTML).not.toContain('ninho.png');
     expect(document.body.innerHTML).not.toContain('example.invalid/frame');
     expect(document.querySelectorAll('[src]')).toHaveLength(0);
-    expect([...document.querySelectorAll('[href]')].map((link) => link.getAttribute('href'))).toEqual(['/questions', '/questions/c/edit']);
+    expect([...document.querySelectorAll('[href]')].map((link) => link.getAttribute('href'))).toEqual(['/questions/history', '/questions/c/edit']);
   });
 
   it('marks an answer in another language than the interface with its language and a visible label', async () => {
@@ -970,7 +970,7 @@ describe('stop an answer, and answers that fail clearly (Story 2.6)', () => {
     stream.emit('done', { stopped: false, silent: true, references: [] }, 1);
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: 'c', language: 'pt-BR' } });
     await user.keyboard('{Enter}');
-    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Outra pergunta', { conversationId: 'c' });
+    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Outra pergunta', { conversationId: 'c', kind: 'auto' });
   });
 
   it('sends a stop pressed before the turn id is known as soon as the id arrives', async () => {
@@ -1086,7 +1086,7 @@ describe('stop an answer, and answers that fail clearly (Story 2.6)', () => {
     fireEvent.click(turns().getByRole('button', { name: 'Tentar de novo' }));
 
     await waitFor(() => expect(streams).toHaveLength(2));
-    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Quanto dano causa Fire Bolt?', { conversationId: 'c' });
+    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Quanto dano causa Fire Bolt?', { conversationId: 'c', kind: 'auto' });
     expect(turns().getAllByText('Quanto dano causa Fire Bolt?')).toHaveLength(1);
     expect(turns().queryByText('O serviço de IA está indisponível agora.')).toBeNull();
     streams[1]!.emit('delta', { text: 'Um d10.' }, 1);
@@ -2135,7 +2135,7 @@ describe('conversations by area (Story 3.10)', () => {
   type DeleteAction = NonNullable<import('@/components/conversation/Conversation').ConversationProps['deleteAction']>;
   function opened(
     props: {
-      area?: 'questions' | 'rules';
+      area?: 'questions' | 'rules' | 'stories';
       conversationId?: string | null;
       name?: string | null;
       stored?: readonly Stored[];
@@ -2210,10 +2210,11 @@ describe('conversations by area (Story 3.10)', () => {
       'Como o sistema define a dificuldade de um teste?',
       'Quais regras da casa esta campanha tem?',
     ]);
-    // The way back only: a new conversation has no name and no "Renomear" yet.
+    // Chat sidebar (2026-12-10): a new conversation has no top line at all (no way back, no name, no "Renomear"): the
+    // sidebar marks its type and lists the others.
     const top = screen.getByTestId('conversation-top');
-    expect(within(top).getByRole('link', { name: 'Criação de Regras' }).getAttribute('href')).toBe('/rules');
-    expect(within(top).queryByRole('link', { name: 'Renomear' })).toBeNull();
+    expect(top.hidden).toBe(true);
+    expect(top.querySelector('a')).toBeNull();
 
     const user = userEvent.setup();
     await user.click(examples[1]!);
@@ -2227,6 +2228,9 @@ describe('conversations by area (Story 3.10)', () => {
 
   it('matrix row "First question in a new conversation": asked in its area, then the address and the slim line name it', async () => {
     opened({ area: 'rules' });
+    const started: unknown[] = [];
+    const onStarted = (event: Event) => started.push((event as CustomEvent).detail);
+    window.addEventListener('gmshield:conversation-started', onStarted);
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     const user = userEvent.setup();
     await user.type(composer(), 'Que regras já existem sobre fabricar itens mágicos de alto nível em campanhas longas?{Enter}');
@@ -2237,13 +2241,41 @@ describe('conversations by area (Story 3.10)', () => {
     // The default name, as the backend gives it: the first 60 code points, cut at a word boundary.
     expect(within(top).getByText('Que regras já existem sobre fabricar itens mágicos de alto')).toBeTruthy();
     expect(within(top).getByRole('link', { name: 'Renomear' }).getAttribute('href')).toBe(`/rules/${CONVERSATION}/edit`);
+    // The way back leads to all of the area's conversations.
+    expect(within(top).getByRole('link', { name: 'Criação de Regras' }).getAttribute('href')).toBe('/rules/history');
     expect(screen.queryByRole('list', { name: 'Exemplos de perguntas' })).toBeNull();
+    // Chat sidebar (2026-12-10): the sidebar is told, so it lists the conversation before the server next does.
+    expect(started).toEqual([{ id: CONVERSATION, area: 'rules', name: 'Que regras já existem sobre fabricar itens mágicos de alto' }]);
 
     // Matrix row "Continue": the next question names the conversation.
     streams[0]!.emit('done', { stopped: false, silent: true, modelKnowledge: false, references: [] }, 1);
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.type(composer(), 'E itens comuns?{Enter}');
     expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'E itens comuns?', { conversationId: CONVERSATION });
+    // A question that continues a conversation starts none.
+    expect(started).toHaveLength(1);
+    window.removeEventListener('gmshield:conversation-started', onStarted);
+  });
+
+  it('Criação de Histórias: six numbered steps fill the composer, and its composer takes a draft (chat sidebar, 2026-12-10)', async () => {
+    opened({ area: 'stories' });
+    expect(screen.getByText('Que história você quer preparar?')).toBeTruthy();
+    const steps = within(screen.getByRole('list', { name: 'Passos da preparação' })).getAllByRole('button');
+    expect(steps).toHaveLength(6);
+    expect(steps[0]!.textContent).toContain('Passo 1: ');
+    expect(steps[1]!.textContent).toContain('O antagonista');
+    const user = userEvent.setup();
+    await user.click(steps[1]!);
+    // The step's question alone fills the composer, not its number or name; nothing is sent.
+    const asked = 'Quem pode ser o antagonista desse problema, e o que ele quer?';
+    expect(composer().value).toBe(asked);
+    expect(postQuestion).not.toHaveBeenCalled();
+    // No switch between asking and creating: the question is asked as `auto`, as in Consultas (never in Criação de Regras).
+    expect(screen.queryByRole('button', { name: 'Criar rascunho' })).toBeNull();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), '{Enter}');
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, asked, { area: 'stories', kind: 'auto' });
+    await waitFor(() => expect(window.location.pathname).toBe(`/stories/${CONVERSATION}`));
   });
 
   it('matrix: a reopened conversation shows its turns with their references, and the next question continues it', async () => {
@@ -2280,7 +2312,7 @@ describe('conversations by area (Story 3.10)', () => {
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     const user = userEvent.setup();
     await user.type(composer(), 'E Fireball?{Enter}');
-    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'E Fireball?', { conversationId: CONVERSATION });
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'E Fireball?', { conversationId: CONVERSATION, kind: 'auto' });
     expect(window.location.pathname).toBe('/questions/new');
   });
 
@@ -3343,7 +3375,7 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
     };
   }
 
-  function screenOf(props: { area?: 'questions' | 'rules'; conversationId?: string | null; stored?: readonly Stored[]; language?: 'pt-BR' | 'en' } = {}) {
+  function screenOf(props: { area?: import('@/client/conversation').Area; conversationId?: string | null; stored?: readonly Stored[]; language?: 'pt-BR' | 'en' } = {}) {
     return render(
       <UploadsProvider texts={uploadTexts(props.language ?? 'pt-BR')} belonging={NO_PLACES} urlStorage={memoryStorage()}>
         <Conversation
@@ -3364,14 +3396,6 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
     );
   }
 
-  function mode() {
-    return screen.getByRole('group', { name: 'Modo' });
-  }
-
-  function pressed(name: string): string | null {
-    return within(mode()).getByRole('button', { name }).getAttribute('aria-pressed');
-  }
-
   beforeEach(() => {
     streams = [];
     postQuestion.mockReset();
@@ -3386,89 +3410,99 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
     cleanup();
   });
 
-  it('offers "Perguntar" or "Criar rascunho" in Consultas only, a question by default', () => {
-    screenOf();
-    expect(within(mode()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Perguntar', 'Criar rascunho']);
-    expect(pressed('Perguntar')).toBe('true');
-    expect(pressed('Criar rascunho')).toBe('false');
-    cleanup();
-
-    screenOf({ area: 'rules' });
-    expect(screen.queryByRole('group', { name: 'Modo' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Criar rascunho' })).toBeNull();
-    cleanup();
-
+  // 2026-12-10 (Dalton: "The system itself should be able to identify whether the user is simply asking a question or
+  // actually trying to create something"): the switch "Perguntar / Criar rascunho" is gone.
+  it('has no switch between asking and creating in any area, and each area says what its composer takes', () => {
+    const placeholders = {
+      questions: 'Pergunte, ou peça um conteúdo novo',
+      rules: 'Pergunte sobre as regras da campanha',
+      stories: 'Descreva a história, ou faça uma pergunta',
+      'character-creation': 'Descreva o personagem, ou faça uma pergunta',
+      monsters: 'Descreva o monstro, ou faça uma pergunta',
+      encounters: 'Descreva o encontro, ou faça uma pergunta',
+    } as const;
+    for (const area of Object.keys(placeholders) as (keyof typeof placeholders)[]) {
+      screenOf({ area });
+      expect(screen.queryByRole('group', { name: 'Modo' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Criar rascunho' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Perguntar' })).toBeNull();
+      expect(composer().placeholder).toBe(placeholders[area]);
+      // Where a request to create gets a draft, the intro says so; Criação de Regras only answers.
+      const told = screen.queryByText(/Não há modo a escolher/);
+      expect(told === null).toBe(area === 'rules');
+      cleanup();
+    }
     screenOf({ language: 'en' });
-    const english = screen.getByRole('group', { name: 'Mode' });
-    expect(within(english).getAllByRole('button').map((button) => button.textContent)).toEqual(['Ask', 'Create a draft']);
+    expect(screen.queryByRole('group', { name: 'Mode' })).toBeNull();
+    expect(screen.getByText(/There is no mode to choose/)).toBeTruthy();
   });
 
-  it('posts a draft with its kind, labels it "Rascunho" while it streams and once done, and a question with none', async () => {
+  it('asks as "auto"; the done event says what the turn became, and a draft is labelled "Rascunho" from then on', async () => {
     screenOf();
     const user = userEvent.setup();
-    expect(composer().placeholder).toBe('Pergunte sobre as regras da campanha');
-    await user.click(within(mode()).getByRole('button', { name: 'Criar rascunho' }));
-    expect(pressed('Criar rascunho')).toBe('true');
-    expect(pressed('Perguntar')).toBe('false');
-    expect(composer().placeholder).toBe('Descreva o que o agente deve escrever, ou uma ideia para expressar nas mecânicas do sistema');
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
-    await user.type(composer(), 'Um encontro para a cripta');
+    await user.type(composer(), 'Crie um encontro para a cripta');
     await user.keyboard('{Enter}');
 
-    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Um encontro para a cripta', { area: 'questions', kind: 'draft' });
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Crie um encontro para a cripta', { area: 'questions', kind: 'auto' });
     await waitFor(() => expect(streams).toHaveLength(1));
-    expect(turns().getAllByTestId('draft-label').map((label) => label.textContent)).toEqual(['Rascunho']);
     const stream = streams[0]!;
     stream.emit('delta', { text: '## Encontro na cripta\n\nTrês esqueletos guardam a porta.' }, 1);
-    expect(turns().getByTestId('draft-label')).toBeTruthy();
+    // What it is, is known when it ends: no label while it is written.
+    expect(turns().queryByTestId('draft-label')).toBeNull();
     stream.emit('citation', { passageId: PASSAGE_A, offset: 54 }, 2);
-    stream.emit('done', doneWith(PASSAGE_A), 3);
+    stream.emit('done', { ...doneWith(PASSAGE_A), kind: 'draft' }, 3);
     expect(turns().getByRole('heading', { name: 'Encontro na cripta' })).toBeTruthy();
-    expect(turns().getAllByTestId('draft-label')).toHaveLength(1);
+    expect(turns().getAllByTestId('draft-label').map((label) => label.textContent)).toEqual(['Rascunho']);
     expect(superscripts()).toEqual(['1']);
     // An answer like any other: saved and dismissed from under its rule.
     expect(turns().getByRole('button', { name: 'Salvar resposta' })).toBeTruthy();
     expect(turns().getByRole('button', { name: 'Dispensar resposta' })).toBeTruthy();
 
-    // The mode stays as chosen for the next turn, until the GM changes it.
-    expect(pressed('Criar rascunho')).toBe('true');
-    await user.click(within(mode()).getByRole('button', { name: 'Perguntar' }));
+    // The next turn is asked the same way, whatever the last one became; a question stays one.
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.type(composer(), 'Quantos esqueletos?');
     await user.keyboard('{Enter}');
-    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Quantos esqueletos?', { conversationId: CONVERSATION });
+    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Quantos esqueletos?', { conversationId: CONVERSATION, kind: 'auto' });
     await waitFor(() => expect(streams).toHaveLength(2));
+    streams[1]!.emit('delta', { text: 'Três.' }, 1);
+    streams[1]!.emit('citation', { passageId: PASSAGE_A, offset: 5 }, 2);
+    streams[1]!.emit('done', { ...doneWith(PASSAGE_A), kind: 'question' }, 3);
     expect(turns().getAllByTestId('draft-label')).toHaveLength(1);
   });
 
-  it('keeps the chosen mode beside the unsent text, and under the conversation once it has an id', async () => {
+  it('a done event that names no kind (an older backend) leaves the turn a question', async () => {
     screenOf();
     const user = userEvent.setup();
-    await user.click(within(mode()).getByRole('button', { name: 'Criar rascunho' }));
-    await user.type(composer(), 'Uma criatura');
-    expect(localStorage.getItem(`${MODE_PREFIX}${CAMPAIGN}:new:questions`)).toBe('draft');
-    cleanup();
-
-    screenOf();
-    await waitFor(() => expect(composer().value).toBe('Uma criatura'));
-    expect(pressed('Criar rascunho')).toBe('true');
-    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
-    await user.click(composer());
-    await user.keyboard('{Enter}');
-    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Uma criatura', { area: 'questions', kind: 'draft' });
-    await waitFor(() => expect(localStorage.getItem(`${MODE_PREFIX}${CAMPAIGN}:${CONVERSATION}`)).toBe('draft'));
-    // The new conversation's entry goes with its first send: the next new conversation opens as a question.
-    expect(localStorage.getItem(`${MODE_PREFIX}${CAMPAIGN}:new:questions`)).toBeNull();
-    cleanup();
-    screenOf();
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(pressed('Perguntar')).toBe('true');
-    expect(composer().placeholder).toBe('Pergunte sobre as regras da campanha');
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Crie uma criatura{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(1));
+    streams[0]!.emit('delta', { text: 'Uma criatura.' }, 1);
+    streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 13 }, 2);
+    streams[0]!.emit('done', doneWith(PASSAGE_A), 3);
+    expect(turns().queryByTestId('draft-label')).toBeNull();
+    expect(screen.queryByTestId('save-card')).toBeNull();
   });
 
-  it('keeps a reopened draft\'s label and references, and the composer starts in its kind', async () => {
+  it('Criação de Regras asks a plain question: it takes no draft', async () => {
+    window.history.replaceState(null, '', '/rules/new');
+    screenOf({ area: 'rules' });
+    const user = userEvent.setup();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Crie uma regra de fadiga{Enter}');
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Crie uma regra de fadiga', { area: 'rules' });
+  });
+
+  it('a mode left in this browser by the earlier switch changes nothing', async () => {
+    localStorage.setItem(`gmshield:mode:${CAMPAIGN}:new:questions`, 'draft');
+    screenOf();
+    const user = userEvent.setup();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Como funciona o descanso?{Enter}');
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Como funciona o descanso?', { area: 'questions', kind: 'auto' });
+  });
+
+  it('keeps a reopened draft\'s label and references', () => {
     const question = stored(TURN, 'Quanto dano causa Fire Bolt?', 'question', [
       ['delta', { text: 'Fire Bolt causa 1d10.' }],
       ['citation', { passageId: PASSAGE_B, offset: 21 }],
@@ -3477,7 +3511,7 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
     const draft = stored(DRAFT_TURN, 'Um encontro para a cripta', 'draft', [
       ['delta', { text: '## Encontro na cripta\n\nTrês esqueletos.' }],
       ['citation', { passageId: PASSAGE_A, offset: 39 }],
-      ['done', { stopped: false, silent: false, modelKnowledge: false, references: [reference(1, [PASSAGE_A], { tier: 'campaign' })] }],
+      ['done', { stopped: false, silent: false, modelKnowledge: false, kind: 'draft', references: [reference(1, [PASSAGE_A], { tier: 'campaign' })] }],
     ]);
     screenOf({ conversationId: CONVERSATION, stored: [question, draft] });
 
@@ -3487,48 +3521,30 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
     const drafted = within(labels[0]!.closest('li')!);
     expect(drafted.getByRole('heading', { name: 'Encontro na cripta' })).toBeTruthy();
     expect(drafted.getByRole('list', { name: 'Fontes' })).toBeTruthy();
-    expect(pressed('Criar rascunho')).toBe('true');
-
-    // A mode kept beside the unsent text wins over the last turn's kind.
-    cleanup();
-    localStorage.setItem(`${MODE_PREFIX}${CAMPAIGN}:${CONVERSATION}`, 'question');
-    screenOf({ conversationId: CONVERSATION, stored: [question, draft] });
-    await waitFor(() => expect(pressed('Perguntar')).toBe('true'));
   });
 
-  it('is reached with Tab, says its state, and Enter in the composer sends in the chosen mode', async () => {
+  it('asks a failed turn again as "auto", and a stored draft that failed again as a draft', async () => {
     screenOf();
     const user = userEvent.setup();
-    composer().focus();
-    await user.tab({ shift: true });
-    await user.tab({ shift: true });
-    expect(document.activeElement).toBe(within(mode()).getByRole('button', { name: 'Perguntar' }));
-    await user.tab();
-    const draftButton = within(mode()).getByRole('button', { name: 'Criar rascunho' });
-    expect(document.activeElement).toBe(draftButton);
-    await user.keyboard('{Enter}');
-    expect(draftButton.getAttribute('aria-pressed')).toBe('true');
-    await user.tab();
-    expect(document.activeElement).toBe(composer());
-    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
-    await user.keyboard('Um item{Enter}');
-    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Um item', { area: 'questions', kind: 'draft' });
-  });
-
-  it('asks a failed draft again as a draft', async () => {
-    screenOf();
-    const user = userEvent.setup();
-    await user.click(within(mode()).getByRole('button', { name: 'Criar rascunho' }));
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.type(composer(), 'Uma masmorra{Enter}');
     await waitFor(() => expect(streams).toHaveLength(1));
     streams[0]!.emit('error', { code: 'job.attempts_exhausted' }, 1);
-    await user.click(within(mode()).getByRole('button', { name: 'Perguntar' }));
 
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.click(turns().getByRole('button', { name: 'Tentar de novo' }));
-
     await waitFor(() => expect(streams).toHaveLength(2));
+    // It never said what it was: the service decides again.
+    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Uma masmorra', { conversationId: CONVERSATION, kind: 'auto' });
+    cleanup();
+
+    // A turn stored as a draft (asked as one before the switch left, or decided and then failed) is asked as one.
+    streams = [];
+    const failed = stored(DRAFT_TURN, 'Uma masmorra', 'draft', [['delta', { text: 'Metade' }], ['error', { code: 'model.unavailable' }]]);
+    screenOf({ conversationId: CONVERSATION, stored: [failed] });
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.click(turns().getByRole('button', { name: 'Tentar de novo' }));
+    await waitFor(() => expect(streams).toHaveLength(1));
     expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'Uma masmorra', { conversationId: CONVERSATION, kind: 'draft' });
     expect(turns().getAllByTestId('draft-label')).toHaveLength(1);
   });
@@ -3646,7 +3662,7 @@ describe('loot and encounters that fit the party (Story 7.3)', () => {
     streams[0]!.emit('done', doneWith(PASSAGE_A), 3);
     expect(notices()).toEqual([]);
 
-    await user.click(within(screen.getByRole('group', { name: 'Modo' })).getByRole('button', { name: 'Criar rascunho' }));
+    // A request to create: the service decides it is a draft and the `done` event says so.
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.type(composer(), 'Saque de um goblin{Enter}');
     await waitFor(() => expect(streams).toHaveLength(2));
@@ -3654,7 +3670,7 @@ describe('loot and encounters that fit the party (Story 7.3)', () => {
     // Not while it is written: under the finished draft only.
     expect(notices()).toEqual([]);
     streams[1]!.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
-    streams[1]!.emit('done', doneWith(PASSAGE_A), 3);
+    streams[1]!.emit('done', { ...doneWith(PASSAGE_A), kind: 'draft' }, 3);
     expect(notices()).toHaveLength(1);
     expect(within(notices()[0]!).getByRole('link', { name: 'Abrir visão geral' }).getAttribute('href')).toBe(OVERVIEW);
   });
@@ -3663,14 +3679,14 @@ describe('loot and encounters that fit the party (Story 7.3)', () => {
     for (const partySet of [true, undefined]) {
       screenOf({ partySet });
       const user = userEvent.setup();
-      await user.click(within(screen.getByRole('group', { name: 'Modo' })).getByRole('button', { name: 'Criar rascunho' }));
       postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
       await user.type(composer(), 'Saque de um goblin{Enter}');
       await waitFor(() => expect(streams).toHaveLength(1));
       streams[0]!.emit('delta', { text: '## Saque do goblin' }, 1);
       streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 3 }, 2);
-      streams[0]!.emit('done', doneWith(PASSAGE_A), 3);
+      streams[0]!.emit('done', { ...doneWith(PASSAGE_A), kind: 'draft' }, 3);
       expect(turns().getByRole('heading', { name: /Saque do goblin/ })).toBeTruthy();
+      expect(turns().getByTestId('draft-label')).toBeTruthy();
       expect(notices()).toEqual([]);
       cleanup();
       streams = [];
@@ -3745,10 +3761,13 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     return within(screen.getByTestId('save-card'));
   }
 
-  /** Asks a draft and streams it to its end: `done` as given (by default with its proposal and a reference). */
-  async function drafted(done: Record<string, unknown> = { stopped: false, silent: false, references: [reference(1, [PASSAGE_A])], proposal: PROPOSAL }) {
+  /**
+   * Asks for content and streams the draft to its end: `done` as given (by default with its proposal and a reference),
+   * always with the kind the service decided, a draft.
+   */
+  async function drafted(given: Record<string, unknown> = { stopped: false, silent: false, references: [reference(1, [PASSAGE_A])], proposal: PROPOSAL }) {
+    const done = { kind: 'draft', ...given };
     const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Criar rascunho' }));
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.type(composer(), 'Um encontro para a cripta{Enter}');
     await waitFor(() => expect(streams).toHaveLength(1));

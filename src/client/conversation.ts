@@ -17,19 +17,30 @@ import type { components } from '@/server/backend/generated/public';
  * again with `DELETE` there. The relays reach the backend; the browser never does.
  */
 
-/** The areas of the sidebar a conversation belongs to (Story 3.10). */
-export const AREAS = ['questions', 'rules'] as const;
+/**
+ * The areas of the sidebar a conversation belongs to (Story 3.10), in the sidebar's order: Consultas, then the creation
+ * assistants (all but `rules` from contract 1.93.0). The character assistant's word is `character-creation`:
+ * `characters` is the library's page of the campaign's characters.
+ */
+export const AREAS = ['questions', 'rules', 'stories', 'character-creation', 'monsters', 'encounters'] as const;
 export type Area = (typeof AREAS)[number];
 
-/** What the GM asks for in a turn (Story 5.3 part A): a question, or a draft written from the sources. */
+/** What a turn is (Story 5.3 part A): a question, or a draft written from the sources. */
 export const TURN_KINDS = ['question', 'draft'] as const;
 export type TurnKind = (typeof TURN_KINDS)[number];
+
+/**
+ * How a turn is asked (contract 1.93.0): as one of the kinds, or `auto`, which leaves it to the service to tell a
+ * question from a request for content. The interface asks `auto` wherever a draft may be written; the turn's `done`
+ * event says what it became.
+ */
+export type AskedKind = TurnKind | 'auto';
 
 /**
  * Where a question goes (Story 3.10): the conversation it continues, else a new one of `area`. Story 5.3 part A: and
  * what it asks for (`kind`; absent: a question).
  */
-export type QuestionTarget = { readonly conversationId?: string | null; readonly area?: Area; readonly kind?: TurnKind };
+export type QuestionTarget = { readonly conversationId?: string | null; readonly area?: Area; readonly kind?: AskedKind };
 
 /** A conversation's stored turn with its events, as the server read it (Story 3.10). */
 export type StoredTurn = components['schemas']['StoredTurn'];
@@ -392,6 +403,8 @@ export type Done = {
   readonly modelKnowledge: boolean;
   readonly references: readonly TurnReference[];
   readonly proposal: Proposal | null;
+  /** What the turn is, as the event says (contract 1.93.0); null when it does not say (an older backend). */
+  readonly kind: TurnKind | null;
 };
 
 /** A `done` event's proposal (Story 5.4 part A): a name that is a string, not blank, and a key or null; else none. */
@@ -465,20 +478,21 @@ export function parseReferences(value: unknown): TurnReference[] {
  * answer with no reference left is silent, whatever the event said (no uncited text stays on screen), unless (Story 3.8)
  * the turn had a `model` tier event (`modelPart`): that part is marked, so it stays. A stopped answer (Story 2.6) is
  * never silent: its partial text stays, marked stopped, with whatever references it has. `modelKnowledge` is true only
- * when the event says so.
+ * when the event says so. `kind` (contract 1.93.0) is what the turn became, for one asked as `auto`.
  */
 export function parseDone(data: Record<string, unknown> | null, modelPart = false): Done {
   const stopped = data?.stopped === true;
   const modelKnowledge = data?.modelKnowledge === true;
   const references = parseReferences(data?.references);
+  const kind = data?.kind === 'draft' || data?.kind === 'question' ? data.kind : null;
   if (stopped) {
-    return { stopped, silent: false, modelKnowledge, references, proposal: null };
+    return { stopped, silent: false, modelKnowledge, references, proposal: null, kind };
   }
   if (data?.silent === true) {
-    return { stopped, silent: true, modelKnowledge, references: [], proposal: null };
+    return { stopped, silent: true, modelKnowledge, references: [], proposal: null, kind };
   }
   const silent = references.length === 0 && !modelPart;
-  return { stopped, silent, modelKnowledge, references, proposal: silent ? null : proposalOf(data?.proposal) };
+  return { stopped, silent, modelKnowledge, references, proposal: silent ? null : proposalOf(data?.proposal), kind };
 }
 
 /** The data of a `citation` event, or null when it is not one: a passage id or (Story 4.3 part C) a record id. */

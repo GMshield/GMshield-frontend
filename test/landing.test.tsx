@@ -94,10 +94,16 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-/** What a signed-out visitor sees: the two ways in, "Começar" to the sign-up, and no notice. */
+/** A link's address and whether it is the solid button, for every link of that name, in the page's order. */
+function waysOf(view: ReturnType<typeof render>, name: string): [string | null, string | undefined][] {
+  return view.getAllByRole('link', { name }).map((link) => [link.getAttribute('href'), link.dataset.variant]);
+}
+
+/** What a signed-out visitor sees: the two ways in, "Começar" and the closing invitation to the sign-up, and no notice. */
 function expectSignedOut(view: ReturnType<typeof render>): void {
   expect(view.getByRole('link', { name: ptBR.landing.nav.signIn }).getAttribute('href')).toBe('/sign-in');
-  expect(view.getByRole('link', { name: ptBR.landing.nav.signUp }).getAttribute('href')).toBe('/sign-up');
+  // In the navigation, solid, and in the closing invitation.
+  expect(waysOf(view, ptBR.landing.nav.signUp)).toEqual([['/sign-up', 'solid'], ['/sign-up', 'default']]);
   expect(view.getByRole('link', { name: ptBR.landing.hero.start }).getAttribute('href')).toBe('/sign-up');
   expect(view.queryByRole('link', { name: ptBR.landing.nav.open })).toBeNull();
   expect(view.queryByRole('status')).toBeNull();
@@ -113,12 +119,13 @@ describe('the landing page (/, Story 10.1)', () => {
       const text = messages.landing;
 
       const nav = view.getByRole('navigation', { name: text.nav.label });
+      // Landing refactor (2026-12-10): every link leads to a part of this page, in the page's order.
       const five = [
-        [text.nav.home, '#top'],
-        [text.nav.campaigns, '/campaigns'],
+        [text.nav.features, '#features'],
+        [text.nav.assistants, '#assistants'],
         [text.nav.how, '#how-it-works'],
-        [text.nav.contact, '#contact'],
         [text.nav.about, '#about'],
+        [text.nav.contact, '#contact'],
       ];
       // The list is there twice (in the pill, and under it on a phone); CSS shows one of them.
       expect(linksOf(nav.querySelector('[data-place="pill"]'))).toEqual(five);
@@ -132,17 +139,53 @@ describe('the landing page (/, Story 10.1)', () => {
 
       expect(view.getByRole('heading', { level: 1 }).textContent).toBe(text.hero.title);
       expect(view.getByText(text.hero.tagline)).toBeTruthy();
+      expect(view.getByText(text.hero.lead)).toBeTruthy();
       expect(view.getByRole('link', { name: text.hero.start }).getAttribute('href')).toBe('/sign-up');
+      expect(view.getByRole('link', { name: text.hero.how }).getAttribute('href')).toBe('#how-it-works');
       expect(view.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-        text.intro.title, text.how.title, text.about.title, text.contact.title,
+        text.features.title, text.assistants.title, text.how.title, text.yours.title, text.cta.title, text.about.title, text.contact.title,
       ]);
-      expect(view.getByRole('link', { name: text.intro.how }).getAttribute('href')).toBe('#how-it-works');
+
+      // What it does: the three points, and an example of an answer that is text only.
+      const features = view.getByRole('region', { name: text.features.title });
+      // The section's label is its first line (the example's card repeats the word as the chat's name).
+      expect(features.querySelector('p')?.textContent).toBe(text.features.eyebrow);
+      expect(within(features).getByText(text.features.text)).toBeTruthy();
+      expect(within(features).getAllByRole('list')[0]?.textContent).toBe(Object.values(text.features.points).join(''));
+      const example = within(features).getByRole('figure');
+      expect(example.querySelector('figcaption')?.textContent).toBe(text.preview.caption);
+      expect(example.textContent).toContain(text.preview.question);
+      expect(example.textContent).toContain(`${text.preview.answerOne}1 ${text.preview.answerTwo}2`);
+      expect(within(example).getAllByRole('listitem').map((source) => source.textContent)).toEqual([
+        `1${text.preview.sourceOne.tier}${text.preview.sourceOne.name}`,
+        `2${text.preview.sourceTwo.tier}${text.preview.sourceTwo.name}`,
+      ]);
+      expect(example.querySelectorAll('a, button, input, [tabindex]')).toHaveLength(0);
+
+      // The creation assistants, in the sidebar's order, then what a saved draft becomes.
+      const assistants = view.getByRole('region', { name: text.assistants.title });
+      expect(assistants.querySelector('p')?.textContent).toBe(text.assistants.eyebrow);
+      expect(within(assistants).getByText(text.assistants.text)).toBeTruthy();
+      expect(Object.keys(text.assistants.items)).toEqual(['rules', 'stories', 'character-creation', 'monsters', 'encounters', 'artifacts']);
+      expect(within(assistants).getAllByRole('listitem').map((card) => card.textContent)).toEqual(
+        Object.values(text.assistants.items).map((item) => `${item.title}${item.text}`),
+      );
+      expect(within(assistants).getAllByRole('heading', { level: 3 })).toHaveLength(6);
+
       const steps = within(view.getByRole('region', { name: text.how.title })).getAllByRole('listitem');
       expect(steps.map((step) => step.textContent)).toEqual([
         `1${text.how.upload.title}${text.how.upload.text}`,
         `2${text.how.campaign.title}${text.how.campaign.text}`,
         `3${text.how.ask.title}${text.how.ask.text}`,
       ]);
+
+      const yours = within(view.getByRole('region', { name: text.yours.title })).getAllByRole('listitem');
+      expect(yours.map((item) => item.textContent)).toEqual(Object.values(text.yours.items).map((item) => `${item.title}${item.text}`));
+
+      // The closing invitation: its words, and the sign-up again, not solid (the navigation's is the one main action).
+      const closing = view.getByRole('region', { name: text.cta.title });
+      expect(within(closing).getByText(text.cta.text)).toBeTruthy();
+      expect(linksOf(closing)).toEqual([[text.nav.signUp, '/sign-up']]);
       expect(view.getByText(text.about.text)).toBeTruthy();
 
       const footer = view.getByRole('contentinfo');
@@ -196,16 +239,17 @@ describe('the landing page (/, Story 10.1)', () => {
     expectSignedOut(render(await LandingPage()));
   });
 
-  it('signed in: "Abrir o GMshield" in place of the two ways in, and "Começar", both to /questions', async () => {
+  it('signed in: "Abrir o GMshield" in place of the two ways in and of the sign-up, and "Começar", all to /questions', async () => {
     const calls = await startBackend({ status: 200, body: { username: 'Mestre_Ana' } });
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar = { '__Host-gmshield-lang': language };
       signedIn();
       const view = render(await LandingPage());
-      const open = view.getByRole('link', { name: messages.landing.nav.open });
-      expect(open.getAttribute('href')).toBe('/questions');
-      expect(open.dataset.variant).toBe('solid');
+      // In the navigation, solid, and in the closing invitation, which no longer says to create an account.
+      expect(waysOf(view, messages.landing.nav.open)).toEqual([['/questions', 'solid'], ['/questions', 'default']]);
       expect(view.getByRole('link', { name: messages.landing.hero.start }).getAttribute('href')).toBe('/questions');
+      expect(view.queryByText(messages.landing.cta.text)).toBeNull();
+      expect(view.getByRole('heading', { level: 2, name: messages.landing.cta.title })).toBeTruthy();
       expect(view.container.querySelector('a[href="/sign-in"], a[href="/sign-up"]')).toBeNull();
       cleanup();
     }
@@ -257,15 +301,16 @@ describe('the landing page (/, Story 10.1)', () => {
   it('prefetches no page, signed out or signed in', async () => {
     await startBackend({ status: 200, body: { username: 'Mestre_Ana' } });
     for (const [session, paths] of [
-      [false, ['/campaigns', '/sign-in', '/sign-up', '/terms', '/privacy']],
-      [true, ['/campaigns', '/questions', '/terms', '/privacy']],
+      [false, ['/sign-in', '/sign-up', '/terms', '/privacy']],
+      [true, ['/questions', '/terms', '/privacy']],
     ] as const) {
       if (session) {
         signedIn();
       }
       linkProps.length = 0;
       render(await LandingPage());
-      expect(linkProps.map((props) => props.href)).toEqual(expect.arrayContaining([...paths]));
+      // Nothing else: a visitor's page has no link into the signed-in application.
+      expect([...new Set(linkProps.map((props) => props.href))].sort()).toEqual([...paths].sort());
       expect(linkProps.filter((props) => props.prefetch !== false).map((props) => props.href)).toEqual([]);
       cleanup();
     }

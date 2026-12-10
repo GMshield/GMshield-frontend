@@ -641,7 +641,7 @@ describe("a Shield's dice roller (Story 6.3)", () => {
   };
   const NOTE_ROW = { id: '0190a0b0-0000-7000-8000-000000000a12', recordType: 'note', name: 'Pistas da cripta', version: 1, createdAt: '2026-11-27T12:00:00Z', sharedFrom: null, shieldId: FIRST_ID };
 
-  it('puts the roller first, before the notes: its heading, the die buttons d4 to d100, "Fórmula", "Rótulo" and "Rolar", in both languages', async () => {
+  it('puts the roller first, before the notes: its heading, the die buttons d2 to d100, "Fórmula", "Rótulo" and "Rolar", in both languages', async () => {
     const server = await useBackend({
       [`GET ${SHIELDS}/${FIRST_ID}`]: { status: 200, body: FIRST },
       [`GET ${NOTES}?limit=10`]: { status: 200, body: { items: [NOTE_ROW], total: 1 } },
@@ -654,7 +654,7 @@ describe("a Shield's dice roller (Story 6.3)", () => {
       expect(html).toMatch(new RegExp(`<h2[^>]*>${messages.shields.dice.title}</h2>`));
       expect(html).toContain(`aria-label="${escaped(messages.shields.dice.die)}"`);
       const dice = [...html.matchAll(/<button type="button"[^>]*>d(\d+)<\/button>/g)].map((match) => Number(match[1]));
-      expect(dice).toEqual([4, 6, 8, 10, 12, 20, 100]);
+      expect(dice).toEqual([2, 3, 4, 6, 8, 10, 12, 20, 100]);
       expect(html).toMatch(new RegExp(`<label[^>]*>${messages.shields.dice.formula}</label>`));
       // Story 6.4: the optional label beside the formula, and the log under the roller with its one stored roll.
       expect(html).toMatch(new RegExp(`<label[^>]*>${messages.shields.dice.label}</label>`));
@@ -742,7 +742,7 @@ describe("a Shield's dice roller (Story 6.3)", () => {
     expect(Object.keys(en.shields.dice).sort()).toEqual(Object.keys(ptBR.shields.dice).sort());
     expect(Object.keys(ptBR.shields.dice).sort()).toEqual([
       'clear', 'clearConfirm', 'clearConsequence', 'clearFailed', 'clearTitle', 'clearWaiting', 'cleared', 'die', 'empty', 'failed', 'formula',
-      'invalid', 'label', 'loadFailed', 'log', 'more', 'moreFailed', 'offline', 'remove', 'roll', 'rollsOne', 'rollsOther',
+      'hint', 'invalid', 'label', 'loadFailed', 'log', 'more', 'moreFailed', 'offline', 'remove', 'roll', 'rollsOne', 'rollsOther',
       'sentence', 'title', 'unsaved',
     ]);
     // Story 6.4 part B: the line above the log while offline.
@@ -761,8 +761,14 @@ describe("a Shield's dice roller (Story 6.3)", () => {
       expect(messages.errors.codes.request.roll_key_taken).not.toBe('');
     }
     expect(errorText({ status: 400, category: 'request', code: 'request.roll_invalid', params: { labelMax: 80 } }, 'pt-BR')).toContain('80');
-    expect(ptBR.shields.dice.invalid).toBe('Use o formato 2d6+3.');
-    expect(en.shields.dice.invalid).toBe('Use the format 2d6+3.');
+    // 2026-12-10: the hint and the error both carry the example's place and name the dice a formula takes.
+    for (const messages of [ptBR, en]) {
+      for (const text of [messages.shields.dice.hint, messages.shields.dice.invalid]) {
+        expect(text).toContain('{example}');
+        expect(text).toContain('d2');
+        expect(text).toContain('d1000');
+      }
+    }
     expect(ptBR.shields.dice.formula).toBe('Fórmula');
     expect(ptBR.shields.dice.roll).toBe('Rolar');
     expect(ptBR.shields.dice.sentence).toBe('{formula}: {dice}, total {total}');

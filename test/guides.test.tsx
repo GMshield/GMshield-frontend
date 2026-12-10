@@ -45,8 +45,8 @@ afterEach(() => {
 });
 
 describe('the guides\' data', () => {
-  it('has ten guides, each with steps that say how they end', () => {
-    expect(GUIDE_IDS).toEqual(['system', 'campaign', 'material', 'ask', 'scope', 'search', 'records', 'characters', 'shield', 'rules']);
+  it('has twelve guides, each with steps that say how they end', () => {
+    expect(GUIDE_IDS).toEqual(['system', 'campaign', 'material', 'ask', 'stories', 'creation', 'scope', 'search', 'records', 'characters', 'shield', 'rules']);
     for (const guide of GUIDES) {
       expect(guide.steps.length, guide.id).toBeGreaterThanOrEqual(3);
       expect(new Set(guide.steps.map((step) => step.id)).size, guide.id).toBe(guide.steps.length);
@@ -76,6 +76,39 @@ describe('the guides\' data', () => {
       // The last step is read, not done: "Concluir" ends the guide.
       expect(guide.steps.at(-1)?.kind, guide.id).toBe('next');
     }
+  });
+
+  // Chat sidebar (2026-12-10): where a step finds what moved.
+  it('points at the profile menu for the library, at the sidebar for the chat types, and never at what the sidebar lost', () => {
+    const step = (guide: string, id: string) => GUIDES.find((one) => one.id === guide)!.steps.find((one) => one.id === id)!;
+    // A library page: its row of the profile menu when the menu is open, else the menu's button; the card's button leads there.
+    for (const [guide, id, key] of [['system', 'open', 'systems'], ['campaign', 'open', 'campaigns'], ['material', 'files', 'files'], ['records', 'open', 'systems'], ['characters', 'open', 'characters'], ['shield', 'open', 'campaigns']] as const) {
+      expect(step(guide, id).targets, `${guide}.${id}`).toEqual([`[data-guide="nav-${key}"]`, '[data-guide="profile"]']);
+      expect(step(guide, id).leads, `${guide}.${id}`).toBe(`/${key}`);
+    }
+    // A chat type: its sidebar entry, else the handle that opens the sidebar; it opens a new conversation of the type.
+    for (const [guide, area] of [['ask', 'questions'], ['stories', 'stories'], ['rules', 'rules']] as const) {
+      const open = step(guide, 'open');
+      expect(open.targets, guide).toEqual([`[data-guide="nav-${area}"]`, '[data-guide="menu"]']);
+      expect(open.leads, guide).toBe(`/${area}`);
+      // Done on any conversation page of the type, never on its history.
+      for (const path of [`/${area}`, `/${area}/new`, `/${area}/0190a0b0-0000-7000-8000-000000000020`, `/${area}?x=1`]) {
+        expect(open.until?.test(path), path).toBe(true);
+      }
+      for (const path of [`/${area}/history`, `/${area}/history?page=2`, `/${area}x`, '/files']) {
+        expect(open.until?.test(path), path).toBe(false);
+      }
+    }
+    // The suggestions show on a new conversation alone.
+    expect(step('ask', 'suggestions').where?.test('/questions/new')).toBe(true);
+    expect(step('ask', 'suggestions').where?.test('/questions/0190a0b0-0000-7000-8000-000000000020')).toBe(false);
+    expect(step('stories', 'steps').targets).toEqual(['[data-guide="suggestions"] > li', '[data-guide="suggestions"]']);
+    // "Adicionar Arquivo" is on the files page and in the profile menu; the files in progress are the activity panel.
+    expect(step('material', 'add').targets).toEqual(['[data-guide="add-file"]', '[data-guide="profile"]']);
+    expect(step('material', 'progress').targets).toEqual(['[data-guide="tray"]']);
+    expect(step('ask', 'history').targets).toEqual(['[data-guide="recent-chats"]', '[data-guide="menu"]']);
+    // No step looks for a link the pages no longer have.
+    expect(JSON.stringify(GUIDES.map((guide) => guide.steps.map((one) => one.targets)))).not.toMatch(/\/(questions|rules)\/new/);
   });
 
   it('has every text in both languages, and no text of a guide or a step that is gone', () => {
