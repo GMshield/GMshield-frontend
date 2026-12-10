@@ -1308,6 +1308,27 @@ they sit in `src/`.
     "2d6+3: 4, 5, total 12", again for an identical roll (the sentence is a new node each time). A formula that does not
     read keeps its text, gets `aria-invalid` and "Use o formato 2d6+3." under it (`role="alert"`, `aria-describedby`),
     rolls nothing and leaves the last result; the message clears when the text changes or a die button rolls.
+  - **Any die, multiplication, and long formulas made visible (2026-12-10, public contract 1.94.0).** Dalton asked to
+    roll non-standard dice such as d2 and d3, formulas such as "2d12+5+4d6+1d8+1d6", and then multiplication.
+    - A term is now a product of factors joined by `*` ("2d6*3", "2*1d8", "1d4*1d6"): a `Term` is `{sign, factors}`
+      and a `Factor` a dice group or a number. Multiplication is worked out before addition and subtraction
+      ("1d8*2+3" is twice the die, plus 3), and there are no parentheses. A dice group is worth the sum of its dice.
+      White space may also stand around a `*`. The largest total a formula could reach (every die at its highest,
+      every term added) is at most one billion (`MAX_TOTAL`), so a product stays exact here and in the backend.
+    - S is now any whole number from 2 to 1000 (`MIN_SIDES`, `MAX_SIDES`; the most is a limit of size, not of a game
+      system), so "d3", "1d7" and "2d30" read. `DICE` is now the dice that have a button: d2 and d3 join the row, before
+      d4. `drawDie` refuses any other number of sides.
+    - The grammar already took any number of terms, so the long formula read before; the screen did not say so. Now
+      the "Fórmula" field has a row of its own, its placeholder is "2d12+5+4d6", and a line under the fields says
+      what a formula takes, with the example "2d12+5+4d6*2" kept on one line (`shields.dice.hint`, the field's `aria-describedby`). A formula that does not read shows
+      `shields.dice.invalid` in the hint's place, with the same example and the limits.
+    - A roll of several dice groups shows each group's dice by name, in the latest roll and in the log:
+      "2d12: 7, 3 · 4d6: 1, 4, 6, 2 · 1d8: 5 · 1d6: 2" (`diceGroups`, `RollResults`; the first group of a subtracted
+      term keeps the minus sign, and the numbers added or multiplied are not repeated). One dice group still shows its results alone ("4, 5"). The spoken sentence
+      joins the groups with ";".
+    - The backend's copy of the rules changes with it: `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.94.0. Deploy order:
+      the backend first. An older backend refuses a roll of a new die (`request.roll_invalid`), and the log then
+      marks it "não foi possível salvar".
   - The Shield's screen puts the roller first, under the header, in the page's order and on screen: a side column on
     the left of the notes once the main column itself is at least 50rem wide (a container query, so a docked sidebar or
     an open source view counts; the roller gets 26rem, the notes at least 22rem), so the paged notes beside it do not

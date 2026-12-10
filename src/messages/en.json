@@ -721,7 +721,8 @@
       "title": "Dice",
       "formula": "Formula",
       "roll": "Roll",
-      "invalid": "Use the format 2d6+3.",
+      "hint": "Add, subtract or multiply dice and numbers, such as {example}. Any die works, from d2 to d1000.",
+      "invalid": "This formula could not be read. Add, subtract or multiply dice and numbers, such as {example}, with dice from d2 to d1000 and at most 100 dice.",
       "sentence": "{formula}: {dice}, total {total}",
       "die": "Roll one die",
       "label": "Label",
@@ -2627,7 +2628,7 @@
           },
           "dice": {
             "title": "Notes and dice",
-            "text": "Inside the shield, “New note” keeps a note. Under “Dice”, a button rolls one die at once, and “Formula” takes expressions such as 2d6+3, with an optional label. Rolls stay in the log until you clear them, even offline."
+            "text": "Inside the shield, “New note” keeps a note. Under “Dice”, a button rolls one die at once, and “Formula” takes sums and products such as 2d12+5+4d6*2 and any die, from d2 to d1000, with an optional label. Rolls stay in the log until you clear them, even offline."
           }
         }
       },

@@ -721,7 +721,8 @@
       "title": "Dados",
       "formula": "Fórmula",
       "roll": "Rolar",
-      "invalid": "Use o formato 2d6+3.",
+      "hint": "Some, subtraia ou multiplique dados e números, como {example}. Vale qualquer dado, de d2 a d1000.",
+      "invalid": "Não foi possível ler esta fórmula. Some, subtraia ou multiplique dados e números, como {example}, com dados de d2 a d1000 e até 100 dados.",
       "sentence": "{formula}: {dice}, total {total}",
       "die": "Rolar um dado",
       "label": "Rótulo",
@@ -2627,7 +2628,7 @@
           },
           "dice": {
             "title": "Notas e dados",
-            "text": "Dentro do escudo, «Nova nota» guarda uma anotação. Em «Dados», um botão rola um dado na hora, e «Fórmula» aceita expressões como 2d6+3, com um rótulo opcional. As rolagens ficam no histórico até você limpá-las, mesmo sem conexão."
+            "text": "Dentro do escudo, «Nova nota» guarda uma anotação. Em «Dados», um botão rola um dado na hora, e «Fórmula» aceita somas e multiplicações como 2d12+5+4d6*2 e qualquer dado, de d2 a d1000, com um rótulo opcional. As rolagens ficam no histórico até você limpá-las, mesmo sem conexão."
           }
         }
       },

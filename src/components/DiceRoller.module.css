@@ -3,19 +3,38 @@
  * field with its outlined "Rolar" pill, and the latest roll. Every control is at least 44px, and the row
  * and the field wrap at a phone's width, with no sideways scroll.
  */
+/*
+ * The die buttons are a grid, so no row ends on one or two stray dice (2026-12-10, nine dice): as many 44px columns as
+ * fit in the narrowest card, five to a row from 252px (five and four), and all nine in one row from 464px.
+ */
+.diceArea {
+  container-type: inline-size;
+}
+
 .dice {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--space-touch-target), 1fr));
   gap: var(--space-2);
 }
 
-/* A die: a 44px square with the die's name, outlined like a pill (PillButton.module.css) but with square-ish corners. */
+@container (min-width: 15.75rem) {
+  .dice {
+    grid-template-columns: repeat(5, minmax(var(--space-touch-target), 1fr));
+  }
+}
+
+@container (min-width: 29rem) {
+  .dice {
+    grid-template-columns: repeat(9, minmax(var(--space-touch-target), 1fr));
+  }
+}
+
+/* A die: at least a 44px square with the die's name, outlined like a pill (PillButton.module.css) but with square-ish corners. */
 .die {
   display: inline-flex;
-  flex: none;
   align-items: center;
   justify-content: center;
-  width: var(--space-touch-target);
+  min-width: var(--space-touch-target);
   height: var(--space-touch-target);
   padding: 0;
   border: 1px solid var(--color-control-border);
@@ -72,6 +91,11 @@
   min-width: 0;
 }
 
+/* The formula has a row of its own, so a long one ("2d12+5+4d6+1d8+1d6") shows whole; the label and "Rolar" share the next. */
+.field[data-field='formula'] {
+  flex: 1 1 100%;
+}
+
 .submit {
   flex: none;
 }
@@ -96,6 +120,21 @@
 .input[aria-invalid='true'] {
   border-width: 2px;
   border-color: var(--color-danger);
+}
+
+/* The example formula inside the hint or the error: never broken at its minus sign. */
+.example {
+  white-space: nowrap;
+  font-weight: var(--font-label-weight);
+}
+
+/* Under the fields: what a formula takes. The error takes its place. */
+.hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-body-weight);
+  line-height: var(--font-label-line-height);
 }
 
 .error {
@@ -126,6 +165,11 @@
 .results {
   flex: 1 1 8rem;
   min-width: 0;
+}
+
+/* Several dice groups: under the formula and the total, across the card. */
+.results[data-groups='several'] {
+  flex-basis: 100%;
 }
 
 .total {

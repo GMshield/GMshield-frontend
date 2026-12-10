@@ -31,10 +31,20 @@ const EMPTY: RollPage = { items: [], total: 0 };
 const PENDING_KEY = `gmshield:rolls:${ACCOUNT}:${SHIELD}`;
 
 const LABEL_KEYS = [
-  'title', 'formula', 'roll', 'invalid', 'sentence', 'die', 'label', 'log', 'empty', 'unsaved', 'failed', 'remove', 'more',
+  'title', 'formula', 'roll', 'hint', 'invalid', 'sentence', 'die', 'label', 'log', 'empty', 'unsaved', 'failed', 'remove', 'more',
   'moreFailed', 'loadFailed', 'clear', 'clearTitle', 'clearConsequence', 'clearConfirm', 'cleared', 'clearFailed', 'rollsOne',
   'rollsOther', 'offline',
 ] as const;
+
+/** A text of the roller with the example formula in its place, as the screen shows it. */
+function shown(text: string): string {
+  return text.replace('{example}', '2d12+5+4d6*2');
+}
+
+/** The line under the fields that says what a formula takes. */
+function hintOf(labels: DiceRollerLabels): HTMLElement {
+  return screen.getByText((_, element) => element?.tagName === 'P' && element.textContent === shown(labels.hint));
+}
 
 function labelsFor(language: Language): DiceRollerLabels {
   const t = translator(language);
@@ -177,16 +187,25 @@ afterEach(() => {
 });
 
 describe('the dice roller (Story 6.3)', () => {
-  it('shows the die buttons d4 to d100 in order, then the "Fórmula" field and an outlined "Rolar", in both languages', () => {
+  it('shows the die buttons d2 to d100 in order, then the "Fórmula" field with its hint and an outlined "Rolar", in both languages', () => {
     for (const language of ['pt-BR', 'en'] as const) {
       const labels = labelsFor(language);
       const { container, unmount } = render(roller(labels));
 
       expect(screen.getByRole('heading', { level: 2, name: labels.title })).toBeTruthy();
       const group = screen.getByRole('group', { name: labels.die });
-      expect(within(group).getAllByRole('button').map((button) => button.textContent)).toEqual(['d4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100']);
+      expect(within(group).getAllByRole('button').map((button) => button.textContent)).toEqual(['d2', 'd3', 'd4', 'd6', 'd8', 'd10', 'd12', 'd20', 'd100']);
       const field = screen.getByRole('textbox', { name: labels.formula });
       expect(field.getAttribute('aria-invalid')).toBe('false');
+      // 2026-12-10: the line under the field says what a formula takes, and the field is described by it.
+      const hint = hintOf(labels);
+      expect(field.getAttribute('aria-describedby')).toBe(hint.id);
+      // The example is one piece that a line never breaks.
+      expect([...hint.querySelectorAll('span')].map((span) => span.textContent)).toEqual(['2d12+5+4d6*2']);
+      expect(hint.textContent).toContain('d2');
+      expect(hint.textContent).toContain('d1000');
+      expect(field.getAttribute('placeholder')).toBe('2d12+5+4d6');
+      expect(screen.queryByRole('alert')).toBeNull();
       const submit = screen.getByRole('button', { name: labels.roll });
       expect(submit.getAttribute('type')).toBe('submit');
       // Outlined: the Shield screen's one solid pill is the header's "Nova nota".
@@ -213,7 +232,7 @@ describe('the dice roller (Story 6.3)', () => {
   it('every die button stays within its range with the real source', async () => {
     const user = userEvent.setup();
     const { container } = render(roller(labelsFor('en')));
-    for (const sides of [4, 6, 8, 10, 12, 20, 100]) {
+    for (const sides of [2, 3, 4, 6, 8, 10, 12, 20, 100]) {
       await user.click(screen.getByRole('button', { name: `d${sides}` }));
       const sentence = liveRegion(container).textContent ?? '';
       const match = /^1d(\d+): (\d+), total (\d+)$/.exec(sentence);
@@ -243,6 +262,58 @@ describe('the dice roller (Story 6.3)', () => {
     expect((field as HTMLInputElement).value).toBe(' 2D6 + 3 ');
   });
 
+  it('a long formula rolls every group and shows each group\'s dice by name: "2d12+5+4d6+1d8+1d6"', async () => {
+    const user = userEvent.setup();
+    scriptRandom([6, 2, 0, 3, 5, 1, 4, 1]);
+    const labels = labelsFor('pt-BR');
+    const { container } = render(roller(labels));
+
+    await user.type(screen.getByRole('textbox', { name: labels.formula }), '2d12+5+4d6+1d8+1d6{Enter}');
+
+    const shown = result(container)!;
+    expect(shown.children.item(0)?.textContent).toBe('2d12+5+4d6+1d8+1d6');
+    expect(shown.children.item(1)?.textContent).toBe('35');
+    expect(shown.children.item(2)?.textContent).toBe('2d12: 7, 3 · 4d6: 1, 4, 6, 2 · 1d8: 5 · 1d6: 2');
+    expect(liveRegion(container).textContent).toBe('2d12+5+4d6+1d8+1d6: 2d12: 7, 3; 4d6: 1, 4, 6, 2; 1d8: 5; 1d6: 2, total 35');
+    // The log's line shows the same groups, and the roll is sent with its dice in the formula's order.
+    expect(lines()[0]?.textContent).toContain('2d12: 7, 3 · 4d6: 1, 4, 6, 2 · 1d8: 5 · 1d6: 2');
+    await vi.waitFor(() => expect(fetched).toHaveLength(1));
+    expect(JSON.parse(String(fetched[0]?.init?.body))).toMatchObject({ formula: '2d12+5+4d6+1d8+1d6', results: [7, 3, 1, 4, 6, 2, 5, 2] });
+  });
+
+  it('multiplies before it adds: "2d6*3+1d4" is three times the 2d6, plus the d4', async () => {
+    const user = userEvent.setup();
+    scriptRandom([3, 4, 1]);
+    const labels = labelsFor('pt-BR');
+    const { container } = render(roller(labels));
+
+    await user.type(screen.getByRole('textbox', { name: labels.formula }), ' 2D6 * 3 + 1d4{Enter}');
+
+    const shownRoll = result(container)!;
+    expect(shownRoll.children.item(0)?.textContent).toBe('2d6*3+1d4');
+    expect(shownRoll.children.item(1)?.textContent).toBe('29');
+    expect(shownRoll.children.item(2)?.textContent).toBe('2d6: 4, 5 · 1d4: 2');
+    expect(liveRegion(container).textContent).toBe('2d6*3+1d4: 2d6: 4, 5; 1d4: 2, total 29');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await vi.waitFor(() => expect(fetched).toHaveLength(1));
+    expect(JSON.parse(String(fetched[0]?.init?.body))).toMatchObject({ formula: '2d6*3+1d4', results: [4, 5, 2] });
+  });
+
+  it('a non-standard die rolls from its button and from the formula: d2, d3 and "3d7"', async () => {
+    const user = userEvent.setup();
+    scriptRandom([1, 2, 6, 0, 3]);
+    const labels = labelsFor('en');
+    const { container } = render(roller(labels));
+
+    await user.click(screen.getByRole('button', { name: 'd2' }));
+    expect(liveRegion(container).textContent).toBe('1d2: 2, total 2');
+    await user.click(screen.getByRole('button', { name: 'd3' }));
+    expect(liveRegion(container).textContent).toBe('1d3: 3, total 3');
+    await user.type(screen.getByRole('textbox', { name: labels.formula }), '3d7{Enter}');
+    expect(liveRegion(container).textContent).toBe('3d7: 7, 1, 4, total 12');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('shows only the latest roll: each roll replaces the one before', async () => {
     const user = userEvent.setup();
     scriptRandom([0, 7, 5, 0]);
@@ -255,7 +326,7 @@ describe('the dice roller (Story 6.3)', () => {
     await user.click(screen.getByRole('button', { name: labels.roll }));
 
     expect(container.querySelectorAll('[data-testid="dice-result"]')).toHaveLength(1);
-    expect(liveRegion(container).textContent).toBe('1d8+2d6-1: 8, 6, 1, total 14');
+    expect(liveRegion(container).textContent).toBe('1d8+2d6-1: 1d8: 8; 2d6: 6, 1, total 14');
     expect(result(container)?.children.item(1)?.textContent).toBe('14');
   });
 
@@ -287,7 +358,7 @@ describe('the dice roller (Story 6.3)', () => {
       const getRandomValues = vi.mocked(globalThis.crypto.getRandomValues);
       getRandomValues.mockClear();
 
-      for (const text of ['1d7', 'd3', 'abc', '60d6+41d4', '0d6', '+2d6', '2d6+', '3']) {
+      for (const text of ['1d1', '1d1001', 'abc', '60d6+41d4', '0d6', '+2d6', '2d6+', '3', '2d6*', '3*4', '(2d6+3)*2']) {
         const field = screen.getByRole('textbox', { name: labels.formula }) as HTMLInputElement;
         await user.clear(field);
         await user.type(field, `${text}{Enter}`);
@@ -295,8 +366,10 @@ describe('the dice roller (Story 6.3)', () => {
         expect(field.value).toBe(text);
         expect(field.getAttribute('aria-invalid')).toBe('true');
         const message = screen.getByRole('alert');
-        expect(message.textContent).toBe(labels.invalid);
+        expect(message.textContent).toBe(shown(labels.invalid));
         expect(field.getAttribute('aria-describedby')).toBe(message.id);
+        // The message stands in the hint's place.
+        expect(container.querySelectorAll('form p')).toHaveLength(1);
         // The last result stays and nothing was drawn.
         expect(liveRegion(container).textContent).toBe(before);
         expect(result(container)?.children.item(1)?.textContent).toBe('2');
@@ -304,13 +377,18 @@ describe('the dice roller (Story 6.3)', () => {
       // The empty field is refused the same way, with the button.
       await user.clear(screen.getByRole('textbox', { name: labels.formula }));
       await user.click(screen.getByRole('button', { name: labels.roll }));
-      expect(screen.getByRole('alert').textContent).toBe(labels.invalid);
+      expect(screen.getByRole('alert').textContent).toBe(shown(labels.invalid));
       expect(getRandomValues).not.toHaveBeenCalled();
       unmount();
       vi.restoreAllMocks();
     }
-    expect(labelsFor('pt-BR').invalid).toBe('Use o formato 2d6+3.');
-    expect(labelsFor('en').invalid).toBe('Use the format 2d6+3.');
+    // The message names a long formula and the limits, in both languages.
+    for (const language of ['pt-BR', 'en'] as const) {
+      for (const part of ['{example}', 'd2', 'd1000', '100']) {
+        expect(labelsFor(language).invalid, language).toContain(part);
+      }
+      expect(labelsFor(language).hint, language).toContain('{example}');
+    }
   });
 
   it('clears the message when the text changes', async () => {
@@ -319,13 +397,14 @@ describe('the dice roller (Story 6.3)', () => {
     render(roller(labels));
     const field = screen.getByRole('textbox', { name: labels.formula });
 
-    await user.type(field, '1d7{Enter}');
+    await user.type(field, '1d1{Enter}');
     expect(screen.getByRole('alert')).toBeTruthy();
     await user.type(field, '{Backspace}');
 
     expect(screen.queryByRole('alert')).toBeNull();
     expect(field.getAttribute('aria-invalid')).toBe('false');
-    expect(field.getAttribute('aria-describedby')).toBeNull();
+    // The hint is back in the message's place.
+    expect(field.getAttribute('aria-describedby')).toBe(hintOf(labels).id);
   });
 
   it('a die button pressed while the message shows rolls and clears it, the text kept', async () => {
@@ -335,15 +414,16 @@ describe('the dice roller (Story 6.3)', () => {
     const { container } = render(roller(labels));
     const field = screen.getByRole('textbox', { name: labels.formula }) as HTMLInputElement;
 
-    await user.type(field, '1d7{Enter}');
+    await user.type(field, '1d1{Enter}');
     expect(screen.getByRole('alert')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: 'd12' }));
 
     expect(liveRegion(container).textContent).toBe('1d12: 10, total 10');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(field.getAttribute('aria-invalid')).toBe('false');
-    expect(field.getAttribute('aria-describedby')).toBeNull();
-    expect(field.value).toBe('1d7');
+    // The hint is back in the message's place.
+    expect(field.getAttribute('aria-describedby')).toBe(hintOf(labels).id);
+    expect(field.value).toBe('1d1');
   });
 
   it('rolls offline at once: each roll shows, waits in this browser as "ainda não salva" under the offline line, and nothing is fetched', async () => {

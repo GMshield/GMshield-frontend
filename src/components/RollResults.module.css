@@ -1,0 +1,15 @@
+/*
+ * A roll's dice by group (2026-12-10). A group is an inline block: it moves to the next line whole, and only a group
+ * longer than the line breaks inside.
+ */
+.group {
+  display: inline-block;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* The die's name, in the text colour, so each group's start is found in a long line. */
+.name {
+  color: var(--color-text);
+  font-weight: var(--font-label-weight);
+}
