@@ -83,7 +83,7 @@ describe('the acceptance page (Story 10.2)', () => {
   it('shows the date, both links, the box, and the ways out, and keeps where the visitor was going', async () => {
     await withBackend({ 'GET /api/v1/me': me(false) });
     const html = renderToStaticMarkup(await page('/files?x=1'));
-    expect(html).toContain('Versão de 3 de dezembro de 2026.');
+    expect(html).toContain('Versão de 11 de dezembro de 2026.');
     expect(html).toContain('href="/terms"');
     expect(html).toContain('href="/privacy"');
     expect(html).toContain('type="checkbox"');

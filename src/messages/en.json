@@ -1227,33 +1227,37 @@
         },
         "s7": {
           "title": "Outside Brazil",
-          "text": "Microsoft may process this content on servers outside Brazil."
+          "text": "Microsoft may process this content on servers outside Brazil. Cloudflare may also handle your requests outside Brazil."
         },
         "s8": {
           "title": "Google",
           "text": "If you sign in with Google, Google learns that you use GMshield. GMshield's emails go out through a Gmail account, so Google also processes them."
         },
         "s9": {
+          "title": "Cloudflare",
+          "text": "GMshield is reached through Cloudflare's network, which protects it from attacks. Cloudflare receives every request with your IP address and opens the connection's encryption before passing the request on, so it can see what travels in it, your content included. The backup copies kept outside our server are kept with Cloudflare, encrypted with our key before they leave: Cloudflare cannot read them."
+        },
+        "s10": {
           "title": "Cookies",
           "text": "Only the necessary ones: session, sign-in, theme, language and your screen preferences. There are no advertising or tracking cookies. The browser also keeps, only on your device, things in progress: text you have not sent yet, uploads and rolls that have not finished, and screen choices."
         },
-        "s10": {
+        "s11": {
           "title": "How long",
           "text": "As long as the account exists. When you delete the account, your data is removed within 24 hours. Backup copies are deleted within 30 days. After that, only security records and the list of deleted accounts remain, with internal codes, times, actions and reasons for blocks, and no name or email."
         },
-        "s11": {
+        "s12": {
           "title": "Why we may use your data",
           "text": "To provide the service you asked for, keep it secure and obey the law."
         },
-        "s12": {
+        "s13": {
           "title": "Your rights",
           "text": "Under the LGPD you can see, correct, take away and delete your data, and ask who it is shared with. On the Account page you export your data and delete the account. If you sign in only with a password, you also change your email there. For anything else, write to {contact}. You can also complain to the ANPD, Brazil's data protection authority."
         },
-        "s13": {
+        "s14": {
           "title": "Incidents",
           "text": "If a security problem may affect you, we tell you by email and inside GMshield."
         },
-        "s14": {
+        "s15": {
           "title": "Changes",
           "text": "When this notice changes, the date at the top changes and GMshield asks you to accept the new version."
         }

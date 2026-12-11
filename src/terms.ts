@@ -5,7 +5,7 @@ import type { Language } from './messages';
  * both. A change of either text is a new date, here and in the backend (`SignIn.TERMS_VERSION`), whose contract a test
  * compares with this.
  */
-export const TERMS_VERSION = '2026-12-03';
+export const TERMS_VERSION = '2026-12-11';
 
 /** A version as the texts say it: "3 de dezembro de 2026", "3 December 2026"; the text itself when it is not a date. */
 export function termsDate(language: Language, version: string = TERMS_VERSION): string {
