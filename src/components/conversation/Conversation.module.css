@@ -134,7 +134,7 @@
 }
 
 /*
- * `--activity-room`: the room the folded files mark takes above the composer. On a window too narrow for the mark to
+ * `--activity-room`: the room the folded files mark (or, on a phone, the open panel) takes above the composer. On a window too narrow for the mark to
  * stand in the margin right of the reading column, the conversation ends that much higher, so its last answer's actions
  * and its last suggestion end clear of the mark.
  */
