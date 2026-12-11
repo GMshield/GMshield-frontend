@@ -39,7 +39,11 @@ networks = ["gmshield-edge", "gmshield-app"]
 # through NODE_EXTRA_CA_CERTS. The frontend has no leaf or key of its own. In staging the file is the run's
 # throwaway authority, which nothing there uses (test mode calls http://stand-in-backend:8080).
 certs = true
-env = { NODE_EXTRA_CA_CERTS = "/run/gmshield/certs/ca.crt" }
+# Launch step D4 (security report F13): the frontend answers only these hosts, any other Host gets 421
+# request.misdirected. app.gmshield.app first: security.txt names it as its Canonical address. gmshield-frontend:3000
+# keeps the deploy probe, the monitor and passive ZAP; localhost:3000 keeps Dalton's SSH tunnel. Test mode (staging,
+# active ZAP, e2e) ignores it.
+env = { NODE_EXTRA_CA_CERTS = "/run/gmshield/certs/ca.crt", GMSHIELD_ALLOWED_HOSTS = "app.gmshield.app,gmshield-frontend:3000,localhost:3000" }
 read_only = true
 user = "10001:10001"
 cap_drop = ["ALL"]
