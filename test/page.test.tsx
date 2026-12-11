@@ -149,8 +149,8 @@ describe('the layout, the sign-in screen and the public pages', () => {
   });
 
   it.each([
-    ['pt-BR', ptBR, 'Versão de 3 de dezembro de 2026.'],
-    ['en', en, 'Version of 3 December 2026.'],
+    ['pt-BR', ptBR, 'Versão de 11 de dezembro de 2026.'],
+    ['en', en, 'Version of 11 December 2026.'],
   ] as const)('the published terms and privacy notice in %s: the date, every section in order, the contact, no draft mark (Story 10.2)', async (language, messages, date) => {
     acceptLanguage = language;
     for (const [text, Page] of [['terms', TermsPage], ['privacy', PrivacyPage]] as const) {
@@ -172,7 +172,7 @@ describe('the layout, the sign-in screen and the public pages', () => {
     }
   });
 
-  it('both languages have the same legal sections, and the notice names Microsoft through Azure OpenAI (Story 10.2)', () => {
+  it('both languages have the same legal sections, and the notice names Microsoft through Azure OpenAI (Story 10.2) and Cloudflare (L10)', () => {
     for (const text of ['terms', 'privacy'] as const) {
       expect(Object.keys(en.legal[text].sections)).toEqual(Object.keys(ptBR.legal[text].sections));
       for (const [key, section] of Object.entries(ptBR.legal[text].sections)) {
@@ -183,6 +183,8 @@ describe('the layout, the sign-in screen and the public pages', () => {
     for (const messages of [ptBR, en]) {
       const told = Object.values(messages.legal.privacy.sections).map((section) => section.text);
       expect(told.some((text) => text.includes('Microsoft') && text.includes('Azure OpenAI'))).toBe(true);
+      // Launch task L10: Cloudflare carries every request and will keep the encrypted backups.
+      expect(Object.values(messages.legal.privacy.sections).some((section) => section.title === 'Cloudflare')).toBe(true);
     }
   });
 
@@ -192,7 +194,7 @@ describe('the layout, the sign-in screen and the public pages', () => {
     expect(
       { version: TERMS_VERSION, digest },
       'A legal text changed: set a new date in TERMS_VERSION (frontend, src/terms.ts) and SignIn.TERMS_VERSION (backend), then set both values here.',
-    ).toEqual({ version: '2026-12-03', digest: '81add254079f08ac23c416bc964905086fc08bc8e520178273a6c40c4a4b2069' });
+    ).toEqual({ version: '2026-12-11', digest: '52c030cc314aa5d77a3db0912797861a21fc1721e7a55d451226da714f613815' });
   });
 
   it('the version is a date, the same one the backend publishes in its contract (Story 10.2)', () => {

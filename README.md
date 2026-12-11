@@ -1797,6 +1797,8 @@ they sit in `src/`.
   - A later release that only changes the texts ships the frontend first, then the backend, and does not raise
     `MINIMUM_BACKEND_CONTRACT_VERSION`. The other order would send every account to `/accept-terms` with an old date the
     backend refuses. Until the backend follows, only new sign-ups (and accounts still on an even older version) are refused.
+  - Versions: `2026-12-03` (Story 10.2), then `2026-12-11` (launch task L10: the privacy notice names Cloudflare, which
+    carries the site's traffic and keeps the backup copies held outside the server, encrypted). Contract unchanged (1.94.0).
 - **Security-incident notices (Story 10.3, public contract 1.88.0).** An administrator publishes a notice in pt-BR and en;
   every signed-in account sees it until it is withdrawn.
   - **Line:** `IncidentNotice` is the first line of the main column, above the other notices, and also in `AccountOnly`.
@@ -2094,7 +2096,7 @@ git-ignored `.env.local`).
 | `GMSHIELD_FRONTEND_CREDENTIAL` | the service credential sent as `Authorization: Bearer` on every backend call (required outside test mode, secret): 32 to 512 characters of `A-Z a-z 0-9 . _ ~ + / = -`, the same value as the backend's, written by GMshield-pipeline's `deploy/data-credentials.sh` into `frontend.env` |
 | `GMSHIELD_MODE` | unset, or `test` |
 | `GMSHIELD_CONTACT_EMAIL` | optional, any mode: the address a blocked account is told to write to (Story 8.2), one plain address (`A-Z a-z 0-9 . _ + -`, "@", a dotted domain); `resenhasecretarpg@gmail.com` when unset |
-| `GMSHIELD_ALLOWED_HOSTS` | optional, any mode (security report F13): the comma-separated `host[:port]` values the frontend answers, compared case-insensitively and exactly with the request's `Host` (the port counts: `localhost:3000` does not allow `localhost:3001`). Outside test mode any other `Host` gets 421 `request.misdirected`; test mode ignores it. A malformed entry (empty, a space, a scheme, a path, a port outside 1 to 65535 or with a leading zero) refuses the start. Unset (the default, and the pipeline's contract until the public domain exists) answers every host. At launch (LAUNCH-READINESS D4 step 4, in `.gmshield/pipeline.toml` `[deploy] env`): `app.<domain>,gmshield-frontend:3000,localhost:3000`, which keeps the deploy probe, the monitor, passive ZAP and Dalton's tunnel working. The first entry becomes `security.txt`'s `Canonical` when it is a dotted name without a port, so it must be the public host |
+| `GMSHIELD_ALLOWED_HOSTS` | optional, any mode (security report F13): the comma-separated `host[:port]` values the frontend answers, compared case-insensitively and exactly with the request's `Host` (the port counts: `localhost:3000` does not allow `localhost:3001`). Outside test mode any other `Host` gets 421 `request.misdirected`; test mode ignores it. A malformed entry (empty, a space, a scheme, a path, a port outside 1 to 65535 or with a leading zero) refuses the start. Unset (the default) answers every host. Production sets it (LAUNCH-READINESS D4 step 4, in `.gmshield/pipeline.toml` `[deploy] env`, since 2026-12-11): `app.gmshield.app,gmshield-frontend:3000,localhost:3000`, which keeps the deploy probe, the monitor, passive ZAP and Dalton's tunnel working. The first entry becomes `security.txt`'s `Canonical` when it is a dotted name without a port, so it must be the public host |
 | `GMSHIELD_CLIENT_ADDRESS_HEADER` | optional, any mode (Story 8.5): the name of the incoming header that holds the visitor's IP address as a trusted proxy in front of the frontend sets it, such as `cf-connecting-ip` once the Cloudflare tunnel ships; read in lower case, letters, digits and "-", never a header the frontend forwards or sets (`x-client-address`, `authorization`, `cookie`, `host`...). A literal IP in it goes to the backend as `x-client-address`. Unset (the default) sends no address, and the backend's per-address limits stay off; only set it where every request passes that proxy, or a browser could choose its own address |
 
 `GMSHIELD_MODE=test` is set only by the pipeline, never in `.gmshield/pipeline.toml`. It needs no
@@ -2191,3 +2193,7 @@ The pipeline reads [`.gmshield/pipeline.toml`](.gmshield/pipeline.toml) and buil
 `Dockerfile`: `test` runs the lint, type check, unit tests and `next build`; `test-reports` holds
 the JUnit results and `lcov.info`; `stand-in-backend` is the test-mode backend; the production
 image is the last stage. The health check is `GET /api/health`.
+
+## License
+
+The code is under the MIT License: see [LICENSE](LICENSE). The D&D System Reference Document 5.2.1, whose attribution the app shows with the sample library, stays under CC-BY-4.0.
