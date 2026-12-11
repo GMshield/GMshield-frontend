@@ -6,3 +6,20 @@
 # flagged `5837741382949` inside `40b8260f89a12638c9b7473c888f5837741382949c`. GMshield never stores or shows
 # card numbers, so this rule can only fire on such ids, and at random from one build to the next.
 10062
+#
+# Reviewed 2026-12-11, from the first passive scan of https://gmshield.app through Cloudflare (launch step D8):
+#
+# 10202 Absence of Anti-CSRF Tokens. The forms are Server Actions: Next.js refuses one whose Origin is not the page's
+# host, and the proxy answers any cross-site POST 403 `request.cross_origin` before it reaches the action. The session
+# cookie is SameSite=Lax. The rule looks for a token field in the form and cannot see either check.
+10202
+# 10111 Authentication Request Identified (informational): it reports that /sign-in has a password form, which is
+# what that page is for.
+10111
+# 10015 Re-examine Cache-control Directives (informational): pages answer `Cache-Control: no-store`, the strictest
+# directive (nothing is stored, so no-cache and must-revalidate add nothing); the rule asks to look again at it.
+10015
+# 10050 Retrieved from Cache (informational): the built files under /_next/static/ are cached at Cloudflare on purpose
+# (launch step D5's cache rule); their names change with every build and they hold no user data. Every other path
+# bypasses the cache.
+10050
