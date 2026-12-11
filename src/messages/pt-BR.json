@@ -1227,33 +1227,37 @@
         },
         "s7": {
           "title": "Fora do Brasil",
-          "text": "A Microsoft pode processar esse conteúdo em servidores fora do Brasil."
+          "text": "A Microsoft pode processar esse conteúdo em servidores fora do Brasil. A Cloudflare também pode tratar seus pedidos fora do Brasil."
         },
         "s8": {
           "title": "Google",
           "text": "Se você entra com o Google, ele fica sabendo que você usa o GMshield. Os emails do GMshield saem por uma conta do Gmail, então o Google também os processa."
         },
         "s9": {
+          "title": "Cloudflare",
+          "text": "O GMshield é acessado pela rede da Cloudflare, que o protege contra ataques. A Cloudflare recebe cada pedido com o seu endereço IP e abre a criptografia da conexão antes de repassar o pedido, então pode ver o que passa nela, inclusive o seu conteúdo. As cópias de segurança guardadas fora do nosso servidor ficam na Cloudflare, criptografadas com a nossa chave antes de sair: a Cloudflare não consegue lê-las."
+        },
+        "s10": {
           "title": "Cookies",
           "text": "Só os necessários: sessão, entrada, tema, idioma e suas preferências de tela. Não há cookies de propaganda nem de rastreamento. O navegador também guarda, só no seu aparelho, coisas em andamento: textos que você ainda não enviou, envios e rolagens que não terminaram e escolhas de tela."
         },
-        "s10": {
+        "s11": {
           "title": "Por quanto tempo",
           "text": "Enquanto a conta existir. Quando você apaga a conta, seus dados são removidos em até 24 horas. Cópias de segurança são apagadas em até 30 dias. Depois disso, ficam só registros de segurança e a lista de contas apagadas, com códigos internos, horários, ações e motivos de bloqueio, sem nome nem email."
         },
-        "s11": {
+        "s12": {
           "title": "Por que podemos usar seus dados",
           "text": "Para prestar o serviço que você pediu, manter a segurança dele e cumprir a lei."
         },
-        "s12": {
+        "s13": {
           "title": "Seus direitos",
           "text": "Pela LGPD, você pode ver, corrigir, levar e apagar seus dados, e perguntar com quem eles são compartilhados. Na página Conta você exporta os dados e apaga a conta. Se você entra só com senha, também muda o email ali. Para o resto, escreva para {contact}. Você também pode reclamar à ANPD."
         },
-        "s13": {
+        "s14": {
           "title": "Incidentes",
           "text": "Se um problema de segurança puder afetar você, avisamos por email e dentro do GMshield."
         },
-        "s14": {
+        "s15": {
           "title": "Mudanças",
           "text": "Quando este aviso muda, a data no topo muda e o GMshield pede que você aceite a nova versão."
         }

@@ -1797,6 +1797,8 @@ they sit in `src/`.
   - A later release that only changes the texts ships the frontend first, then the backend, and does not raise
     `MINIMUM_BACKEND_CONTRACT_VERSION`. The other order would send every account to `/accept-terms` with an old date the
     backend refuses. Until the backend follows, only new sign-ups (and accounts still on an even older version) are refused.
+  - Versions: `2026-12-03` (Story 10.2), then `2026-12-11` (launch task L10: the privacy notice names Cloudflare, which
+    carries the site's traffic and keeps the backup copies held outside the server, encrypted). Contract unchanged (1.94.0).
 - **Security-incident notices (Story 10.3, public contract 1.88.0).** An administrator publishes a notice in pt-BR and en;
   every signed-in account sees it until it is withdrawn.
   - **Line:** `IncidentNotice` is the first line of the main column, above the other notices, and also in `AccountOnly`.
