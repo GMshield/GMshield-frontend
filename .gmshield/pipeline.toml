@@ -12,6 +12,9 @@ test_target = "test"         # Dockerfile stage that runs the unit tests
 [dast]
 path = "/"
 openapi = ""                 # the frontend publishes no OpenAPI document
+# Launch step D8: after each production deploy the pipeline also scans the public address, passively, through
+# the internet and Cloudflare, signed out (GMshield-pipeline README, "The public address").
+public_url = "https://gmshield.app"
 
 # Story 10.8 part B: the develop scan reaches the signed-in pages. ZAP sends the stand-in backend's session cookie
 # on every request (the stand-in accepts any token and its /api/v1/me has the terms accepted); its renew-after,
