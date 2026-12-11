@@ -2193,3 +2193,7 @@ The pipeline reads [`.gmshield/pipeline.toml`](.gmshield/pipeline.toml) and buil
 `Dockerfile`: `test` runs the lint, type check, unit tests and `next build`; `test-reports` holds
 the JUnit results and `lcov.info`; `stand-in-backend` is the test-mode backend; the production
 image is the last stage. The health check is `GET /api/health`.
+
+## License
+
+The code is under the MIT License: see [LICENSE](LICENSE). The D&D System Reference Document 5.2.1, whose attribution the app shows with the sample library, stays under CC-BY-4.0.
