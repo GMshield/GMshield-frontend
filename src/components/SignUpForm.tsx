@@ -8,21 +8,24 @@ import { translator, type Language } from '@/messages';
 
 import { SolidPillButton } from './PillButton';
 import styles from './SignUpForm.module.css';
+import { TermsConsent, type LegalTexts } from './TermsConsent';
 
 export type SignUpFormProps = {
   readonly language: Language;
   readonly action: (previous: SignUpFormState, form: FormData) => Promise<SignUpFormState>;
+  /** The terms of use and the privacy notice, for the dialog the acceptance opens. */
+  readonly legal: LegalTexts;
 };
 
 /**
  * Password sign-up (Story 8.1): the username, the email address, the password, the acceptance of the terms and the
- * privacy notice (both linked), and "Criar conta", the one solid pill of the screen. A refusal comes back as a message
+ * privacy notice (both open in a dialog over the form, `TermsConsent`), and "Criar conta", the one solid pill of the screen. A refusal comes back as a message
  * under the field it is about (any other above the form), with the username, the address and the terms kept; the
  * password is typed again. The username and the password have no `maxLength`, which would cut a pasted value
  * silently: the backend refuses one that is too long with its code. Without JavaScript the form still posts to the
  * Server Action.
  */
-export function SignUpForm({ language, action }: SignUpFormProps) {
+export function SignUpForm({ language, action, legal }: SignUpFormProps) {
   const t = translator(language);
   const [state, formAction, pending] = useActionState(action, INITIAL_SIGN_UP_FORM);
   const id = useId();
@@ -101,25 +104,14 @@ export function SignUpForm({ language, action }: SignUpFormProps) {
       </div>
       <div className={styles.field}>
         <input type="hidden" name="termsVersion" value={state.termsVersion} />
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            name="terms"
-            value="accepted"
-            defaultChecked={state.termsAccepted}
-            aria-invalid={errorOn('terms')}
-            aria-describedby={describedBy('terms', false)}
-          />
-          {t('signUp.terms')}
-        </label>
-        <p className={styles.links}>
-          <a href="/terms" target="_blank" rel="noopener">
-            {t('signUp.readTerms')}
-          </a>
-          <a href="/privacy" target="_blank" rel="noopener">
-            {t('signUp.readPrivacy')}
-          </a>
-        </p>
+        <TermsConsent
+          language={language}
+          legal={legal}
+          version={state.termsVersion}
+          defaultChecked={state.termsAccepted}
+          invalid={errorOn('terms')}
+          describedBy={describedBy('terms', false)}
+        />
         {fieldError('terms')}
       </div>
       <SolidPillButton type="submit" disabled={pending} pending={pending} className={styles.submit}>

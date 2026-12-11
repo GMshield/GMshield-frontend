@@ -268,8 +268,9 @@ export async function chooseCampaignAction(previous: CampaignActionState, form: 
 }
 
 /**
- * "Abrir" on a campaign's area of conversations (the form's `area`: `questions` or `rules`, Story 3.10): the campaign
- * becomes the current one, and that area's list opens on it.
+ * "Abrir" on a campaign's area of conversations (the form's `area`: `questions`, `rules` or `stories`, Story 3.10): the
+ * campaign becomes the current one, and that area's list of conversations opens on it (`/{area}/history` since the
+ * chat sidebar of 2026-12-10, where the area's own address is a new conversation).
  */
 export async function openConversationAction(previous: CampaignActionState, form: FormData): Promise<CampaignActionState> {
   const { language } = await currentPreferences();
@@ -280,8 +281,10 @@ export async function openConversationAction(previous: CampaignActionState, form
   }
   const result = await chooseCampaign((await currentSessionToken()) ?? '', id);
   if (result.ok) {
+    // The current campaign changed under the GM's feet: say which one the conversations now belong to.
+    await flash('success', translator(language)('feedback.campaignChosen', { name: result.data.name }));
     revalidatePath('/', 'layout');
-    redirect(`/${area}`);
+    redirect(`/${area}/history`);
   }
   return { ...previous, error: errorText(result.problem, language) };
 }

@@ -1,17 +1,16 @@
 /*
- * The scope summary in the context bar and its popover (Story 3.6). The summary reads like the rest of the bar (the
- * label style, the muted colour) behind a thin rule, with a chevron that says it opens something. The popover is placed
- * against the context bar itself (ContextBar.module.css makes the bar its containing block), so it opens under the bar's
- * left edge at any width, never wider than the bar: it cannot push the page sideways. It floats over the page, like the
- * campaign switcher's list (z-index 12), and is never taller than the window under the bar; past that it scrolls as a
- * whole, the one thing that scrolls there (the materials inside are paged, with no scroll area of their own).
+ * The scope summary in the context bar and its dialog (Story 3.6; a modal from 2026-12-07). The summary reads like the
+ * rest of the bar (the label style, the muted colour) behind a thin rule, with a chevron that says it opens something.
+ * The dialog is as wide as prose, never wider than the window, and never taller than it: the title at the top and the
+ * panel's bar at the bottom stay in view, and only the panel's body scrolls between them (the materials inside are
+ * paged, with no scroll area of their own). The page behind does not scroll while it is open.
  */
 .popover {
   display: flex;
+  flex: 0 1000 auto;
   align-items: center;
   min-width: 0;
-  padding-left: var(--space-1);
-  border-left: 1px solid var(--color-border);
+  margin-left: var(--space-2);
 }
 
 .trigger {
@@ -20,25 +19,33 @@
   gap: var(--space-2);
   min-width: var(--space-touch-target);
   min-height: var(--space-touch-target);
-  padding: 0 var(--space-2);
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  max-width: 100%;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
   background: none;
   color: inherit;
   font: inherit;
   text-align: start;
   cursor: pointer;
+  transition:
+    background-color var(--motion-fade) ease-out,
+    border-color var(--motion-fade) ease-out;
 }
 
 .trigger:hover,
 .trigger[aria-expanded='true'] {
+  border-color: var(--color-control-border);
   background-color: var(--color-hover);
   color: var(--color-text);
 }
 
+/* One line: what does not fit is cut with "…"; the dialog it opens says it whole. */
 .summary {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .chevron {
@@ -47,18 +54,16 @@
   color: var(--color-text-muted);
 }
 
-.panel {
-  position: absolute;
-  top: calc(100% + var(--space-1));
-  left: 0;
-  z-index: 12;
-  width: min(32rem, 100%);
-  max-height: calc(100dvh - var(--height-bar) - var(--space-4));
-  padding: var(--space-3);
-  overflow-y: auto;
+.dialog {
+  width: min(var(--width-prose), calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-6));
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-dialog);
   background-color: var(--color-popover);
+  box-shadow: var(--shadow-dialog);
   color: var(--color-text);
   font-size: var(--font-body-size);
   font-weight: var(--font-body-weight);
@@ -66,13 +71,82 @@
   text-align: start;
 }
 
-.panel[hidden] {
-  display: none;
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: rise var(--motion-slide) ease-out;
+}
+
+.dialog::backdrop {
+  background-color: var(--color-dim);
+}
+
+/* While it is open the page behind does not scroll: one thing scrolls at a time. */
+:root:has(.dialog[open]) {
+  overflow: hidden;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+.head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-title-size);
+  font-weight: var(--font-title-weight);
+  line-height: var(--font-title-line-height);
+}
+
+/* The way out at the top right, where a dialog's close is looked for: a 44px target around a 20px cross. */
+.close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-touch-target);
+  height: var(--space-touch-target);
+  margin-right: calc(-1 * var(--space-2));
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.close:hover {
+  background-color: var(--color-hover);
+}
+
+.content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[open] {
+    animation: none;
+  }
 }
 
 /*
- * Under 768px the bar shows the campaign's name only (ContextBar.module.css): the summary is not shown, but the popover
- * stays, so the offer under a silent answer (Story 3.8) can still open it under the bar.
+ * Under 768px the bar shows the campaign's name only (ContextBar.module.css): the summary is not shown, but the dialog
+ * stays, so the offer under a silent answer (Story 3.8) can still open it. On a phone it takes nearly the whole window.
  */
 @media (max-width: 767px) {
   .popover {
@@ -82,5 +156,14 @@
 
   .trigger {
     display: none;
+  }
+
+  .dialog {
+    width: calc(100vw - 2 * var(--space-2));
+    max-height: calc(100dvh - 2 * var(--space-2));
+  }
+
+  .head {
+    padding: var(--space-3) var(--space-4);
   }
 }

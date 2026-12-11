@@ -8,6 +8,7 @@ import { CAMPAIGN_ACTION_START, type CampaignActionState } from '@/app/(signed-i
 
 import styles from './CampaignSwitcher.module.css';
 import { NamedIcon } from './Icons';
+import { Spinner } from './Spinner';
 
 /** A campaign the switcher offers: its id, its name, its system's words and (Story 10.4) whether it is the sample one. */
 export type SwitcherCampaign = { readonly id: string; readonly name: string; readonly system: string; readonly sample?: boolean };
@@ -35,24 +36,25 @@ export type CampaignSwitcherProps = {
   readonly current: { readonly id: string; readonly name: string } | null;
   /** The campaigns in use (never an archived one), newest first. */
   readonly campaigns: readonly SwitcherCampaign[];
-  /** Under the logo, the list opens below in the sidebar; in the context bar, over the page. */
-  readonly placement: 'sidebar' | 'bar';
   readonly action: (previous: CampaignActionState, form: FormData) => Promise<CampaignActionState>;
 };
 
 /**
- * The campaign switcher (Story 3.2), under the logo and on the context bar's campaign name: a disclosure button showing
+ * The campaign switcher (Story 3.2), on the context bar's campaign name (and, until the chat sidebar of 2026-12-10,
+ * also under the logo): a disclosure button showing
  * the current campaign's name (the pattern `useDisclosure` shares). Open, it lists the campaigns in use with their system, the
  * current one marked in words, then "Ver todas as mesas" and "Nova campanha". Picking one posts it to the Server Action,
  * which makes it current and refreshes the page; the list then closes. A refusal shows as an alert in the list, which
  * stays open. Esc, with focus in the button or the open list, closes it and gives focus back to the button; the key is
  * marked handled, so the sidebar does not also close on it. A press outside it, or moving to another page, closes it.
  */
-export function CampaignSwitcher({ labels, current, campaigns, placement, action }: CampaignSwitcherProps) {
+export function CampaignSwitcher({ labels, current, campaigns, action }: CampaignSwitcherProps) {
   const [state, formAction, pending] = useActionState(action, CAMPAIGN_ACTION_START);
   const pathname = usePathname();
   // Open while no choice has succeeded since it was opened and the page is the one it was opened on: a successful choice
   // or a navigation closes it (the layout, and so this component, stays across pages), a refusal leaves it open.
+  // The campaign whose row was pressed: it turns until the change is answered.
+  const [chosen, setChosen] = useState<string | null>(null);
   const [opened, setOpened] = useState<{ readonly done: number; readonly path: string | null } | null>(null);
   const open = opened !== null && opened.done === state.done && opened.path === pathname;
   const close = () => setOpened(null);
@@ -86,7 +88,7 @@ export function CampaignSwitcher({ labels, current, campaigns, placement, action
   }, [open]);
 
   return (
-    <div ref={container} className={`${styles.switcher} ${placement === 'bar' ? styles.bar : styles.sidebar}`}>
+    <div ref={container} className={`${styles.switcher} ${styles.bar}`} data-guide="campaign">
       <button
         ref={button}
         type="button"
@@ -131,13 +133,17 @@ export function CampaignSwitcher({ labels, current, campaigns, placement, action
                         type="submit"
                         className={styles.choice}
                         aria-disabled={pending}
+                        aria-busy={(pending && chosen === campaign.id) || undefined}
                         onClick={(event) => {
                           if (pending) {
                             event.preventDefault();
+                          } else {
+                            setChosen(campaign.id);
                           }
                         }}
                       >
                         {content}
+                        {pending && chosen === campaign.id ? <Spinner /> : null}
                       </button>
                     </form>
                   )}

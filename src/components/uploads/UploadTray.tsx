@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ChangeEvent } from 'react';
 
 import { checkFile } from '@/client/upload/sniff';
 
+import { NamedIcon } from '../Icons';
 import { PillButton } from '../PillButton';
 import { StatePill } from '../StatePill';
 import { useRefreshWhileMoving } from '../useRefreshWhileMoving';
@@ -24,6 +25,13 @@ import {
 } from './types';
 import styles from './Uploads.module.css';
 import { UPLOAD_LIFETIME_MS, useUploads, type LiveUpload, type SetTarget, type StoredUpload } from './UploadsProvider';
+
+/**
+ * The custom property that carries the room the folded tray takes at the window's bottom right, with the gap under it;
+ * unset while the tray is open (an overlay the GM opened) or absent. The page and a conversation end that much lower.
+ */
+export const ACTIVITY_ROOM = '--activity-room';
+const ACTIVITY_GAP = 24;
 
 /** How often the tray asks for fresh rows while one of them is moving and the tab is visible. */
 export { REFRESH_MS } from '../useRefreshWhileMoving';
@@ -267,30 +275,85 @@ function useClock(): number | null {
 }
 
 /**
- * The upload tray (Story 1.14), just above "Adicionar Arquivo": uploads and ingestions in progress, each with its
+ * The upload tray (Story 1.14): uploads and ingestions in progress, each with its
  * name (a link to its page once it has one), its state pill and a 2px line: of bytes sent while uploading ("enviando ·
  * 45%", a solid line), of pages done while processing ("processando · 0 de 320 páginas", Story 1.15), and since Story
  * 1.17 of the pages being read, named ("lendo texto · 40 de 364 páginas", "lendo por OCR · 12 de 80 páginas"), on a
  * dashed line (`data-phase="processing"`), so the end of the upload never looks like it starting over. Its server rows come from the signed-in layout;
  * while a row is uploading, waiting or processing and the tab is visible, it asks the router for fresh ones every 5 s
  * (`router.refresh()`: an RSC fetch, which never renews the session).
+ *
+ * Chat sidebar (2026-12-10, Dalton: "in the bottom-right corner whenever a process is running, similar to how Google
+ * Drive handles file activity"): the tray left the sidebar. It is a panel that floats at the bottom right of the
+ * window, on every page, only while something is in progress: a header that says how many files are, with a control
+ * that folds the rows away under it (and says so, `aria-expanded`), then the rows, which scroll inside the panel when
+ * they are many. It stands above a conversation's composer and beside an open right panel, never over them
+ * (Uploads.module.css), and it is gone once nothing is left in progress: what then needs the GM is under the bell.
+ *
+ * It opens by itself for what the GM started or must act on: a file this tab is sending, an upload that was
+ * interrupted or expired, a set of photos still on its way. Files the server is only reading (waiting, processing),
+ * which can take minutes and need nothing, leave it folded to a small mark with the count, in the page's right
+ * margin, so it does not cover the page; the GM's own press folds or opens it from then on, until a new file of the
+ * first kind arrives.
  */
 export function UploadTray({ rows }: { readonly rows: readonly Material[] }) {
   const { texts, live, stored, dismissed } = useUploads();
   const inBrowser = useInBrowser();
   const now = useClock();
-
+  const rowsId = useId();
   const shown = trayRows(rows, live, stored, dismissed, inBrowser ? now : null);
+  // The rows that are the GM's doing or wait for the GM: everything but a file the server is reading by itself.
+  const calling = shown.filter((row) => row.kind !== 'material').length;
+  const [fold, setFold] = useState({ folded: calling === 0, calling });
+  if (calling !== fold.calling) {
+    // One more of them opens the panel; one fewer leaves it as it is (state adjusted while rendering).
+    setFold({ folded: calling > fold.calling ? false : fold.folded, calling });
+  }
+  const folded = fold.folded;
+  const panel = useRef<HTMLElement>(null);
+  const present = shown.length > 0;
+  // Folded, it is a mark over the page's corner: the page is told its room (through the CSSOM: no `style` attribute).
+  useEffect(() => {
+    const root = document.documentElement;
+    const element = panel.current;
+    if (!present || !folded || element === null) {
+      return undefined;
+    }
+    root.style.setProperty(ACTIVITY_ROOM, `${Math.ceil(element.getBoundingClientRect().height) + ACTIVITY_GAP}px`);
+    return () => {
+      root.style.removeProperty(ACTIVITY_ROOM);
+    };
+  }, [present, folded]);
   const moving = shown.some((row) => row.kind !== 'gone' && (row.kind === 'interrupted' || MOVING_STATES.includes(row.state)));
   useRefreshWhileMoving(moving);
 
   if (shown.length === 0) {
     return null;
   }
+  const t = texts.upload.tray;
+  const count = shown.length === 1 ? t.countOne : fill(t.countOther, { count: shown.length });
   return (
-    <section className={styles.tray} aria-label={texts.upload.tray.label}>
-      <h2 className={styles.trayLabel}>{texts.upload.tray.label}</h2>
-      <ul className={styles.rows}>
+    <section ref={panel} className={styles.tray} data-guide="tray" data-folded={folded ? '' : undefined} aria-label={t.label}>
+      <header className={styles.trayHead}>
+        {/* Folded, the header is a files mark and the count; the sentence stays for a screen reader and as a tooltip. */}
+        <span className={styles.trayMark} aria-hidden="true" title={count}>
+          <NamedIcon name="files" size={20} />
+          <span className={styles.trayCount}>{shown.length}</span>
+        </span>
+        <h2 className={styles.trayLabel}>{count}</h2>
+        <button
+          type="button"
+          className={styles.trayFold}
+          aria-label={folded ? t.expand : t.collapse}
+          title={folded ? t.expand : t.collapse}
+          aria-expanded={!folded}
+          aria-controls={rowsId}
+          onClick={() => setFold({ folded: !folded, calling })}
+        >
+          <NamedIcon name="chevronDown" size={20} />
+        </button>
+      </header>
+      <ul id={rowsId} className={styles.rows} hidden={folded}>
         {shown.map((row) => (
           <TrayItem key={row.key} row={row} texts={texts} inBrowser={inBrowser} />
         ))}
@@ -524,7 +587,7 @@ function FailedImage({ image, target, texts }: { readonly image: TraySetImage; r
         <PillButton aria-label={fill(t.replaceName, { position: image.position, name: image.name })} onClick={() => input.current?.click()}>
           {t.replace}
         </PillButton>
-        <PillButton aria-label={fill(t.skipName, { position: image.position, name: image.name })} disabled={busy} onClick={() => void onSkip()}>
+        <PillButton aria-label={fill(t.skipName, { position: image.position, name: image.name })} pending={busy} disabled={busy} onClick={() => void onSkip()}>
           {t.skip}
         </PillButton>
       </div>

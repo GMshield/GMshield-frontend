@@ -37,12 +37,11 @@
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
-  backdrop-filter: var(--glass-blur);
 }
 
 /*
- * A campaign's scope tab (Story 3.6): one muted line on what the switches do, then the scope controls, no wider than a
- * form so a switch's state stays near its name.
+ * A campaign's scope tab (Story 3.6): one muted line on what the switches do, then the scope panel, as wide as the
+ * context bar's scope dialog (redesigned 2026-12-07: room for a tier's filter and its bulk actions on one line).
  */
 .scope {
   display: flex;
@@ -55,7 +54,7 @@
 }
 
 .scope > :last-child {
-  max-width: var(--width-form);
+  max-width: var(--width-prose);
 }
 
 /* A campaign's overview (Story 3.2): each field's name beside its value, the names in one column. */

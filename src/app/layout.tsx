@@ -4,6 +4,7 @@ import './globals.css';
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 
+import { NavigationProgress } from '@/components/NavigationProgress';
 import { messagesFor } from '@/messages';
 import { currentPreferences } from '@/preferences';
 
@@ -25,7 +26,11 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const { theme, language } = await currentPreferences();
   return (
     <html lang={language} data-theme={theme}>
-      <body>{children}</body>
+      <body>
+        {/* Modernization pass (2026-12-10): a line along the top while a followed link's page is on its way. */}
+        <NavigationProgress />
+        {children}
+      </body>
     </html>
   );
 }

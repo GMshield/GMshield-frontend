@@ -2,11 +2,16 @@
  * The landing page (Story 10.1): the illustration at full brightness, then a flat dark page. It looks the same in every
  * theme, so `.page` gives the theme's roles the landing page's own values, and the parts it reuses (the logo, the pills,
  * the language choice, the focus ring) follow.
+ *
+ * Landing refactor (2026-12-10): under the picture the page is drawn like the application: quiet edges in place of
+ * white rules, cards on a slightly lighter tone, paragraphs in a quieter text, and the accent for the small marks only
+ * (a section's label, a step's number, an icon, a source's number).
  */
 .page {
   --color-canvas: var(--color-landing-canvas);
   --color-text: var(--color-landing-text);
-  --color-text-muted: var(--color-landing-text);
+  --color-text-muted: var(--color-landing-text-muted);
+  --color-border: var(--color-landing-border);
   --color-surface: var(--color-landing-glass);
   --color-control: var(--color-landing-glass);
   --color-control-border: var(--color-landing-text);
@@ -19,6 +24,12 @@
   --color-accent: var(--color-landing-accent);
   --glass-blur: blur(16px);
 
+  /* The navigation pill's width (1160px less its own 16px sides), so every part lines up with its edges. */
+  --content-width: 1128px;
+  --gutter: var(--space-12);
+  /* Each part has room of its own, more between parts than inside one, so the eye takes them one at a time. */
+  --section-gap: clamp(96px, 6vw + 40px, 136px);
+
   min-height: 100vh;
   background-color: var(--color-canvas);
   color: var(--color-text);
@@ -28,6 +39,17 @@
 :root[data-theme]:has(.page) {
   color-scheme: dark;
   background-color: var(--color-landing-canvas);
+}
+
+/* A link to a part of the page stops under the top edge with some air, and slides there unless motion is reduced. */
+.page [id] {
+  scroll-margin-top: var(--space-12);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.page) {
+    scroll-behavior: smooth;
+  }
 }
 
 /*
@@ -41,8 +63,8 @@
   flex-direction: column;
   justify-content: space-between;
   gap: var(--space-16);
-  /* The torches end at 44% of the picture (25vw), and the words take 400px under that. */
-  min-height: max(720px, 25vw + 400px, min(56.25vw, 100svh));
+  /* The torches end at 44% of the picture (25vw), and the words take 440px under that. */
+  min-height: max(720px, 25vw + 440px, min(56.25vw, 100svh));
 }
 
 .hero::before {
@@ -65,103 +87,276 @@
   padding: 0 var(--space-12) var(--space-16);
 }
 
+/* The motto, over the title: a short accent rule before it in place of the two white rules it had. */
 .tagline {
-  width: fit-content;
-  max-width: 28rem;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: 34rem;
   margin: 0 0 var(--space-4);
-  padding: var(--space-3) 0;
-  border-block: 1px solid var(--color-text);
-  font-size: var(--font-answer-size);
-  line-height: var(--font-answer-line-height);
+  font-size: var(--font-section-size);
+  font-weight: var(--font-label-weight);
+  line-height: 1.4;
+}
+
+.tagline::before {
+  content: '';
+  flex: none;
+  width: var(--space-6);
+  height: 2px;
+  /* Half of the first line's height, so the rule stays beside the first line when the motto takes two. */
+  margin-top: 0.7em;
+  border-radius: var(--radius-full);
+  background-color: var(--color-text);
 }
 
 .title {
   max-width: 40rem;
   margin: 0;
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--color-text);
   font-size: min(var(--font-display-size), 11vw);
   font-weight: var(--font-display-weight);
   line-height: var(--font-display-line-height);
   letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
-.start {
+/* Over the picture the words stay in the full text colour: the quieter one is for the flat page. */
+.lead {
+  max-width: 34rem;
+  margin: var(--space-5) 0 0;
+  font-size: var(--font-answer-size);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3) var(--space-6);
   margin: var(--space-8) 0 0;
 }
 
-.start > a {
-  padding: var(--space-3) var(--space-8);
-  font-size: var(--font-section-size);
+.actions > a:first-child {
+  min-height: var(--space-12);
+  padding: 0 var(--space-8);
+  font-size: var(--font-nav-size);
+}
+
+/* "Ver como funciona": a link beside the button, with an arrow down to where it leads. */
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: var(--space-touch-target);
+  min-height: var(--space-touch-target);
+  font-size: var(--font-nav-size);
+  font-weight: var(--font-label-weight);
+  text-decoration: none;
+}
+
+.more:hover {
+  text-decoration: underline;
 }
 
 .main {
   display: flex;
   flex-direction: column;
-  gap: var(--space-16);
+  gap: var(--section-gap);
   width: 100%;
-  max-width: 1160px;
+  max-width: calc(var(--content-width) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: calc(var(--space-16) * 1.5) var(--space-4);
+  padding: var(--section-gap) var(--gutter);
 }
 
-.intro {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 40rem) minmax(0, 1fr);
-  align-items: center;
-  gap: var(--space-8);
-  padding-bottom: var(--space-8);
-  text-align: center;
+/* A section's label, over its heading: the accent, small and spaced, as a group's label in the sidebar. */
+.eyebrow {
+  margin: 0 0 var(--space-3);
+  color: var(--color-accent);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .heading {
-  margin: 0 0 var(--space-6);
+  margin: 0;
   font-size: var(--font-headline-size);
   font-weight: var(--font-headline-weight);
   line-height: var(--font-headline-line-height);
-}
-
-.introText .heading {
-  padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--color-text);
+  letter-spacing: -0.01em;
+  text-wrap: balance;
 }
 
 .paragraph {
-  max-width: 44rem;
-  margin: 0 auto;
+  margin: var(--space-5) 0 0;
+  color: var(--color-text-muted);
   font-size: var(--font-section-size);
-  line-height: var(--font-body-line-height);
+  line-height: 1.65;
+  text-wrap: pretty;
 }
 
-.drawings {
+/* A section's heading and its paragraph, over the section's cards. */
+.sectionHead {
+  max-width: 44rem;
+  margin-bottom: var(--space-10);
+}
+
+/* What it does: the words on the left, an example of an answer on the right. */
+.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.points {
   display: flex;
   flex-direction: column;
+  gap: var(--space-4);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.point {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  line-height: 1.5;
+}
+
+.pointMark {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: var(--space-12);
+  justify-content: center;
+  width: var(--space-6);
+  height: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-accent);
 }
 
-.drawings[data-side='right'] {
-  flex-direction: column-reverse;
+/* The example of an answer: a card as in a conversation. Text only, so nothing in it takes the pointer or the Tab key. */
+.preview {
+  margin: 0;
 }
 
-.sword {
-  width: 100%;
-  max-width: 140px;
+.previewCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  padding: var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-dialog);
+  background-color: var(--color-landing-panel);
 }
 
-.book {
-  width: 100%;
-  max-width: 170px;
+.previewArea {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
 }
 
-.dots {
-  width: 72px;
+/* The question, at the right as the GM's own words are in a conversation. */
+.previewQuestion {
+  align-self: flex-end;
+  max-width: 85%;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background-color: var(--color-landing-glass);
+  line-height: 1.5;
 }
 
-.section {
+.previewAnswer {
+  margin: 0;
+  font-size: var(--font-section-size);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+.previewMark {
+  margin-left: 2px;
+  color: var(--color-accent);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-label-weight);
+  line-height: 0;
+}
+
+.previewSourcesLabel {
+  margin: 0 0 calc(-1 * var(--space-2));
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.previewSources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.previewSource {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
+}
+
+.previewNumber {
+  flex: none;
+  color: var(--color-accent);
+  font-weight: var(--font-label-weight);
+}
+
+/* The source's tier, as the tier pill of the application: outlined in the quieter text, with no fill. */
+.previewTier {
+  flex: none;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-text-muted);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+}
+
+.previewName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.caption {
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  line-height: var(--font-meta-line-height);
   text-align: center;
 }
 
+/* The assistants: six cards, three to a row. */
+.cards,
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -171,41 +366,164 @@
   list-style: none;
 }
 
+.card,
 .step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   padding: var(--space-6);
-  border: 1px solid var(--color-text);
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  text-align: left;
+  background-color: var(--color-landing-panel);
 }
 
+.cardIcon,
+.yoursIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-control);
+  background-color: var(--color-landing-glass);
+  color: var(--color-accent);
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: var(--font-section-size);
+  font-weight: var(--font-title-weight);
+  line-height: 1.35;
+}
+
+.cardText {
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+
+/* The step's number in a ring: it marks the order without outweighing the step's title. */
 .number {
-  display: block;
-  margin-bottom: var(--space-3);
-  font-size: var(--font-headline-size);
-  font-weight: var(--font-headline-weight);
-  line-height: var(--font-headline-line-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-10);
+  height: var(--space-10);
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-full);
+  color: var(--color-accent);
+  font-size: var(--font-section-size);
+  font-weight: var(--font-title-weight);
+  line-height: 1;
 }
 
-.stepTitle {
-  margin: 0 0 var(--space-2);
+/* What stays the GM's own: three columns with a rule between them, no cards, so it does not read as a fourth grid. */
+.yours {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  border-block: 1px solid var(--color-border);
+  list-style: none;
+}
+
+.yoursItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-8);
+}
+
+.yoursItem:first-child {
+  padding-left: 0;
+}
+
+.yoursItem:last-child {
+  padding-right: 0;
+}
+
+.yoursItem + .yoursItem {
+  border-left: 1px solid var(--color-border);
+}
+
+/* The closing invitation: one panel, the words in the middle and a line drawing on each side. */
+.cta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 36rem) minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  gap: var(--space-8);
+  padding: var(--space-16) var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
+  background-color: var(--color-landing-panel);
+  text-align: center;
+}
+
+.cta .actions {
+  justify-content: center;
+}
+
+.sword,
+.book {
+  width: 100%;
+  color: var(--color-text-muted);
+}
+
+.sword {
+  max-width: 120px;
+}
+
+.book {
+  max-width: 150px;
+}
+
+/* About and contact: one panel, two columns with a rule between them, each read from its left edge. */
+.info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.infoPart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-10);
+}
+
+.infoPart + .infoPart {
+  border-left: 1px solid var(--color-border);
+}
+
+.infoHeading {
+  margin: 0;
   font-size: var(--font-title-size);
   font-weight: var(--font-title-weight);
   line-height: var(--font-title-line-height);
 }
 
-.stepText {
+.infoText {
   margin: 0;
+  color: var(--color-text-muted);
+  line-height: 1.65;
+  text-wrap: pretty;
 }
 
 /* A link inside a sentence: its padding makes the target 44px tall without moving the text. */
 .address {
   padding-block: var(--space-3);
+  color: var(--color-text);
   font-weight: var(--font-label-weight);
   overflow-wrap: anywhere;
 }
 
 .footer {
-  border-top: 1px solid var(--color-text);
+  border-top: 1px solid var(--color-border);
 }
 
 .footerRow {
@@ -213,17 +531,17 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4) var(--space-6);
+  gap: var(--space-4) var(--space-8);
   width: 100%;
-  max-width: 1160px;
+  max-width: calc(var(--content-width) + 2 * var(--gutter));
   margin: 0 auto;
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-8) var(--gutter);
 }
 
 .footerLinks {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-6);
+  gap: 0 var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -234,33 +552,105 @@
   align-items: center;
   min-width: var(--space-touch-target);
   min-height: var(--space-touch-target);
+  color: var(--color-text-muted);
+}
+
+.footerLink:hover {
+  color: var(--color-text);
 }
 
 @media (max-width: 959px) {
+  .page {
+    --gutter: var(--space-6);
+    --section-gap: var(--space-24);
+  }
+
   /* Taller, so the words, in more lines here, still start under the torches. */
   .hero {
-    min-height: 760px;
+    min-height: 800px;
   }
 
   .welcome {
-    padding: 0 var(--space-4) var(--space-16);
+    padding: 0 var(--gutter) var(--space-16);
   }
 
-  .intro {
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-10);
+  }
+
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .steps,
+  .yours {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .drawings,
-  .drawings[data-side='right'] {
-    flex-direction: row;
-    justify-content: center;
+  .yoursItem,
+  .yoursItem:first-child,
+  .yoursItem:last-child {
+    padding: var(--space-6) 0;
   }
 
-  .drawings .dots {
+  .yoursItem + .yoursItem {
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+
+  /* The drawings leave: the words take the panel's width. */
+  .cta {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-12) var(--space-6);
+  }
+
+  .sword,
+  .book {
     display: none;
   }
 
-  .steps {
+  .info {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .infoPart {
+    padding: var(--space-8) var(--space-6);
+  }
+
+  .infoPart + .infoPart {
+    border-top: 1px solid var(--color-border);
+    border-left: 0;
+  }
+
+  .sectionHead {
+    margin-bottom: var(--space-8);
+  }
+}
+
+/* On a phone the headings step down, so a word like "equipamentos" fits its line, and the cards are one to a row. */
+@media (max-width: 599px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .heading {
+    font-size: var(--font-page-title-size);
+  }
+
+  .paragraph {
+    font-size: var(--font-body-size);
+  }
+
+  .lead {
+    font-size: var(--font-section-size);
+  }
+
+  .previewCard {
+    padding: var(--space-4);
+  }
+
+  .cta {
+    border-radius: var(--radius-dialog);
   }
 }

@@ -10,11 +10,11 @@
   "landing": {
     "nav": {
       "label": "Main navigation",
-      "home": "Home",
-      "campaigns": "My Campaigns",
+      "features": "What it does",
+      "assistants": "Assistants",
       "how": "How it works",
-      "contact": "Contact",
       "about": "About",
+      "contact": "Contact",
       "signIn": "Log in",
       "signUp": "Create account",
       "open": "Open GMshield"
@@ -22,12 +22,66 @@
     "hero": {
       "tagline": "More time to have fun, less time looking up the rules.",
       "title": "Your assistant for tabletop RPGs.",
-      "start": "Get started"
+      "lead": "Ask your own books and prepare the table with creation assistants. Every answer shows the page it came from.",
+      "start": "Get started",
+      "how": "See how it works"
     },
-    "intro": {
-      "title": "Simplifying the search for rules, spells and equipment",
-      "text": "Our AI searches the rulebooks and settings you provide for rules and how they work, so you don't lose time, or your players' immersion, looking for them in a book.",
-      "how": "How does it work?"
+    "features": {
+      "eyebrow": "Questions",
+      "title": "Answers that show where they came from",
+      "text": "Ask as you would ask another game master. GMshield searches the books and settings you sent and answers with the source beside it.",
+      "points": {
+        "cited": "Every answer cites the file and the page.",
+        "page": "The cited page opens beside the answer, with the passage marked.",
+        "silent": "When your books do not cover the subject, it says so instead of making something up."
+      }
+    },
+    "preview": {
+      "caption": "Illustrative example",
+      "area": "Questions",
+      "question": "How does a long rest work?",
+      "answerOne": "A long rest lasts eight hours and restores all hit points.",
+      "answerTwo": "At this table, it also removes one level of exhaustion.",
+      "sources": "Sources",
+      "sourceOne": {
+        "tier": "System",
+        "name": "Rulebook.pdf, p. 186"
+      },
+      "sourceTwo": {
+        "tier": "Campaign",
+        "name": "House rules.md, p. 2"
+      }
+    },
+    "assistants": {
+      "eyebrow": "Creation",
+      "title": "Assistants to prepare the table",
+      "text": "Ask for what you need in a conversation. There is no mode to choose: a question gets an answer, and a request to create gets a draft in your system's mechanics, which you review and save to the campaign.",
+      "items": {
+        "rules": {
+          "title": "Rules",
+          "text": "See what the sources already say before writing a house rule, and check conflicts and balance."
+        },
+        "stories": {
+          "title": "Stories",
+          "text": "Prepare the session in six steps, from the problem to the places and events."
+        },
+        "character-creation": {
+          "title": "Characters",
+          "text": "Characters, classes, abilities and skills in the system's mechanics."
+        },
+        "monsters": {
+          "title": "Monsters",
+          "text": "Creatures that match the party, built from what your books hold."
+        },
+        "encounters": {
+          "title": "Encounters",
+          "text": "Encounters built from the creatures and rules in your sources."
+        },
+        "artifacts": {
+          "title": "Campaign artifacts",
+          "text": "A saved draft becomes an artifact of the campaign, with versions, and later answers cite it."
+        }
+      }
     },
     "how": {
       "title": "How it works",
@@ -40,13 +94,34 @@
         "text": "Choose which books count at your table."
       },
       "ask": {
-        "title": "Ask",
-        "text": "GMshield answers from your books and shows the page each answer came from."
+        "title": "Ask or create",
+        "text": "GMshield answers from your books, shows the page of each answer and writes drafts for your campaign."
       }
+    },
+    "yours": {
+      "title": "Your books stay yours",
+      "items": {
+        "private": {
+          "title": "Only you see them",
+          "text": "The files you send stay in your library. No other user sees them."
+        },
+        "grounded": {
+          "title": "Only what your sources say",
+          "text": "By default, it answers only from the materials you send, and says when they do not cover the subject."
+        },
+        "control": {
+          "title": "You decide what stays",
+          "text": "Export your data or delete the account whenever you want, on the My account page."
+        }
+      }
+    },
+    "cta": {
+      "title": "Prepare the next session with GMshield",
+      "text": "Create the account, send a book and ask the first question."
     },
     "about": {
       "title": "About",
-      "text": "GMshield was made by a GM, for GMs. By default, it answers only from the materials you send, and says when they do not cover the subject."
+      "text": "GMshield was made by a GM, for GMs: so that rules questions and preparation take less time away from the table."
     },
     "contact": {
       "title": "Contact",
@@ -64,8 +139,6 @@
     "signOut": "Sign out",
     "openMenu": "Open menu",
     "closeMenu": "Close menu",
-    "navigation": "Main navigation",
-    "currentCampaign": "Current campaign",
     "noCampaign": "No campaign",
     "context": "System and campaign",
     "switchCampaign": "Switch campaign",
@@ -80,11 +153,16 @@
       "systems": "Systems",
       "characters": "Characters",
       "files": "My Files",
-      "addFile": "Add File"
+      "addFile": "Add File",
+      "stories": "Story Creation",
+      "character-creation": "Character Creation",
+      "monsters": "Monster Creation",
+      "encounters": "Encounter Creation"
     },
     "account": "Account of {username}",
-    "accountMenu": "Account and preferences",
-    "accountPage": "Account",
+    "accountMenu": "Profile, library and preferences",
+    "tools": "Guides, saved items, notifications and account",
+    "accountPage": "My account",
     "administration": "Administration",
     "administrationNeedsGoogle": "To administer, sign in with Google.",
     "signedInLabel": "Signed in as",
@@ -107,7 +185,23 @@
       "placeholder": "Search the sources",
       "open": "Search the sources"
     },
-    "sampleMark": "Sample"
+    "sampleMark": "Sample",
+    "chatTypes": "Chat types",
+    "recent": "Recent",
+    "noRecent": "No conversations yet.",
+    "noRecentCampaign": "Create or choose a campaign to start a conversation.",
+    "allChats": "See all ({count})",
+    "library": "Library",
+    "accountGroup": "Account",
+    "libraryNav": "Library sections",
+    "shortEntries": {
+      "rules": "Rules",
+      "stories": "Stories",
+      "character-creation": "Characters",
+      "monsters": "Monsters",
+      "encounters": "Encounters"
+    },
+    "creation": "Creation"
   },
   "placeholder": {
     "questions": "Here you will ask questions about your books and read the answers with their sources.",
@@ -328,7 +422,51 @@
       "materials": "Materials: {tier}",
       "pages": "Pages of the materials: {tier}",
       "noMaterials": "No ready material.",
-      "stale": "The scope was changed elsewhere. The switches now show the current scope: make your change again."
+      "stale": "The scope was changed elsewhere. The switches now show the current scope: make your change again.",
+      "saved": "Scope saved. It applies from the next question.",
+      "countOne": "{on} of {total} on",
+      "countOther": "{on} of {total} on",
+      "campaignInfo": "The materials placed in this campaign.",
+      "systemInfo": "The materials of this campaign's game system.",
+      "otherInfo": "Your other materials: other systems and other campaigns, archived ones included.",
+      "campaignTip": "Files you placed in this campaign, such as session notes and house rules. When sources disagree, the campaign's version comes first.",
+      "systemTip": "Rulebooks and other files of the campaign's game system, shared by every campaign of that system.",
+      "otherTip": "Everything else in your library. Off at first, so another table's rules do not slip into this campaign's answers.",
+      "modelInfo": "Lets the model answer from its own knowledge where your sources say nothing.",
+      "modelTip": "Answers may then include text without sources, marked with the model label.",
+      "modelExample": "Such text has no source reference and carries this label:",
+      "about": "About: {name}",
+      "tierOff": "Off: answers do not use these materials.",
+      "allOn": "Turn all on",
+      "allOff": "Turn all off",
+      "foundOnOne": "Turn on the 1 found",
+      "foundOnOther": "Turn on the {count} found",
+      "foundOffOne": "Turn off the 1 found",
+      "foundOffOther": "Turn off the {count} found",
+      "filter": "Find a material",
+      "filterOf": "Find a material: {tier}",
+      "noMatch": "No material matches \"{query}\".",
+      "added": "Added {date}",
+      "placeCampaign": "Campaign {name}",
+      "placeSystem": "System {name}",
+      "sentenceTiers": "The next answer will search {tiers}.",
+      "sentenceTierOne": "{tier} ({on} of {total} material)",
+      "sentenceTierOther": "{tier} ({on} of {total} materials)",
+      "sentenceNoTier": "The next answer will search none of your materials.",
+      "sentenceModelOn": "Model knowledge is on: it may add text without sources, under its label.",
+      "sentenceModelOff": "Model knowledge is off: everything an answer says comes from a source.",
+      "nothing": "Nothing is on: answers will find nothing. Turn on a tier or model knowledge.",
+      "unsavedOne": "1 unsaved change",
+      "unsavedOther": "{count} unsaved changes",
+      "save": "Save",
+      "discard": "Discard changes",
+      "cancel": "Cancel",
+      "close": "Close",
+      "leaveOne": "Discard 1 unsaved change? \"Discard and close\" discards it.",
+      "leaveOther": "Discard {count} unsaved changes? \"Discard and close\" discards them.",
+      "keepEditing": "Keep editing",
+      "discardClose": "Discard and close",
+      "closeDialog": "Close the scope"
     },
     "openSample": "Open the sample library"
   },
@@ -583,7 +721,8 @@
       "title": "Dice",
       "formula": "Formula",
       "roll": "Roll",
-      "invalid": "Use the format 2d6+3.",
+      "hint": "Add, subtract or multiply dice and numbers, such as {example}. Any die works, from d2 to d1000.",
+      "invalid": "This formula could not be read. Add, subtract or multiply dice and numbers, such as {example}, with dice from d2 to d1000 and at most 100 dice.",
       "sentence": "{formula}: {dice}, total {total}",
       "die": "Roll one die",
       "label": "Label",
@@ -603,7 +742,8 @@
       "clearFailed": "The rolls could not be cleared. Try again.",
       "rollsOne": "1 roll",
       "rollsOther": "{count} rolls",
-      "offline": "No connection. Rolls will be saved when it returns."
+      "offline": "No connection. Rolls will be saved when it returns.",
+      "clearWaiting": "Some rolls are still being sent. Try clearing again in a moment."
     }
   },
   "items": {
@@ -642,7 +782,6 @@
     "title": "Preferences",
     "theme": "Theme",
     "themes": {
-      "illustrated": "Illustrated",
       "dark": "Dark",
       "light": "Light"
     },
@@ -855,8 +994,6 @@
     "lead": "This is how you appear in GMshield. Use 3 to 24 characters: letters a to z in upper or lower case, digits, \"_\", \".\" and \"-\".",
     "label": "Username",
     "terms": "I have read and accept the terms of use and the privacy notice.",
-    "readTerms": "Read the terms of use",
-    "readPrivacy": "Read the privacy notice",
     "submit": "Create account"
   },
   "signUp": {
@@ -868,8 +1005,6 @@
     "password": "Password",
     "passwordHint": "12 to 128 characters. Passwords known from breaches are not accepted.",
     "terms": "I have read and accept the terms of use and the privacy notice.",
-    "readTerms": "Read the terms of use",
-    "readPrivacy": "Read the privacy notice",
     "submit": "Create account",
     "or": "or",
     "haveAccount": "Already have an account?",
@@ -1132,6 +1267,16 @@
       "account": "Open Account",
       "pending": "To use the rest of GMshield, read and accept the new version of the terms.",
       "back": "Read and accept"
+    },
+    "consent": {
+      "sentence": "I have read and accept the {terms} and the {privacy}.",
+      "terms": "terms of use",
+      "privacy": "privacy notice"
+    },
+    "dialog": {
+      "title": "Terms of use and privacy notice",
+      "close": "Close",
+      "accept": "I accept"
     }
   },
   "material": {
@@ -1430,7 +1575,11 @@
       "setInterrupted": "Upload interrupted: {count} of {total} photos are missing.",
       "resumeSet": "Resume the photos",
       "resumeSetName": "Resume the photos of {name}",
-      "wrongImages": "These are not the missing photos. Choose {names}."
+      "wrongImages": "These are not the missing photos. Choose {names}.",
+      "countOne": "1 file in progress",
+      "countOther": "{count} files in progress",
+      "collapse": "Fold the files in progress",
+      "expand": "Show the files in progress"
     }
   },
   "pageView": {
@@ -1448,7 +1597,8 @@
     "zoom": "Zoom",
     "zoomIn": "Zoom in",
     "zoomOut": "Zoom out",
-    "zoomFit": "{percent}, fit the page"
+    "zoomFit": "{percent}, fit the page",
+    "fullScreenRefused": "The browser did not allow full screen."
   },
   "conversation": {
     "turns": "Questions and answers",
@@ -1460,14 +1610,15 @@
     "answer": "Answer",
     "composer": {
       "label": "Your question",
-      "placeholder": "Ask about the campaign's rules",
-      "draftPlaceholder": "Describe what the agent should write, or an idea to express in the system's mechanics",
-      "send": "Send"
-    },
-    "mode": {
-      "label": "Mode",
-      "question": "Ask",
-      "draft": "Create a draft"
+      "send": "Send",
+      "placeholders": {
+        "questions": "Ask, or request new content",
+        "rules": "Ask about the campaign's rules",
+        "stories": "Describe the story, or ask a question",
+        "character-creation": "Describe the character, or ask a question",
+        "monsters": "Describe the monster, or ask a question",
+        "encounters": "Describe the encounter, or ask a question"
+      }
     },
     "draftLabel": "Draft",
     "searching": "Searching the sources…",
@@ -1519,7 +1670,18 @@
       "text": "Ask about the campaign's rules. Every answer cites the file and the page it came from.",
       "rulesTitle": "What rule do you want to create?",
       "rulesText": "First see what the sources already say. Every answer cites the file and the page it came from.",
-      "examples": "Example questions"
+      "examples": "Example questions",
+      "storiesTitle": "What story do you want to prepare?",
+      "storiesText": "Prepare the session step by step, from the problem to the places and events. Every answer cites the file and the page it came from.",
+      "steps": "Preparation steps",
+      "stepNumber": "Step {number}",
+      "auto": "There is no mode to choose: a question gets an answer, and a request to create gets a draft that can be saved to the campaign.",
+      "charactersTitle": "What character do you want to create?",
+      "charactersText": "Create characters, classes, abilities and skills in the system's mechanics. Every answer cites the file and the page it came from.",
+      "monstersTitle": "What monster do you want to create?",
+      "monstersText": "Describe the creature and the party that will face it: its sheet is written in the system's mechanics. Every answer cites the file and the page it came from.",
+      "encountersTitle": "What encounter do you want to prepare?",
+      "encountersText": "Describe the party, the place and the difficulty: the encounter is built from the creatures and rules in the sources. Every answer cites the file and the page it came from."
     },
     "examples": {
       "questions": {
@@ -1531,6 +1693,29 @@
         "one": "What rules already exist for crafting items?",
         "two": "How does the system set the difficulty of a check?",
         "three": "What house rules does this campaign have?"
+      },
+      "stories": {
+        "problem": "What problem could drive the next session of this campaign?",
+        "antagonist": "Who could be the antagonist behind that problem, and what do they want?",
+        "challenge": "What challenge fits the party when they face that antagonist?",
+        "world": "How does that problem change the campaign world if nobody acts?",
+        "paths": "Which paths are the players likely to take, and what do they find on each?",
+        "places": "Which places and events do I need to prepare for this session?"
+      },
+      "character-creation": {
+        "one": "Create a level 3 character for this campaign, with a background and equipment.",
+        "two": "Create a new class inspired by a relic hunter.",
+        "three": "What abilities and skills does the system offer a stealthy character?"
+      },
+      "monsters": {
+        "one": "Create a monster for a party of four level 5 characters.",
+        "two": "Adapt a creature from the sources into the boss of a dungeon.",
+        "three": "Which creatures in the sources live in swamps?"
+      },
+      "encounters": {
+        "one": "Build a medium-difficulty encounter for four level 3 characters.",
+        "two": "Create an encounter on a narrow bridge, with an environmental hazard.",
+        "three": "How does the system work out the difficulty of an encounter?"
       }
     },
     "rename": "Rename",
@@ -1551,7 +1736,16 @@
       "reopened": "Save card opened again."
     },
     "limitReached": "You have asked all of today's questions. Your text stays here until you can send again. Times are in Brasília time.",
-    "questionsSuspended": "Questions are suspended at the moment. Your text stays here until you can send again."
+    "questionsSuspended": "Questions are suspended at the moment. Your text stays here until you can send again.",
+    "stopping": "Stopping the answer…",
+    "steps": {
+      "problem": "The problem",
+      "antagonist": "The antagonist",
+      "challenge": "The challenge",
+      "world": "The effect on the world",
+      "paths": "The likely paths",
+      "places": "Places and events"
+    }
   },
   "feedback": {
     "systemCreated": "System «{name}» created.",
@@ -1615,7 +1809,9 @@
     "sampleOpened": "Sample library opened.",
     "firstRunSkipped": "Getting-started guide closed. You can open it again from Account.",
     "firstRunDone": "Getting-started guide finished.",
-    "firstRunReopened": "Getting-started guide opened."
+    "firstRunReopened": "Getting-started guide opened.",
+    "accountConfirmed": "Account confirmed. Welcome to GMshield.",
+    "passwordChanged": "Password changed. You are signed in."
   },
   "notifications": {
     "title": "Notifications",
@@ -1756,7 +1952,16 @@
       "artifactRowShared": "{name}, {type}, shared",
       "artifactRowBoth": "{name}, {type}, overrides a record, shared",
       "confirm": "Delete conversation"
-    }
+    },
+    "history": "All conversations",
+    "listStories": "Story creation conversations",
+    "emptyStories": "No conversations yet. Start one to prepare a story for the campaign.",
+    "listCharacterCreation": "Character Creation conversations",
+    "emptyCharacterCreation": "No conversations yet. Start one to create a character, a class or an ability.",
+    "listMonsters": "Monster Creation conversations",
+    "emptyMonsters": "No conversations yet. Start one to create a monster for the campaign.",
+    "listEncounters": "Encounter Creation conversations",
+    "emptyEncounters": "No conversations yet. Start one to prepare an encounter for the campaign."
   },
   "saved": {
     "title": "Saved items",
@@ -2098,7 +2303,7 @@
   },
   "firstRun": {
     "title": "Getting-started guide",
-    "lead": "Three steps lead to your first sourced answer: a system, a campaign and a material for GMshield to read.",
+    "lead": "Three steps lead to your first sourced answer: a system, a campaign and a material for GMshield to read. Each step opens an interactive guide that shows on the screen where to go and what to do.",
     "openSample": "Open the sample library",
     "skip": "Skip",
     "steps": "Steps of the getting-started guide",
@@ -2107,24 +2312,20 @@
     "system": {
       "title": "Create a system",
       "lead": "The game system your rules belong to, such as D&D 5e or Tormenta20. The name can change later.",
-      "name": "System name",
-      "suggested": "Untitled system",
-      "submit": "Create",
+      "show": "Show how to create a system",
       "done": "System «{name}» created."
     },
     "campaign": {
       "title": "Create a campaign",
       "lead": "The table you play at. It belongs to the system of step 1 and becomes the current campaign.",
-      "name": "Campaign name",
-      "suggested": "First campaign",
-      "submit": "Create",
+      "show": "Show how to create a campaign",
       "done": "Campaign «{name}» created.",
       "locked": "Available after step 1."
     },
     "material": {
       "title": "Add a material",
       "lead": "A rulebook, a supplement or your notes. GMshield reads the pages to answer with their source.",
-      "add": "Add a material",
+      "show": "Show how to add a material",
       "done": "Material «{name}» sent.",
       "locked": "Available after step 2.",
       "failed": "The file «{name}» could not be read. Send another file to finish this step."
@@ -2137,6 +2338,319 @@
       "review": "The material «{name}» needs your review: accept it so that answers use it as a source.",
       "reviewLink": "Review «{name}»",
       "ready": "The material «{name}» is ready: answers already use it as a source."
+    }
+  },
+  "guides": {
+    "open": "Guides",
+    "title": "Guides",
+    "lead": "Step by step, on the screens themselves: each guide shows where to go and what to do.",
+    "doneMark": "Done",
+    "activeMark": "In progress",
+    "stepCount": "Step {step} of {total}",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Finish",
+    "skipStep": "Skip step",
+    "close": "End the guide",
+    "goThere": "Go there",
+    "elsewhere": "This step is done on another page.",
+    "orPress": "Or use the highlighted item on the screen.",
+    "waiting": "The guide goes on by itself when you are done.",
+    "missing": "This step's item is not on the screen now; the text above says where it is.",
+    "stopped": "Guide ended. It continues under “Guides”, in the bar, whenever you want.",
+    "finished": "Guide “{guide}” finished.",
+    "announce": "{title}. {text}",
+    "items": {
+      "system": {
+        "name": "Create a system",
+        "summary": "The game system, such as D&D or Pathfinder, that holds the rulebooks.",
+        "steps": {
+          "open": {
+            "title": "Open “Systems”",
+            "text": "Everything starts with a game system: it holds the rulebooks, and every campaign plays in one system. “Systems” is under Library, in the profile menu: the button with your initial, at the top right.",
+            "action": "Open Systems"
+          },
+          "new": {
+            "title": "Create a system",
+            "text": "“New system” opens the form. The systems you create are listed here.",
+            "action": "Open “New system”"
+          },
+          "save": {
+            "title": "Name it and save",
+            "text": "Only the name is required, for example “D&D 5e”. The edition and the description help tell similar systems apart, and all of it can change later. Press “Create system”."
+          },
+          "done": {
+            "title": "System created",
+            "text": "This is the system's page. Its tabs hold the campaigns that use it, its materials (the rulebooks), the records extracted from them and its ontology. The usual next step is to create a campaign."
+          }
+        }
+      },
+      "campaign": {
+        "name": "Create a campaign",
+        "summary": "The table you run: it keeps the conversations, the notes and the artifacts.",
+        "steps": {
+          "open": {
+            "title": "Open “My Tables”",
+            "text": "A campaign is a game table: it keeps its conversations, the materials that are only its own (session notes, house rules) and what you create. “My Tables” is under Library, in the profile menu: the button with your initial, at the top right.",
+            "action": "Open My Tables"
+          },
+          "new": {
+            "title": "Create a campaign",
+            "text": "“New campaign” opens the form. Campaigns in use and archived ones are in this list.",
+            "action": "Open “New campaign”"
+          },
+          "save": {
+            "title": "Choose the system and save",
+            "text": "Name the campaign and choose the system it plays in. The number of players and the party level are optional: they adjust encounters and treasure. Press “Create campaign”."
+          },
+          "switcher": {
+            "title": "The current campaign",
+            "text": "Questions, search and characters are always those of the current campaign, shown here. Use this switcher to change campaign at any time."
+          }
+        }
+      },
+      "material": {
+        "name": "Add a material",
+        "summary": "Send a book, notes or photos of pages for GMshield to read and cite.",
+        "steps": {
+          "add": {
+            "title": "“Add File”",
+            "text": "“Add File” is in the profile menu (the button with your initial) and on the “My Files” page. It opens the guided upload, in four steps: choose the files (PDF, text, Markdown or photos of pages), say which campaign or system they belong to, check and send. You can do it now: the guide waits for the upload to close."
+          },
+          "progress": {
+            "title": "Follow the reading",
+            "text": "During the upload and the reading, a panel shows at the bottom right of the screen, on any page, with each file's state and the pages read so far. It can be folded, and it goes away when nothing is in progress. You can keep using GMshield meanwhile; reading a large book takes a few minutes."
+          },
+          "bell": {
+            "title": "The bell tells you",
+            "text": "When a material needs review or fails, the notice shows under the bell, with a link to the material's page. The number on the bell counts what is waiting for you."
+          },
+          "files": {
+            "title": "Open “My Files”",
+            "text": "Every material is in “My Files”, with its state. The page is under Library, in the profile menu.",
+            "action": "Open My Files"
+          },
+          "review": {
+            "title": "Review and accept",
+            "text": "Open a material that “needs review” to see its quality report: pages read, warnings and the outline found. “Accept” puts the material into the answers; only accepted materials are cited."
+          }
+        }
+      },
+      "ask": {
+        "name": "Ask and check the sources",
+        "summary": "Ask a question, read the answer and open the cited page.",
+        "steps": {
+          "open": {
+            "title": "Open “Questions”",
+            "text": "Questions about the rules and the campaign are in “Questions”, the first chat type in the side menu. The creation assistants are right below, under “Creation”. Choosing a type opens a new conversation of it.",
+            "action": "Open a new conversation"
+          },
+          "suggestions": {
+            "title": "Suggestions to start from",
+            "text": "A new conversation shows suggested questions. Pressing one puts it in the field, for you to adjust before sending; nothing is sent by itself."
+          },
+          "compose": {
+            "title": "Write the question",
+            "text": "Write as you would ask another game master, for example “How does resting work?”, and press Enter or “Send”. There is no mode to choose: a question gets an answer, and a request to create (“Create a magic item…”) gets a draft, which can be saved as an artifact of the campaign. The answer is written as it comes and can be stopped with “Stop”."
+          },
+          "sources": {
+            "title": "Check the sources",
+            "text": "Each number in the answer leads to a source listed under it, with its file and page. Click the source to open the page beside the answer, with the cited passage marked. When the sources say nothing, the answer says so instead of making something up."
+          },
+          "save": {
+            "title": "Keep what matters",
+            "text": "The bookmark under an answer saves it. The saved answers of every campaign are under this button in the bar, or Ctrl+Shift+S."
+          },
+          "history": {
+            "title": "Earlier conversations",
+            "text": "“Recent”, in the side menu, lists the latest conversations of the chosen type in the current campaign. “See all” opens the full history, and “New conversation” starts another of the same type."
+          }
+        }
+      },
+      "stories": {
+        "name": "Create a story",
+        "summary": "The story creation assistant: six preparation steps, with the sources cited.",
+        "steps": {
+          "open": {
+            "title": "Open “Stories”, under “Creation”",
+            "text": "The story creation assistant is a chat type, like “Questions”: answers cite the campaign's and the system's sources. Choosing the type opens a new conversation of it.",
+            "action": "Open a new conversation"
+          },
+          "steps": {
+            "title": "Six preparation steps",
+            "text": "A new conversation suggests the six steps of a story: the problem, the antagonist, the challenge, the effect on the world, the likely paths, and the places and events. Pressing a step puts its question in the field. The order is a suggestion: start where the idea is."
+          },
+          "compose": {
+            "title": "Add your own idea",
+            "text": "Add to the question what you have already decided about the story, and send it. When you ask for a new text (an antagonist, a place, a scene), the answer comes as a draft, and “Save as artifact” keeps it in the campaign. One conversation per story keeps the six steps together in the history."
+          }
+        }
+      },
+      "creation": {
+        "name": "Create characters, monsters and encounters",
+        "summary": "The creation assistants: describe what you want and save the draft to the campaign.",
+        "steps": {
+          "open": {
+            "title": "Open “Characters”, under “Creation”",
+            "text": "Each creation assistant is a chat type with a history of its own. “Characters” creates characters, classes, abilities and skills. Choosing the type opens a new conversation of it.",
+            "action": "Open a new conversation"
+          },
+          "suggestions": {
+            "title": "Suggestions to start from",
+            "text": "A new conversation shows example requests. Pressing one puts it in the field, for you to adjust before sending; nothing is sent by itself."
+          },
+          "compose": {
+            "title": "Describe what you want",
+            "text": "Say what to create and for whom: the party's level, the tone, what already exists in the campaign. The assistant writes a draft in the system's mechanics, citing the sources, and “Save as artifact”, under the draft, keeps it in the campaign. A question (“What skills exist?”) gets an ordinary answer."
+          },
+          "others": {
+            "title": "Monsters and encounters",
+            "text": "“Monsters” and “Encounters” work the same way: describe the creature or the scene and the party that will face it. Each assistant's conversations are under “Recent” while it is the chosen one."
+          }
+        }
+      },
+      "scope": {
+        "name": "Choose where answers come from",
+        "summary": "The scope turns tiers and materials on and off for the current campaign.",
+        "steps": {
+          "summary": {
+            "title": "The campaign's scope",
+            "text": "This summary says where the next answer may come from. Click it to open the scope; changes apply from the next question."
+          },
+          "tiers": {
+            "title": "Tiers and materials",
+            "text": "There are three tiers: “Campaign” (notes and house rules), “System” (the rulebooks) and “Other systems and campaigns”, which starts off. Inside each one, every material has its own switch. “Model knowledge” lets the answer fill in what the sources do not say, always under a label."
+          },
+          "page": {
+            "title": "Also on the campaign's page",
+            "text": "The same scope is on the “Scope” tab of each campaign's page, under “My Tables” (in the profile menu), with more room to look for materials."
+          }
+        }
+      },
+      "search": {
+        "name": "Search the sources",
+        "summary": "Find a passage or a record without asking a question.",
+        "steps": {
+          "field": {
+            "title": "Search",
+            "text": "Search looks in the current campaign's sources, by meaning or by the exact words. The “/” key brings the cursor here from any screen."
+          },
+          "results": {
+            "title": "Open the search page",
+            "text": "Results show on a page of their own, with the passage found, its material and its page.",
+            "action": "Open search"
+          },
+          "filters": {
+            "title": "Refine",
+            "text": "Write what you are looking for and press Enter. The filters narrow the search to a tier, a material or a record type (spell, item, creature). Click a result to open its page with the passage marked."
+          }
+        }
+      },
+      "records": {
+        "name": "Records and ontology",
+        "summary": "What GMshield extracted from the books: spells, items, creatures and terms.",
+        "steps": {
+          "open": {
+            "title": "Open “Systems”",
+            "text": "Records belong to a system: they are extracted from its accepted materials. “Systems” is under Library, in the profile menu.",
+            "action": "Open Systems"
+          },
+          "system": {
+            "title": "Open a system",
+            "text": "Choose the system whose records you want to see.",
+            "action": "Open the first system"
+          },
+          "types": {
+            "title": "The “Records” tab",
+            "text": "Records are grouped by type: rule, spell, item, creature and others.",
+            "action": "Open Records"
+          },
+          "record": {
+            "title": "Types and records",
+            "text": "Open a type to see its records, and a record to see its fields and the page it came from. A record that was read wrong can be corrected or deleted on its own page."
+          },
+          "ontology": {
+            "title": "The “Ontology” tab",
+            "text": "When it reads a book, GMshield proposes the new record types and terms it found.",
+            "action": "Open Ontology"
+          },
+          "proposals": {
+            "title": "Decide the proposals",
+            "text": "Each proposal shows the passages behind it. “Approve” creates the type or term, “Rename” approves it under another name, “Merge” joins it to one that exists and “Reject” discards it."
+          }
+        }
+      },
+      "characters": {
+        "name": "Characters and artifacts",
+        "summary": "The campaign's sheets, items and encounters, written by you or from drafts.",
+        "steps": {
+          "open": {
+            "title": "Open “Characters”, under Library",
+            "text": "The current campaign's character sheets are in “Characters”, under Library in the profile menu. The assistant that creates characters is another: “Characters”, under “Creation”, in the side menu.",
+            "action": "Open Characters"
+          },
+          "new": {
+            "title": "Create a sheet",
+            "text": "“New sheet” opens the form: a name, free fields (class, level, whatever the system asks for) and a text. Every change keeps a version, which can be restored."
+          },
+          "artifacts": {
+            "title": "The other artifacts",
+            "text": "Sheets are one type of artifact. Items, encounters, notes and house rules are on the “Artifacts” and “Item encyclopedia” tabs of the campaign's page, under “My Tables” (in the profile menu). An artifact can replace a record from the book and be exported."
+          },
+          "drafts": {
+            "title": "From a draft",
+            "text": "In “Characters”, “Monsters” and “Encounters”, in the “Creation” group of the side menu, a request to create is written as a draft in the system's mechanics, citing the sources. Under the draft, “Save as artifact” keeps it in the campaign, and later answers cite it."
+          }
+        }
+      },
+      "shield": {
+        "name": "GM screen and dice",
+        "summary": "Notes at hand and dice rolls during the session.",
+        "steps": {
+          "open": {
+            "title": "Open “My Tables”",
+            "text": "Shields belong to a campaign. “My Tables” is under Library, in the profile menu.",
+            "action": "Open My Tables"
+          },
+          "campaign": {
+            "title": "Open the campaign",
+            "text": "Choose the session's campaign.",
+            "action": "Open the first campaign"
+          },
+          "tab": {
+            "title": "The “Shields” tab",
+            "text": "A shield is a session panel: short notes and a dice roller.",
+            "action": "Open Shields"
+          },
+          "create": {
+            "title": "Create or open a shield",
+            "text": "“New Shield” creates one; click a shield in the list to open it. A campaign can have several, for example one per story arc."
+          },
+          "dice": {
+            "title": "Notes and dice",
+            "text": "Inside the shield, “New note” keeps a note. Under “Dice”, a button rolls one die at once, and “Formula” takes sums and products such as 2d12+5+4d6*2 and any die, from d2 to d1000, with an optional label. Rolls stay in the log until you clear them, even offline."
+          }
+        }
+      },
+      "rules": {
+        "name": "Create house rules",
+        "summary": "See what exists, write the rule and check conflicts and balance.",
+        "steps": {
+          "open": {
+            "title": "Open “Rules”, under “Creation”",
+            "text": "This chat type works as “Questions” does, aimed at preparing house rules. Choosing the type opens a new conversation of it.",
+            "action": "Open a new conversation"
+          },
+          "compose": {
+            "title": "See what exists first",
+            "text": "Ask what the sources already say about the subject, for example “What rules exist about crafting items?”. Answers cite the page, as in “Questions”."
+          },
+          "checks": {
+            "title": "Write and check",
+            "text": "Save the rule as an artifact of the campaign. On the artifact's page, “Check for conflicts” compares the rule with the rules in scope, and “Check balance” compares it with content of the same level."
+          }
+        }
+      }
     }
   }
 }

@@ -3,13 +3,13 @@ import type { NextRequest } from 'next/server';
 import { isSameOrigin } from '@/proxy';
 import {
   AREAS,
-  TURN_KINDS,
+  ASKED_KINDS,
   askQuestion,
   isId,
   relayProblem,
   type Area,
   type QuestionTarget,
-  type TurnKind,
+  type AskedKind,
 } from '@/server/conversations';
 import { callOptions } from '@/server/accounts';
 import { SESSION_COOKIE, sessionFrom } from '@/server/session-cookies';
@@ -32,11 +32,12 @@ type Context = { readonly params: Promise<{ readonly id: string }> };
 const HEADERS = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
 
 /**
- * Where the question goes (Story 3.10) and what it asks for (Story 5.3 part A, `kind`): absent or null fields are none;
+ * Where the question goes (Story 3.10) and what it asks for (Story 5.3 part A, `kind`; from contract 1.93.0 `auto`, which
+ * leaves the worker to tell a question from a request to create): absent or null fields are none;
  * anything else that is not one is null.
  */
 function targetOf(conversationId: unknown, area: unknown, kind: unknown): QuestionTarget | null {
-  const target: { conversationId?: string; area?: Area; kind?: TurnKind } = {};
+  const target: { conversationId?: string; area?: Area; kind?: AskedKind } = {};
   if (conversationId !== undefined && conversationId !== null) {
     if (typeof conversationId !== 'string' || !isId(conversationId)) {
       return null;
@@ -51,7 +52,7 @@ function targetOf(conversationId: unknown, area: unknown, kind: unknown): Questi
     target.area = known;
   }
   if (kind !== undefined && kind !== null) {
-    const known = TURN_KINDS.find((word) => word === kind);
+    const known = ASKED_KINDS.find((word) => word === kind);
     if (known === undefined) {
       return null;
     }

@@ -31,8 +31,6 @@ const { default: RulesPage } = await import('@/app/(signed-in)/rules/page');
 const { default: NewRulesConversationPage } = await import('@/app/(signed-in)/rules/new/page');
 const { default: AccountPage } = await import('@/app/(signed-in)/account/page');
 const {
-  createFirstCampaignAction,
-  createFirstSystemAction,
   finishFirstRunAction,
   openSampleFromFirstRunAction,
   reopenFirstRunAction,
@@ -102,14 +100,6 @@ function problem(status: number, code: string, params: Record<string, number> = 
   return { status, body: { type: `urn:gmshield:problem:${code}`, title: 'x', status, category: code.split('.')[0], code, params, traceId: 't' } };
 }
 
-function form(fields: Record<string, string>): FormData {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) {
-    data.set(key, value);
-  }
-  return data;
-}
-
 /** The digest a `redirect()` call threw, or null when the call returned. */
 async function thrownDigest(run: () => Promise<unknown>): Promise<string | null> {
   try {
@@ -131,7 +121,6 @@ function flashed() {
   return flashFrom(call![1]);
 }
 
-const query = () => Promise.resolve({});
 /** The solid pills of a page: links or buttons whose variant is solid. */
 const solids = (html: string) => [...html.matchAll(/<(a|button)[^>]*data-variant="solid"[^>]*>(.*?)<\/\1>/g)].map((match) => match[2]);
 const steps = (html: string) => [...html.matchAll(/<li[^>]*data-state="(open|done)"[^>]*data-first-run-step="(\d)"/g)].map((match) => `${match[2]}:${match[1]}`);
@@ -151,25 +140,26 @@ afterEach(async () => {
 });
 
 describe('the guidance on the conversation screens', () => {
-  it('first sign-in: a new account with nothing yet sees three steps, step 1 with the suggested name, in both languages', async () => {
+  it('first sign-in: a new account with nothing yet sees three steps, step 1 offering its interactive guide, in both languages', async () => {
     await withBackend(progress(0));
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar['__Host-gmshield-lang'] = language;
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(html).toContain(`<h1`);
       expect(html).toContain(`>${messages.firstRun.title}</h1>`);
       expect(html).toContain(messages.firstRun.lead);
       expect(html).toContain(`aria-label="${messages.firstRun.steps}"`);
       expect(steps(html)).toEqual(['1:open', '2:open', '3:open']);
-      expect(html).toContain(`value="${messages.firstRun.system.suggested}"`);
-      expect(html).toContain(`>${messages.firstRun.system.name}</label>`);
+      // Modernization pass (2026-12-10): the step creates nothing in place; it starts the guide that shows where to.
+      expect(html).not.toContain('<input type="text"');
       expect(html).toContain(messages.firstRun.campaign.locked);
       expect(html).toContain(messages.firstRun.material.locked);
       expect(html).toContain(`>${messages.firstRun.openSample}</button>`);
       expect(html).toContain(`>${messages.firstRun.skip}</button>`);
-      // The active step's "Criar" is the screen's one solid pill; the sample library's system does not count as step 1.
-      expect(solids(html)).toEqual([messages.firstRun.system.submit]);
+      // The active step's "Mostrar como…" is the screen's one solid button; the sample library's system does not count as
+      // step 1.
+      expect(solids(html)).toEqual([messages.firstRun.system.show]);
       expect(html).not.toContain(messages.conversations.new);
     }
   });
@@ -178,39 +168,36 @@ describe('the guidance on the conversation screens', () => {
     await withBackend(progress(0));
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
     for (const html of [
-      renderToStaticMarkup(await QuestionsPage({ searchParams: query() })),
+      renderToStaticMarkup(await QuestionsPage()),
       renderToStaticMarkup(await NewQuestionsConversationPage()),
-      renderToStaticMarkup(await RulesPage({ searchParams: query() })),
+      renderToStaticMarkup(await RulesPage()),
       renderToStaticMarkup(await NewRulesConversationPage()),
     ]) {
       expect(html).toContain(`>${ptBR.firstRun.title}</h1>`);
     }
   });
 
-  it('step 1 done: checked with the system\'s name, step 2 open with its suggested name and the system to put it in', async () => {
+  it('step 1 done: checked with the system\'s name, step 2 open with its guide', async () => {
     await withBackend(progress(1));
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:open', '3:open']);
     expect(html).toContain('Sistema «Sistema sem nome» criado.');
     expect(html).toContain(`Passo 1 · ${ptBR.firstRun.doneMark}`);
-    expect(html).toContain(`value="${ptBR.firstRun.campaign.suggested}"`);
-    expect(html).toContain(`<input type="hidden" name="systemId" value="${SYSTEM_ID}"/>`);
     expect(html).not.toContain(ptBR.firstRun.campaign.locked);
     expect(html).toContain(ptBR.firstRun.material.locked);
-    expect(solids(html)).toEqual([ptBR.firstRun.campaign.submit]);
+    expect(solids(html)).toEqual([ptBR.firstRun.campaign.show]);
   });
 
-  it('step 2 done: step 3 opens the guided upload', async () => {
+  it('step 2 done: step 3 offers the guide to adding a material', async () => {
     await withBackend(progress(2));
     cookieJar['__Host-gmshield-lang'] = 'en';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:done', '3:open']);
     expect(html).toContain('Campaign «Primeira campanha» created.');
-    expect(html).toMatch(new RegExp(`<button[^>]*aria-haspopup="dialog"[^>]*>${en.firstRun.material.add}</button>`));
-    expect(solids(html)).toEqual([en.firstRun.material.add]);
+    expect(solids(html)).toEqual([en.firstRun.material.show]);
     expect(html).not.toContain(en.firstRun.finished.ask);
   });
 
@@ -218,7 +205,7 @@ describe('the guidance on the conversation screens', () => {
     await withBackend(progress(3));
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar['__Host-gmshield-lang'] = language;
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(steps(html)).toEqual(['1:done', '2:done', '3:done']);
       expect(html).toContain('«Livro do Jogador.pdf»');
@@ -233,7 +220,7 @@ describe('the guidance on the conversation screens', () => {
     await withBackend({ ...progress(3), [MATERIALS]: page([{ ...material, state: 'needs_review' }]) });
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar['__Host-gmshield-lang'] = language;
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(steps(html)).toEqual(['1:done', '2:done', '3:done']);
       expect(html).toContain(messages.firstRun.finished.review.replace('{name}', 'Livro do Jogador.pdf'));
@@ -248,7 +235,7 @@ describe('the guidance on the conversation screens', () => {
       const server = await withBackend({ ...progress(3), [MATERIALS]: page([{ ...material, state }]) });
       for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
         cookieJar['__Host-gmshield-lang'] = language;
-        const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+        const html = renderToStaticMarkup(await QuestionsPage());
 
         expect(html, state).toContain(messages.firstRun.finished.ready.replace('{name}', 'Livro do Jogador.pdf'));
         expect(html).not.toContain(messages.firstRun.finished.reading);
@@ -261,15 +248,15 @@ describe('the guidance on the conversation screens', () => {
     }
   });
 
-  it('a failed file does not do step 3: it stays open, says the file failed, and offers the upload again', async () => {
+  it('a failed file does not do step 3: it stays open, says the file failed, and offers its guide again', async () => {
     await withBackend({ ...progress(2), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
     for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
       cookieJar['__Host-gmshield-lang'] = language;
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(steps(html)).toEqual(['1:done', '2:done', '3:open']);
       expect(html).toContain(messages.firstRun.material.failed.replace('{name}', 'Scan.pdf'));
-      expect(solids(html)).toEqual([messages.firstRun.material.add]);
+      expect(solids(html)).toEqual([messages.firstRun.material.show]);
       expect(html).not.toContain(messages.firstRun.finished.title);
     }
   });
@@ -277,7 +264,7 @@ describe('the guidance on the conversation screens', () => {
   it('a failed file is not mentioned while step 3 is locked', async () => {
     await withBackend({ ...progress(1), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:open', '3:open']);
     expect(html).toContain(ptBR.firstRun.material.locked);
@@ -291,7 +278,7 @@ describe('the guidance on the conversation screens', () => {
       [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]),
     });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:done', '3:open']);
     expect(html).not.toContain('Scan.pdf');
@@ -300,7 +287,7 @@ describe('the guidance on the conversation screens', () => {
   it('a failed file beside one that counts: step 3 is done and the failure is not mentioned', async () => {
     await withBackend({ ...progress(3), [FAILED]: page([{ ...material, id: FAILED_ID, name: 'Scan.pdf', state: 'failed' }]) });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
 
     expect(steps(html)).toEqual(['1:done', '2:done', '3:done']);
     expect(html).not.toContain('Scan.pdf');
@@ -309,7 +296,7 @@ describe('the guidance on the conversation screens', () => {
   it('a list that cannot be read leaves its step not done', async () => {
     await withBackend({ [ME]: me('open'), [SYSTEMS]: problem(503, 'server.unavailable') });
     cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+    const html = renderToStaticMarkup(await QuestionsPage());
     expect(steps(html)).toEqual(['1:open', '2:open', '3:open']);
   });
 
@@ -317,7 +304,7 @@ describe('the guidance on the conversation screens', () => {
     for (const state of ['skipped', 'done']) {
       const server = await withBackend({ [ME]: me(state) });
       cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-      const html = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const html = renderToStaticMarkup(await QuestionsPage());
 
       expect(html).not.toContain(ptBR.firstRun.title);
       expect(html).toContain(ptBR.conversation.noCampaign);
@@ -331,7 +318,7 @@ describe('the guidance on the conversation screens', () => {
     for (const reply of [me(), problem(503, 'server.unavailable')]) {
       const server = await withBackend({ [ME]: reply });
       cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-      const list = renderToStaticMarkup(await QuestionsPage({ searchParams: query() }));
+      const list = renderToStaticMarkup(await QuestionsPage());
       const fresh = renderToStaticMarkup(await NewRulesConversationPage());
 
       expect(list).not.toContain(ptBR.firstRun.title);
@@ -343,53 +330,11 @@ describe('the guidance on the conversation screens', () => {
 });
 
 describe('steps 1 and 2', () => {
-  const start = (name: string) => ({ name, error: null, serial: 0 });
-
-  it('step 1: the name kept or changed creates the system, and the page renders again with it', async () => {
-    const server = await withBackend({ 'POST /api/v1/systems': { status: 201, body: system(SYSTEM_ID, 'Mesa de D&D') } });
-    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const state = await createFirstSystemAction(start('Sistema sem nome'), form({ name: 'Mesa de D&D' }));
-
-    expect(JSON.parse(server.calls[0]!.body)).toEqual({ name: 'Mesa de D&D' });
-    expect(server.calls[0]!.headers['x-session-token']).toBe(SESSION);
-    expect(state).toEqual({ name: 'Mesa de D&D', error: null, serial: 1 });
-    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
-    expect(flashed()).toEqual({ status: 'success', message: 'Sistema «Mesa de D&D» criado.' });
-  });
-
-  it('step 1: a taken name is said under the field, with the name kept, and nothing is created', async () => {
-    await withBackend({ 'POST /api/v1/systems': problem(409, 'request.system_name_taken') });
-    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const state = await createFirstSystemAction(start('Sistema sem nome'), form({ name: 'Sistema sem nome' }));
-
-    expect(state).toEqual({ name: 'Sistema sem nome', error: ptBR.errors.codes.request.system_name_taken, serial: 1 });
-    expect(revalidatePath).not.toHaveBeenCalled();
-    expect(setCookie).not.toHaveBeenCalled();
-  });
-
-  it('step 2: the campaign is created in the step-1 system and becomes current', async () => {
-    const created = { ...campaign(CAMPAIGN_ID, 'First campaign'), system: system(SYSTEM_ID, 'Untitled system'), version: 0 };
-    const server = await withBackend({ 'POST /api/v1/campaigns': { status: 201, body: created } });
-    cookieJar['__Host-gmshield-lang'] = 'en';
-    const state = await createFirstCampaignAction(start('First campaign'), form({ name: 'First campaign', systemId: SYSTEM_ID }));
-
-    expect(JSON.parse(server.calls[0]!.body)).toEqual({ name: 'First campaign', systemId: SYSTEM_ID });
-    expect(state.error).toBeNull();
-    expect(revalidatePath).toHaveBeenCalledWith('/', 'layout');
-    expect(flashed()).toEqual({ status: 'success', message: 'Campaign «First campaign» created.' });
-  });
-
-  it('step 2: a taken or invalid name is said under the field; a malformed system id asks nothing of the backend', async () => {
-    const server = await withBackend({ 'POST /api/v1/campaigns': problem(409, 'request.campaign_name_taken') });
-    cookieJar['__Host-gmshield-lang'] = 'pt-BR';
-    const taken = await createFirstCampaignAction(start('Primeira campanha'), form({ name: 'Primeira campanha', systemId: SYSTEM_ID }));
-    expect(taken).toEqual({ name: 'Primeira campanha', error: ptBR.errors.codes.request.campaign_name_taken, serial: 1 });
-
-    const malformed = await createFirstCampaignAction(taken, form({ name: 'Primeira campanha', systemId: 'x' }));
-    expect(malformed.error).not.toBeNull();
-    expect(malformed.serial).toBe(2);
-    expect(server.calls).toHaveLength(1);
-    expect(revalidatePath).not.toHaveBeenCalled();
+  it('have no actions of their own: the system and the campaign are created on their own screens, shown by a guide', async () => {
+    // Modernization pass (2026-12-10): `createFirstSystemAction` and `createFirstCampaignAction` are gone; the steps are
+    // done when the account has a system and a campaign, however they were created.
+    const actions = await import('@/app/(signed-in)/first-run-actions');
+    expect(Object.keys(actions).sort()).toEqual(['finishFirstRunAction', 'openSampleFromFirstRunAction', 'reopenFirstRunAction', 'skipFirstRunAction']);
   });
 });
 

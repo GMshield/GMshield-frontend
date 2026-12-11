@@ -114,6 +114,8 @@ describe('the signed-in layout (Story 1.11)', () => {
     expect(html.indexOf('data-testid="sidebar"')).toBeLessThan(html.indexOf('aria-label="System and campaign"'));
     expect(html.indexOf('aria-label="System and campaign"')).toBeLessThan(html.indexOf('<main'));
     expect(server.calls.map((call) => `${call.method} ${call.url}`).sort()).toEqual([
+      // Chat sidebar (2026-12-10): every chat type's latest conversations in the current campaign, in one read, for "Recentes".
+      'GET /api/v1/campaigns/0190a0b0-0000-7000-8000-000000000002/conversations/recent?limit=5',
       'GET /api/v1/campaigns/0190a0b0-0000-7000-8000-000000000002/scope',
       'GET /api/v1/campaigns/current',
       'GET /api/v1/campaigns?limit=50',
@@ -347,6 +349,56 @@ describe('the security-incident notice in the layout (Story 10.3)', () => {
   });
 });
 
+describe("the sidebar's recent conversations in the layout (chat sidebar, 2026-12-10)", () => {
+  const RECENT = 'GET /api/v1/campaigns/0190a0b0-0000-7000-8000-000000000002/conversations/recent?limit=5';
+  const chat = (id: string, area: string, name: string) => ({ id, area, name, questions: 1, createdAt: '2026-12-01T10:00:00Z', lastAskedAt: '2026-12-09T10:00:00Z', version: 0 });
+
+  it("reads every chat type's latest conversations of the current campaign in one call and lists the page's type under \"Recentes\"", async () => {
+    const server = await useBackend({
+      'GET /api/v1/me': ME,
+      'GET /api/v1/campaigns/current': CAMPAIGN,
+      [RECENT]: {
+        status: 200,
+        body: {
+          // An area the answer leaves out (an older backend's) is an empty one.
+          areas: [
+            { area: 'questions', items: [chat('0190a0b0-0000-7000-8000-000000000020', 'questions', 'Descanso dos personagens')], total: 9 },
+            { area: 'rules', items: [chat('0190a0b0-0000-7000-8000-000000000023', 'rules', 'Fabricar itens')], total: 1 },
+            { area: 'monsters', items: [chat('0190a0b0-0000-7000-8000-000000000024', 'monsters', 'Guardião do pântano')], total: 1 },
+          ],
+        },
+      },
+    });
+    const html = await layoutHtml();
+
+    expect(server.calls.find((call) => `${call.method} ${call.url}` === RECENT)?.headers['x-session-token']).toBe(SESSION);
+    // One read, never one per chat type.
+    expect(server.calls.filter((call) => call.url.includes('/conversations?'))).toEqual([]);
+    // The layout's own test page is not a conversation: Consultas is the chosen type.
+    expect(html).toContain('href="/questions/0190a0b0-0000-7000-8000-000000000020"');
+    expect(html).toContain('Descanso dos personagens');
+    // One of nine is listed: the rest are on the history page.
+    expect(html).toMatch(/<a[^>]*href="\/questions\/history"[^>]*>Ver todas \(9\)/);
+    expect(html).not.toContain('Fabricar itens');
+    expect(html).not.toContain('Guardião do pântano');
+    expect(html).toContain('<main');
+  });
+
+  it('a read that fails leaves every list empty, and the page still renders', async () => {
+    await useBackend({ 'GET /api/v1/me': ME, 'GET /api/v1/campaigns/current': CAMPAIGN, [RECENT]: problem(503, 'server.unavailable') });
+    const html = await layoutHtml();
+    expect(html).toContain('Nenhuma conversa ainda.');
+    expect(html).toContain('<main');
+  });
+
+  it('without a current campaign no list is read, and the sidebar says a campaign comes first', async () => {
+    const server = await useBackend({ 'GET /api/v1/me': ME, 'GET /api/v1/campaigns/current': problem(404, 'request.not_found') });
+    const html = await layoutHtml();
+    expect(server.calls.filter((call) => call.url.includes('/conversations'))).toEqual([expect.objectContaining({ url: '/api/v1/conversations/current' })]);
+    expect(html).toContain('Crie ou escolha uma campanha para conversar.');
+  });
+});
+
 describe('the campaign switcher in the layout (Story 3.2)', () => {
   it('lists the campaigns in use with their system, the current one marked "atual" and not a choice', async () => {
     const server = await useBackend({
@@ -365,8 +417,8 @@ describe('the campaign switcher in the layout (Story 3.2)', () => {
     const html = await layoutHtml();
 
     expect(server.calls.find((call) => call.url === '/api/v1/campaigns?limit=50')?.headers['x-session-token']).toBe(SESSION);
-    // Under the logo and in the context bar: one list each.
-    expect(html.match(/aria-label="Suas campanhas"/g)).toHaveLength(2);
+    // In the context bar alone since the chat sidebar (2026-12-10): one list.
+    expect(html.match(/aria-label="Suas campanhas"/g)).toHaveLength(1);
     expect(html).toContain('Mesa de quinta');
     expect(html).toContain('D&amp;D 5.2.1');
     expect(html).toContain('Untitled system');
@@ -374,7 +426,7 @@ describe('the campaign switcher in the layout (Story 3.2)', () => {
     expect(html).toMatch(/<input type="hidden" name="id" value="0190a0b0-0000-7000-8000-000000000040"\/><button type="submit"[^>]*>.*?Mesa de quinta/);
     // The current one is marked in words and is not a choice.
     const marked = [...html.matchAll(/<span[^>]*aria-current="true"[^>]*>(.*?)<\/span><\/li>/g)].map((match) => match[1]!);
-    expect(marked).toHaveLength(2);
+    expect(marked).toHaveLength(1);
     for (const item of marked) {
       expect(item).toContain('First campaign');
       expect(item).toContain('atual');
@@ -448,7 +500,7 @@ describe("the context bar's scope summary (Story 3.6)", () => {
     body: { version: 0, campaignTier: true, systemTier: true, otherTier: false, modelKnowledge: false, materials: [], ...fields },
   });
   /** The scope summary's button: its spoken name and the summary shown. */
-  const summaryOf = (html: string) => /<button[^>]*aria-label="(?:Escopo|Scope): ([^"]*)"[^>]*aria-expanded="false"[^>]*><span[^>]*>([^<]*)<\/span>/.exec(html);
+  const summaryOf = (html: string) => /<button[^>]*aria-label="(?:Escopo|Scope): ([^"]*)"[^>]*aria-expanded="false"[^>]*>(?:<span[^>]*><svg[\s\S]*?<\/svg><\/span>)?<span[^>]*>([^<]*)<\/span>/.exec(html);
 
   it('reads the current campaign\'s scope with the session and shows its summary after the campaign, in both languages', async () => {
     const routes: Record<string, { status: number; body: unknown }> = { 'GET /api/v1/me': ME, 'GET /api/v1/campaigns/current': CAMPAIGN, [SCOPE]: scope({}) };
@@ -544,9 +596,11 @@ describe('the upload tray and the material page (Story 1.14)', () => {
     // and under the bell, and the tray keeps the files in motion.
     expect(html).toContain('Bestiário.pdf precisa de revisão.');
     expect(html).not.toContain('data-state="needs_review"');
-    // "Adicionar Arquivo" is a button now, with the tray just before it; the dialog is in the page, closed.
-    expect(html.indexOf('Arquivos em andamento')).toBeLessThan(html.indexOf('Adicionar Arquivo'));
-    expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>.*Adicionar Arquivo<\/button>/);
+    // Chat sidebar (2026-12-10): the tray is the activity panel, after the main column and outside the sidebar;
+    // "Adicionar Arquivo" is a button of the profile menu; the dialog is in the page, closed.
+    expect(html.indexOf('</main>')).toBeLessThan(html.indexOf('aria-label="Arquivos em andamento"'));
+    expect(html).toMatch(/data-guide="tray"/);
+    expect(html).toMatch(/<button[^>]*aria-haspopup="dialog"[^>]*>.*?Adicionar Arquivo<\/span><\/button>/);
     expect(html).not.toContain('href="/files/add"');
     expect(html).toContain('<dialog');
     expect(html).not.toMatch(/<[^>]+\sstyle=/);

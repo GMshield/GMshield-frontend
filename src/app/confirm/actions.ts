@@ -5,9 +5,10 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { homeWithNotice } from '@/app/sign-in/notice';
-import { errorText, problemFields } from '@/messages';
-import { currentPreferences, setPreferenceCookies } from '@/preferences';
+import { errorText, problemFields, translator } from '@/messages';
+import { currentPreferences, languageFrom, setPreferenceCookies } from '@/preferences';
 import { confirmSignUp, endSession } from '@/server/accounts';
+import { flash } from '@/server/flash';
 import {
   EXPIRED_COOKIE_OPTIONS,
   PENDING_COOKIE,
@@ -57,6 +58,9 @@ export async function confirmSignUpAction(_previous: ConfirmFormState, form: For
     jar.set(PENDING_COOKIE, '', EXPIRED_COOKIE_OPTIONS);
     // Another account may have been signed in here: the shell's layout is rendered again for this one.
     revalidatePath('/', 'layout');
+    // In the account's own language where it has one stored, else the one this browser shows.
+    const spoken = languageFrom(result.data.language) ?? (await currentPreferences()).language;
+    await flash('success', translator(spoken)('feedback.accountConfirmed'));
     redirect(SIGNED_IN_HOME);
   }
   const { code } = problemFields(result.problem);

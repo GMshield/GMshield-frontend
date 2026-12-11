@@ -152,6 +152,7 @@ export function SavedItemsButton({ language }: { readonly language: Language }) 
     <button
       type="button"
       className={styles.button}
+      data-guide="saved"
       aria-label={t('saved.open')}
       aria-expanded={saved?.open ?? false}
       aria-keyshortcuts="Control+Shift+S Meta+Shift+S"

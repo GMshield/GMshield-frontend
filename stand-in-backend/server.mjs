@@ -272,10 +272,10 @@ export const STARTING_SCOPE = {
   otherTier: false,
   modelKnowledge: false,
   materials: [
-    { id: '0190a0b0-0000-7000-8000-000000000060', name: 'Notas da campanha.md', tier: 'campaign', on: true },
-    { id: '0190a0b0-0000-7000-8000-000000000003', name: 'Livro do Jogador.pdf', tier: 'campaign', on: true },
-    { id: '0190a0b0-0000-7000-8000-000000000061', name: 'Guia do Mestre.pdf', tier: 'system', on: true },
-    { id: '0190a0b0-0000-7000-8000-000000000062', name: 'Bestiário de outra mesa.pdf', tier: 'other', on: true },
+    { id: '0190a0b0-0000-7000-8000-000000000060', name: 'Notas da campanha.md', tier: 'campaign', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign', name: 'Mesa de quinta' } },
+    { id: '0190a0b0-0000-7000-8000-000000000003', name: 'Livro do Jogador.pdf', tier: 'campaign', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign', name: 'Mesa de quinta' } },
+    { id: '0190a0b0-0000-7000-8000-000000000061', name: 'Guia do Mestre.pdf', tier: 'system', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'system', name: 'D&D' } },
+    { id: '0190a0b0-0000-7000-8000-000000000062', name: 'Bestiário de outra mesa.pdf', tier: 'other', on: true, addedAt: '2026-12-01T10:00:00Z', place: { kind: 'campaign', name: 'Outra mesa' } },
   ],
 };
 
@@ -610,6 +610,18 @@ export const EXAMPLES = {
       },
     ],
     total: 1,
+  },
+  // Contract 1.93.0: every area's latest conversations in one read, for the sidebar's "Recentes": the questions
+  // conversation above, and no other area has one.
+  'GET /api/v1/campaigns/{campaignId}/conversations/recent': {
+    areas: ['questions', 'rules', 'stories', 'character-creation', 'monsters', 'encounters'].map((area) => ({
+      area,
+      items:
+        area === 'questions'
+          ? [{ id: CONVERSATION_ID, area, name: CONVERSATION.name, questions: 2, createdAt: '2026-11-22T12:00:00Z', lastAskedAt: '2026-11-22T12:02:00Z', version: 0 }]
+          : [],
+      total: area === 'questions' ? 1 : 0,
+    })),
   },
   'GET /api/v1/conversations/{conversationId}': CONVERSATION,
   'PATCH /api/v1/conversations/{conversationId}': { ...CONVERSATION, name: 'Viagem ao norte', version: 1 },

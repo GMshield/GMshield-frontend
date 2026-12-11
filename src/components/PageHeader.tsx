@@ -33,7 +33,11 @@ export function PageHeader({ title, back, actions, children }: PageHeaderProps) 
           <h1 className={styles.title}>{title}</h1>
           {children}
         </div>
-        {actions === undefined ? null : <div className={styles.actions}>{actions}</div>}
+        {actions === undefined ? null : (
+          <div className={styles.actions} data-guide="page-actions">
+            {actions}
+          </div>
+        )}
       </div>
     </header>
   );
@@ -50,20 +54,23 @@ export type TabsProps = {
   readonly tabs: readonly { readonly key: string; readonly href: string; readonly label: string; readonly current: boolean }[];
   /** `tabs` (the default) for a page's sections, on a rule; `chips` for a list's filters, in its toolbar. */
   readonly variant?: 'tabs' | 'chips';
+  /** Whether a guide's step may point at these tabs (`data-guide`); not for the library's row, which no guide is about. */
+  readonly guided?: boolean;
 };
 
 /**
  * A page's sections (tabs on a rule) or a list's filters (chips in its toolbar): links, the current one marked in words
  * (`aria-current`) and by a line under it or a fill.
  */
-export function Tabs({ label, tabs, variant = 'tabs' }: TabsProps) {
+export function Tabs({ label, tabs, variant = 'tabs', guided = true }: TabsProps) {
   const chips = variant === 'chips';
+  const marked = guided && !chips;
   return (
-    <nav className={chips ? styles.chips : styles.tabs} aria-label={label}>
+    <nav className={chips ? styles.chips : styles.tabs} aria-label={label} data-guide={marked ? 'tabs' : undefined}>
       <ul className={chips ? styles.chipList : styles.tabList}>
         {tabs.map((tab) => (
           <li key={tab.key}>
-            <Link className={chips ? styles.chip : styles.tab} href={tab.href} aria-current={tab.current ? 'page' : undefined}>
+            <Link className={chips ? styles.chip : styles.tab} href={tab.href} aria-current={tab.current ? 'page' : undefined} data-guide={marked ? `tab-${tab.key}` : undefined}>
               {tab.label}
             </Link>
           </li>

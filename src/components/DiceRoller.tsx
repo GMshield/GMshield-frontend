@@ -24,6 +24,7 @@ import { useNotifications } from './notifications/NotificationsProvider';
 import { Card } from './PageHeader';
 import { PillButton } from './PillButton';
 import { RollLog, type LogEntry, type RollLogLabels } from './RollLog';
+import { RollResults } from './RollResults';
 import { useOnline } from './useOnline';
 
 export type DiceRollerLabels = RollLogLabels & {
@@ -33,7 +34,9 @@ export type DiceRollerLabels = RollLogLabels & {
   readonly formula: string;
   /** The formula's submit pill ("Rolar"). */
   readonly roll: string;
-  /** Under the field when the formula does not read ("Use o formato 2d6+3."). */
+  /** Under the field: what a formula takes, with `{example}` where the example of a long one goes. */
+  readonly hint: string;
+  /** In the hint's place when the formula does not read: the same, as an error, with `{example}` too. */
   readonly invalid: string;
   /** The spoken roll, with `{formula}`, `{dice}` and `{total}` ("{formula}: {dice}, total {total}"). */
   readonly sentence: string;
@@ -45,6 +48,7 @@ export type DiceRollerLabels = RollLogLabels & {
   readonly cleared: string;
   /** The toast when they could not be. */
   readonly clearFailed: string;
+  readonly clearWaiting: string;
 };
 
 export type DiceRollerProps = {
@@ -66,6 +70,22 @@ export type DiceRollerProps = {
 const LOG_PAGE = ROLL_LOG_PAGE;
 /** The longest label (the backend's limit). */
 const LABEL_MAX = 80;
+/** The formula shown as an example under the field: two dice groups, a number added and one multiplied. */
+export const FORMULA_EXAMPLE = '2d12+5+4d6*2';
+
+/** A text with the example formula in its `{example}` place, kept on one line. */
+function withExample(text: string) {
+  const [before, after] = text.split('{example}');
+  return after === undefined ? (
+    text
+  ) : (
+    <>
+      {before}
+      <span className={styles.example}>{FORMULA_EXAMPLE}</span>
+      {after}
+    </>
+  );
+}
 
 type Log = {
   /** Newest first: the stored rolls read so far and the ones saved during this visit, each once by its key. */
@@ -126,13 +146,18 @@ function merged(saved: readonly LogEntry[], pending: readonly PendingRoll[]): Lo
 }
 
 /**
- * The Shield's dice roller (Story 6.3), the only part of GMshield that works offline: a row of 44px die buttons (d4 to
+ * The Shield's dice roller (Story 6.3), the only part of GMshield that works offline: a row of 44px die buttons (d2 to
  * d100, each rolling one die of its kind), then the bordered "Fórmula" field with the optional "Rótulo" beside it and the
  * outlined "Rolar" pill (Enter submits; the screen's one solid pill stays the header's "Nova nota").
+ *
+ * 2026-12-10: a formula takes any die from d2 to d1000, any number of terms ("2d12+5+4d6+1d8+1d6") and
+ * multiplication ("2d6*3", worked out before the sums), and the screen says so: the field has a row of its own (the label and "Rolar" share the next), a line under them says what a formula
+ * takes, and a roll of several dice groups shows each group's dice by name ({@link RollResults}), here and in the log.
+ * The die buttons are a grid: one row of nine in a wide card, five to a row in the Shield's side column.
  * Every die is drawn in the browser from `crypto.getRandomValues` ({@link roll}), so once the screen has loaded a roll
  * needs no connection. The latest roll shows at once: the total in the title type, the dice beside it in muted text. A
  * polite live region says it as one sentence, again for an identical roll (its text is a new node each time). A formula
- * that does not read keeps its text, is marked invalid with "Use o formato 2d6+3." under it, rolls nothing and leaves the
+ * that does not read keeps its text, is marked invalid with the message in the hint's place, rolls nothing and leaves the
  * last result; the message clears when the text changes or a die button rolls.
  *
  * Story 6.4 part A: every roll gets a key from `crypto.randomUUID()`, shows in the log at once with its time and label
@@ -157,6 +182,7 @@ export function DiceRoller({ labels, language, campaignId, shieldId, accountId, 
   const fieldId = `${base}-formula`;
   const labelId = `${base}-label`;
   const errorId = `${base}-formula-error`;
+  const hintId = `${base}-formula-hint`;
   const headingId = `${base}-title`;
   const { notify } = useNotifications();
   const [text, setText] = useState('');
@@ -267,6 +293,7 @@ export function DiceRoller({ labels, language, campaignId, shieldId, accountId, 
   async function clear() {
     // A send that started after the dialog opened (the connection came back) would race the DELETE: no clear then.
     if (sendingFor(accountId, shieldId)) {
+      notify({ status: 'info', message: labels.clearWaiting, transient: true });
       return;
     }
     // This browser's pending and refused rolls of the Shield go first, so this tab sends none of them after the clear
@@ -288,24 +315,26 @@ export function DiceRoller({ labels, language, campaignId, shieldId, accountId, 
 
   return (
     <Card heading={labels.title} headingId={headingId}>
-      <div className={styles.dice} role="group" aria-label={labels.die}>
-        {DICE.map((sides) => (
-          <button
-            key={sides}
-            type="button"
-            className={styles.die}
-            onClick={() => {
-              setInvalid(false);
-              rollFormula(singleDie(sides));
-            }}
-          >
-            d{sides}
-          </button>
-        ))}
+      <div className={styles.diceArea}>
+        <div className={styles.dice} role="group" aria-label={labels.die}>
+          {DICE.map((sides) => (
+            <button
+              key={sides}
+              type="button"
+              className={styles.die}
+              onClick={() => {
+                setInvalid(false);
+                rollFormula(singleDie(sides));
+              }}
+            >
+              d{sides}
+            </button>
+          ))}
+        </div>
       </div>
       <form className={styles.form} onSubmit={submit} noValidate>
         <div className={styles.fields}>
-          <div className={styles.field}>
+          <div className={styles.field} data-field="formula">
             <label htmlFor={fieldId} className={styles.label}>
               {labels.formula}
             </label>
@@ -317,13 +346,13 @@ export function DiceRoller({ labels, language, campaignId, shieldId, accountId, 
                 setText(event.target.value);
                 setInvalid(false);
               }}
-              placeholder="2d6+3"
+              placeholder="2d12+5+4d6"
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
               enterKeyHint="go"
               aria-invalid={invalid}
-              aria-describedby={invalid ? errorId : undefined}
+              aria-describedby={invalid ? errorId : hintId}
             />
           </div>
           <div className={styles.field}>
@@ -346,15 +375,19 @@ export function DiceRoller({ labels, language, campaignId, shieldId, accountId, 
         </div>
         {invalid ? (
           <p id={errorId} role="alert" className={styles.error}>
-            {labels.invalid}
+            {withExample(labels.invalid)}
           </p>
-        ) : null}
+        ) : (
+          <p id={hintId} className={styles.hint}>
+            {withExample(labels.hint)}
+          </p>
+        )}
       </form>
       {latest === null ? null : (
         <p className={styles.result} data-testid="dice-result">
           <span className={styles.formula}>{latest.roll.formula}</span>
           <span className={styles.total}>{latest.roll.total}</span>
-          <span className={styles.results}>{latest.roll.results.join(', ')}</span>
+          <RollResults className={styles.results} formula={latest.roll.formula} results={latest.roll.results} />
         </p>
       )}
       <div className={styles.visuallyHidden} aria-live="polite" aria-atomic="true">

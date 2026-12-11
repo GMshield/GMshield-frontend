@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { DICE, cryptoUint32, drawDie, parseFormula, roll, rollSentence, singleDie, type RandomSource, type Sides } from '@/dice';
+import { DICE, MAX_SIDES, MAX_TOTAL, MIN_SIDES, cryptoUint32, drawDie, parseFormula, resultsText, roll, rollSentence, singleDie, type RandomSource, type Sides } from '@/dice';
 
 /** A source that gives `values` in turn, then fails: every draw a test makes is one it planned. */
 function scripted(values: readonly number[]): RandomSource & { readonly calls: () => number } {
@@ -23,8 +23,19 @@ afterEach(() => {
 });
 
 describe('the dice (Story 6.3)', () => {
-  it('are d4, d6, d8, d10, d12, d20 and d100, in that order', () => {
-    expect(DICE).toEqual([4, 6, 8, 10, 12, 20, 100]);
+  it('with a button are d2, d3, d4, d6, d8, d10, d12, d20 and d100, in that order', () => {
+    expect(DICE).toEqual([2, 3, 4, 6, 8, 10, 12, 20, 100]);
+  });
+
+  it('any die from d2 to d1000 is drawn, each face once from an enumerating source; no other number of sides is', () => {
+    expect([MIN_SIDES, MAX_SIDES]).toEqual([2, 1000]);
+    for (const sides of [2, 3, 5, 7, 30, 1000]) {
+      const source = scripted(Array.from({ length: sides }, (_, value) => value));
+      expect(Array.from({ length: sides }, () => drawDie(sides, source))).toEqual(Array.from({ length: sides }, (_, index) => index + 1));
+    }
+    for (const sides of [0, 1, 1001, 2.5, -6, Number.NaN]) {
+      expect(() => drawDie(sides, () => 0), String(sides)).toThrow(RangeError);
+    }
   });
 
   it('every face of every die can occur: a source enumerating 0 to S-1 gives each face from 1 to S once', () => {
@@ -113,13 +124,35 @@ describe('a formula (Story 6.3)', () => {
     ['\t1d12\n', '1d12'],
     ['\t2d6\n-\t1 ', '2d6-1'],
     ['1d6+2+3', '1d6+2+3'],
+    // 2026-12-10: any die from d2 to d1000, and Dalton's long formula.
+    ['d2', '1d2'],
+    ['d3', '1d3'],
+    ['3d3+1', '3d3+1'],
+    ['1d7', '1d7'],
+    ['2d30', '2d30'],
+    ['1d1000', '1d1000'],
+    ['2d12+5+4d6+1d8+1d6', '2d12+5+4d6+1d8+1d6'],
+    [' 2D12 + 5 + 4d6 + 1d8 + 1d6 ', '2d12+5+4d6+1d8+1d6'],
+    // 2026-12-10: multiplication, before addition and subtraction.
+    ['2d6*3', '2d6*3'],
+    ['3*2d6', '3*2d6'],
+    ['d8*2+3', '1d8*2+3'],
+    ['1d4*1d6', '1d4*1d6'],
+    ['2d6*3*2-1d4*2+5', '2d6*3*2-1d4*2+5'],
+    [' 2D6 * 3 + 1 ', '2d6*3+1'],
+    ['\t2d6\n*\t3 ', '2d6*3'],
+    ['2d6*0', '2d6*0'],
+    ['3*4+1d6', '3*4+1d6'],
+    ['100d1000*1000*10', '100d1000*1000*10'],
   ])('reads %j as %j', (text, normalised) => {
     expect(parseFormula(text)?.text).toBe(normalised);
   });
 
   it.each([
-    ['1d7'],
-    ['d3'],
+    ['1d1'],
+    ['1d0'],
+    ['1d1001'],
+    ['1d03'],
     ['abc'],
     [''],
     ['   '],
@@ -135,7 +168,22 @@ describe('a formula (Story 6.3)', () => {
     ['d'],
     ['2d6++3'],
     ['2d6+3d'],
-    ['2d6*3'],
+    ['2d6*'],
+    ['*2d6'],
+    ['2d6**3'],
+    ['2d6*+3'],
+    ['2d6*-3'],
+    ['3*4'],
+    ['2d6x3'],
+    ['2d6×3'],
+    ['2d6/2'],
+    ['(2d6+3)*2'],
+    ['2d6*1001'],
+    ['2d6* 1 0'],
+    // The largest total it could reach passes one billion.
+    ['100d1000*1000*11'],
+    ['1d6+1000*1000*1000'],
+    ['1d6+1000*1000*500+1000*1000*500'],
     ['2d6+1001'],
     ['02d6'],
     ['2d06'],
@@ -159,10 +207,19 @@ describe('a formula (Story 6.3)', () => {
 
   it('keeps each term with its sign and kind', () => {
     expect(parseFormula('1d8+2d6-1')?.terms).toEqual([
-      { kind: 'dice', sign: 1, count: 1, sides: 8 },
-      { kind: 'dice', sign: 1, count: 2, sides: 6 },
-      { kind: 'modifier', sign: -1, value: 1 },
+      { sign: 1, factors: [{ kind: 'dice', count: 1, sides: 8 }] },
+      { sign: 1, factors: [{ kind: 'dice', count: 2, sides: 6 }] },
+      { sign: -1, factors: [{ kind: 'number', value: 1 }] },
     ]);
+  });
+
+  it('keeps the factors of a product together in their term', () => {
+    expect(parseFormula('2d6*3-2*1d4+5')?.terms).toEqual([
+      { sign: 1, factors: [{ kind: 'dice', count: 2, sides: 6 }, { kind: 'number', value: 3 }] },
+      { sign: -1, factors: [{ kind: 'number', value: 2 }, { kind: 'dice', count: 1, sides: 4 }] },
+      { sign: 1, factors: [{ kind: 'number', value: 5 }] },
+    ]);
+    expect(MAX_TOTAL).toBe(1_000_000_000);
   });
 });
 
@@ -205,6 +262,31 @@ describe('a roll (Story 6.3)', () => {
     }
   });
 
+  it('"2d12+5+4d6+1d8+1d6": eight dice in the formula\'s order, the total their sum plus 5', () => {
+    const result = roll(parseFormula('2d12+5+4d6+1d8+1d6')!, scripted([6, 2, 0, 3, 5, 1, 4, 1]));
+    expect(result).toEqual({ formula: '2d12+5+4d6+1d8+1d6', results: [7, 3, 1, 4, 6, 2, 5, 2], total: 35 });
+  });
+
+  it('multiplies before it adds: a dice group is worth the sum of its dice, a term the product of its factors', () => {
+    // 2d6 = 4 + 5 = 9, times 3 = 27.
+    expect(roll(parseFormula('2d6*3')!, scripted([3, 4]))).toEqual({ formula: '2d6*3', results: [4, 5], total: 27 });
+    expect(roll(parseFormula('3*2d6')!, scripted([3, 4])).total).toBe(27);
+    // 1d8 = 5, times 2 = 10, plus 3 = 13: not (5 + 3) * 2.
+    expect(roll(parseFormula('1d8*2+3')!, scripted([4])).total).toBe(13);
+    expect(roll(parseFormula('3+1d8*2')!, scripted([4])).total).toBe(13);
+    // Two dice groups multiplied: 1d4 = 3, 1d6 = 5.
+    expect(roll(parseFormula('1d4*1d6')!, scripted([2, 4]))).toEqual({ formula: '1d4*1d6', results: [3, 5], total: 15 });
+    // 2d6*3*2 = 9*6 = 54; 1d4*2 = 4*2 = 8, subtracted; plus 5.
+    expect(roll(parseFormula('2d6*3*2-1d4*2+5')!, scripted([3, 4, 3]))).toEqual({ formula: '2d6*3*2-1d4*2+5', results: [4, 5, 4], total: 51 });
+    expect(roll(parseFormula('2d6*0+1')!, scripted([3, 4])).total).toBe(1);
+    // The largest formula allowed stays exact.
+    expect(roll(parseFormula('100d1000*1000*10')!, () => 999).total).toBe(MAX_TOTAL);
+  });
+
+  it('a d2 and a d3 roll within their sides', () => {
+    expect(roll(parseFormula('2d2+3d3')!, scripted([0, 1, 0, 1, 2]))).toEqual({ formula: '2d2+3d3', results: [1, 2, 1, 2, 3], total: 9 });
+  });
+
   it('each die button\'s formula reads back as itself', () => {
     for (const sides of DICE) {
       expect(parseFormula(singleDie(sides as Sides).text)).toEqual(singleDie(sides));
@@ -212,10 +294,36 @@ describe('a roll (Story 6.3)', () => {
   });
 });
 
+describe("a roll's dice as text (2026-12-10)", () => {
+  it('one dice group: its results alone, whatever the modifiers', () => {
+    expect(resultsText('1d20', [17])).toBe('17');
+    expect(resultsText('2d6+3', [4, 5])).toBe('4, 5');
+    expect(resultsText('3+2d6-1', [4, 5])).toBe('4, 5');
+  });
+
+  it('several dice groups: each one named, in the formula\'s order, a subtracted one with its sign', () => {
+    expect(resultsText('2d12+5+4d6+1d8+1d6', [7, 3, 1, 4, 6, 2, 5, 2])).toBe('2d12: 7, 3 · 4d6: 1, 4, 6, 2 · 1d8: 5 · 1d6: 2');
+    expect(resultsText('2d6-1d4', [6, 6, 4])).toBe('2d6: 6, 6 · -1d4: 4');
+    expect(resultsText('1d8+2d6-1', [8, 6, 1], '; ')).toBe('1d8: 8; 2d6: 6, 1');
+    // A product's numbers are not repeated; the sign of a subtracted term is on its first dice group.
+    expect(resultsText('2d6*3', [4, 5])).toBe('4, 5');
+    expect(resultsText('2d6*3+1d4*2', [4, 5, 3])).toBe('2d6: 4, 5 · 1d4: 3');
+    expect(resultsText('1d4*1d6', [3, 5])).toBe('1d4: 3 · 1d6: 5');
+    expect(resultsText('2d6-2*1d4*1d6', [4, 5, 3, 5])).toBe('2d6: 4, 5 · -1d4: 3 · 1d6: 5');
+  });
+
+  it('a formula that does not read, or other dice than its own: the results alone', () => {
+    expect(resultsText('abc', [1, 2])).toBe('1, 2');
+    expect(resultsText('1d8+2d6', [1, 2])).toBe('1, 2');
+    expect(resultsText('1d8+2d6', [])).toBe('');
+  });
+});
+
 describe("a roll's sentence (Story 6.3)", () => {
   it('says the formula, the dice and the total in one sentence', () => {
     expect(rollSentence({ formula: '2d6+3', results: [4, 5], total: 12 }, SENTENCE)).toBe('2d6+3: 4, 5, total 12');
     expect(rollSentence({ formula: '1d8-2', results: [1], total: -1 }, SENTENCE)).toBe('1d8-2: 1, total -1');
+    expect(rollSentence({ formula: '1d8+2d6-1', results: [8, 6, 1], total: 14 }, SENTENCE)).toBe('1d8+2d6-1: 1d8: 8; 2d6: 6, 1, total 14');
   });
 
   it('leaves any other placeholder as it is', () => {

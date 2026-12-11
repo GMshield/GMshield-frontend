@@ -9,20 +9,23 @@ import { termsDate } from '@/terms';
 
 import { SolidPillButton } from './PillButton';
 import styles from './SignUpForm.module.css';
+import { TermsConsent, type LegalTexts } from './TermsConsent';
 
 export type AcceptTermsFormProps = {
   readonly language: Language;
   /** Where the visitor was going. */
   readonly next: string;
   readonly action: (previous: AcceptTermsFormState, form: FormData) => Promise<AcceptTermsFormState>;
+  /** The terms of use and the privacy notice, for the dialog the acceptance opens. */
+  readonly legal: LegalTexts;
 };
 
 /**
- * The question of `/accept-terms` (Story 10.2): the version's date, the links to both texts, the box and "Aceitar e
- * continuar". The date is the version the form sends, so after `request.terms_outdated` it is the new one. Without
+ * The question of `/accept-terms` (Story 10.2): the version's date, the box whose sentence opens both texts in a dialog
+ * (`TermsConsent`), and "Aceitar e continuar". The date is the version the form sends, so after `request.terms_outdated` it is the new one. Without
  * JavaScript the form still posts to the Server Action.
  */
-export function AcceptTermsForm({ language, next, action }: AcceptTermsFormProps) {
+export function AcceptTermsForm({ language, next, action, legal }: AcceptTermsFormProps) {
   const t = translator(language);
   const [state, formAction, pending] = useActionState(action, INITIAL_ACCEPT_TERMS_FORM);
   const id = useId();
@@ -38,25 +41,14 @@ export function AcceptTermsForm({ language, next, action }: AcceptTermsFormProps
       ) : null}
       <div className={styles.field}>
         <p className={styles.hint}>{t('legal.version', { date: termsDate(language, state.termsVersion) })}</p>
-        <p className={styles.links}>
-          <a href="/terms" target="_blank" rel="noopener">
-            {t('signUp.readTerms')}
-          </a>
-          <a href="/privacy" target="_blank" rel="noopener">
-            {t('signUp.readPrivacy')}
-          </a>
-        </p>
-        <label className={styles.check}>
-          <input
-            type="checkbox"
-            name="terms"
-            value="accepted"
-            defaultChecked={state.termsAccepted}
-            aria-invalid={onBox}
-            aria-describedby={onBox ? `${id}-error` : undefined}
-          />
-          {t('signUp.terms')}
-        </label>
+        <TermsConsent
+          language={language}
+          legal={legal}
+          version={state.termsVersion}
+          defaultChecked={state.termsAccepted}
+          invalid={onBox}
+          describedBy={onBox ? `${id}-error` : undefined}
+        />
         {onBox ? (
           <p id={`${id}-error`} role="alert" className={styles.error}>
             {state.error}

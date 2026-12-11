@@ -135,7 +135,7 @@ describe('text selected on a page picture', () => {
     expect(css).toMatch(/\.line::selection \{\s*background-color: var\(--color-page-selection\);\s*\}/);
     const tokens = readFileSync(join(process.cwd(), 'src/app/styles/tokens.css'), 'utf8');
     expect(tokens).toMatch(/--paper-selection: #[0-9a-f]{6};/);
-    for (const theme of ['dark', 'light', 'illustrated']) {
+    for (const theme of ['dark', 'light']) {
       const block = new RegExp(`:root\\[data-theme='${theme}'\\] \\{([^}]*)\\}`).exec(tokens)?.[1] ?? '';
       expect(block, theme).toMatch(/--color-page-selection: color-mix\(in srgb, var\(--paper-selection\) \d+%, transparent\);/);
     }

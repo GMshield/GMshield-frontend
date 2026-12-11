@@ -91,6 +91,14 @@
   padding-top: var(--space-6);
 }
 
+/*
+ * The folded files mark floats at the window's bottom right (`--activity-room`, set while it shows): the page ends that
+ * much lower, so its last row can be scrolled clear of the mark. A conversation keeps the room above its composer itself.
+ */
+.main:not(:has([data-dock])) {
+  padding-bottom: var(--activity-room, 0px);
+}
+
 .panel {
   position: fixed;
   top: 0;
@@ -99,9 +107,7 @@
   z-index: 15;
   width: var(--width-panel);
   overflow-y: auto;
-  border-radius: var(--radius-panel) 0 0 var(--radius-panel);
   background-color: var(--color-surface);
-  backdrop-filter: var(--glass-blur);
 }
 
 /*
@@ -162,7 +168,7 @@
   align-items: center;
   min-height: var(--space-touch-target);
   padding: 0 var(--space-5);
-  border-radius: var(--radius-full);
+  border-radius: var(--radius-control);
   background-color: var(--color-solid);
   color: var(--color-on-solid);
   font-size: var(--font-label-size);

@@ -4,7 +4,7 @@ import { translator, type Language } from '@/messages';
 
 import styles from './AccountOnly.module.css';
 import { NotificationsProvider } from './notifications/NotificationsProvider';
-import { PillButton } from './PillButton';
+import { SubmitButton } from './SubmitButton';
 import { PillLink } from './PillLink';
 import { SignOutForm } from './SignOutForm';
 import { Logo } from './Logo';
@@ -34,7 +34,7 @@ export function AccountOnly({
               {t('legal.accept.back')}
             </PillLink>
             <SignOutForm className={styles.form}>
-              <PillButton type="submit">{t('shell.signOut')}</PillButton>
+              <SubmitButton>{t('shell.signOut')}</SubmitButton>
             </SignOutForm>
           </div>
         </header>

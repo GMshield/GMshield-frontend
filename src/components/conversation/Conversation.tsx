@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 
-import { DRAFT_PREFIX, MODE_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
+import { DRAFT_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
 import {
   MODEL_TIER,
   defaultName,
@@ -22,6 +22,7 @@ import {
   stopTurn,
   turnEventsUrl,
   type Area,
+  type AskedKind,
   type Citation,
   type Proposal,
   type Saving,
@@ -36,6 +37,7 @@ import { errorText, problemFields, translator, type Language, type Translate } f
 import { balanceOffered, type NamedRecordType } from '@/record-types';
 
 import { useNotifications } from '../notifications/NotificationsProvider';
+import { Spinner } from '../Spinner';
 import type { EditorTypeOption } from '../RecordFieldsEditor';
 import { useSavedItems } from '../saved/SavedItems';
 import { useOptionalScopePopover } from '../ScopePopoverContext';
@@ -48,7 +50,9 @@ import { AnswerMarkdown, type CitationMark, type TierMark } from './AnswerMarkdo
 import { ConversationDeleteAction, type ConversationDeleteArtifact, type ConversationDeleteState } from './ConversationDeleteAction';
 import { ConversationOutline } from './ConversationOutline';
 import { showTurn } from './show-turn';
+import { useDockRoom } from './useDockRoom';
 import { NamedIcon } from '../Icons';
+import { CONVERSATION_STARTED, type ConversationStarted } from '../shell-entries';
 import { PillButton } from '../PillButton';
 import { PillLink } from '../PillLink';
 import { UsageMeter } from '../UsageMeter';
@@ -62,15 +66,30 @@ import { SaveConfirmation, SaveContentField, SavedLink, saveFieldOf, saveRefusal
 /** The most lines the composer grows to; past them it scrolls. */
 export const COMPOSER_MAX_LINES = 6;
 /** The keys of what the GM wrote and did not send or save (F19: cleared when nobody is signed in here). */
-export { DRAFT_PREFIX, MODE_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
+export { DRAFT_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
 
 /** The key of a conversation's draft after {@link DRAFT_PREFIX} (Story 3.10). */
 export function draftKey(campaignId: string, conversationId: string | null, area: Area): string {
   return conversationId === null ? `${campaignId}:new:${area}` : `${campaignId}:${conversationId}`;
 }
 
-/** The three example questions of each area (Story 3.10), by their message keys. */
+/**
+ * What a new conversation of each area suggests, by its message keys: three example questions (Story 3.10) and, for
+ * Criação de Histórias (2026-12-10), the six steps a session is prepared in, in their order, each with a question that
+ * starts it (PRD open question 11, Dalton's own steps: the problem, the antagonist, the challenge, its effect on the
+ * world, the likely paths, the places and events).
+ */
 const EXAMPLES = ['one', 'two', 'three'] as const;
+const STORY_STEPS = ['problem', 'antagonist', 'challenge', 'world', 'paths', 'places'] as const;
+/** The intro's heading and sentence of each area. */
+const INTRO = {
+  questions: { title: 'conversation.intro.title', text: 'conversation.intro.text' },
+  rules: { title: 'conversation.intro.rulesTitle', text: 'conversation.intro.rulesText' },
+  stories: { title: 'conversation.intro.storiesTitle', text: 'conversation.intro.storiesText' },
+  'character-creation': { title: 'conversation.intro.charactersTitle', text: 'conversation.intro.charactersText' },
+  monsters: { title: 'conversation.intro.monstersTitle', text: 'conversation.intro.monstersText' },
+  encounters: { title: 'conversation.intro.encountersTitle', text: 'conversation.intro.encountersText' },
+} as const;
 /** `EventSource.CLOSED`, without reading the browser global. */
 const CLOSED = 2;
 
@@ -315,28 +334,6 @@ function readDraft(key: string): string {
     return globalThis.localStorage?.getItem(`${DRAFT_PREFIX}${key}`) ?? '';
   } catch {
     return '';
-  }
-}
-
-/** The composer's mode kept for this key (Story 5.3 part A); null when none is kept. */
-function readMode(key: string): TurnKind | null {
-  try {
-    const kept = globalThis.localStorage?.getItem(`${MODE_PREFIX}${key}`);
-    return kept === 'draft' || kept === 'question' ? kept : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeMode(key: string, mode: TurnKind | null): void {
-  try {
-    if (mode === null) {
-      globalThis.localStorage?.removeItem(`${MODE_PREFIX}${key}`);
-    } else {
-      globalThis.localStorage?.setItem(`${MODE_PREFIX}${key}`, mode);
-    }
-  } catch {
-    // A browser that keeps nothing: the mode lives as long as the page.
   }
 }
 
@@ -608,17 +605,18 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
   const t = translator(language);
   // Story 3.10: named after its area.
   const heading = t(`shell.entries.${area}`);
+  const dock = useDockRoom<HTMLDivElement>();
   return (
     <section className={styles.conversation} aria-label={heading}>
       <h1 className={styles.visuallyHidden}>{heading}</h1>
-      <div className={styles.dock}>
+      <div ref={dock} className={styles.dock} data-dock="">
         <p className={styles.empty} id="conversation-no-campaign" data-testid="conversation-no-campaign">
           <span>{t('conversation.noCampaign')}</span>
           <Link className={styles.emptyAction} href="/campaigns/new">
             {t('conversation.newCampaign')}
           </Link>
         </p>
-        <form className={styles.composer}>
+        <form className={styles.composer} data-guide="composer">
           <label className={styles.visuallyHidden} htmlFor="conversation-question">
             {t('conversation.composer.label')}
           </label>
@@ -626,7 +624,7 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
             id="conversation-question"
             className={styles.field}
             rows={1}
-            placeholder={t('conversation.composer.placeholder')}
+            placeholder={t(`conversation.composer.placeholders.${area}`)}
             disabled
             aria-describedby="conversation-no-campaign"
           />
@@ -699,12 +697,12 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
  *   it back and shows its text under the actions. The saved items panel, when open, reads its list again. Each turn's
  *   `<li>` is `turn-<id>`, and a conversation opened at a turn (`focusTurn`, a saved item's "Ir") shows that one instead
  *   of the last, with focus on it; a turn not loaded leaves it at the last turn.
- * - Story 5.3 part A, drafts: in the questions area only, a segmented control above the composer chooses "Perguntar"
- *   or "Criar rascunho" (two buttons, the chosen one pressed in words, each reached with Tab). The question is sent with
- *   that kind; nothing classifies its words. The mode is kept beside the unsent text (per conversation, under
- *   {@link MODE_PREFIX}); an opened conversation with none kept starts in its last turn's kind. A draft streams as an
- *   answer does (citations, tiers, references, stop, bookmark, dismiss) and is labelled "Rascunho" above its request,
- *   while written and when stored. "Tentar de novo" asks again in the failed turn's kind.
+ * - Story 5.3 part A, drafts: a draft streams as an answer does (citations, tiers, references, stop, bookmark, dismiss)
+ *   and is labelled "Rascunho" above its request. From 2026-12-10 (contract 1.93.0) the GM does not choose between
+ *   asking and creating: the switch above the composer is gone, and in every area that takes drafts (all but Criação
+ *   de Regras) a request is sent as `auto`. The service tells a question from a request for content; the turn is shown
+ *   as a question while it is written, and its `done` event says what it became (`kind`), which labels it and offers a
+ *   draft for saving. "Tentar de novo" asks again the same way; a turn already known as a draft is asked as one.
  * - Story 5.4 part A, the save confirmation: under a draft that is done and neither stopped nor silent (never while it
  *   is written), after its actions, a card ({@link SaveConfirmation}) offers it for saving: its name and record type
  *   (the proposal's, both editable; the type list is every core and approved type of the system), "Editar conteúdo"
@@ -757,6 +755,8 @@ export function Conversation({
   const t = translator(language);
   const savedItems = useSavedItems();
   const { notify } = useNotifications();
+  // The turn whose stop was asked and not yet answered: its button turns until the answer ends or the stop is refused.
+  const [stopping, setStopping] = useState<number | null>(null);
   const router = useRouter();
   const uploads = useUploads();
   const scopePopover = useOptionalScopePopover();
@@ -765,10 +765,8 @@ export function Conversation({
   const [use, setUse] = useState<LimitUse | null>(questionUse);
   const limited = use !== null && levelOf(use) === 'reached';
   const resetsAt = use?.resetsAt ?? null;
-  // Story 5.3 part A: the composer's mode, in the questions area only; it starts as the last stored turn's kind, then
-  // as kept beside the unsent text.
-  const drafts = area === 'questions';
-  const [mode, setMode] = useState<TurnKind>(() => (drafts && stored.length > 0 ? kindOf(stored[stored.length - 1]!) : 'question'));
+  // Whether a draft may be written in this area (every one but Criação de Regras): a request is then asked as `auto`.
+  const drafts = area !== 'rules';
   // Story 3.10: the stored turns of an opened conversation, folded once; those still being written are followed below.
   const [opening] = useState(() => stored.map((turn, index) => shownFromStored(turn, index + 1, savedNames)));
   const [turns, setTurns] = useState<readonly ShownTurn[]>(() => opening.map((shown) => shown.turn));
@@ -840,15 +838,11 @@ export function Conversation({
       if (current && kept !== '') {
         setDraft((typed) => (typed === '' ? kept : typed));
       }
-      const keptMode = drafts ? readMode(key) : null;
-      if (current && keptMode !== null) {
-        setMode(keptMode);
-      }
     });
     return () => {
       current = false;
     };
-  }, [key, drafts]);
+  }, [key]);
 
   // Story 5.4 part A: each offered draft's unsaved card values, read after the first render (as the composer's draft is).
   useEffect(() => {
@@ -1057,11 +1051,14 @@ export function Conversation({
           const done = parseDone(dataOf(event), tiers.some((start) => start.tier === MODEL_TIER));
           const kept = [...citations];
           const opened = [...tiers];
+          // What the turn became (contract 1.93.0, a turn asked as `auto`); an event that does not say leaves it as asked.
+          const decided = done.kind ?? kind;
           if (done.stopped) {
             // Story 2.6: the text so far stays, marked stopped, with its references; never the silent sentence.
             change(key, (turn) => ({
               ...turn,
               status: 'stopped',
+              kind: decided,
               connection: 'open',
               citations: kept,
               tiers: opened,
@@ -1077,10 +1074,11 @@ export function Conversation({
             return;
           }
           // Story 5.4 part A: a draft that is neither stopped nor silent is offered for saving, with its proposal.
-          const saving = offeredSaving(kind, false, done.silent);
+          const saving = offeredSaving(decided, false, done.silent);
           change(key, (turn) => ({
             ...turn,
             status: 'done',
+            kind: decided,
             connection: 'open',
             citations: kept,
             tiers: opened,
@@ -1171,7 +1169,12 @@ export function Conversation({
   const sendStop = useCallback(
     async (key: number, turnId: string) => {
       if (!(await stopTurn(turnId))) {
-        announce(errorText({ category: 'server', code: 'server.unavailable' }, language));
+        // Said where everyone reads it, not only to a screen reader (modernization pass, 2026-12-10); the button is
+        // ready for another press.
+        const refused = errorText({ category: 'server', code: 'server.unavailable' }, language);
+        announce(refused);
+        notify({ status: 'danger', message: refused });
+        setStopping(null);
         return;
       }
       const follower = followers.current.get(key);
@@ -1179,7 +1182,7 @@ export function Conversation({
         follower.reopen();
       }
     },
-    [announce, language],
+    [announce, language, notify],
   );
 
   /** Story 3.11: whether focus is on the undo pill of the turn `key`. */
@@ -1466,20 +1469,22 @@ export function Conversation({
   );
 
   const ask = useCallback(
-    async (question: string, kind: TurnKind, replacing?: number) => {
+    async (question: string, kind: AskedKind, replacing?: number) => {
       if (replacing !== undefined) {
         turnIds.current.delete(replacing);
         pendingStops.current.delete(replacing);
       }
       counter.current += 1;
       const key = counter.current;
-      const added = newTurn(key, question, kind, partySet);
+      // A turn asked as `auto` is a question until its `done` says otherwise.
+      const shownKind: TurnKind = kind === 'auto' ? 'question' : kind;
+      const added = newTurn(key, question, shownKind, partySet);
       setTurns((all) => (replacing === undefined ? [...all, added] : all.map((turn) => (turn.key === replacing ? added : turn))));
       const known = conversationRef.current;
-      // Story 5.3 part A: a draft names its kind (asked in the questions area only); a question is the default.
+      // Story 5.3 part A: a question is the default; `auto` and a draft name their kind.
       const asked = await postQuestion(campaignId, question, {
         ...(known === null ? { area } : { conversationId: known }),
-        ...(kind === 'draft' ? { kind } : {}),
+        ...(kind === 'question' ? {} : { kind }),
       });
       if (!asked.ok) {
         pendingStops.current.delete(key);
@@ -1501,37 +1506,36 @@ export function Conversation({
         // Story 3.10: the first question made the conversation; the address becomes its own, without leaving the page.
         const id = asked.turn.conversationId;
         conversationRef.current = id;
-        if (drafts) {
-          // Story 5.3 part A: the mode stays as chosen for the conversation, now under its own key; the next new
-          // conversation starts as a question again.
-          writeMode(draftKey(campaignId, id, area), kind);
-          writeMode(draftKey(campaignId, null, area), null);
-        }
         setConversation({ id, name: defaultName(question) });
         globalThis.history?.replaceState(null, '', `/${area}/${encodeURIComponent(id)}`);
+        // Chat sidebar (2026-12-10): the sidebar lists it at once, under its type's "Recentes".
+        const started: ConversationStarted = { id, area, name: defaultName(question) };
+        globalThis.window?.dispatchEvent(new CustomEvent(CONVERSATION_STARTED, { detail: started }));
       }
       change(key, (turn) => ({ ...turn, id: asked.turn.id, status: 'searching', language: asked.turn.language }));
       // Story 9.3: the last question of the day disables the composer; said with the answer's start, in one line, so that
       // neither hides the other. The answer is said later, as always.
       const last = use !== null && levelOf({ ...use, used: use.used + 1 }) === 'reached';
       say(last ? `${t('conversation.answering')} ${t('conversation.limitReached')}` : t('conversation.answering'));
-      follow(key, asked.turn.id, asked.turn.language, question, kind);
+      follow(key, asked.turn.id, asked.turn.language, question, shownKind);
       if (pendingStops.current.delete(key)) {
         void sendStop(key, asked.turn.id);
       }
     },
-    [area, campaignId, change, drafts, follow, language, partySet, restore, say, sendStop, t, use],
+    [area, campaignId, change, follow, language, partySet, restore, say, sendStop, t, use],
   );
 
   const active = turns.find((turn) => RUNNING.has(turn.status));
   const running = active !== undefined;
   const activeKey = active?.key;
+  const stopAsked = activeKey !== undefined && stopping === activeKey;
 
   /** Stops the running answer (Story 2.6); before its id is known, once it is. */
   const stop = useCallback(() => {
     if (activeKey === undefined) {
       return;
     }
+    setStopping(activeKey);
     const turnId = turnIds.current.get(activeKey);
     if (turnId === undefined) {
       pendingStops.current.add(activeKey);
@@ -1639,14 +1643,8 @@ export function Conversation({
     }
     setDraft('');
     writeDraft(key, '');
-    await ask(question, drafts ? mode : 'question');
-  }, [ask, key, draft, drafts, limited, mode, running]);
-
-  /** Story 5.3 part A: the composer's mode, kept beside the unsent text. */
-  const chooseMode = (chosen: TurnKind) => {
-    setMode(chosen);
-    writeMode(key, chosen);
-  };
+    await ask(question, drafts ? 'auto' : 'question');
+  }, [ask, key, draft, drafts, limited, running]);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1674,6 +1672,8 @@ export function Conversation({
 
   const linkText = (text: string, address: string) => t('conversation.link', { text, address });
   const areaName = t(`shell.entries.${area}`);
+  // What floats at the window's bottom (the files in progress) stands above the composer.
+  const dock = useDockRoom<HTMLDivElement>();
   const title = conversation !== null && conversation.name !== '' ? conversation.name : areaName;
   const lines = Math.min(COMPOSER_MAX_LINES, Math.max(1, draft.split('\n').length));
   // Story 3.10 part B: the questions read with the page, plus those the backend recorded on it since.
@@ -1691,14 +1691,16 @@ export function Conversation({
       <div className={styles.layout}>
         <section className={styles.conversation} aria-label={title}>
           <h1 className={styles.visuallyHidden}>{title}</h1>
-          {/* Story 3.10: the way back to the area's list and, once the conversation has an id, its name, "Renomear" and "Excluir". */}
-          <div className={styles.top} data-testid="conversation-top">
-            <Link className={styles.back} href={`/${area}`}>
-              <NamedIcon name="back" size={16} />
-              {areaName}
-            </Link>
+          {/* Story 3.10: once the conversation has an id, the way to the area's conversations, its name, "Renomear" and
+              "Excluir". Chat sidebar (2026-12-10): a new conversation has no such line (the sidebar marks its type, and
+              lists the others), and the way back leads to all of the area's conversations. */}
+          <div className={styles.top} data-testid="conversation-top" hidden={conversation === null}>
             {conversation === null ? null : (
               <>
+                <Link className={styles.back} href={`/${area}/history`}>
+                  <NamedIcon name="back" size={16} />
+                  {areaName}
+                </Link>
                 <p className={styles.name}>{conversation.name}</p>
                 <PillLink href={`/${area}/${encodeURIComponent(conversation.id)}/edit`}>{t('conversation.rename')}</PillLink>
                 {deleteAction === undefined ? null : (
@@ -1719,20 +1721,43 @@ export function Conversation({
               <span className={styles.introIcon}>
                 <NamedIcon name={area} size={28} />
               </span>
-              <p className={styles.introTitle}>{t(area === 'rules' ? 'conversation.intro.rulesTitle' : 'conversation.intro.title')}</p>
-              <p className={styles.introText}>{t(area === 'rules' ? 'conversation.intro.rulesText' : 'conversation.intro.text')}</p>
-              <ul className={styles.examples} aria-label={t('conversation.intro.examples')}>
-                {EXAMPLES.map((example) => {
-                  const text = t(`conversation.examples.${area}.${example}`);
-                  return (
-                    <li key={example}>
-                      <button type="button" className={styles.example} disabled={limited} onClick={() => chooseExample(text)}>
-                        {text}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              <p className={styles.introTitle}>{t(INTRO[area].title)}</p>
+              <p className={styles.introText}>{t(INTRO[area].text)}</p>
+              {/* No switch between asking and creating: the intro says what a request gets. */}
+              {drafts ? <p className={styles.introText}>{t('conversation.intro.auto')}</p> : null}
+              {/* The suggestions: each fills the composer and puts the cursor after it; none is sent. */}
+              {area === 'stories' ? (
+                <ol className={styles.examples} data-guide="suggestions" aria-label={t('conversation.intro.steps')}>
+                  {STORY_STEPS.map((step, index) => {
+                    const text = t(`conversation.examples.stories.${step}`);
+                    return (
+                      <li key={step}>
+                        <button type="button" className={styles.example} disabled={limited} onClick={() => chooseExample(text)}>
+                          <span className={styles.exampleStep}>
+                            <span className={styles.visuallyHidden}>{t('conversation.intro.stepNumber', { number: index + 1 })}: </span>
+                            <span aria-hidden="true">{index + 1} · </span>
+                            {t(`conversation.steps.${step}`)}
+                          </span>
+                          {text}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              ) : (
+                <ul className={styles.examples} data-guide="suggestions" aria-label={t('conversation.intro.examples')}>
+                  {EXAMPLES.map((example) => {
+                    const text = t(`conversation.examples.${area}.${example}`);
+                    return (
+                      <li key={example}>
+                        <button type="button" className={styles.example} disabled={limited} onClick={() => chooseExample(text)}>
+                          {text}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </div>
           ) : null}
           <ol className={styles.turns} aria-label={t('conversation.turns')}>
@@ -1883,7 +1908,7 @@ export function Conversation({
                     <p className={styles.failed}>
                       <span>{t(`conversation.${turn.failure}`)}</span>
                       {REFUSALS.has(turn.failure) ? null : (
-                        <button type="button" className={styles.retry} disabled={running || limited} onClick={() => void ask(turn.question, turn.kind, turn.key)}>
+                        <button type="button" className={styles.retry} disabled={running || limited} onClick={() => void ask(turn.question, drafts && turn.kind === 'question' ? 'auto' : turn.kind, turn.key)}>
                           {t('conversation.retry')}
                         </button>
                       )}
@@ -2043,7 +2068,7 @@ export function Conversation({
               );
             })}
           </ol>
-          <div className={styles.dock}>
+          <div ref={dock} className={styles.dock} data-dock="">
             {hasSources ? null : (
               <p className={styles.empty} data-testid="conversation-empty">
                 <span>{t('conversation.empty.noSources')}</span>
@@ -2057,22 +2082,6 @@ export function Conversation({
                 )}
               </p>
             )}
-            {drafts ? (
-              // Story 5.3 part A: ask a question or have the agent write a draft; each choice is a button pressed in words.
-              <div className={styles.modes} role="group" aria-label={t('conversation.mode.label')} data-testid="conversation-mode">
-                {(['question', 'draft'] as const).map((choice) => (
-                  <button
-                    key={choice}
-                    type="button"
-                    className={styles.modeChoice}
-                    aria-pressed={mode === choice}
-                    onClick={() => chooseMode(choice)}
-                  >
-                    {t(`conversation.mode.${choice}`)}
-                  </button>
-                ))}
-              </div>
-            ) : null}
             {use !== null && limited ? (
               // Story 9.3: at the limit the composer stays, disabled with its text kept; this says why and until when.
               <div className={styles.limit} id="conversation-limit" data-testid="conversation-limit">
@@ -2080,7 +2089,7 @@ export function Conversation({
                 <UsageMeter limit="questions" use={use} language={language} />
               </div>
             ) : null}
-            <form className={styles.composer} onSubmit={onSubmit}>
+            <form className={styles.composer} data-guide="composer" onSubmit={onSubmit}>
               <label className={styles.visuallyHidden} htmlFor="conversation-question">
                 {t('conversation.composer.label')}
               </label>
@@ -2090,7 +2099,7 @@ export function Conversation({
                 className={styles.field}
                 rows={lines}
                 value={draft}
-                placeholder={t(drafts && mode === 'draft' ? 'conversation.composer.draftPlaceholder' : 'conversation.composer.placeholder')}
+                placeholder={t(`conversation.composer.placeholders.${area}`)}
                 maxLength={4000}
                 disabled={limited}
                 aria-describedby={limited ? 'conversation-limit' : undefined}
@@ -2104,17 +2113,23 @@ export function Conversation({
                 <button
                   type="button"
                   className={styles.send}
-                  aria-label={t('conversation.stop')}
+                  aria-label={stopAsked ? t('conversation.stopping') : t('conversation.stop')}
+                  aria-busy={stopAsked || undefined}
+                  aria-disabled={stopAsked || undefined}
                   onClick={(event) => {
                     // A double-click on Send lands its second click here: only a single click stops.
-                    if (event.detail <= 1) {
+                    if (event.detail <= 1 && !stopAsked) {
                       stop();
                     }
                   }}
                 >
-                  <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24">
-                    <rect className={styles.stopGlyph} x="7" y="7" width="10" height="10" rx="1" />
-                  </svg>
+                  {stopAsked ? (
+                    <Spinner />
+                  ) : (
+                    <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="24" height="24">
+                      <rect className={styles.stopGlyph} x="7" y="7" width="10" height="10" rx="1" />
+                    </svg>
+                  )}
                 </button>
               ) : (
                 <button type="submit" className={styles.send} aria-label={t('conversation.composer.send')} disabled={limited}>

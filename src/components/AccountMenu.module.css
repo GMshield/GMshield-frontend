@@ -58,12 +58,17 @@
   z-index: 30;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
-  width: min(23rem, calc(100vw - 2 * var(--space-4)));
+  gap: var(--space-3);
+  width: min(21rem, calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100dvh - var(--height-bar) - var(--space-4));
   padding: var(--space-4);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-field-border) transparent;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   background-color: var(--color-popover);
+  box-shadow: var(--shadow-popover);
   color: var(--color-text);
 }
 
@@ -77,7 +82,7 @@
   flex-direction: column;
   gap: var(--space-1);
   margin: 0;
-  padding-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -97,14 +102,138 @@
   overflow-wrap: anywhere;
 }
 
-/* The way out, under a rule, across the panel's width. */
-.accountLink {
+/*
+ * A labelled group of the menu (chat sidebar, 2026-12-10): "Biblioteca", then "Conta". A small capital label names it,
+ * its rows follow, and a rule separates it from the group before, so the menu reads as three parts and not one list.
+ */
+.group {
   display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
   margin: 0;
 }
 
-.accountLink > a {
+.group + .group {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border);
+}
+
+.groupTitle {
+  margin: 0;
+  padding: 0 var(--space-1) var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0;
+  list-style: none;
+}
+
+/* A row that leads to a page: an icon, then the name; the current page is marked as in the sidebar. */
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--space-touch-target);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--color-text);
+  font-size: var(--font-body-size);
+  font-weight: var(--font-nav-weight);
+  line-height: var(--font-nav-line-height);
+  text-decoration: none;
+  transition: background-color var(--motion-fade) ease-out;
+}
+
+.itemName {
+  display: flex;
   flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* A row that opens something over the page ("Adicionar Arquivo"): a button that looks as the links do. */
+.itemButton {
+  width: 100%;
+  border: 0;
+  background-color: transparent;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.item:hover {
+  background-color: var(--color-hover);
+}
+
+.item[aria-current='page'] {
+  background-color: var(--color-surface-active);
+  font-weight: var(--font-label-weight);
+}
+
+.item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  top: var(--space-3);
+  bottom: var(--space-3);
+  left: 0;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background-color: var(--color-indicator);
+}
+
+/* The theme and the language, under the account's rows. */
+.preferences {
+  padding: var(--space-2) var(--space-1) 0;
+}
+
+/*
+ * The menu's rows (modernization pass, 2026-12-10): "Conta", "Administração" and "Sair" read as the rows of a menu, an
+ * icon then the name from the left, with no edge until the pointer or the keyboard is on one. They were outlined
+ * buttons across the panel, which made a list of places look like a stack of actions.
+ */
+.accountLink {
+  display: flex;
+  margin: 0 calc(-1 * var(--space-2));
+}
+
+.accountLink + .accountLink {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.accountLink > a,
+.accountLink > button,
+.signOut > button {
+  flex: 1;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding: 0 var(--space-3);
+  border-color: transparent;
+  background-color: transparent;
+  font-size: var(--font-body-size);
+  font-weight: var(--font-nav-weight);
+}
+
+/* A row for a phone only: what the bar shows as a button of its own on a wider window. */
+.phoneOnly {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .phoneOnly {
+    display: flex;
+  }
 }
 
 /* F15: why an administrator signed in with a password sees no "Administração" link. */
@@ -117,11 +246,7 @@
 
 .signOut {
   display: flex;
-  margin: 0;
-  padding-top: var(--space-4);
+  margin: 0 calc(-1 * var(--space-2));
+  padding-top: var(--space-2);
   border-top: 1px solid var(--color-border);
-}
-
-.signOut > button {
-  flex: 1;
 }

@@ -1,0 +1,162 @@
+/*
+ * The terms of use and the privacy notice over a form: the title, the date and the tabs at the top, the text in the one
+ * area that scrolls, and the buttons at the bottom, always in view. The page behind stays where it was.
+ */
+.dialog {
+  width: min(720px, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  height: min(760px, calc(100dvh - 2 * var(--space-8)));
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-dialog);
+  background-color: var(--color-popover);
+  box-shadow: var(--shadow-dialog);
+  color: var(--color-text);
+}
+
+.dialog[open] {
+  animation: rise var(--motion-slide) ease-out;
+}
+
+.dialog::backdrop {
+  background-color: var(--color-dim);
+}
+
+/* While it is open the page behind does not scroll: one thing scrolls at a time. */
+:root:has(.dialog[open]) {
+  overflow: hidden;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}
+
+.frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  height: 100%;
+}
+
+.head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-6) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--font-title-size);
+  font-weight: var(--font-title-weight);
+  line-height: var(--font-title-line-height);
+}
+
+/* The way out at the top right, where a dialog's close is looked for: a 44px target around a 20px cross. */
+.close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--space-touch-target);
+  height: var(--space-touch-target);
+  margin: calc(-1 * var(--space-2)) calc(-1 * var(--space-2)) 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.close:hover {
+  background-color: var(--color-hover);
+}
+
+.version {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
+}
+
+/* The tabs sit on the head's bottom edge; the chosen one is underlined in the text colour. */
+.tabs {
+  display: flex;
+  gap: var(--space-6);
+  margin-top: var(--space-2);
+}
+
+.tab {
+  min-height: var(--space-touch-target);
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  cursor: pointer;
+}
+
+.tab:hover {
+  color: var(--color-text);
+}
+
+.tab[aria-selected='true'] {
+  border-bottom-color: var(--color-text);
+  color: var(--color-text);
+}
+
+.body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-6);
+}
+
+/* The last section's paragraph keeps no margin under it, so the text ends where its room does. */
+.body li:last-child p {
+  margin-bottom: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 767px) {
+  .head {
+    padding: var(--space-4) var(--space-4) 0;
+  }
+
+  .body {
+    padding: var(--space-4);
+  }
+
+  .actions {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  /* On a phone both buttons share the width, the way on at the right. */
+  .actions > * {
+    flex: 1 1 0;
+  }
+}

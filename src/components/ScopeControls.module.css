@@ -1,18 +1,227 @@
 /*
- * A campaign's scope controls (Story 3.6): the tier switches one under the other, the materials of each tier that is on indented
- * under it behind a quiet rule, and the lines that answer a press above them all, where they are seen at once.
+ * A campaign's scope panel (Story 3.6, redesigned 2026-12-07): what the next answer will use in a sentence, then a
+ * section per tier and one for model knowledge, each behind a quiet rule, and at the bottom the bar that counts the
+ * unsaved changes and saves them. In the context bar's dialog the body is the one thing that scrolls, between the
+ * dialog's title and the bar; in the campaign page's scope tab the page scrolls and the bar stays at the window's
+ * bottom while the panel is in view. The materials inside are paged, with no scroll area of their own.
  */
 .controls {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+
+.inDialog {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/*
+ * The containing block of what is positioned inside (the pagers' hidden text): without it that text is placed against
+ * the dialog, which then has more to scroll than its body, and a focus scrolls the whole dialog, title and all.
+ */
+.inDialog .body {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4) var(--space-6);
+}
+
+.sentence {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--font-body-size);
+  line-height: var(--font-body-line-height);
+}
+
+/* Nothing on: the warning colour on its words and its edge, never the colour alone (the sentence says it). */
+.nothing {
+  border-color: var(--color-warning);
+  color: var(--color-warning);
+  font-weight: var(--font-label-weight);
+}
+
+.sections,
+.materialList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sections {
+  gap: var(--space-4);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.section:first-child {
+  padding-top: 0;
+  border-top: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: var(--font-label-weight);
+}
+
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-4);
+  padding: 0 var(--space-2);
+}
+
+.description,
+.count,
+.note,
+.example {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
+}
+
+.count {
+  color: var(--color-text);
+  font-weight: var(--font-label-weight);
+  white-space: nowrap;
+}
+
+.note,
+.example {
+  padding: 0 var(--space-2);
+}
+
+.example {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-2);
+}
+
+.materials {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  margin-left: var(--space-4);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-border);
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2) var(--space-3);
+}
+
+.filter {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.filterLabel {
+  font-size: var(--font-label-size);
+  font-weight: var(--font-label-weight);
+  line-height: var(--font-label-line-height);
+}
+
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The date and the place sit under the name, indented as the name is, so two of one name differ at a glance. */
+.meta {
+  margin: calc(-1 * var(--space-1)) 0 var(--space-1);
+  padding: 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-meta-size);
+  font-weight: var(--font-meta-weight);
+  line-height: var(--font-meta-line-height);
+  overflow-wrap: anywhere;
+}
+
+/* The bar: what answers a press on the left, the way out and "Salvar" on the right. */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+/*
+ * In the scope tab, while there are unsaved changes, the bar stays at the window's bottom as long as the panel is in
+ * view, on the opaque popover colour, so "Salvar" is never out of reach.
+ */
+.controls:not(.inDialog) .bar[data-unsaved='true'] {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-popover);
+}
+
+.inDialog .bar {
+  flex: none;
+  margin-top: 0;
+  padding: var(--space-4) var(--space-6);
+}
+
+.lines {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .status,
-.error {
+.error,
+.asking {
   margin: 0;
-  padding: 0 var(--space-2);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
 }
 
 .status {
@@ -28,44 +237,38 @@
   font-weight: var(--font-label-weight);
 }
 
-.tiers,
-.materialList {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tiers {
-  gap: var(--space-1);
-}
-
-.tier {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+.asking {
+  color: var(--color-text);
   font-weight: var(--font-label-weight);
 }
 
-.materials {
+.actions {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin-left: var(--space-4);
-  padding-left: var(--space-2);
-  border-left: 1px solid var(--color-border);
-  font-weight: normal;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-left: auto;
 }
 
-.empty {
-  margin: 0;
-  margin-left: var(--space-4);
-  color: var(--color-text-muted);
-  font-size: var(--font-label-size);
-  font-weight: normal;
-  line-height: var(--font-label-line-height);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
-  border-left: 1px solid var(--color-border);
-}
+@media (max-width: 767px) {
+  .inDialog .body {
+    padding: var(--space-4);
+  }
 
+  .inDialog .bar {
+    padding: var(--space-3) var(--space-4);
+  }
+
+  .materials {
+    margin-left: var(--space-2);
+  }
+
+  /* On a phone the bar's buttons share the width, "Salvar" at the right. */
+  .actions {
+    flex: 1 1 100%;
+  }
+
+  .actions > * {
+    flex: 1 1 0;
+  }
+}

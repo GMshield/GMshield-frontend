@@ -1,8 +1,8 @@
 import { EmptyState, PageHeader, Tabs } from '@/components/PageHeader';
 import { ItemList } from '@/components/ItemList';
 import { Notice } from '@/components/Notice';
-import { PillButton } from '@/components/PillButton';
 import { PillLink } from '@/components/PillLink';
+import { SubmitButton } from '@/components/SubmitButton';
 import { errorText, translator } from '@/messages';
 import { currentPreferences, currentViews } from '@/preferences';
 import { pageParam } from '@/paging';
@@ -56,7 +56,7 @@ export default async function CampaignsPage({
         actions={
           <>
             <form action={openSampleLibraryAction}>
-              <PillButton type="submit">{t('campaigns.openSample')}</PillButton>
+              <SubmitButton>{t('campaigns.openSample')}</SubmitButton>
             </form>
             <PillLink href="/campaigns/new" solid>
               {t('campaigns.new')}

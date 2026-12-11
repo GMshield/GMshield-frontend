@@ -38,7 +38,7 @@ export async function firstRunGuide(token: string, language: Language) {
   return (
     <FirstRunGuide
       texts={firstRunTexts(t)}
-      system={system === undefined ? null : { id: system.id, done: t('firstRun.system.done', { name: system.name }) }}
+      system={system === undefined ? null : { done: t('firstRun.system.done', { name: system.name }) }}
       campaignDone={campaign === undefined ? null : t('firstRun.campaign.done', { name: campaign.name })}
       material={
         material === undefined
@@ -80,22 +80,18 @@ function firstRunTexts(t: Translate): FirstRunTexts {
     system: {
       title: t('firstRun.system.title'),
       lead: t('firstRun.system.lead'),
-      name: t('firstRun.system.name'),
-      suggested: t('firstRun.system.suggested'),
-      submit: t('firstRun.system.submit'),
+      show: t('firstRun.system.show'),
     },
     campaign: {
       title: t('firstRun.campaign.title'),
       lead: t('firstRun.campaign.lead'),
-      name: t('firstRun.campaign.name'),
-      suggested: t('firstRun.campaign.suggested'),
-      submit: t('firstRun.campaign.submit'),
+      show: t('firstRun.campaign.show'),
       locked: t('firstRun.campaign.locked'),
     },
     material: {
       title: t('firstRun.material.title'),
       lead: t('firstRun.material.lead'),
-      add: t('firstRun.material.add'),
+      show: t('firstRun.material.show'),
       locked: t('firstRun.material.locked'),
     },
     finished: {

@@ -1,27 +1,22 @@
 'use client';
 
-import { useActionState, useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useRef, type ReactNode, type Ref } from 'react';
 import { useFormStatus } from 'react-dom';
 
-import {
-  createFirstCampaignAction,
-  createFirstSystemAction,
-  finishFirstRunAction,
-  openSampleFromFirstRunAction,
-  reopenFirstRunAction,
-  skipFirstRunAction,
-} from '@/app/(signed-in)/first-run-actions';
-import type { FirstRunNameState } from '@/app/(signed-in)/first-run-state';
+import { finishFirstRunAction, openSampleFromFirstRunAction, reopenFirstRunAction, skipFirstRunAction } from '@/app/(signed-in)/first-run-actions';
 
 import styles from './FirstRunGuide.module.css';
+import { useGuides } from './guides/GuideProvider';
+import { GUIDE_RETURNED_KEY, type GuideId } from './guides/guides';
 import { NamedIcon } from './Icons';
 import { MaterialRefresher } from './MaterialRefresher';
 import { PageHeader, PageSubtitle } from './PageHeader';
 import { PillButton, type PillVariant } from './PillButton';
 import { PillLink } from './PillLink';
-import fields from './SystemForm.module.css';
 import { MOVING_STATES, type MaterialState } from './uploads/types';
-import { useOptionalUploads } from './uploads/UploadsProvider';
+
+/** Where a guide started from this page comes back to when it is finished: this page, with its step checked. */
+const HOME = '/questions';
 
 /** Every text of the guidance, in the interface's language (the server translates). */
 export type FirstRunTexts = {
@@ -35,16 +30,10 @@ export type FirstRunTexts = {
   readonly stepNumbers: readonly [string, string, string];
   /** "Feito", after a done step's number. */
   readonly doneMark: string;
-  readonly system: { readonly title: string; readonly lead: string; readonly name: string; readonly suggested: string; readonly submit: string };
-  readonly campaign: {
-    readonly title: string;
-    readonly lead: string;
-    readonly name: string;
-    readonly suggested: string;
-    readonly submit: string;
-    readonly locked: string;
-  };
-  readonly material: { readonly title: string; readonly lead: string; readonly add: string; readonly locked: string };
+  /** Each step: its title, what it is for, and "Mostrar como" (the button that starts its interactive guide). */
+  readonly system: { readonly title: string; readonly lead: string; readonly show: string };
+  readonly campaign: { readonly title: string; readonly lead: string; readonly show: string; readonly locked: string };
+  readonly material: { readonly title: string; readonly lead: string; readonly show: string; readonly locked: string };
   readonly finished: { readonly title: string; readonly ask: string };
 };
 
@@ -60,7 +49,7 @@ export type FirstRunClosing = {
 export type FirstRunGuideProps = {
   readonly texts: FirstRunTexts;
   /** Step 1 done: the newest system of the account's own (not the sample's), and its sentence ("Sistema «x» criado."). */
-  readonly system: { readonly id: string; readonly done: string } | null;
+  readonly system: { readonly done: string } | null;
   /** Step 2 done: the sentence naming the account's own newest campaign; null while there is none. */
   readonly campaignDone: string | null;
   /**
@@ -75,36 +64,48 @@ export type FirstRunGuideProps = {
 /**
  * The first-run guidance (Story 10.5), in the main column of a conversation screen while the account's first run is
  * `open`. The header holds "Abrir a biblioteca de exemplo" and "Pular"; under it, three steps in order: create a
- * system, create a campaign of it, add a material. What is done comes from the account's data, so a system created on
- * the Systems page counts too; a done step says so with the item's name. A step is enabled once the one before it is
- * done; the active step's action is the screen's one solid pill. Steps 1 and 2 are name forms with the suggested name
- * kept or changed; a refusal shows under the field, and once one is created focus moves to the next step's control.
- * Step 3 opens the guided upload, which refreshes the page once the file is sent; a file that failed leaves it open and
- * says so. With the three done, a closing card follows the material's state (being read, to review, ready), and "Fazer
- * a primeira pergunta" ends the guidance.
+ * system, create a campaign of it, add a material. What is done comes from the account's data, so a step is checked
+ * however it was done; a done step says so with the item's name. A step is enabled once the one before it is done; the
+ * active step's action is the screen's one solid button.
+ *
+ * Modernization pass (2026-12-10): a step no longer does its task in place (a name form on this page). Its button
+ * starts the step's interactive guide, which takes the GM to the real screens and points at each control in turn
+ * ("Sistemas" in the menu, "Novo sistema", the form), so the task is learned where it lives and can be done again
+ * without help. A guide that is finished comes back to this page, where its step is now checked and focus moves to the
+ * next step's button. A file that failed leaves step 3 open and says so. With the three done, a closing card follows
+ * the material's state (being read, to review, ready), and "Fazer a primeira pergunta" ends the guidance and starts the
+ * guide to asking a question.
  */
 export function FirstRunGuide({ texts, system, campaignDone, material, materialFailed }: FirstRunGuideProps) {
   const campaignOpen = system !== null;
   const materialOpen = campaignOpen && campaignDone !== null;
   const finished = materialOpen && material !== null;
   const finishedId = useId();
-  const campaignName = useRef<HTMLInputElement>(null);
-  const addMaterial = useRef<HTMLButtonElement>(null);
+  const { start } = useGuides();
+  const showCampaign = useRef<HTMLButtonElement>(null);
+  const showMaterial = useRef<HTMLButtonElement>(null);
   const closing = useRef<HTMLElement>(null);
-  // What was done when the page last rendered: only a step done since moves focus, never the page's first load. The
+  // What was done when the page last rendered: only a step done since moves focus, never an ordinary first load. The
   // furthest step done since wins: the closing card's first control (the review link, or "Fazer a primeira pergunta"),
-  // else step 3's button, else step 2's field (step 3's button when steps 1 and 2 came at once).
-  const before = useRef({ system: campaignOpen, campaign: materialOpen, material: finished });
+  // else step 3's button, else step 2's. A guide that has just come back here (it left a mark for this one page change)
+  // counts as a step done since, whichever it was: the page opens with focus on what comes next.
+  const before = useRef<{ readonly system: boolean; readonly campaign: boolean; readonly material: boolean } | null>(null);
   useEffect(() => {
-    const was = before.current;
+    let was = before.current;
     before.current = { system: campaignOpen, campaign: materialOpen, material: finished };
+    if (was === null) {
+      if (!returnedFromGuide()) {
+        return;
+      }
+      was = { system: false, campaign: false, material: false };
+    }
     let target: HTMLElement | null | undefined = null;
     if (finished && !was.material) {
       target = closing.current?.querySelector<HTMLElement>('a[href], button');
     } else if (materialOpen && !was.campaign) {
-      target = addMaterial.current;
+      target = showMaterial.current;
     } else if (campaignOpen && !was.system) {
-      target = campaignName.current ?? addMaterial.current;
+      target = showCampaign.current ?? showMaterial.current;
     }
     target?.focus();
   }, [campaignOpen, materialOpen, finished]);
@@ -128,27 +129,16 @@ export function FirstRunGuide({ texts, system, campaignDone, material, materialF
       <ol className={styles.steps} aria-label={texts.steps}>
         <Step number={1} label={texts.stepNumbers[0]} title={texts.system.title} doneMark={texts.doneMark} done={system?.done ?? null}>
           <p className={styles.muted}>{texts.system.lead}</p>
-          <NameForm label={texts.system.name} suggested={texts.system.suggested} submit={texts.system.submit} action={createFirstSystemAction} />
+          <ShowGuide guide="system" label={texts.system.show} />
         </Step>
         <Step number={2} label={texts.stepNumbers[1]} title={texts.campaign.title} doneMark={texts.doneMark} done={campaignDone}>
           <p className={styles.muted}>{texts.campaign.lead}</p>
-          {system === null ? (
-            <p className={styles.muted}>{texts.campaign.locked}</p>
-          ) : (
-            <NameForm
-              label={texts.campaign.name}
-              suggested={texts.campaign.suggested}
-              submit={texts.campaign.submit}
-              action={createFirstCampaignAction}
-              systemId={system.id}
-              inputRef={campaignName}
-            />
-          )}
+          {campaignOpen ? <ShowGuide guide="campaign" label={texts.campaign.show} ref={showCampaign} /> : <p className={styles.muted}>{texts.campaign.locked}</p>}
         </Step>
         <Step number={3} label={texts.stepNumbers[2]} title={texts.material.title} doneMark={texts.doneMark} done={material?.done ?? null}>
           <p className={styles.muted}>{texts.material.lead}</p>
           {materialOpen && materialFailed !== null ? <p className={styles.failed}>{materialFailed}</p> : null}
-          {materialOpen ? <AddMaterial label={texts.material.add} buttonRef={addMaterial} /> : <p className={styles.muted}>{texts.material.locked}</p>}
+          {materialOpen ? <ShowGuide guide="material" label={texts.material.show} ref={showMaterial} /> : <p className={styles.muted}>{texts.material.locked}</p>}
         </Step>
       </ol>
       {finished ? (
@@ -164,7 +154,8 @@ export function FirstRunGuide({ texts, system, campaignDone, material, materialF
             </p>
           ))}
           {material?.closing.review == null ? null : <PillLink href={material.closing.review.href}>{material.closing.review.label}</PillLink>}
-          <form action={finishFirstRunAction}>
+          {/* The press also starts the guide to asking; the action then opens the new conversation it begins on. */}
+          <form action={finishFirstRunAction} onSubmit={() => start('ask', 'first')}>
             <Submit variant="solid">{texts.finished.ask}</Submit>
           </form>
         </section>
@@ -174,6 +165,27 @@ export function FirstRunGuide({ texts, system, campaignDone, material, materialF
 }
 
 /** One step: its number (a check once done), its title, and either its content or the sentence that it is done. */
+/** Whether a finished guide has just sent the browser back here; read once, then forgotten. */
+function returnedFromGuide(): boolean {
+  try {
+    const returned = sessionStorage.getItem(GUIDE_RETURNED_KEY) !== null;
+    sessionStorage.removeItem(GUIDE_RETURNED_KEY);
+    return returned;
+  } catch {
+    return false;
+  }
+}
+
+/** "Mostrar como…": starts the interactive guide of a step, which comes back to this page when it is finished. */
+function ShowGuide({ guide, label, ref }: { readonly guide: GuideId; readonly label: string; readonly ref?: Ref<HTMLButtonElement> }) {
+  const { start } = useGuides();
+  return (
+    <PillButton ref={ref} variant="solid" onClick={() => start(guide, 'first', HOME)}>
+      {label}
+    </PillButton>
+  );
+}
+
 function Step({
   number,
   label,
@@ -209,71 +221,6 @@ function Submit({ variant, children }: { readonly variant: PillVariant; readonly
   return (
     <PillButton type="submit" variant={variant} pending={pending} disabled={pending}>
       {children}
-    </PillButton>
-  );
-}
-
-/**
- * Steps 1 and 2: the name, starting from the suggested one, and "Criar" (the screen's one solid pill while its step is
- * the active one). Keyed by the answer's count, the field starts again from what the action answered.
- */
-function NameForm({
-  label,
-  suggested,
-  submit,
-  action,
-  systemId,
-  inputRef,
-}: {
-  readonly label: string;
-  readonly suggested: string;
-  readonly submit: string;
-  readonly action: (previous: FirstRunNameState, form: FormData) => Promise<FirstRunNameState>;
-  readonly systemId?: string;
-  readonly inputRef?: Ref<HTMLInputElement>;
-}) {
-  const [state, formAction, pending] = useActionState(action, { name: suggested, error: null, serial: 0 });
-  const base = useId();
-  const invalid = state.error !== null;
-  return (
-    <form action={formAction} className={styles.form} noValidate>
-      {systemId === undefined ? null : <input type="hidden" name="systemId" value={systemId} />}
-      <div className={fields.field}>
-        <label htmlFor={`${base}-name`} className={fields.label}>
-          {label}
-        </label>
-        {/* No maxLength: the backend counts code points after trimming, and its field problem decides. */}
-        <input
-          key={state.serial}
-          ref={inputRef}
-          id={`${base}-name`}
-          name="name"
-          className={fields.input}
-          aria-required="true"
-          autoComplete="off"
-          defaultValue={state.name}
-          aria-invalid={invalid}
-          aria-describedby={invalid ? `${base}-error` : undefined}
-        />
-        {invalid ? (
-          <p id={`${base}-error`} role="alert" className={fields.error}>
-            {state.error}
-          </p>
-        ) : null}
-      </div>
-      <PillButton type="submit" variant="solid" disabled={pending} pending={pending}>
-        {submit}
-      </PillButton>
-    </form>
-  );
-}
-
-/** Step 3: "Adicionar um material" opens the guided upload, as the sidebar's "Adicionar Arquivo" does. */
-function AddMaterial({ label, buttonRef }: { readonly label: string; readonly buttonRef?: Ref<HTMLButtonElement> }) {
-  const uploads = useOptionalUploads();
-  return (
-    <PillButton ref={buttonRef} variant="solid" aria-haspopup="dialog" disabled={uploads === null} onClick={() => uploads?.openUpload()}>
-      {label}
     </PillButton>
   );
 }

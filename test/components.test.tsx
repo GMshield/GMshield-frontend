@@ -330,11 +330,10 @@ describe('PreferencesForm', () => {
     const language = screen.getByRole('group', { name: 'Idioma' });
     const themes = within(theme).getAllByRole('button') as HTMLButtonElement[];
     expect(themes.map((button) => [button.name, button.value, button.type])).toEqual([
-      ['theme', 'illustrated', 'submit'],
       ['theme', 'dark', 'submit'],
       ['theme', 'light', 'submit'],
     ]);
-    expect(themes.map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    expect(themes.map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     // Each theme has an icon beside its name; the name alone names the button.
     expect(themes.every((button) => button.querySelector('svg[aria-hidden="true"]') !== null)).toBe(true);
     expect(within(language).getByRole('button', { name: 'Português (Brasil)' }).getAttribute('aria-pressed')).toBe('true');
@@ -347,13 +346,15 @@ describe('PreferencesForm', () => {
   });
 
   it('labels everything in English', () => {
-    render(<PreferencesForm theme="illustrated" language="en" />);
+    render(<PreferencesForm theme="light" language="en" />);
     expect(screen.getByRole('form', { name: 'Preferences' })).toBeTruthy();
-    expect(within(screen.getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Illustrated' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(screen.getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Light' }).getAttribute('aria-pressed')).toBe('true');
+    // The illustrated theme is gone (modernization pass, 2026-12-10).
+    expect(screen.queryByRole('button', { name: 'Illustrated' })).toBeNull();
     expect(screen.getByRole('group', { name: 'Language' })).toBeTruthy();
     cleanup();
     // At the top of the sign-in screen: the same groups, side by side.
-    render(<PreferencesForm theme="illustrated" language="en" layout="inline" />);
+    render(<PreferencesForm theme="light" language="en" layout="inline" />);
     expect(screen.getByRole('form', { name: 'Preferences' }).dataset.layout).toBe('inline');
     expect(screen.getByRole('group', { name: 'Theme' })).toBeTruthy();
   });
@@ -361,7 +362,7 @@ describe('PreferencesForm', () => {
   it('a press posts that one choice to the Server Action, which sets its cookie and leaves the other alone', async () => {
     const user = userEvent.setup();
     setCalls.length = 0;
-    render(<PreferencesForm theme="illustrated" language="pt-BR" />);
+    render(<PreferencesForm theme="dark" language="pt-BR" />);
     await user.click(screen.getByRole('button', { name: 'Claro' }));
     await vi.waitFor(() => expect(setCalls).toHaveLength(1));
     expect(setCalls.map(({ name, value }) => [name, value])).toEqual([['__Host-gmshield-theme', 'light']]);
@@ -374,15 +375,28 @@ describe('PreferencesForm', () => {
   });
 });
 
+/** The texts the forms' dialog shows; the real ones are rendered on the server (`legalTextsFor`). */
+const LEGAL = { terms: <p>Texto dos termos.</p>, privacy: <p>Texto do aviso.</p> };
+
+/** The names of both texts in the box's sentence: links to their pages that open the dialog instead. */
+function expectTermsLinks() {
+  for (const [name, href] of [
+    ['termos de uso', '/terms'],
+    ['aviso de privacidade', '/privacy'],
+  ] as const) {
+    const link = screen.getByRole('link', { name });
+    expect([link.getAttribute('href'), link.getAttribute('aria-haspopup')]).toEqual([href, 'dialog']);
+  }
+}
+
 describe('UsernameForm', () => {
-  it('labels its fields, links both texts, and has one solid pill', async () => {
+  it('labels its fields, opens both texts from the box, and has one solid pill', async () => {
     const { UsernameForm } = await import('@/components/UsernameForm');
     const action = vi.fn(async () => ({ username: '', termsAccepted: false, termsVersion: '2026-12-03', error: null, field: null }));
-    const { container } = render(<UsernameForm language="pt-BR" action={action} />);
+    const { container } = render(<UsernameForm language="pt-BR" action={action} legal={LEGAL} />);
     expect(screen.getByLabelText('Nome de usuário')).toHaveProperty('name', 'username');
     expect(screen.getByRole('checkbox', { name: 'Li e aceito os termos de uso e o aviso de privacidade.' })).toHaveProperty('value', 'accepted');
-    expect(screen.getByRole('link', { name: 'Ler os termos de uso' }).getAttribute('href')).toBe('/terms');
-    expect(screen.getByRole('link', { name: 'Ler o aviso de privacidade' }).getAttribute('href')).toBe('/privacy');
+    expectTermsLinks();
     expect(screen.getByRole('button', { name: 'Criar conta' }).dataset.variant).toBe('solid');
     expect(screen.queryByRole('alert')).toBeNull();
     expectNoStyleAttribute(container);
@@ -395,7 +409,7 @@ describe('UsernameForm', () => {
       .fn()
       .mockResolvedValueOnce({ username: 'Mestre', termsAccepted: true, termsVersion: '2026-12-03', error: 'Este nome de usuário já está em uso.', field: 'username' })
       .mockResolvedValueOnce({ username: 'Outro', termsAccepted: false, termsVersion: '2026-12-03', error: 'Aceite os termos.', field: 'terms' });
-    render(<UsernameForm language="pt-BR" action={action} />);
+    render(<UsernameForm language="pt-BR" action={action} legal={LEGAL} />);
     await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Criar conta' }));
@@ -421,13 +435,100 @@ describe('UsernameForm', () => {
   });
 });
 
+describe('TermsConsent and its dialog (the terms in a dialog over the form)', () => {
+  it('names the box with the whole sentence, as before the dialog', async () => {
+    const { TermsConsent } = await import('@/components/TermsConsent');
+    const text = (await import('@/messages')).messagesFor('pt-BR');
+    for (const language of ['pt-BR', 'en'] as const) {
+      const consent = (await import('@/messages')).messagesFor(language).legal.consent;
+      const filled = consent.sentence.replace('{terms}', consent.terms).replace('{privacy}', consent.privacy);
+      expect(filled).toBe((await import('@/messages')).messagesFor(language).signUp.terms);
+      expect(filled).toBe((await import('@/messages')).messagesFor(language).username.terms);
+    }
+    const { container } = render(<TermsConsent language="pt-BR" legal={LEGAL} version={TERMS_VERSION} defaultChecked={false} invalid={false} />);
+    expect(screen.getByRole('checkbox', { name: text.signUp.terms })).toHaveProperty('name', 'terms');
+    expectTermsLinks();
+    expect(container.querySelector('dialog')?.hasAttribute('open')).toBe(false);
+    expectNoStyleAttribute(container);
+  });
+
+  it('opens the text pressed, moves between the tabs, and closes on Esc without ticking, focus back on the link', async () => {
+    const { TermsConsent } = await import('@/components/TermsConsent');
+    const user = userEvent.setup();
+    const { container } = render(<TermsConsent language="pt-BR" legal={LEGAL} version="2027-01-01" defaultChecked={false} invalid={false} />);
+    const dialog = container.querySelector('dialog')!;
+    const link = screen.getByRole('link', { name: 'aviso de privacidade' });
+    await user.click(link);
+    expect(dialog.hasAttribute('open')).toBe(true);
+    const inDialog = within(dialog);
+    expect(inDialog.getByRole('heading', { level: 2 }).textContent).toBe('Termos de uso e aviso de privacidade');
+    expect(inDialog.getByText('Versão de 1 de janeiro de 2027.')).toBeTruthy();
+    expect(inDialog.getByRole('tab', { name: 'Aviso de privacidade' }).getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(inDialog.getByRole('tab', { name: 'Aviso de privacidade' }));
+    expect(inDialog.getByRole('tabpanel').textContent).toBe('Texto do aviso.');
+    await user.keyboard('{ArrowLeft}');
+    expect(inDialog.getByRole('tab', { name: 'Termos de uso' }).getAttribute('aria-selected')).toBe('true');
+    expect(inDialog.getByRole('tabpanel').textContent).toBe('Texto dos termos.');
+    await user.keyboard('{End}');
+    expect(inDialog.getByRole('tabpanel').textContent).toBe('Texto do aviso.');
+    await user.click(inDialog.getByRole('tab', { name: 'Termos de uso' }));
+    expect(inDialog.getByRole('tabpanel').textContent).toBe('Texto dos termos.');
+    await user.keyboard('{Escape}');
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
+    expect(document.activeElement).toBe(link);
+  });
+
+  it('"Li e aceito" ticks the box and closes; "Fechar", the cross and a press around the dialog close it', async () => {
+    const { TermsConsent } = await import('@/components/TermsConsent');
+    const user = userEvent.setup();
+    const { container } = render(<TermsConsent language="pt-BR" legal={LEGAL} version={TERMS_VERSION} defaultChecked={false} invalid={false} />);
+    const dialog = container.querySelector('dialog')!;
+    const box = screen.getByRole('checkbox') as HTMLInputElement;
+    for (const close of [
+      () => user.click(within(dialog).getAllByRole('button', { name: 'Fechar' }).at(-1)!),
+      () => user.click(within(dialog).getAllByRole('button', { name: 'Fechar' })[0]!),
+      () => user.click(dialog),
+    ]) {
+      await user.click(screen.getByRole('link', { name: 'termos de uso' }));
+      expect(dialog.hasAttribute('open')).toBe(true);
+      await user.click(within(dialog).getByRole('tabpanel'));
+      expect(dialog.hasAttribute('open')).toBe(true);
+      await close();
+      expect(dialog.hasAttribute('open')).toBe(false);
+      expect(box.checked).toBe(false);
+    }
+    await user.click(screen.getByRole('link', { name: 'termos de uso' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Li e aceito' }));
+    expect(dialog.hasAttribute('open')).toBe(false);
+    expect(box.checked).toBe(true);
+  });
+
+  it('keeps the link when the press asks for a new tab', async () => {
+    const { TermsConsent } = await import('@/components/TermsConsent');
+    const user = userEvent.setup();
+    const { container } = render(<TermsConsent language="pt-BR" legal={LEGAL} version={TERMS_VERSION} defaultChecked={false} invalid={false} />);
+    const link = screen.getByRole('link', { name: 'termos de uso' });
+    let followed = false;
+    link.addEventListener('click', (event) => {
+      followed = !event.defaultPrevented;
+      event.preventDefault();
+    });
+    await user.keyboard('{Control>}');
+    await user.click(link);
+    await user.keyboard('{/Control}');
+    expect(followed).toBe(true);
+    expect([link.getAttribute('target'), container.querySelector('dialog')?.hasAttribute('open')]).toEqual(['_blank', false]);
+  });
+});
+
 describe('the version of the terms in the forms (Story 10.2)', () => {
   it.each(['UsernameForm', 'SignUpForm'] as const)('%s sends the version it showed, and after an outdated one the current one, unticked', async (name) => {
     const Form = name === 'UsernameForm' ? (await import('@/components/UsernameForm')).UsernameForm : (await import('@/components/SignUpForm')).SignUpForm;
     const user = userEvent.setup();
     const outdated = { username: 'Mestre', email: 'ana@example.test', termsAccepted: false, termsVersion: '2027-01-01', error: 'Mudaram.', field: 'terms' as const };
     const action = vi.fn().mockResolvedValue(outdated);
-    render(<Form language="pt-BR" action={action} />);
+    render(<Form language="pt-BR" action={action} legal={LEGAL} />);
     await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Criar conta' }));
@@ -441,20 +542,19 @@ describe('the version of the terms in the forms (Story 10.2)', () => {
     expect((action.mock.calls[1]![1] as FormData).get('termsVersion')).toBe('2027-01-01');
   });
 
-  it('AcceptTermsForm shows the date it sends, the links and the box, and after an outdated version the new date', async () => {
+  it('AcceptTermsForm shows the date it sends and the box that opens both texts, and after an outdated version the new date', async () => {
     const { AcceptTermsForm } = await import('@/components/AcceptTermsForm');
     const user = userEvent.setup();
     const action = vi.fn().mockResolvedValue({ termsAccepted: false, termsVersion: '2027-01-01', error: 'Mudaram.', field: 'terms' });
-    const { container } = render(<AcceptTermsForm language="pt-BR" next="/files" action={action} />);
-    expect(screen.getByText('Versão de 3 de dezembro de 2026.')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Ler os termos de uso' }).getAttribute('href')).toBe('/terms');
-    expect(screen.getByRole('link', { name: 'Ler o aviso de privacidade' }).getAttribute('href')).toBe('/privacy');
+    const { container } = render(<AcceptTermsForm language="pt-BR" next="/files" action={action} legal={LEGAL} />);
+    expect(screen.getAllByText('Versão de 3 de dezembro de 2026.').filter((line) => line.closest('dialog') === null)).toHaveLength(1);
+    expectTermsLinks();
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Aceitar e continuar' }));
     const alert = await screen.findByRole('alert');
     expect(screen.getByRole('checkbox').getAttribute('aria-describedby')).toBe(alert.id);
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false);
-    expect(screen.getByText('Versão de 1 de janeiro de 2027.')).toBeTruthy();
+    expect(screen.getAllByText('Versão de 1 de janeiro de 2027.').filter((line) => line.closest('dialog') === null)).toHaveLength(1);
     const sent = action.mock.calls[0]![1] as FormData;
     expect([sent.get('next'), sent.get('termsVersion'), sent.get('terms')]).toEqual(['/files', TERMS_VERSION, 'accepted']);
     expectNoStyleAttribute(container);
@@ -462,10 +562,10 @@ describe('the version of the terms in the forms (Story 10.2)', () => {
 });
 
 describe('SignUpForm (Story 8.1)', () => {
-  it('labels its fields, gives the rules as hints, links both texts, and has one solid pill', async () => {
+  it('labels its fields, gives the rules as hints, opens both texts from the box, and has one solid pill', async () => {
     const { SignUpForm } = await import('@/components/SignUpForm');
     const action = vi.fn(async () => ({ username: '', email: '', termsAccepted: false, termsVersion: '2026-12-03', error: null, field: null }));
-    const { container } = render(<SignUpForm language="pt-BR" action={action} />);
+    const { container } = render(<SignUpForm language="pt-BR" action={action} legal={LEGAL} />);
     const username = screen.getByLabelText('Nome de usuário') as HTMLInputElement;
     expect(username.name).toBe('username');
     expect(username.getAttribute('autocomplete')).toBe('username');
@@ -476,8 +576,7 @@ describe('SignUpForm (Story 8.1)', () => {
     expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
     expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
     expect(screen.getByRole('checkbox', { name: 'Li e aceito os termos de uso e o aviso de privacidade.' })).toHaveProperty('value', 'accepted');
-    expect(screen.getByRole('link', { name: 'Ler os termos de uso' }).getAttribute('href')).toBe('/terms');
-    expect(screen.getByRole('link', { name: 'Ler o aviso de privacidade' }).getAttribute('href')).toBe('/privacy');
+    expectTermsLinks();
     expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
       'Criar conta',
     ]);
@@ -492,7 +591,7 @@ describe('SignUpForm (Story 8.1)', () => {
       .fn()
       .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, termsVersion: '2026-12-03', error: 'Esta senha aparece em vazamentos conhecidos. Escolha outra.', field: 'password' })
       .mockResolvedValueOnce({ username: 'Mestre', email: 'ana@example.test', termsAccepted: true, termsVersion: '2026-12-03', error: 'O servidor não respondeu.', field: null });
-    render(<SignUpForm language="pt-BR" action={action} />);
+    render(<SignUpForm language="pt-BR" action={action} legal={LEGAL} />);
     await user.type(screen.getByLabelText('Nome de usuário'), 'Mestre');
     await user.type(screen.getByLabelText('E-mail'), 'ana@example.test');
     await user.type(screen.getByLabelText('Senha'), 'qwerty123456');

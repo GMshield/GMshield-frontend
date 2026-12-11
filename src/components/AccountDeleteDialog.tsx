@@ -8,7 +8,7 @@ import { translator, type Language, type Translate } from '@/messages';
 
 import styles from './AccountDeleteCard.module.css';
 import { ConfirmationDialog } from './ConfirmationDialog';
-import { PillButton } from './PillButton';
+import { SubmitButton } from './SubmitButton';
 
 /** What goes with the account, as the backend counted it (`GET /api/v1/account/deletion`, contract 1.77.0). */
 export type AccountDeletionCounts = {
@@ -78,6 +78,7 @@ export function AccountDeleteDialog({ counts, language, deleteAction, startActio
       confirmLabel={t('account.delete.confirm')}
       language={language}
       confirmDisabled={pending || state.reauthenticate}
+      confirmPending={pending}
       confirmDescribedBy={state.error === null ? undefined : alertId}
       onConfirm={() => startTransition(() => dispatch())}
       onCancel={() => {
@@ -96,9 +97,7 @@ export function AccountDeleteDialog({ counts, language, deleteAction, startActio
           </p>
           {state.reauthenticate ? (
             <form action={startAction} className={styles.again}>
-              <PillButton type="submit" data-account-reauthenticate="">
-                {t('account.delete.signInAgain')}
-              </PillButton>
+              <SubmitButton data-account-reauthenticate="">{t('account.delete.signInAgain')}</SubmitButton>
             </form>
           ) : null}
         </div>

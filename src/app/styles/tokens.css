@@ -1,8 +1,8 @@
 /*
  * GMshield design tokens, from DESIGN.md (docs/_bmad-output/planning-artifacts/ux-designs/).
  *
- * - Primitives (`--dark-canvas`, `--light-text`, ...) carry the sampled values, named as in DESIGN.md.
- * - Each theme maps them to the same roles (`--color-<role>`) under `:root[data-theme=...]`.
+ * - Primitives (`--dark-canvas`, `--light-text`, ...) carry the values, named as in DESIGN.md.
+ * - Each of the two themes (dark, light) maps them to the same roles (`--color-<role>`) under `:root[data-theme=...]`.
  *   Components use roles only, never a primitive or a hex value.
  * - The server renders `<html data-theme>` from the theme cookie (src/preferences.ts).
  *
@@ -10,63 +10,54 @@
  */
 
 :root {
-  /* Dark theme primitives */
-  --dark-canvas: #121212;
-  --dark-surface: #1e1e1e;
-  --dark-surface-active: #333333;
-  --dark-popover: #262626;
-  --dark-field: #272727;
-  --dark-control: #2c2c2c;
-  --dark-border: #3a3a3a;
-  --dark-outline: #8c8c8c;
-  --dark-text: #ffffff;
-  --dark-text-muted: #b5b5b5;
-  --dark-rule: #ffffff;
-  --dark-chip: #ffffff;
-  --dark-chip-icon: #121212;
+  /* Dark theme primitives (modernization pass, 2026-12-10: a cool neutral scale, an off-white text) */
+  --dark-canvas: #0f0f11;
+  --dark-surface: #18181b;
+  --dark-surface-active: #2c2c31;
+  --dark-popover: #1f1f23;
+  --dark-field: #131316;
+  --dark-control: #232327;
+  --dark-border: #2e2e33;
+  --dark-outline: #7c7c86;
+  --dark-control-edge: #6c6c75;
+  --dark-text: #fafafa;
+  --dark-text-muted: #adadb5;
+  --dark-rule: #fafafa;
+  --dark-chip: #fafafa;
+  --dark-chip-icon: #0f0f11;
   --dark-accent: #f2a33a;
   --dark-danger: #ff8a80;
   --dark-warning: #ffc857;
   --dark-success: #7bd88f;
 
-  /* Light theme primitives */
-  --light-canvas: #fafafa;
-  --light-surface: #f0f0f0;
-  --light-surface-active: #dcdcdc;
+  /* Light theme primitives (modernization pass, 2026-12-10: white surfaces on a light grey page) */
+  --light-canvas: #f6f6f7;
+  --light-surface: #ffffff;
+  --light-surface-active: #e9e9ec;
   --light-popover: #ffffff;
   --light-field: #ffffff;
-  --light-border: #d0d0d0;
-  --light-field-border: #6b6b6b;
-  --light-control: #4d4d4d;
-  --light-text: #000000;
-  --light-text-muted: #4d4d4d;
-  --light-rule: #4d4d4d;
-  --light-chip: #4d4d4d;
+  --light-border: #dedee3;
+  --light-field-border: #6f6f78;
+  --light-control-edge: #8a8a93;
+  --light-control: #ffffff;
+  --light-text: #111113;
+  --light-text-muted: #52525b;
+  --light-rule: #52525b;
+  --light-chip: #52525b;
   --light-chip-icon: #ffffff;
-  --light-accent: #8a4b00;
+  --light-accent: #a84f08;
   --light-danger: #b3261e;
   --light-warning: #7a5200;
   --light-success: #1b6e3c;
 
-  /* Illustrated theme primitives: surfaces are translucent, the hex is the colour before opacity */
-  --illustrated-scrim: #1a0a05;
-  --illustrated-surface: #060404;
-  --illustrated-popover: #1c1412;
-  --illustrated-field: #3d3634;
-  --illustrated-outline: #c9c2be;
-  --illustrated-text: #ffffff;
-  --illustrated-text-muted: #d0d0d0;
-  --illustrated-rule: #ffffff;
-  --illustrated-chip: #ffffff;
-  --illustrated-chip-icon: #121212;
-  --illustrated-accent: #f2a33a;
-  --illustrated-danger: #ff9087;
-  --illustrated-warning: #ffc857;
-  --illustrated-success: #7bd88f;
+  /* What a floating layer's shadow is made of: black in the dark theme, the light theme's text colour in the light one. */
+  --dark-shade: #000000;
+  --light-shade: #111113;
 
   /* Landing page (Story 10.1): the same in every theme */
   --landing-canvas: #1a1a1a;
   --landing-text: #ffffff;
+  --landing-text-muted: #c4c4cc;
   --landing-cta-solid: #ffffff;
   --landing-cta-solid-text: #121212;
 
@@ -119,20 +110,24 @@
   --space-5: 20px;
   --space-6: 24px;
   --space-8: 32px;
+  --space-10: 40px;
   --space-12: 48px;
   --space-16: 64px;
+  --space-24: 96px;
   --space-touch-target: 44px;
 
   /* Radii */
   --radius-sm: 8px;
-  --radius-field: 12px;
-  --radius-md: 16px;
+  --radius-control: 10px;
+  --radius-field: 10px;
+  --radius-md: 14px;
+  --radius-dialog: 16px;
   --radius-panel: 40px;
   --radius-hero: 80px;
   --radius-full: 9999px;
 
   /* Widths */
-  --width-sidebar: 296px;
+  --width-sidebar: 272px;
   --width-panel: 340px;
   --width-source-view: 560px;
   --width-upload-dialog: 560px;
@@ -148,6 +143,15 @@
   /* Motion: globals.css sets it to 0ms under prefers-reduced-motion */
   --motion-slide: 200ms;
   --motion-fade: 120ms;
+
+  /* Layers, lowest first: the bar that stays above the page, the files in progress, floating layers, a guide's steps,
+     toasts, the progress line. */
+  --layer-bar: 10;
+  --layer-activity: 12;
+  --layer-popover: 30;
+  --layer-tour: 60;
+  --layer-toast: 70;
+  --layer-progress: 80;
 }
 
 :root[data-theme='dark'] {
@@ -158,7 +162,7 @@
   --color-field: var(--dark-field);
   --color-field-border: var(--dark-outline);
   --color-control: var(--dark-control);
-  --color-control-border: var(--dark-outline);
+  --color-control-border: var(--dark-control-edge);
   --color-text: var(--dark-text);
   --color-text-muted: var(--dark-text-muted);
   --color-rule: var(--dark-rule);
@@ -175,9 +179,7 @@
   --color-solid: var(--dark-text);
   --color-on-solid: var(--dark-canvas);
   --color-on-status: var(--dark-canvas);
-  --color-scrim: transparent;
   --color-dim: color-mix(in srgb, var(--dark-canvas) 60%, transparent);
-  --glass-blur: none;
   /* The usability pass (2026-11-21): quiet separators, a floating surface, hover and pressed overlays, tinted status. */
   --color-border: var(--dark-border);
   --color-popover: var(--dark-popover);
@@ -186,6 +188,17 @@
   --color-danger-soft: color-mix(in srgb, var(--dark-danger) 16%, transparent);
   --color-warning-soft: color-mix(in srgb, var(--dark-warning) 16%, transparent);
   --color-success-soft: color-mix(in srgb, var(--dark-success) 16%, transparent);
+  /* The modernization pass (2026-12-10): the accent as the mark of what is current (the line beside a sidebar entry,
+     under a tab, along the top while a page loads) and as a tint behind what is chosen, the placeholder of content on
+     its way, and the shadow under a floating layer (a menu, a dialog, a toast). */
+  --color-indicator: var(--dark-accent);
+  --color-accent-soft: color-mix(in srgb, var(--dark-accent) 16%, transparent);
+  --color-skeleton: color-mix(in srgb, var(--dark-text) 9%, transparent);
+  --color-shade: color-mix(in srgb, var(--dark-shade) 55%, transparent);
+  --shadow-popover: 0 12px 32px -8px var(--color-shade), 0 2px 6px -2px var(--color-shade);
+  --shadow-dialog: 0 24px 64px -12px var(--color-shade), 0 4px 12px -4px var(--color-shade);
+  /* Around what a guide's step points at: everything else on the screen, dimmed as under a dialog. */
+  --shadow-spotlight: 0 0 0 200vmax var(--color-dim);
   /* The landing page (Story 10.1) looks the same in every theme. */
   --color-landing-canvas: var(--landing-canvas);
   --color-landing-text: var(--landing-text);
@@ -193,6 +206,10 @@
   --color-landing-cta-solid-text: var(--landing-cta-solid-text);
   --color-landing-accent: var(--dark-accent);
   --color-landing-glass: color-mix(in srgb, var(--landing-text) 10%, transparent);
+  /* The landing refactor (2026-12-10): a quieter text for paragraphs, a quiet edge and a card's tone. */
+  --color-landing-text-muted: var(--landing-text-muted);
+  --color-landing-border: color-mix(in srgb, var(--landing-text) 20%, transparent);
+  --color-landing-panel: color-mix(in srgb, var(--landing-text) 5%, transparent);
 }
 
 :root[data-theme='light'] {
@@ -202,8 +219,8 @@
   --color-surface-active: var(--light-surface-active);
   --color-field: var(--light-field);
   --color-field-border: var(--light-field-border);
-  --color-control: var(--light-popover);
-  --color-control-border: var(--light-field-border);
+  --color-control: var(--light-control);
+  --color-control-border: var(--light-control-edge);
   --color-text: var(--light-text);
   --color-text-muted: var(--light-text-muted);
   --color-rule: var(--light-rule);
@@ -220,9 +237,7 @@
   --color-solid: var(--light-text);
   --color-on-solid: var(--light-canvas);
   --color-on-status: var(--light-canvas);
-  --color-scrim: transparent;
   --color-dim: color-mix(in srgb, var(--light-canvas) 60%, transparent);
-  --glass-blur: none;
   /* The usability pass (2026-11-21): quiet separators, a floating surface, hover and pressed overlays, tinted status. */
   --color-border: var(--light-border);
   --color-popover: var(--light-popover);
@@ -231,6 +246,17 @@
   --color-danger-soft: color-mix(in srgb, var(--light-danger) 10%, transparent);
   --color-warning-soft: color-mix(in srgb, var(--light-warning) 12%, transparent);
   --color-success-soft: color-mix(in srgb, var(--light-success) 10%, transparent);
+  /* The modernization pass (2026-12-10): the accent as the mark of what is current (the line beside a sidebar entry,
+     under a tab, along the top while a page loads) and as a tint behind what is chosen, the placeholder of content on
+     its way, and the shadow under a floating layer (a menu, a dialog, a toast). */
+  --color-indicator: var(--light-accent);
+  --color-accent-soft: color-mix(in srgb, var(--light-accent) 16%, transparent);
+  --color-skeleton: color-mix(in srgb, var(--light-text) 9%, transparent);
+  --color-shade: color-mix(in srgb, var(--light-shade) 14%, transparent);
+  --shadow-popover: 0 12px 32px -8px var(--color-shade), 0 2px 6px -2px var(--color-shade);
+  --shadow-dialog: 0 24px 64px -12px var(--color-shade), 0 4px 12px -4px var(--color-shade);
+  /* Around what a guide's step points at: everything else on the screen, dimmed as under a dialog. */
+  --shadow-spotlight: 0 0 0 200vmax var(--color-dim);
   /* The landing page (Story 10.1) looks the same in every theme. */
   --color-landing-canvas: var(--landing-canvas);
   --color-landing-text: var(--landing-text);
@@ -238,65 +264,8 @@
   --color-landing-cta-solid-text: var(--landing-cta-solid-text);
   --color-landing-accent: var(--dark-accent);
   --color-landing-glass: color-mix(in srgb, var(--landing-text) 10%, transparent);
-}
-
-/*
- * The scrim is uniform over the whole backdrop. Its strength is set by the brightest pixel of the
- * backdrop (test/contrast.test.ts), so every crop at every width keeps text at 4.5:1 or better.
- * The brightest pixel of backdrop.webp is near white (#fffee0). Story 2.5 raised the scrim from 72%
- * to 78% so that accent-coloured text (citation superscripts, the reference numbers) keeps 4.82:1 over
- * it; the text and the secondary text are higher than before.
- */
-:root[data-theme='illustrated'] {
-  color-scheme: dark;
-  --color-canvas: var(--illustrated-scrim);
-  --color-surface: color-mix(in srgb, var(--illustrated-surface) 85%, transparent);
-  --color-surface-active: color-mix(in srgb, var(--illustrated-text) 16%, transparent);
-  --color-field: color-mix(in srgb, var(--illustrated-field) 80%, transparent);
-  --color-field-border: var(--illustrated-outline);
-  --color-control: color-mix(in srgb, var(--illustrated-field) 80%, transparent);
-  --color-control-border: var(--illustrated-outline);
-  --color-text: var(--illustrated-text);
-  --color-text-muted: var(--illustrated-text-muted);
-  --color-rule: var(--illustrated-rule);
-  --color-chip: var(--illustrated-chip);
-  --color-chip-icon: var(--illustrated-chip-icon);
-  --color-accent: var(--illustrated-accent);
-  /* Story 2.7: the translucent accent mark under a cited passage in the source view. */
-  --color-passage-mark: color-mix(in srgb, var(--illustrated-accent) 30%, transparent);
-  --color-passage-mark-edge: var(--paper-mark-edge);
-  --color-page-selection: color-mix(in srgb, var(--paper-selection) 30%, transparent);
-  --color-danger: var(--illustrated-danger);
-  --color-warning: var(--illustrated-warning);
-  --color-success: var(--illustrated-success);
-  --color-solid: var(--illustrated-text);
-  --color-on-solid: var(--illustrated-scrim);
-  --color-on-status: var(--illustrated-scrim);
-  --color-scrim: color-mix(in srgb, var(--illustrated-scrim) 78%, transparent);
-  --color-dim: color-mix(in srgb, var(--illustrated-scrim) 60%, transparent);
-  --glass-blur: blur(16px);
-  --font-answer-weight: 600;
-  /* The usability pass (2026-11-21): quiet separators, a floating surface, hover and pressed overlays, tinted status. */
-  --color-border: color-mix(in srgb, var(--illustrated-text) 22%, transparent);
-  --color-popover: var(--illustrated-popover);
-  --color-hover: color-mix(in srgb, var(--illustrated-text) 10%, transparent);
-  --color-pressed: color-mix(in srgb, var(--illustrated-text) 18%, transparent);
-  --color-danger-soft: color-mix(in srgb, var(--illustrated-danger) 18%, transparent);
-  --color-warning-soft: color-mix(in srgb, var(--illustrated-warning) 18%, transparent);
-  --color-success-soft: color-mix(in srgb, var(--illustrated-success) 18%, transparent);
-  /* The landing page (Story 10.1) looks the same in every theme. */
-  --color-landing-canvas: var(--landing-canvas);
-  --color-landing-text: var(--landing-text);
-  --color-landing-cta-solid: var(--landing-cta-solid);
-  --color-landing-cta-solid-text: var(--landing-cta-solid-text);
-  --color-landing-accent: var(--dark-accent);
-  --color-landing-glass: color-mix(in srgb, var(--landing-text) 10%, transparent);
-}
-
-/* Without a backdrop blur, the illustration shows through the glass in full detail: more opacity. */
-@supports not (backdrop-filter: blur(1px)) {
-  :root[data-theme='illustrated'] {
-    --color-surface: color-mix(in srgb, var(--illustrated-surface) 92%, transparent);
-    --glass-blur: none;
-  }
+  /* The landing refactor (2026-12-10): a quieter text for paragraphs, a quiet edge and a card's tone. */
+  --color-landing-text-muted: var(--landing-text-muted);
+  --color-landing-border: color-mix(in srgb, var(--landing-text) 20%, transparent);
+  --color-landing-panel: color-mix(in srgb, var(--landing-text) 5%, transparent);
 }

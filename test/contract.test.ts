@@ -26,6 +26,9 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Dice (2026-12-10): it sends rolls of any die from d2 to d1000, which the backend keeps from 1.94.0.
+    // Chat sidebar (2026-12-10): it lists and starts conversations of the `stories` area, understood from 1.93.0.
+    // The scope panel (2026-12-07): it reads each scope material's `addedAt` and `place`, added in 1.92.0.
     // F15: it reads whether an administrator does not administer because the session was not signed in with Google
     // (`Me.administrationNeedsGoogle`), and `Me.administrator` is true only in a session signed in with Google, from 1.91.0.
     // Story 10.5: it reads the first-run guidance's state (`Me.firstRun`) and stores it (`firstRun` in `PATCH
@@ -138,9 +141,12 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.91.0');
-    expect(meetsMinimum('1.91.0')).toBe(true);
-    expect(meetsMinimum('1.91.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.94.0');
+    expect(meetsMinimum('1.94.0')).toBe(true);
+    expect(meetsMinimum('1.94.1')).toBe(true);
+    expect(meetsMinimum('1.93.0')).toBe(false);
+    expect(meetsMinimum('1.92.0')).toBe(false);
+    expect(meetsMinimum('1.91.0')).toBe(false);
     expect(meetsMinimum('1.90.0')).toBe(false);
     expect(meetsMinimum('1.89.0')).toBe(false);
     expect(meetsMinimum('1.88.0')).toBe(false);

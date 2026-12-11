@@ -10,11 +10,11 @@
   "landing": {
     "nav": {
       "label": "Navegação principal",
-      "home": "Início",
-      "campaigns": "Minhas Campanhas",
+      "features": "O que faz",
+      "assistants": "Assistentes",
       "how": "Como funciona",
-      "contact": "Contato",
       "about": "Sobre",
+      "contact": "Contato",
       "signIn": "Login",
       "signUp": "Criar Conta",
       "open": "Abrir o GMshield"
@@ -22,12 +22,66 @@
     "hero": {
       "tagline": "Mais tempo para se divertir, menos tempo pesquisando as regras.",
       "title": "O seu assistente para mesas de RPG.",
-      "start": "Começar"
+      "lead": "Pergunte aos seus livros e prepare a mesa com assistentes de criação. Cada resposta mostra a página de onde veio.",
+      "start": "Começar",
+      "how": "Ver como funciona"
     },
-    "intro": {
-      "title": "Simplificando a pesquisa de regras, magias e equipamentos",
-      "text": "Pesquisando através de livros de regra ou cenários que forem disponibilizados por você, nossa IA realiza pesquisas para você de regras e funcionamentos para não precisar perder seu tempo e a imersão dos jogadores procurando-as em livro.",
-      "how": "Como Funciona?"
+    "features": {
+      "eyebrow": "Consultas",
+      "title": "Respostas que mostram de onde vieram",
+      "text": "Pergunte como falaria com outro mestre. O GMshield procura nos livros e cenários que você enviou e responde com a fonte ao lado.",
+      "points": {
+        "cited": "Cada resposta cita o arquivo e a página.",
+        "page": "A página citada abre ao lado da resposta, com o trecho marcado.",
+        "silent": "Quando os seus livros não falam do assunto, ele diz isso em vez de inventar."
+      }
+    },
+    "preview": {
+      "caption": "Exemplo ilustrativo",
+      "area": "Consultas",
+      "question": "Como funciona o descanso longo?",
+      "answerOne": "Um descanso longo dura oito horas e recupera todos os pontos de vida.",
+      "answerTwo": "Nesta mesa, ele também remove um nível de exaustão.",
+      "sources": "Fontes",
+      "sourceOne": {
+        "tier": "Sistema",
+        "name": "Livro de Regras.pdf, p. 186"
+      },
+      "sourceTwo": {
+        "tier": "Campanha",
+        "name": "Regras da casa.md, p. 2"
+      }
+    },
+    "assistants": {
+      "eyebrow": "Criação",
+      "title": "Assistentes para preparar a mesa",
+      "text": "Peça o que precisa em uma conversa. Não há modo a escolher: uma pergunta recebe uma resposta, e um pedido de criação recebe um rascunho nas mecânicas do seu sistema, que você revisa e salva na campanha.",
+      "items": {
+        "rules": {
+          "title": "Regras",
+          "text": "Veja o que as fontes já dizem antes de escrever uma regra da casa, e verifique conflitos e equilíbrio."
+        },
+        "stories": {
+          "title": "Histórias",
+          "text": "Prepare a sessão em seis passos, do problema aos lugares e eventos."
+        },
+        "character-creation": {
+          "title": "Personagens",
+          "text": "Personagens, classes, habilidades e perícias nas mecânicas do sistema."
+        },
+        "monsters": {
+          "title": "Monstros",
+          "text": "Criaturas à altura do grupo, a partir do que os seus livros trazem."
+        },
+        "encounters": {
+          "title": "Encontros",
+          "text": "Encontros montados com as criaturas e as regras das suas fontes."
+        },
+        "artifacts": {
+          "title": "Artefatos da campanha",
+          "text": "Um rascunho salvo vira um artefato da campanha, com versões, e as respostas seguintes passam a citá-lo."
+        }
+      }
     },
     "how": {
       "title": "Como funciona",
@@ -40,13 +94,34 @@
         "text": "Escolha quais livros valem na sua mesa."
       },
       "ask": {
-        "title": "Pergunte",
-        "text": "O GMshield responde com base nos seus livros e mostra a página de onde tirou cada resposta."
+        "title": "Pergunte ou crie",
+        "text": "O GMshield responde com base nos seus livros, mostra a página de cada resposta e escreve rascunhos para a sua campanha."
       }
+    },
+    "yours": {
+      "title": "Os seus livros continuam seus",
+      "items": {
+        "private": {
+          "title": "Só você vê",
+          "text": "Os arquivos que você envia ficam na sua biblioteca. Nenhum outro usuário os vê."
+        },
+        "grounded": {
+          "title": "Só o que está nas suas fontes",
+          "text": "Por padrão, ele responde só com os materiais que você envia, e diz quando eles não falam do assunto."
+        },
+        "control": {
+          "title": "Você decide o que fica",
+          "text": "Exporte os seus dados ou exclua a conta quando quiser, na página Minha conta."
+        }
+      }
+    },
+    "cta": {
+      "title": "Prepare a próxima sessão com o GMshield",
+      "text": "Crie a conta, envie um livro e faça a primeira pergunta."
     },
     "about": {
       "title": "Sobre",
-      "text": "O GMshield foi feito por um mestre, para mestres. Por padrão, ele responde só com os materiais que você envia, e diz quando eles não falam do assunto."
+      "text": "O GMshield foi feito por um mestre, para mestres: para que as dúvidas de regra e a preparação tomem menos tempo da mesa."
     },
     "contact": {
       "title": "Contato",
@@ -64,8 +139,6 @@
     "signOut": "Sair",
     "openMenu": "Abrir menu",
     "closeMenu": "Fechar menu",
-    "navigation": "Navegação principal",
-    "currentCampaign": "Campanha atual",
     "noCampaign": "Nenhuma campanha",
     "context": "Sistema e campanha",
     "switchCampaign": "Trocar de campanha",
@@ -80,11 +153,16 @@
       "systems": "Sistemas",
       "characters": "Personagens",
       "files": "Meus Arquivos",
-      "addFile": "Adicionar Arquivo"
+      "addFile": "Adicionar Arquivo",
+      "stories": "Criação de Histórias",
+      "character-creation": "Criação de Personagens",
+      "monsters": "Criação de Monstros",
+      "encounters": "Criação de Encontros"
     },
     "account": "Conta de {username}",
-    "accountMenu": "Conta e preferências",
-    "accountPage": "Conta",
+    "accountMenu": "Perfil, biblioteca e preferências",
+    "tools": "Guias, itens salvos, avisos e conta",
+    "accountPage": "Minha conta",
     "administration": "Administração",
     "administrationNeedsGoogle": "Para administrar, entre com o Google.",
     "signedInLabel": "Conectado como",
@@ -107,7 +185,23 @@
       "placeholder": "Buscar nas fontes",
       "open": "Buscar nas fontes"
     },
-    "sampleMark": "Exemplo"
+    "sampleMark": "Exemplo",
+    "chatTypes": "Tipos de conversa",
+    "recent": "Recentes",
+    "noRecent": "Nenhuma conversa ainda.",
+    "noRecentCampaign": "Crie ou escolha uma campanha para conversar.",
+    "allChats": "Ver todas ({count})",
+    "library": "Biblioteca",
+    "accountGroup": "Conta",
+    "libraryNav": "Seções da biblioteca",
+    "shortEntries": {
+      "rules": "Regras",
+      "stories": "Histórias",
+      "character-creation": "Personagens",
+      "monsters": "Monstros",
+      "encounters": "Encontros"
+    },
+    "creation": "Criação"
   },
   "placeholder": {
     "questions": "Aqui você vai fazer perguntas sobre os seus livros e ler as respostas com as fontes.",
@@ -328,7 +422,51 @@
       "materials": "Materiais: {tier}",
       "pages": "Páginas dos materiais: {tier}",
       "noMaterials": "Nenhum material pronto.",
-      "stale": "O escopo foi alterado em outro lugar. Os interruptores agora mostram o escopo atual: faça sua alteração de novo."
+      "stale": "O escopo foi alterado em outro lugar. Os interruptores agora mostram o escopo atual: faça sua alteração de novo.",
+      "saved": "Escopo salvo. Vale a partir da próxima pergunta.",
+      "countOne": "{on} de {total} ligado",
+      "countOther": "{on} de {total} ligados",
+      "campaignInfo": "Os materiais colocados nesta campanha.",
+      "systemInfo": "Os materiais do sistema de jogo desta campanha.",
+      "otherInfo": "Seus outros materiais: de outros sistemas e de outras campanhas, arquivadas inclusive.",
+      "campaignTip": "Arquivos que você colocou nesta campanha, como notas de sessão e regras da casa. Quando as fontes discordam, a versão da campanha vem primeiro.",
+      "systemTip": "Livros de regras e outros arquivos do sistema de jogo da campanha, comuns a todas as campanhas desse sistema.",
+      "otherTip": "Todo o resto da sua biblioteca. Começa desligado, para que regras de outra mesa não entrem nas respostas desta campanha.",
+      "modelInfo": "Deixa o modelo responder com o próprio conhecimento onde suas fontes não dizem nada.",
+      "modelTip": "As respostas podem então incluir texto sem fontes, marcado com o rótulo do modelo.",
+      "modelExample": "Esse texto não tem referência de fonte e leva este rótulo:",
+      "about": "Sobre: {name}",
+      "tierOff": "Desligado: as respostas não usam estes materiais.",
+      "allOn": "Ligar todos",
+      "allOff": "Desligar todos",
+      "foundOnOne": "Ligar o 1 encontrado",
+      "foundOnOther": "Ligar os {count} encontrados",
+      "foundOffOne": "Desligar o 1 encontrado",
+      "foundOffOther": "Desligar os {count} encontrados",
+      "filter": "Procurar um material",
+      "filterOf": "Procurar um material: {tier}",
+      "noMatch": "Nenhum material corresponde a «{query}».",
+      "added": "Adicionado em {date}",
+      "placeCampaign": "Campanha {name}",
+      "placeSystem": "Sistema {name}",
+      "sentenceTiers": "A próxima resposta vai procurar em {tiers}.",
+      "sentenceTierOne": "{tier} ({on} de {total} material)",
+      "sentenceTierOther": "{tier} ({on} de {total} materiais)",
+      "sentenceNoTier": "A próxima resposta não vai procurar em nenhum dos seus materiais.",
+      "sentenceModelOn": "O conhecimento do modelo está ligado: ele pode acrescentar texto sem fontes, sob o seu rótulo.",
+      "sentenceModelOff": "O conhecimento do modelo está desligado: tudo o que uma resposta diz vem de uma fonte.",
+      "nothing": "Nada está ligado: as respostas não vão encontrar nada. Ligue uma camada ou o conhecimento do modelo.",
+      "unsavedOne": "1 alteração não salva",
+      "unsavedOther": "{count} alterações não salvas",
+      "save": "Salvar",
+      "discard": "Descartar alterações",
+      "cancel": "Cancelar",
+      "close": "Fechar",
+      "leaveOne": "Descartar 1 alteração não salva? «Descartar e fechar» a descarta.",
+      "leaveOther": "Descartar {count} alterações não salvas? «Descartar e fechar» as descarta.",
+      "keepEditing": "Continuar editando",
+      "discardClose": "Descartar e fechar",
+      "closeDialog": "Fechar o escopo"
     },
     "openSample": "Abrir a biblioteca de exemplo"
   },
@@ -583,7 +721,8 @@
       "title": "Dados",
       "formula": "Fórmula",
       "roll": "Rolar",
-      "invalid": "Use o formato 2d6+3.",
+      "hint": "Some, subtraia ou multiplique dados e números, como {example}. Vale qualquer dado, de d2 a d1000.",
+      "invalid": "Não foi possível ler esta fórmula. Some, subtraia ou multiplique dados e números, como {example}, com dados de d2 a d1000 e até 100 dados.",
       "sentence": "{formula}: {dice}, total {total}",
       "die": "Rolar um dado",
       "label": "Rótulo",
@@ -603,7 +742,8 @@
       "clearFailed": "Não foi possível limpar as rolagens. Tente de novo.",
       "rollsOne": "1 rolagem",
       "rollsOther": "{count} rolagens",
-      "offline": "Sem conexão. As rolagens serão salvas quando ela voltar."
+      "offline": "Sem conexão. As rolagens serão salvas quando ela voltar.",
+      "clearWaiting": "Ainda há rolagens sendo enviadas. Tente limpar de novo em instantes."
     }
   },
   "items": {
@@ -642,7 +782,6 @@
     "title": "Preferências",
     "theme": "Tema",
     "themes": {
-      "illustrated": "Ilustrado",
       "dark": "Escuro",
       "light": "Claro"
     },
@@ -855,8 +994,6 @@
     "lead": "É assim que você aparece no GMshield. Use de 3 a 24 caracteres: letras de a a z, maiúsculas ou minúsculas, números, \"_\", \".\" e \"-\".",
     "label": "Nome de usuário",
     "terms": "Li e aceito os termos de uso e o aviso de privacidade.",
-    "readTerms": "Ler os termos de uso",
-    "readPrivacy": "Ler o aviso de privacidade",
     "submit": "Criar conta"
   },
   "signUp": {
@@ -868,8 +1005,6 @@
     "password": "Senha",
     "passwordHint": "De 12 a 128 caracteres. Senhas conhecidas de vazamentos não são aceitas.",
     "terms": "Li e aceito os termos de uso e o aviso de privacidade.",
-    "readTerms": "Ler os termos de uso",
-    "readPrivacy": "Ler o aviso de privacidade",
     "submit": "Criar conta",
     "or": "ou",
     "haveAccount": "Já tem uma conta?",
@@ -1132,6 +1267,16 @@
       "account": "Abrir Conta",
       "pending": "Para usar o resto do GMshield, leia e aceite a nova versão dos termos.",
       "back": "Ler e aceitar"
+    },
+    "consent": {
+      "sentence": "Li e aceito os {terms} e o {privacy}.",
+      "terms": "termos de uso",
+      "privacy": "aviso de privacidade"
+    },
+    "dialog": {
+      "title": "Termos de uso e aviso de privacidade",
+      "close": "Fechar",
+      "accept": "Li e aceito"
     }
   },
   "material": {
@@ -1430,7 +1575,11 @@
       "setInterrupted": "Envio interrompido: faltam {count} de {total} fotos.",
       "resumeSet": "Retomar as fotos",
       "resumeSetName": "Retomar as fotos de {name}",
-      "wrongImages": "Estas não são as fotos que faltam. Escolha {names}."
+      "wrongImages": "Estas não são as fotos que faltam. Escolha {names}.",
+      "countOne": "1 arquivo em andamento",
+      "countOther": "{count} arquivos em andamento",
+      "collapse": "Recolher os arquivos em andamento",
+      "expand": "Mostrar os arquivos em andamento"
     }
   },
   "pageView": {
@@ -1448,7 +1597,8 @@
     "zoom": "Zoom",
     "zoomIn": "Aumentar o zoom",
     "zoomOut": "Diminuir o zoom",
-    "zoomFit": "{percent}, ajustar a página"
+    "zoomFit": "{percent}, ajustar a página",
+    "fullScreenRefused": "O navegador não permitiu a tela cheia."
   },
   "conversation": {
     "turns": "Perguntas e respostas",
@@ -1460,14 +1610,15 @@
     "answer": "Resposta",
     "composer": {
       "label": "Sua pergunta",
-      "placeholder": "Pergunte sobre as regras da campanha",
-      "draftPlaceholder": "Descreva o que o agente deve escrever, ou uma ideia para expressar nas mecânicas do sistema",
-      "send": "Enviar"
-    },
-    "mode": {
-      "label": "Modo",
-      "question": "Perguntar",
-      "draft": "Criar rascunho"
+      "send": "Enviar",
+      "placeholders": {
+        "questions": "Pergunte, ou peça um conteúdo novo",
+        "rules": "Pergunte sobre as regras da campanha",
+        "stories": "Descreva a história, ou faça uma pergunta",
+        "character-creation": "Descreva o personagem, ou faça uma pergunta",
+        "monsters": "Descreva o monstro, ou faça uma pergunta",
+        "encounters": "Descreva o encontro, ou faça uma pergunta"
+      }
     },
     "draftLabel": "Rascunho",
     "searching": "Procurando nas fontes…",
@@ -1519,7 +1670,18 @@
       "text": "Pergunte sobre as regras da campanha. Cada resposta cita o arquivo e a página de onde veio.",
       "rulesTitle": "Que regra você quer criar?",
       "rulesText": "Veja primeiro o que as fontes já dizem. Cada resposta cita o arquivo e a página de onde veio.",
-      "examples": "Exemplos de perguntas"
+      "examples": "Exemplos de perguntas",
+      "storiesTitle": "Que história você quer preparar?",
+      "storiesText": "Prepare a sessão passo a passo, do problema aos lugares e eventos. Cada resposta cita o arquivo e a página de onde veio.",
+      "steps": "Passos da preparação",
+      "stepNumber": "Passo {number}",
+      "auto": "Não há modo a escolher: uma pergunta recebe uma resposta, e um pedido de criação recebe um rascunho que pode ser salvo na campanha.",
+      "charactersTitle": "Que personagem você quer criar?",
+      "charactersText": "Crie personagens, classes, habilidades e perícias nas mecânicas do sistema. Cada resposta cita o arquivo e a página de onde veio.",
+      "monstersTitle": "Que monstro você quer criar?",
+      "monstersText": "Descreva a criatura e o grupo que vai enfrentá-la: a ficha é escrita nas mecânicas do sistema. Cada resposta cita o arquivo e a página de onde veio.",
+      "encountersTitle": "Que encontro você quer preparar?",
+      "encountersText": "Descreva o grupo, o lugar e a dificuldade: o encontro é montado com as criaturas e as regras das fontes. Cada resposta cita o arquivo e a página de onde veio."
     },
     "examples": {
       "questions": {
@@ -1531,6 +1693,29 @@
         "one": "Que regras já existem sobre fabricar itens?",
         "two": "Como o sistema define a dificuldade de um teste?",
         "three": "Quais regras da casa esta campanha tem?"
+      },
+      "stories": {
+        "problem": "Que problema pode mover a próxima sessão desta campanha?",
+        "antagonist": "Quem pode ser o antagonista desse problema, e o que ele quer?",
+        "challenge": "Que desafio está à altura do grupo ao enfrentar esse antagonista?",
+        "world": "Como esse problema muda o mundo da campanha se ninguém agir?",
+        "paths": "Que caminhos os jogadores devem seguir, e o que encontram em cada um?",
+        "places": "Que lugares e eventos preciso preparar para esta sessão?"
+      },
+      "character-creation": {
+        "one": "Crie um personagem de nível 3 para esta campanha, com antecedente e equipamento.",
+        "two": "Crie uma classe nova inspirada em um caçador de relíquias.",
+        "three": "Que habilidades e perícias o sistema oferece a um personagem furtivo?"
+      },
+      "monsters": {
+        "one": "Crie um monstro para um grupo de quatro personagens de nível 5.",
+        "two": "Adapte uma criatura das fontes para ser o chefe de uma masmorra.",
+        "three": "Que criaturas das fontes vivem em pântanos?"
+      },
+      "encounters": {
+        "one": "Monte um encontro de dificuldade média para quatro personagens de nível 3.",
+        "two": "Crie um encontro em uma ponte estreita, com um perigo do ambiente.",
+        "three": "Como o sistema calcula a dificuldade de um encontro?"
       }
     },
     "rename": "Renomear",
@@ -1551,7 +1736,16 @@
       "reopened": "Cartão de salvamento aberto de novo."
     },
     "limitReached": "Você já fez todas as perguntas de hoje. Seu texto fica guardado aqui até você poder enviar de novo. Os horários são de Brasília.",
-    "questionsSuspended": "As perguntas estão suspensas no momento. Seu texto fica guardado aqui até você poder enviar de novo."
+    "questionsSuspended": "As perguntas estão suspensas no momento. Seu texto fica guardado aqui até você poder enviar de novo.",
+    "stopping": "Parando a resposta…",
+    "steps": {
+      "problem": "O problema",
+      "antagonist": "O antagonista",
+      "challenge": "O desafio",
+      "world": "O efeito no mundo",
+      "paths": "Os caminhos prováveis",
+      "places": "Lugares e eventos"
+    }
   },
   "feedback": {
     "systemCreated": "Sistema «{name}» criado.",
@@ -1615,7 +1809,9 @@
     "sampleOpened": "Biblioteca de exemplo aberta.",
     "firstRunSkipped": "Guia de início fechado. Ele pode ser aberto de novo em Conta.",
     "firstRunDone": "Guia de início concluído.",
-    "firstRunReopened": "Guia de início aberto."
+    "firstRunReopened": "Guia de início aberto.",
+    "accountConfirmed": "Conta confirmada. Boas-vindas ao GMshield.",
+    "passwordChanged": "Senha alterada. Você entrou na sua conta."
   },
   "notifications": {
     "title": "Notificações",
@@ -1756,7 +1952,16 @@
       "artifactRowShared": "{name}, {type}, compartilhado",
       "artifactRowBoth": "{name}, {type}, substitui um registro, compartilhado",
       "confirm": "Excluir conversa"
-    }
+    },
+    "history": "Todas as conversas",
+    "listStories": "Conversas de Criação de Histórias",
+    "emptyStories": "Nenhuma conversa ainda. Comece uma para preparar uma história da campanha.",
+    "listCharacterCreation": "Conversas de Criação de Personagens",
+    "emptyCharacterCreation": "Nenhuma conversa ainda. Comece uma para criar um personagem, uma classe ou uma habilidade.",
+    "listMonsters": "Conversas de Criação de Monstros",
+    "emptyMonsters": "Nenhuma conversa ainda. Comece uma para criar um monstro da campanha.",
+    "listEncounters": "Conversas de Criação de Encontros",
+    "emptyEncounters": "Nenhuma conversa ainda. Comece uma para preparar um encontro da campanha."
   },
   "saved": {
     "title": "Itens salvos",
@@ -2098,7 +2303,7 @@
   },
   "firstRun": {
     "title": "Guia de início",
-    "lead": "Três passos levam à primeira resposta com fonte: um sistema, uma campanha e um material para o GMshield ler.",
+    "lead": "Três passos levam à primeira resposta com fonte: um sistema, uma campanha e um material para o GMshield ler. Cada passo abre um guia interativo, que mostra na tela onde ir e o que fazer.",
     "openSample": "Abrir a biblioteca de exemplo",
     "skip": "Pular",
     "steps": "Passos do guia de início",
@@ -2107,24 +2312,20 @@
     "system": {
       "title": "Crie um sistema",
       "lead": "O sistema de jogo das suas regras, como D&D 5e ou Tormenta20. O nome pode mudar depois.",
-      "name": "Nome do sistema",
-      "suggested": "Sistema sem nome",
-      "submit": "Criar",
+      "show": "Mostrar como criar um sistema",
       "done": "Sistema «{name}» criado."
     },
     "campaign": {
       "title": "Crie uma campanha",
       "lead": "A mesa em que você joga. Ela fica no sistema do passo 1 e passa a ser a campanha atual.",
-      "name": "Nome da campanha",
-      "suggested": "Primeira campanha",
-      "submit": "Criar",
+      "show": "Mostrar como criar uma campanha",
       "done": "Campanha «{name}» criada.",
       "locked": "Disponível depois do passo 1."
     },
     "material": {
       "title": "Adicione um material",
       "lead": "Um livro de regras, um suplemento ou suas anotações. O GMshield lê as páginas para responder citando a fonte.",
-      "add": "Adicionar um material",
+      "show": "Mostrar como adicionar um material",
       "done": "Material «{name}» enviado.",
       "locked": "Disponível depois do passo 2.",
       "failed": "O arquivo «{name}» não pôde ser lido. Envie outro arquivo para concluir este passo."
@@ -2137,6 +2338,319 @@
       "review": "O material «{name}» precisa da sua revisão: aceite-o para que as respostas o usem como fonte.",
       "reviewLink": "Revisar «{name}»",
       "ready": "O material «{name}» está pronto: as respostas já o usam como fonte."
+    }
+  },
+  "guides": {
+    "open": "Guias",
+    "title": "Guias",
+    "lead": "Passo a passo, nas próprias telas: cada guia mostra onde ir e o que fazer.",
+    "doneMark": "Concluído",
+    "activeMark": "Em andamento",
+    "stepCount": "Passo {step} de {total}",
+    "back": "Voltar",
+    "next": "Próximo",
+    "finish": "Concluir",
+    "skipStep": "Pular passo",
+    "close": "Encerrar o guia",
+    "goThere": "Ir para lá",
+    "elsewhere": "Este passo é feito em outra página.",
+    "orPress": "Ou use o item destacado na tela.",
+    "waiting": "O guia continua sozinho quando você terminar.",
+    "missing": "O item deste passo não está na tela agora; o texto acima diz onde ele fica.",
+    "stopped": "Guia encerrado. Ele continua em «Guias», na barra, quando você quiser.",
+    "finished": "Guia «{guide}» concluído.",
+    "announce": "{title}. {text}",
+    "items": {
+      "system": {
+        "name": "Criar um sistema",
+        "summary": "O sistema de jogo, como D&D ou Tormenta20, que reúne os livros de regras.",
+        "steps": {
+          "open": {
+            "title": "Abra «Sistemas»",
+            "text": "Tudo começa por um sistema de jogo: é nele que ficam os livros de regras, e toda campanha joga em um sistema. «Sistemas» fica na Biblioteca, no menu do perfil: o botão com a sua inicial, no canto superior direito.",
+            "action": "Abrir Sistemas"
+          },
+          "new": {
+            "title": "Crie um sistema",
+            "text": "«Novo sistema» abre o formulário. Os sistemas que você criar aparecem nesta lista.",
+            "action": "Abrir «Novo sistema»"
+          },
+          "save": {
+            "title": "Dê um nome e salve",
+            "text": "Só o nome é obrigatório, por exemplo «D&D 5e». A edição e a descrição ajudam a distinguir sistemas parecidos, e tudo pode mudar depois. Pressione «Criar sistema»."
+          },
+          "done": {
+            "title": "Sistema criado",
+            "text": "Esta é a página do sistema. As abas reúnem as campanhas que o usam, os materiais (os livros de regras), os registros extraídos deles e a ontologia. O próximo passo costuma ser criar uma campanha."
+          }
+        }
+      },
+      "campaign": {
+        "name": "Criar uma campanha",
+        "summary": "A mesa que você mestra: ela guarda as conversas, as notas e os artefatos.",
+        "steps": {
+          "open": {
+            "title": "Abra «Minhas Mesas»",
+            "text": "Uma campanha é uma mesa de jogo: guarda as conversas, os materiais só dela (notas de sessão, regras da casa) e o que você criar. «Minhas Mesas» fica na Biblioteca, no menu do perfil: o botão com a sua inicial, no canto superior direito.",
+            "action": "Abrir Minhas Mesas"
+          },
+          "new": {
+            "title": "Crie uma campanha",
+            "text": "«Nova campanha» abre o formulário. As campanhas em uso e as arquivadas ficam nesta lista.",
+            "action": "Abrir «Nova campanha»"
+          },
+          "save": {
+            "title": "Escolha o sistema e salve",
+            "text": "Dê um nome à campanha e escolha o sistema em que ela joga. O número de jogadores e o nível do grupo são opcionais: servem para ajustar encontros e tesouros. Pressione «Criar campanha»."
+          },
+          "switcher": {
+            "title": "A campanha atual",
+            "text": "As perguntas, a busca e os personagens são sempre os da campanha atual, mostrada aqui. Use este seletor para trocar de campanha a qualquer momento."
+          }
+        }
+      },
+      "material": {
+        "name": "Adicionar um material",
+        "summary": "Envie um livro, notas ou fotos de páginas para o GMshield ler e citar.",
+        "steps": {
+          "add": {
+            "title": "«Adicionar Arquivo»",
+            "text": "«Adicionar Arquivo» fica no menu do perfil (o botão com a sua inicial) e na página «Meus Arquivos». Ele abre o envio guiado, em quatro passos: escolher os arquivos (PDF, texto, Markdown ou fotos de páginas), dizer a que campanha ou sistema pertencem, conferir e enviar. Você pode fazer isso agora: o guia espera o envio fechar."
+          },
+          "progress": {
+            "title": "Acompanhe a leitura",
+            "text": "Durante o envio e a leitura, um painel aparece no canto inferior direito da tela, em qualquer página, com o estado de cada arquivo e as páginas já lidas. Ele pode ser recolhido e some quando nada mais está em andamento. Você pode continuar usando o GMshield enquanto isso; a leitura de um livro grande leva alguns minutos."
+          },
+          "bell": {
+            "title": "O sino avisa",
+            "text": "Quando um material precisa de revisão ou falha, o aviso aparece no sino, com o link para a página do material. O número no sino conta o que espera por você."
+          },
+          "files": {
+            "title": "Abra «Meus Arquivos»",
+            "text": "Todos os materiais ficam em «Meus Arquivos», com o estado de cada um. A página está na Biblioteca, no menu do perfil.",
+            "action": "Abrir Meus Arquivos"
+          },
+          "review": {
+            "title": "Revise e aceite",
+            "text": "Abra um material que «precisa de revisão» para ver o relatório de qualidade: páginas lidas, avisos e o sumário encontrado. «Aceitar» coloca o material nas respostas; só materiais aceitos são citados."
+          }
+        }
+      },
+      "ask": {
+        "name": "Perguntar e conferir as fontes",
+        "summary": "Faça uma pergunta, leia a resposta e abra a página citada.",
+        "steps": {
+          "open": {
+            "title": "Abra «Consultas»",
+            "text": "As perguntas sobre as regras e a campanha ficam em «Consultas», o primeiro tipo de conversa do menu lateral. Os assistentes de criação ficam logo abaixo, em «Criação». Escolher um tipo abre uma conversa nova dele.",
+            "action": "Abrir uma nova conversa"
+          },
+          "suggestions": {
+            "title": "Sugestões para começar",
+            "text": "Uma conversa nova mostra sugestões de pergunta. Pressionar uma a coloca no campo, para você ajustar antes de enviar; nada é enviado sozinho."
+          },
+          "compose": {
+            "title": "Escreva a pergunta",
+            "text": "Escreva como falaria com outro mestre, por exemplo «Como funciona o descanso dos personagens?», e pressione Enter ou «Enviar». Não há modo a escolher: uma pergunta recebe uma resposta, e um pedido de criação («Crie um item mágico…») recebe um rascunho, que pode ser salvo como artefato da campanha. A resposta é escrita aos poucos e pode ser interrompida com «Parar»."
+          },
+          "sources": {
+            "title": "Confira as fontes",
+            "text": "Cada número na resposta leva a uma fonte listada sob ela, com o arquivo e a página. Clique na fonte para abrir a página ao lado, com o trecho citado marcado. Se as fontes não dizem nada, a resposta diz isso em vez de inventar."
+          },
+          "save": {
+            "title": "Guarde o que importa",
+            "text": "O marcador sob uma resposta a guarda. As respostas salvas de todas as campanhas ficam neste botão da barra, ou em Ctrl+Shift+S."
+          },
+          "history": {
+            "title": "As conversas anteriores",
+            "text": "«Recentes», no menu lateral, lista as últimas conversas do tipo escolhido na campanha atual. «Ver todas» abre o histórico completo, e «Nova conversa» começa outra do mesmo tipo."
+          }
+        }
+      },
+      "stories": {
+        "name": "Criar uma história",
+        "summary": "O assistente de criação de histórias: seis passos de preparação, com as fontes citadas.",
+        "steps": {
+          "open": {
+            "title": "Abra «Histórias», em «Criação»",
+            "text": "O assistente de criação de histórias é um tipo de conversa, como «Consultas»: as respostas citam as fontes da campanha e do sistema. Escolher o tipo abre uma conversa nova dele.",
+            "action": "Abrir uma nova conversa"
+          },
+          "steps": {
+            "title": "Seis passos de preparação",
+            "text": "Uma conversa nova sugere os seis passos de uma história: o problema, o antagonista, o desafio, o efeito no mundo, os caminhos prováveis e os locais e eventos. Pressionar um passo coloca a pergunta dele no campo. A ordem é uma sugestão: comece por onde a ideia estiver."
+          },
+          "compose": {
+            "title": "Complete com a sua ideia",
+            "text": "Acrescente à pergunta o que você já decidiu sobre a história e envie. Quando você pede um texto novo (um antagonista, um local, uma cena), a resposta vem como rascunho, e «Salvar como artefato» o guarda na campanha. Usar uma conversa por história mantém os seis passos juntos no histórico."
+          }
+        }
+      },
+      "creation": {
+        "name": "Criar personagens, monstros e encontros",
+        "summary": "Os assistentes de criação: descreva o que você quer e salve o rascunho na campanha.",
+        "steps": {
+          "open": {
+            "title": "Abra «Personagens», em «Criação»",
+            "text": "Cada assistente de criação é um tipo de conversa com histórico próprio. «Personagens» cria personagens, classes, habilidades e perícias. Escolher o tipo abre uma conversa nova dele.",
+            "action": "Abrir uma nova conversa"
+          },
+          "suggestions": {
+            "title": "Sugestões para começar",
+            "text": "Uma conversa nova mostra pedidos de exemplo. Pressionar um o coloca no campo, para você ajustar antes de enviar; nada é enviado sozinho."
+          },
+          "compose": {
+            "title": "Descreva o que você quer",
+            "text": "Diga o que criar e para quem: o nível do grupo, o tom, o que já existe na campanha. O assistente escreve um rascunho nas mecânicas do sistema, citando as fontes, e «Salvar como artefato», sob o rascunho, o guarda na campanha. Uma pergunta («Que perícias existem?») recebe uma resposta comum."
+          },
+          "others": {
+            "title": "Monstros e encontros",
+            "text": "«Monstros» e «Encontros» funcionam do mesmo modo: descreva a criatura ou a cena e o grupo que vai enfrentá-la. As conversas de cada assistente ficam em «Recentes» quando ele está escolhido."
+          }
+        }
+      },
+      "scope": {
+        "name": "Escolher de onde vêm as respostas",
+        "summary": "O escopo liga e desliga camadas e materiais para a campanha atual.",
+        "steps": {
+          "summary": {
+            "title": "O escopo da campanha",
+            "text": "Este resumo diz de onde a próxima resposta pode vir. Clique nele para abrir o escopo; as mudanças valem a partir da próxima pergunta."
+          },
+          "tiers": {
+            "title": "Camadas e materiais",
+            "text": "São três camadas: «Campanha» (notas e regras da casa), «Sistema» (os livros de regras) e «Outros sistemas e campanhas», que começa desligada. Dentro de cada uma, cada material tem o seu interruptor. «Conhecimento do modelo» deixa a resposta completar o que as fontes não dizem, sempre com um rótulo."
+          },
+          "page": {
+            "title": "Também na página da campanha",
+            "text": "O mesmo escopo está na aba «Escopo» da página de cada campanha, em «Minhas Mesas» (no menu do perfil), com mais espaço para procurar materiais."
+          }
+        }
+      },
+      "search": {
+        "name": "Buscar nas fontes",
+        "summary": "Encontre um trecho ou um registro sem fazer uma pergunta.",
+        "steps": {
+          "field": {
+            "title": "A busca",
+            "text": "A busca procura nas fontes da campanha atual, pelo sentido ou pelas palavras exatas. A tecla «/» leva o cursor para cá de qualquer tela."
+          },
+          "results": {
+            "title": "Abra a página de busca",
+            "text": "Os resultados aparecem numa página própria, com o trecho encontrado, o material e a página.",
+            "action": "Abrir a busca"
+          },
+          "filters": {
+            "title": "Refine",
+            "text": "Escreva o que procura e pressione Enter. Os filtros restringem a busca a uma camada, a um material ou a um tipo de registro (magia, item, criatura). Clique num resultado para abrir a página com o trecho marcado."
+          }
+        }
+      },
+      "records": {
+        "name": "Registros e ontologia",
+        "summary": "O que o GMshield extraiu dos livros: magias, itens, criaturas e termos.",
+        "steps": {
+          "open": {
+            "title": "Abra «Sistemas»",
+            "text": "Os registros pertencem a um sistema: são extraídos dos materiais aceitos dele. «Sistemas» fica na Biblioteca, no menu do perfil.",
+            "action": "Abrir Sistemas"
+          },
+          "system": {
+            "title": "Abra um sistema",
+            "text": "Escolha o sistema cujos registros você quer ver.",
+            "action": "Abrir o primeiro sistema"
+          },
+          "types": {
+            "title": "A aba «Registros»",
+            "text": "Os registros são agrupados por tipo: regra, magia, item, criatura e outros.",
+            "action": "Abrir Registros"
+          },
+          "record": {
+            "title": "Tipos e registros",
+            "text": "Abra um tipo para ver os registros dele, e um registro para ver os campos e a página de onde veio. Um registro lido errado pode ser corrigido ou excluído na própria página."
+          },
+          "ontology": {
+            "title": "A aba «Ontologia»",
+            "text": "Ao ler um livro, o GMshield propõe tipos de registro e termos novos que encontrou.",
+            "action": "Abrir Ontologia"
+          },
+          "proposals": {
+            "title": "Decida as propostas",
+            "text": "Cada proposta mostra os trechos que a motivaram. «Aprovar» cria o tipo ou o termo, «Renomear» o aprova com outro nome, «Mesclar» o junta a um que já existe e «Rejeitar» o descarta."
+          }
+        }
+      },
+      "characters": {
+        "name": "Personagens e artefatos",
+        "summary": "Fichas, itens e encontros da campanha, escritos por você ou a partir de rascunhos.",
+        "steps": {
+          "open": {
+            "title": "Abra «Personagens», na Biblioteca",
+            "text": "As fichas de personagem da campanha atual ficam em «Personagens», na Biblioteca do menu do perfil. O assistente que cria personagens é outro: «Personagens», em «Criação», no menu lateral.",
+            "action": "Abrir Personagens"
+          },
+          "new": {
+            "title": "Crie uma ficha",
+            "text": "«Nova ficha» abre o formulário: um nome, campos livres (classe, nível, o que o sistema pedir) e um texto. Cada alteração guarda uma versão, que pode ser restaurada."
+          },
+          "artifacts": {
+            "title": "Os outros artefatos",
+            "text": "Fichas são um tipo de artefato. Itens, encontros, notas e regras da casa ficam nas abas «Artefatos» e «Enciclopédia de itens» da página da campanha, em «Minhas Mesas» (no menu do perfil). Um artefato pode substituir um registro do livro e ser exportado."
+          },
+          "drafts": {
+            "title": "A partir de um rascunho",
+            "text": "Em «Personagens», «Monstros» e «Encontros», no grupo «Criação» do menu lateral, um pedido de criação é escrito como rascunho nas mecânicas do sistema, citando as fontes. Sob o rascunho, «Salvar como artefato» o guarda na campanha, e as respostas seguintes passam a citá-lo."
+          }
+        }
+      },
+      "shield": {
+        "name": "Escudo do mestre e dados",
+        "summary": "Notas à mão e rolagens de dados durante a sessão.",
+        "steps": {
+          "open": {
+            "title": "Abra «Minhas Mesas»",
+            "text": "Os escudos pertencem a uma campanha. «Minhas Mesas» fica na Biblioteca, no menu do perfil.",
+            "action": "Abrir Minhas Mesas"
+          },
+          "campaign": {
+            "title": "Abra a campanha",
+            "text": "Escolha a campanha da sessão.",
+            "action": "Abrir a primeira campanha"
+          },
+          "tab": {
+            "title": "A aba «Escudos»",
+            "text": "Um escudo é um painel de sessão: notas curtas e um rolador de dados.",
+            "action": "Abrir Escudos"
+          },
+          "create": {
+            "title": "Crie ou abra um escudo",
+            "text": "«Novo escudo» cria um; clique num escudo da lista para abri-lo. Uma campanha pode ter vários, por exemplo um por arco da história."
+          },
+          "dice": {
+            "title": "Notas e dados",
+            "text": "Dentro do escudo, «Nova nota» guarda uma anotação. Em «Dados», um botão rola um dado na hora, e «Fórmula» aceita somas e multiplicações como 2d12+5+4d6*2 e qualquer dado, de d2 a d1000, com um rótulo opcional. As rolagens ficam no histórico até você limpá-las, mesmo sem conexão."
+          }
+        }
+      },
+      "rules": {
+        "name": "Criar regras da casa",
+        "summary": "Consulte o que já existe, escreva a regra e verifique conflitos e equilíbrio.",
+        "steps": {
+          "open": {
+            "title": "Abra «Regras», em «Criação»",
+            "text": "Este tipo de conversa funciona como «Consultas», voltado a preparar regras da casa. Escolher o tipo abre uma conversa nova dele.",
+            "action": "Abrir uma nova conversa"
+          },
+          "compose": {
+            "title": "Veja primeiro o que existe",
+            "text": "Pergunte o que as fontes já dizem sobre o assunto, por exemplo «Que regras já existem sobre fabricar itens?». As respostas citam a página, como em «Consultas»."
+          },
+          "checks": {
+            "title": "Escreva e verifique",
+            "text": "Salve a regra como artefato da campanha. Na página do artefato, «Verificar conflitos» compara a regra com as regras em escopo, e «Verificar equilíbrio» a compara com conteúdo do mesmo nível."
+          }
+        }
+      }
     }
   }
 }

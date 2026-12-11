@@ -51,17 +51,29 @@ export type SavedArtifact = Schemas['Artifact'];
 /** Story 3.12: a saved answer, and a page of them. */
 export type SavedAnswer = Schemas['SavedAnswer'];
 export type SavedAnswerPage = Schemas['SavedAnswerPage'];
-/** The areas of the sidebar a conversation belongs to (Story 3.10). */
-export const AREAS = ['questions', 'rules'] as const;
+/**
+ * The areas of the sidebar a conversation belongs to (Story 3.10): Consultas, Criação de Regras and, from contract
+ * 1.93.0 (2026-12-10), the creation assistants: Criação de Histórias, de Personagens (`character-creation`: characters,
+ * classes, abilities, skills), de Monstros and de Encontros.
+ */
+export const AREAS = ['questions', 'rules', 'stories', 'character-creation', 'monsters', 'encounters'] as const;
 export type Area = (typeof AREAS)[number];
 /** What the GM asks for in a turn (Story 5.3 part A): a question (the default), or a draft. */
 export const TURN_KINDS = ['question', 'draft'] as const;
 export type TurnKind = (typeof TURN_KINDS)[number];
 /**
+ * What a question may be asked as (contract 1.93.0): a kind, or `auto`, which leaves the worker to tell a question from a
+ * request to create; the turn is stored as the kind it decided.
+ */
+export const ASKED_KINDS = [...TURN_KINDS, 'auto'] as const;
+export type AskedKind = (typeof ASKED_KINDS)[number];
+/** Every area's latest conversations in a campaign, read at once (contract 1.93.0). */
+export type RecentConversations = Schemas['RecentConversations'];
+/**
  * Where a question goes (Story 3.10): a conversation to continue, or the area of a new one. Story 5.3 part A: and what it
  * asks for (`kind`; absent: a question).
  */
-export type QuestionTarget = { readonly conversationId?: string; readonly area?: Area; readonly kind?: TurnKind };
+export type QuestionTarget = { readonly conversationId?: string; readonly area?: Area; readonly kind?: AskedKind };
 
 /** A campaign or turn id as the backend mints it (a UUID); anything else is one nowhere. */
 const ID = /^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
@@ -118,6 +130,23 @@ export function listConversations(
   return call('conversations.list', options, (client) =>
     client.GET('/api/v1/campaigns/{campaignId}/conversations', {
       params: { header: { 'X-Session-Token': sessionToken }, path: { campaignId }, query: { area, ...query } },
+    }),
+  );
+}
+
+/**
+ * The campaign's latest conversations of every area in one read (contract 1.93.0), at most `limit` of each with the
+ * area's total: the sidebar's "Recentes"; `request.not_found` for a campaign that is not the account's.
+ */
+export function recentConversations(
+  sessionToken: string,
+  campaignId: string,
+  limit: number,
+  options: CallOptions = {},
+): Promise<Result<RecentConversations>> {
+  return call('conversations.recent', options, (client) =>
+    client.GET('/api/v1/campaigns/{campaignId}/conversations/recent', {
+      params: { header: { 'X-Session-Token': sessionToken }, path: { campaignId }, query: { limit } },
     }),
   );
 }

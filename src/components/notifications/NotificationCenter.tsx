@@ -73,6 +73,7 @@ export function NotificationCenter({ language, attention = [] }: NotificationCen
         ref={button}
         type="button"
         className={styles.bell}
+        data-guide="bell"
         aria-label={label}
         aria-expanded={open}
         aria-controls={id}
