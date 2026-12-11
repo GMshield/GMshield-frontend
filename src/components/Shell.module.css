@@ -92,8 +92,8 @@
 }
 
 /*
- * The folded files mark floats at the window's bottom right (`--activity-room`, set while it shows): the page ends that
- * much lower, so its last row can be scrolled clear of the mark. A conversation keeps the room above its composer itself.
+ * The folded files mark floats at the window's bottom right, and on a phone the open panel too (`--activity-room`, set
+ * while either shows): the page ends that much lower, so its last row can be scrolled clear of it. A conversation keeps the room above its composer itself.
  */
 .main:not(:has([data-dock])) {
   padding-bottom: var(--activity-room, 0px);
