@@ -547,7 +547,7 @@ describe('the version of the terms in the forms (Story 10.2)', () => {
     const user = userEvent.setup();
     const action = vi.fn().mockResolvedValue({ termsAccepted: false, termsVersion: '2027-01-01', error: 'Mudaram.', field: 'terms' });
     const { container } = render(<AcceptTermsForm language="pt-BR" next="/files" action={action} legal={LEGAL} />);
-    expect(screen.getAllByText('Versão de 3 de dezembro de 2026.').filter((line) => line.closest('dialog') === null)).toHaveLength(1);
+    expect(screen.getAllByText('Versão de 11 de dezembro de 2026.').filter((line) => line.closest('dialog') === null)).toHaveLength(1);
     expectTermsLinks();
     await user.click(screen.getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Aceitar e continuar' }));
