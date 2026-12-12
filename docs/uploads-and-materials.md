@@ -40,10 +40,11 @@ Public contract 1.5.0.
 - "Adicionar Arquivo" opens `UploadDialog`: a 560px native `<dialog>` (`--width-upload-dialog`) built like
   `ConfirmationDialog` (`showModal()`, Tab kept inside, Esc closes and is marked handled, focus back to
   "Adicionar Arquivo", or to the handle when the sidebar is closed). Under 1280px it closes the sidebar
-  sheet first; it never opens another dialog. "Passo N de 4": the files, what they are (`kind`), where
-  they belong (the current campaign, or its system; nothing without a campaign), their language
-  (`pt-BR`, `en`, `detect`); then the progress. Each choice is a full-width radio row with its
-  explanation. Each file becomes its own material with the same answers, sent one after another as tus
+  sheet first; it never opens another dialog. "Passo N de 3": the files, what they are (`kind`), where
+  they belong (the current campaign, or its system; nothing without a campaign); then the progress.
+  The language is not asked: every upload sends `detect` (`UPLOAD_LANGUAGE`), which the backend stores as no
+  language. Nothing identifies it: OCR reads Portuguese and English together, and search does not filter by
+  language. Each choice is a full-width radio row with its explanation. Each file becomes its own material with the same answers, sent one after another as tus
   metadata (`kind`, `language`, `campaign` or `system`).
 - A chosen file is checked in the browser at once (`src/client/upload/sniff.ts`): the backend
   `FormatSniffer`'s rules over the first 4 KiB, and the 2 GiB limit. A refused file is named with its
@@ -200,7 +201,7 @@ null. Read a missing `serving` (a backend before 1.23.0) as null.
   one file or one photo set ("Escolha um só arquivo, ou só fotos." otherwise, and "Enviar" waits), several photos go
   through the order step with no name to give, then it sends: a file through tus with the metadata `material` alone,
   a photo set through `createImageSetAction` with `{name, material, images}` (which refuses a kind, language or place
-  beside it). There is no kind, place or language step; the material keeps its own. The tray pairs the new version's
+  beside it). There is no kind or place step; the material keeps its own. The tray pairs the new version's
   row with the material as for any upload. Closing it gives focus back to "Substituir".
 - New codes `material.version_in_progress` and `material.not_ready`, in both catalogues. The stand-in backend's
   materials carry `serving: null`; an accepted (or moved) one is ready with `actions: ['reprocess']`, and a reprocess

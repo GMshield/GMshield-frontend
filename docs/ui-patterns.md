@@ -100,6 +100,12 @@ open; it still works without JavaScript, and there is no "Aplicar". The sign-in 
 (`layout="inline"`), outside the card. `useDisclosure` (`src/components/useDisclosure.ts`) is the shared
 open, Esc and press-outside behaviour of the account menu, the bell and "Exibição".
 
+## The arrow of a select
+
+Every `<select>` draws its own chevron (`src/app/globals.css`), as far from the right edge as the text is from the left,
+because the browser's own arrow sits against the edge and no padding moves it. It is drawn with gradients: the
+Content-Security-Policy allows no inline picture. A form's styles need nothing for it.
+
 ## Guided upload: drop area and rows
 
 The files step has a drop area (`data-testid="upload-drop"`: files dragged from the computer

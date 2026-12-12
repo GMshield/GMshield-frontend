@@ -158,6 +158,12 @@ Public contract 1.71.0. While password sign-up is open, `/sign-in` shows
 - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.71.0. The stand-in answers a request with 202, every check with 204, and a
   reset with the example session.
 
+## Show or hide a password
+
+Every password field is a `PasswordInput` (`src/components/PasswordInput.tsx`): an eye button inside its right end shows
+or hides what was typed, named after the field ("Mostrar nova senha"). The field starts hidden and hides again when its
+form is sent, and the browser never checks its spelling. Use it for any new password field.
+
 ## Password rules with a live checklist
 
 Public contract 1.95.0. A new password needs an uppercase letter, a number and a special character, and the forms say so while the visitor
