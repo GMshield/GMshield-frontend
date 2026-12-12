@@ -62,6 +62,12 @@ The backend alone talks to Google; the frontend relays.
 - Only sign-in and renewal replace a token. When the backend answers `session.renewal_required`
   (the account's seal version rose), a page sends the browser to `GET /session/renew?next=<page>`, which
   renews, sets the cookie and goes back; any failure there ends at `/sign-in/ended`.
+- A call the browser makes itself (an upload's requests, a question, a roll, a search) cannot follow that redirect.
+  `src/client/session-renewal.ts` handles it: every such call goes through `fetchRenewing`, and an upload's requests
+  through `SessionRenewingHttpStack`. On `session.renewal_required` they post to `POST /session/renew` (204 with the
+  new cookie; 401 `session.ended` when it fails), then send the call again, once. Calls refused at the same moment share
+  one renewal. A second refusal or a failed renewal is shown as before. Without this, an account changed while files
+  were on their way (an administrator allowing it, a password changed on another device) failed every one of them.
 - `/sign-in/ended?next=` keeps a safe `next` for an hour in `__Host-gmshield-return`; the next
   sign-in (Google's callback or the username step) lands there and clears it. A `next` that is not
   a path of this site (`//host`, `\`, a scheme, control characters) or that names `/sign-in`,

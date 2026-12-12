@@ -1,4 +1,5 @@
 import type { components } from '@/server/backend/generated/public';
+import { fetchRenewing } from '@/client/session-renewal';
 
 /**
  * The browser's side of a Shield's stored rolls (Story 6.4 part A), towards this site only: a roll is sent with
@@ -76,7 +77,7 @@ function path(campaignId: string, shieldId: string): string {
 /** Sends a roll: the roll as stored (201) or as already held under its key (200), or the problem the relay answered. */
 export async function sendRoll(campaignId: string, shieldId: string, roll: NewRoll): Promise<Kept> {
   try {
-    const response = await fetch(`/api/v1/campaigns/${path(campaignId, shieldId)}`, {
+    const response = await fetchRenewing(`/api/v1/campaigns/${path(campaignId, shieldId)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(roll),
@@ -98,7 +99,7 @@ export async function sendRoll(campaignId: string, shieldId: string, roll: NewRo
 export async function readRolls(campaignId: string, shieldId: string, limit: number, cursor?: string): Promise<Listed> {
   const query = new URLSearchParams({ limit: String(limit), ...(cursor === undefined ? {} : { cursor }) });
   try {
-    const response = await fetch(`/api/v1/campaigns/${path(campaignId, shieldId)}?${query.toString()}`, {
+    const response = await fetchRenewing(`/api/v1/campaigns/${path(campaignId, shieldId)}?${query.toString()}`, {
       credentials: 'same-origin',
       cache: 'no-store',
       signal: AbortSignal.timeout(ROLL_REQUEST_TIMEOUT_MS),
@@ -116,7 +117,7 @@ export async function readRolls(campaignId: string, shieldId: string, limit: num
 /** Clears the Shield's stored rolls (204), or answers the problem the relay answered. */
 export async function clearRolls(campaignId: string, shieldId: string): Promise<Cleared> {
   try {
-    const response = await fetch(`/api/v1/campaigns/${path(campaignId, shieldId)}`, {
+    const response = await fetchRenewing(`/api/v1/campaigns/${path(campaignId, shieldId)}`, {
       method: 'DELETE',
       credentials: 'same-origin',
       cache: 'no-store',

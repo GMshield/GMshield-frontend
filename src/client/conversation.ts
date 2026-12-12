@@ -1,4 +1,5 @@
 import type { components } from '@/server/backend/generated/public';
+import { fetchRenewing } from '@/client/session-renewal';
 
 /**
  * The browser's side of the conversation (Story 2.4), towards this site only: a question is posted to the relay
@@ -71,7 +72,7 @@ export async function postQuestion(campaignId: string, question: string, target:
   const where = target.conversationId ? { conversationId: target.conversationId } : target.area === undefined ? {} : { area: target.area };
   const kind = target.kind === undefined ? {} : { kind: target.kind };
   try {
-    const response = await fetch(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/turns`, {
+    const response = await fetchRenewing(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/turns`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question, ...where, ...kind }),
@@ -103,7 +104,7 @@ export function turnEventsUrl(turnId: string, lastEventId?: string | null): stri
  */
 export async function stopTurn(turnId: string): Promise<boolean> {
   try {
-    const response = await fetch(`/api/v1/turns/${encodeURIComponent(turnId)}/stop`, {
+    const response = await fetchRenewing(`/api/v1/turns/${encodeURIComponent(turnId)}/stop`, {
       method: 'POST',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -123,7 +124,7 @@ export type DismissalResult = { readonly ok: true } | { readonly ok: false; read
  */
 export async function setDismissal(turnId: string, action: 'dismiss' | 'restore'): Promise<DismissalResult> {
   try {
-    const response = await fetch(`/api/v1/turns/${encodeURIComponent(turnId)}/dismissal`, {
+    const response = await fetchRenewing(`/api/v1/turns/${encodeURIComponent(turnId)}/dismissal`, {
       method: action === 'dismiss' ? 'PUT' : 'DELETE',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -145,7 +146,7 @@ export async function setDismissal(turnId: string, action: 'dismiss' | 'restore'
  */
 export async function setBookmark(turnId: string, action: 'save' | 'remove'): Promise<DismissalResult> {
   try {
-    const response = await fetch(`/api/v1/turns/${encodeURIComponent(turnId)}/bookmark`, {
+    const response = await fetchRenewing(`/api/v1/turns/${encodeURIComponent(turnId)}/bookmark`, {
       method: action === 'save' ? 'PUT' : 'DELETE',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -210,7 +211,7 @@ export type DraftSaveResult =
  */
 export async function saveDraft(turnId: string, save: DraftSave): Promise<DraftSaveResult> {
   try {
-    const response = await fetch(`/api/v1/turns/${encodeURIComponent(turnId)}/artifact`, {
+    const response = await fetchRenewing(`/api/v1/turns/${encodeURIComponent(turnId)}/artifact`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(save),
@@ -237,7 +238,7 @@ export async function saveDraft(turnId: string, save: DraftSave): Promise<DraftS
  */
 export async function setSaveDecline(turnId: string, action: 'decline' | 'reopen'): Promise<DismissalResult> {
   try {
-    const response = await fetch(`/api/v1/turns/${encodeURIComponent(turnId)}/save-decline`, {
+    const response = await fetchRenewing(`/api/v1/turns/${encodeURIComponent(turnId)}/save-decline`, {
       method: action === 'decline' ? 'PUT' : 'DELETE',
       credentials: 'same-origin',
       cache: 'no-store',
@@ -263,7 +264,7 @@ export type SavedPageResult =
 /** Reads `limit` saved answers from `offset`, the newest saved first, with the list's total (Story 3.12). */
 export async function loadSavedAnswers(offset: number, limit: number): Promise<SavedPageResult> {
   try {
-    const response = await fetch(`/api/v1/saved-answers?limit=${limit}&offset=${offset}`, {
+    const response = await fetchRenewing(`/api/v1/saved-answers?limit=${limit}&offset=${offset}`, {
       credentials: 'same-origin',
       cache: 'no-store',
     });
@@ -597,7 +598,7 @@ export function referencePictureUrl(turnId: string, number: number, page: number
  */
 export async function fetchReferencePage(turnId: string, number: number, page: number, signal?: AbortSignal): Promise<SourcePage | null> {
   try {
-    const response = await fetch(`/api/v1/${referencePagePath(turnId, number, page)}`, {
+    const response = await fetchRenewing(`/api/v1/${referencePagePath(turnId, number, page)}`, {
       credentials: 'same-origin',
       cache: 'no-store',
       signal,
@@ -659,7 +660,7 @@ function failedOf(failed: unknown): IndexingFailed | null | undefined {
  */
 export async function fetchIndexing(signal?: AbortSignal): Promise<IndexingPoll> {
   try {
-    const response = await fetch(`/api/v1/conversations/current`, {
+    const response = await fetchRenewing(`/api/v1/conversations/current`, {
       credentials: 'same-origin',
       cache: 'no-store',
       signal,
