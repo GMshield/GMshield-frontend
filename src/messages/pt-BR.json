@@ -1020,6 +1020,10 @@
     "signUpAgain": "Cadastre-se de novo.",
     "back": "Voltar para a entrada"
   },
+  "passwordField": {
+    "show": "Mostrar {field}",
+    "hide": "Ocultar {field}"
+  },
   "passwordStrength": {
     "label": "Requisitos da senha",
     "length": "De 12 a 128 caracteres",
@@ -1556,21 +1560,6 @@
         "systemsField": "Sistemas",
         "systemsRequired": "Marque pelo menos um sistema.",
         "pick": "Escolha"
-      },
-      "language": {
-        "question": "Em que idioma ele está?",
-        "pt-BR": {
-          "label": "Português",
-          "description": "O texto está em português."
-        },
-        "en": {
-          "label": "Inglês",
-          "description": "O texto está em inglês."
-        },
-        "detect": {
-          "label": "Descobrir para mim",
-          "description": "O GMshield descobre o idioma quando lê o arquivo."
-        }
       },
       "progress": {
         "title": "Enviando",

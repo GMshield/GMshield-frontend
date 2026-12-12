@@ -5,6 +5,7 @@ import { useActionState, useId, useState } from 'react';
 import { INITIAL_CHANGE_PASSWORD_FORM, type ChangePasswordFormState } from '@/app/(signed-in)/account/form-state';
 import { translator, type Language } from '@/messages';
 
+import { PasswordInput } from './PasswordInput';
 import { PasswordStrength } from './PasswordStrength';
 import { SolidPillButton } from './PillButton';
 // The same bordered fields as password sign-up (Story 8.1).
@@ -48,10 +49,11 @@ export function ChangePasswordForm({ language, username, action }: ChangePasswor
         <label htmlFor={`${id}-current`} className={styles.label}>
           {t('account.currentPassword')}
         </label>
-        <input
+        <PasswordInput
           id={`${id}-current`}
           name="currentPassword"
-          type="password"
+          language={language}
+          label={t('account.currentPassword')}
           className={styles.input}
           autoComplete="current-password"
           aria-invalid={currentError}
@@ -67,10 +69,11 @@ export function ChangePasswordForm({ language, username, action }: ChangePasswor
         <label htmlFor={`${id}-new`} className={styles.label}>
           {t('account.newPassword')}
         </label>
-        <input
+        <PasswordInput
           id={`${id}-new`}
           name="newPassword"
-          type="password"
+          language={language}
+          label={t('account.newPassword')}
           className={styles.input}
           autoComplete="new-password"
           aria-invalid={newError}

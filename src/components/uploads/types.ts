@@ -15,8 +15,11 @@ export type MaterialState = Material['state'];
 export type MaterialPages = NonNullable<Material['pages']>;
 export type Kind = NonNullable<Material['kind']>;
 export const KINDS: readonly Kind[] = ['rulebook', 'supplement', 'homebrew', 'campaign_notes', 'other'];
-export type UploadLanguage = 'pt-BR' | 'en' | 'detect';
-export const UPLOAD_LANGUAGES: readonly UploadLanguage[] = ['pt-BR', 'en', 'detect'];
+/**
+ * What every upload says of its language (2026-12-12): the GM is not asked. The reading and the search work in
+ * Portuguese and in English alike, whatever the file's language.
+ */
+export const UPLOAD_LANGUAGE = 'detect';
 /** Story 3.3: the three ways a material can belong, and none for a GM with no campaign and no system. */
 export type BelongingChoice = 'campaign' | 'system' | 'systems' | 'none';
 
@@ -141,7 +144,6 @@ export function placeOfBelonging(belonging: components['schemas']['MaterialBelon
 export type Answers = {
   readonly kind: Kind;
   readonly belonging: Place;
-  readonly language: UploadLanguage;
 };
 
 /** Story 1.21: an image of a set as the tray reads it from the server. */
@@ -170,7 +172,7 @@ export type ImageSetCreate =
   | {
       readonly name: string;
       readonly kind: Kind;
-      readonly language: UploadLanguage;
+      readonly language: typeof UPLOAD_LANGUAGE;
       readonly campaign?: string;
       /** Story 3.3: one or more systems, never with a campaign. */
       readonly systems?: readonly string[];

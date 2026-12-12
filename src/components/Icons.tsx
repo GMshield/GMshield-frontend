@@ -65,6 +65,7 @@ export type IconName =
   | 'list'
   | 'grid'
   | 'eye'
+  | 'eyeOff'
   | 'check'
   | 'warning'
   | 'error'
@@ -119,6 +120,8 @@ const PATHS: Readonly<Record<IconName, string>> = {
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  // The same eye with a line across it: hide what is shown.
+  eyeOff: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 3l16 18',
   check: 'M5 12l5 5 9-10',
   warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   error: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16h.01',

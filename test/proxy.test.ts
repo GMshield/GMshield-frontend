@@ -187,7 +187,7 @@ describe('proxy', () => {
       expect(pattern.test(path), path).toBe(true);
     }
     // When the proxy runs, Next.js holds up to 10 MB of the body in memory: an upload part must stream past it.
-    for (const path of ['/_next/static/chunks/a.js', '/_next/image', '/favicon.ico', '/api/v1/uploads', '/api/v1/uploads/abc',
+    for (const path of ['/_next/static/chunks/a.js', '/_next/image', '/favicon.ico', '/apple-icon.png', '/api/v1/uploads', '/api/v1/uploads/abc',
       '/api/v1/uploads/abc/completion', '/api/v1/turns/abc/events']) {
       expect(pattern.test(path), path).toBe(false);
     }

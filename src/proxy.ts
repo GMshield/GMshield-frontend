@@ -336,5 +336,5 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 export const config = {
   // Everything but Next.js's static files, the upload relay, whose bodies must stream, and a turn's event stream (Story
   // 2.4), which lives as long as its answer (see above).
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/v1/uploads|api/v1/turns/[^/]+/events).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|apple-icon.png|api/v1/uploads|api/v1/turns/[^/]+/events).*)'],
 };

@@ -1020,6 +1020,10 @@
     "signUpAgain": "Sign up again.",
     "back": "Back to sign-in"
   },
+  "passwordField": {
+    "show": "Show {field}",
+    "hide": "Hide {field}"
+  },
   "passwordStrength": {
     "label": "Password requirements",
     "length": "12 to 128 characters",
@@ -1556,21 +1560,6 @@
         "systemsField": "Systems",
         "systemsRequired": "Tick at least one system.",
         "pick": "Choose"
-      },
-      "language": {
-        "question": "What language is it in?",
-        "pt-BR": {
-          "label": "Portuguese",
-          "description": "The text is in Portuguese."
-        },
-        "en": {
-          "label": "English",
-          "description": "The text is in English."
-        },
-        "detect": {
-          "label": "Find out for me",
-          "description": "GMshield works out the language when it reads the file."
-        }
       },
       "progress": {
         "title": "Sending",
