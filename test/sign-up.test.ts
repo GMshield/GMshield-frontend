@@ -70,7 +70,7 @@ async function withBackend(routes: Parameters<typeof startScripted>[0]): Promise
   return backend;
 }
 
-function problem(status: number, code: string, params: Record<string, number> = {}) {
+function problem(status: number, code: string, params: Record<string, number | readonly string[]> = {}) {
   return { status, body: { type: `urn:gmshield:problem:${code}`, title: 'x', status, category: code.split('.')[0], code, params, traceId: 't' } };
 }
 
@@ -189,6 +189,7 @@ describe('the sign-up form (signUpAction)', () => {
       [problem(400, 'request.email_invalid'), 'email', 'Informe um endereço de e-mail válido.'],
       [problem(400, 'request.password_too_short', { min: 12 }), 'password', 'A senha precisa ter pelo menos 12 caracteres.'],
       [problem(400, 'request.password_too_long', { max: 128 }), 'password', 'A senha pode ter até 128 caracteres.'],
+      [problem(400, 'request.password_too_simple', { missing: ['uppercase', 'special'] }), 'password', 'A senha precisa de uma letra maiúscula e um caractere especial.'],
       [problem(400, 'request.password_breached'), 'password', 'Esta senha aparece em vazamentos conhecidos. Escolha outra.'],
       [problem(400, 'request.terms_required'), 'terms', 'Aceite os termos de uso e o aviso de privacidade para continuar.'],
     ];

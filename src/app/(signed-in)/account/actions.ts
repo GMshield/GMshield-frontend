@@ -35,6 +35,7 @@ const EMAIL_CODES: ReadonlySet<string> = new Set(['request.email_invalid', 'requ
 const NEW_PASSWORD_CODES: ReadonlySet<string> = new Set([
   'request.password_too_short',
   'request.password_too_long',
+  'request.password_too_simple',
   'request.password_breached',
 ]);
 

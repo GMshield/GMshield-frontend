@@ -106,7 +106,7 @@ async function withBackend(routes: Parameters<typeof startScripted>[0]): Promise
   return backend;
 }
 
-function problem(status: number, code: string, params: Record<string, number> = {}) {
+function problem(status: number, code: string, params: Record<string, number | readonly string[]> = {}) {
   return { status, body: { type: `urn:gmshield:problem:${code}`, title: 'x', status, category: code.split('.')[0], code, params, traceId: 't' } };
 }
 
@@ -363,6 +363,7 @@ describe('"Salvar senha" on /account (Story 8.4)', () => {
       [problem(400, 'request.current_password_wrong'), 'A senha atual está incorreta.', 'current'],
       [problem(400, 'request.password_too_short', { min: 12 }), 'A senha precisa ter pelo menos 12 caracteres.', 'new'],
       [problem(400, 'request.password_too_long', { max: 128 }), 'A senha pode ter até 128 caracteres.', 'new'],
+      [problem(400, 'request.password_too_simple', { missing: ['uppercase', 'digit', 'special'] }), 'A senha precisa de uma letra maiúscula, um número e um caractere especial.', 'new'],
       [problem(400, 'request.password_breached'), 'Esta senha aparece em vazamentos conhecidos. Escolha outra.', 'new'],
       [problem(400, 'request.password_not_set'), 'Esta conta entra com Google e não tem senha.', null],
       [problem(503, 'server.unavailable'), 'O serviço está indisponível agora. Tente de novo em instantes.', null],
@@ -444,7 +445,7 @@ describe('/account (Story 8.4)', () => {
     );
     expect(server.calls).toHaveLength(5);
     expect(html).toMatch(/<h1[^>]*>Conta<\/h1>/);
-    for (const text of ['mestre_ana', EMAIL, 'Formas de entrar', '>Senha<', 'Plano', 'Comum', 'Senha atual', 'Nova senha', 'De 12 a 128 caracteres.']) {
+    for (const text of ['mestre_ana', EMAIL, 'Formas de entrar', '>Senha<', 'Plano', 'Comum', 'Senha atual', 'Nova senha', 'De 12 a 128 caracteres']) {
       expect(html, text).toContain(text);
     }
     expect(html).toMatch(/autocomplete="current-password"/i);
