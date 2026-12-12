@@ -608,6 +608,76 @@ describe('the upload tray (Story 1.14)', () => {
     expect(within(tray).getAllByRole('listitem')).toHaveLength(2);
   });
 
+  it('on a phone never opens by itself, marks what waits for the GM and, opened, tells the page its room (2026-12-11)', async () => {
+    const user = userEvent.setup();
+    // A phone's window, turned wide later; the panel measures 44px folded and 300px open, re-measured on resize.
+    let phone = true;
+    const changes = new Set<() => void>();
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return query === '(max-width: 767px)' && phone;
+      },
+      media: query,
+      addEventListener: (_: string, listener: () => void) => changes.add(listener),
+      removeEventListener: (_: string, listener: () => void) => changes.delete(listener),
+    }));
+    const resized = new Set<() => void>();
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly callback: () => void) {}
+        observe() {
+          resized.add(this.callback);
+        }
+        disconnect() {
+          resized.delete(this.callback);
+        }
+      },
+    );
+    const measure = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      const height = this.dataset.guide === 'tray' ? (this.hasAttribute('data-folded') ? 44 : 300) : 0;
+      return { x: 0, y: 0, top: 0, left: 0, right: 0, bottom: height, width: 0, height, toJSON: () => ({}) } as DOMRect;
+    });
+    const root = document.documentElement;
+    const room = () => root.style.getPropertyValue('--activity-room');
+    try {
+      const { rerenderRows } = view();
+      // An interrupted upload opens the panel on a wide window; on a phone it stays a mark with a dot, and the page
+      // keeps the mark's room.
+      rerenderRows([interrupted()]);
+      const tray = screen.getByRole('region', { name: ptBR.upload.tray.label });
+      const unfold = within(tray).getByRole('button', { name: ptBR.upload.tray.expand });
+      expect(unfold.getAttribute('aria-expanded')).toBe('false');
+      expect(tray.hasAttribute('data-calling')).toBe(true);
+      expect(room()).toBe('68px');
+
+      // The GM's press opens it, and the page is told the open panel's room.
+      await user.click(unfold);
+      const fold = within(tray).getByRole('button', { name: ptBR.upload.tray.collapse });
+      expect(fold.getAttribute('aria-expanded')).toBe('true');
+      expect(tray.hasAttribute('data-calling')).toBe(false);
+      resized.forEach((callback) => callback());
+      expect(room()).toBe('324px');
+
+      // The GM's press folds it again.
+      await user.click(fold);
+      expect(within(tray).getByRole('button', { name: ptBR.upload.tray.expand }).getAttribute('aria-expanded')).toBe('false');
+      resized.forEach((callback) => callback());
+      expect(room()).toBe('68px');
+
+      // One more file that calls leaves it folded on a phone; turned wide, the window shows it open, with no room kept.
+      rerenderRows([interrupted(), { ...interrupted(), id: '0190a0b0-0000-7000-8000-000000000007', name: 'Mapa.pdf' }]);
+      expect(within(tray).getByRole('button', { name: ptBR.upload.tray.expand }).getAttribute('aria-expanded')).toBe('false');
+      phone = false;
+      act(() => changes.forEach((listener) => listener()));
+      expect(within(tray).getByRole('button', { name: ptBR.upload.tray.collapse }).getAttribute('aria-expanded')).toBe('true');
+      expect(room()).toBe('');
+    } finally {
+      measure.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('merges a server row with the live upload of this tab: progress, not "interrupted"', async () => {
     const user = userEvent.setup();
     const { rerenderRows } = view();

@@ -863,6 +863,7 @@
         "email_invalid": "Informe um endereço de e-mail válido.",
         "password_too_short": "A senha precisa ter pelo menos {min} caracteres.",
         "password_too_long": "A senha pode ter até {max} caracteres.",
+        "password_too_simple": "A senha precisa de {missing}.",
         "password_breached": "Esta senha aparece em vazamentos conhecidos. Escolha outra.",
         "confirmation_invalid": "Este link de confirmação não vale mais. Ele expira em 24 horas e funciona uma vez.",
         "recovery_invalid": "Este link de recuperação não vale mais. Ele vale por 30 minutos e funciona uma vez.",
@@ -1003,7 +1004,6 @@
     "usernameHint": "De 3 a 24 caracteres: letras de a a z, números, \"_\", \".\" e \"-\".",
     "email": "E-mail",
     "password": "Senha",
-    "passwordHint": "De 12 a 128 caracteres. Senhas conhecidas de vazamentos não são aceitas.",
     "terms": "Li e aceito os termos de uso e o aviso de privacidade.",
     "submit": "Criar conta",
     "or": "ou",
@@ -1019,6 +1019,28 @@
     "pendingExpired": "Este pedido expirou.",
     "signUpAgain": "Cadastre-se de novo.",
     "back": "Voltar para a entrada"
+  },
+  "passwordStrength": {
+    "label": "Requisitos da senha",
+    "length": "De 12 a 128 caracteres",
+    "uppercase": "Uma letra maiúscula",
+    "digit": "Um número",
+    "special": "Um caractere especial",
+    "met": "atendido",
+    "unmet": "não atendido",
+    "strength": "Força: {level}",
+    "empty": "Força: digite uma senha",
+    "levels": {
+      "weak": "fraca",
+      "fair": "razoável",
+      "good": "boa",
+      "strong": "forte"
+    },
+    "missing": {
+      "uppercase": "uma letra maiúscula",
+      "digit": "um número",
+      "special": "um caractere especial"
+    }
   },
   "confirm": {
     "title": "Confirme sua conta",

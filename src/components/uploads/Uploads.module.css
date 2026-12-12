@@ -58,6 +58,15 @@
   display: inline-flex;
 }
 
+/* Folded while a file waits for the GM (interrupted, expired, still being sent): a dot on the mark. */
+.tray[data-calling] .trayMark::after {
+  content: '';
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: 50%;
+  background-color: var(--color-warning);
+}
+
 .tray[data-folded] .trayLabel {
   position: absolute;
   width: 1px;
@@ -71,7 +80,7 @@
   padding-left: var(--space-3);
 }
 
-/* A phone: across the window's width, above the composer; folded, its mark alone at the right. */
+/* A phone (UploadTray.tsx's PHONE_QUERY): across the window's width, above the composer; folded, its mark alone at the right. */
 @media (max-width: 767px) {
   .tray {
     right: var(--space-3);
@@ -140,6 +149,13 @@
   list-style: none;
   scrollbar-width: thin;
   scrollbar-color: var(--color-field-border) transparent;
+}
+
+/* Open on a phone, the rows take at most about a third of the window, so the conversation keeps most of it. */
+@media (max-width: 767px) {
+  .rows {
+    max-height: min(17rem, 30dvh);
+  }
 }
 
 .rows[hidden] {

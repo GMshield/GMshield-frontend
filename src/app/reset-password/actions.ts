@@ -28,6 +28,7 @@ const PASSWORD_LIMIT = 1024;
 const PASSWORD_CODES: ReadonlySet<string> = new Set([
   'request.password_too_short',
   'request.password_too_long',
+  'request.password_too_simple',
   'request.password_breached',
 ]);
 

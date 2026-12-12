@@ -43,7 +43,10 @@ const BACKEND_CODES = {
     'email_unchanged', 'email_change_invalid', 'email_managed_by_google',
     // Story 8.5: too many failures or requests (sign-in, the current password, sign-up, recovery), and the day total of
     // mails; both with params.retryAfterSeconds.
-    'too_many_attempts', 'mail_limit'],
+    'too_many_attempts', 'mail_limit',
+    // Public contract 1.95.0: a new password without an uppercase letter, a number or a special character
+    // (params.missing).
+    'password_too_simple'],
   server: ['unexpected', 'unavailable'],
   integrity: ['failed'],
   session: ['required', 'renewal_required', 'already_renewed'],
@@ -94,11 +97,12 @@ describe('error texts', () => {
       for (const [category, reasons] of Object.entries(BACKEND_CODES)) {
         for (const reason of reasons) {
           expect(codes[category]?.[reason], `${language} ${category}.${reason}`).toBeTruthy();
-          const params = { min: 3, max: 24, retryAfterSeconds: 120 };
+          const params = { min: 3, max: 24, retryAfterSeconds: 120, missing: ['digit'] };
           const expected = (codes[category]?.[reason] ?? '')
             .replace('{min}', '3')
             .replace('{max}', '24')
-            .replace('{wait}', waitText(120, language));
+            .replace('{wait}', waitText(120, language))
+            .replace('{missing}', messagesFor(language).passwordStrength.missing.digit);
           expect(errorText({ category, code: `${category}.${reason}`, params }, language)).toBe(expected);
         }
       }

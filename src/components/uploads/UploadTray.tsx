@@ -260,6 +260,27 @@ function useInBrowser(): boolean {
   );
 }
 
+/** A phone's window, as Uploads.module.css draws the tray across it: under 768px (keep both in step). */
+const PHONE_QUERY = '(max-width: 767px)';
+
+function subscribePhone(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') {
+    return () => undefined;
+  }
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+/** Whether the window is a phone's; false on the server, so the server's render and the hydration agree. */
+function usePhone(): boolean {
+  return useSyncExternalStore(
+    subscribePhone,
+    () => typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+}
+
 /** The clock, to the last {@link CLOCK_STEP_MS}; null while rendering on the server, so both renders agree. */
 const CLOCK_STEP_MS = 15_000;
 
@@ -295,6 +316,11 @@ function useClock(): number | null {
  * which can take minutes and need nothing, leave it folded to a small mark with the count, in the page's right
  * margin, so it does not cover the page; the GM's own press folds or opens it from then on, until a new file of the
  * first kind arrives.
+ *
+ * On a phone (2026-12-11, Dalton: the chat did not scroll on a phone) it never opens by itself: open, it spans the
+ * window above the composer and takes the swipes meant for the conversation. Its folded mark shows the count, and the
+ * GM's press opens it; open there, it tells the page its room too, so the conversation's end scrolls clear above it.
+ * Folded while a file waits for the GM, the mark carries a dot (`data-calling`), so it says more than a count.
  */
 export function UploadTray({ rows }: { readonly rows: readonly Material[] }) {
   const { texts, live, stored, dismissed } = useUploads();
@@ -304,26 +330,35 @@ export function UploadTray({ rows }: { readonly rows: readonly Material[] }) {
   const shown = trayRows(rows, live, stored, dismissed, inBrowser ? now : null);
   // The rows that are the GM's doing or wait for the GM: everything but a file the server is reading by itself.
   const calling = shown.filter((row) => row.kind !== 'material').length;
-  const [fold, setFold] = useState({ folded: calling === 0, calling });
+  const phone = usePhone();
+  // `pressed`: the GM's own press decided the state, which then holds on a phone too, until a new file calls again.
+  const [fold, setFold] = useState({ folded: calling === 0, calling, pressed: false });
   if (calling !== fold.calling) {
     // One more of them opens the panel; one fewer leaves it as it is (state adjusted while rendering).
-    setFold({ folded: calling > fold.calling ? false : fold.folded, calling });
+    const more = calling > fold.calling;
+    setFold({ folded: more ? false : fold.folded, calling, pressed: more ? false : fold.pressed });
   }
-  const folded = fold.folded;
+  const folded = fold.folded || (phone && !fold.pressed);
   const panel = useRef<HTMLElement>(null);
   const present = shown.length > 0;
-  // Folded, it is a mark over the page's corner: the page is told its room (through the CSSOM: no `style` attribute).
+  // Folded, it is a mark over the page's corner, and on a phone, open, a panel across the window above the composer:
+  // the page is told its room (through the CSSOM: no `style` attribute), again whenever the panel's height changes.
+  const reserves = present && (folded || phone);
   useEffect(() => {
     const root = document.documentElement;
     const element = panel.current;
-    if (!present || !folded || element === null) {
+    if (!reserves || element === null) {
       return undefined;
     }
-    root.style.setProperty(ACTIVITY_ROOM, `${Math.ceil(element.getBoundingClientRect().height) + ACTIVITY_GAP}px`);
+    const tell = () => root.style.setProperty(ACTIVITY_ROOM, `${Math.ceil(element.getBoundingClientRect().height) + ACTIVITY_GAP}px`);
+    tell();
+    const resized = typeof ResizeObserver === 'function' ? new ResizeObserver(tell) : null;
+    resized?.observe(element);
     return () => {
+      resized?.disconnect();
       root.style.removeProperty(ACTIVITY_ROOM);
     };
-  }, [present, folded]);
+  }, [reserves]);
   const moving = shown.some((row) => row.kind !== 'gone' && (row.kind === 'interrupted' || MOVING_STATES.includes(row.state)));
   useRefreshWhileMoving(moving);
 
@@ -333,7 +368,14 @@ export function UploadTray({ rows }: { readonly rows: readonly Material[] }) {
   const t = texts.upload.tray;
   const count = shown.length === 1 ? t.countOne : fill(t.countOther, { count: shown.length });
   return (
-    <section ref={panel} className={styles.tray} data-guide="tray" data-folded={folded ? '' : undefined} aria-label={t.label}>
+    <section
+      ref={panel}
+      className={styles.tray}
+      data-guide="tray"
+      data-folded={folded ? '' : undefined}
+      data-calling={folded && calling > 0 ? '' : undefined}
+      aria-label={t.label}
+    >
       <header className={styles.trayHead}>
         {/* Folded, the header is a files mark and the count; the sentence stays for a screen reader and as a tooltip. */}
         <span className={styles.trayMark} aria-hidden="true" title={count}>
@@ -348,7 +390,7 @@ export function UploadTray({ rows }: { readonly rows: readonly Material[] }) {
           title={folded ? t.expand : t.collapse}
           aria-expanded={!folded}
           aria-controls={rowsId}
-          onClick={() => setFold({ folded: !folded, calling })}
+          onClick={() => setFold({ folded: !folded, calling, pressed: true })}
         >
           <NamedIcon name="chevronDown" size={20} />
         </button>

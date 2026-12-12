@@ -164,10 +164,35 @@ function withWait(params: MessageParams, code: string | null, language: Language
   return { ...params, wait: code === SAID_IN_SECONDS ? secondsText(seconds, language) : waitText(seconds, language) };
 }
 
+/** The refusal whose `params.missing` lists the kinds a new password lacks (public contract 1.95.0). */
+const PASSWORD_TOO_SIMPLE = 'request.password_too_simple';
+
+/**
+ * The params of a problem, with `missing` in words when it is the password refusal that lists the kinds lacking: each
+ * kind known here, in the backend's order, joined as a list ("an uppercase letter and a number"). Unknown kinds are
+ * left out; with none known `{missing}` stays unfilled and the category's text is shown.
+ */
+function withMissing(body: unknown, params: MessageParams, code: string | null, language: Language): MessageParams {
+  if (code !== PASSWORD_TOO_SIMPLE) {
+    return params;
+  }
+  // Only a list of known kinds fills the placeholder: never a raw value of the problem.
+  const rest = Object.fromEntries(Object.entries(params).filter(([name]) => name !== 'missing'));
+  const raw = isRecord(body) && isRecord(body.params) ? body.params.missing : undefined;
+  const words: Readonly<Record<string, string>> = messagesFor(language).passwordStrength.missing;
+  const kinds = Array.isArray(raw) ? raw.filter((kind): kind is string => typeof kind === 'string' && Object.hasOwn(words, kind)) : [];
+  if (kinds.length === 0) {
+    return rest;
+  }
+  const list = new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }).format(kinds.map((kind) => words[kind] ?? kind));
+  return { ...rest, missing: list };
+}
+
 /**
  * The text for a backend problem detail (`category`, `code`, `params`): the code's own text, else
  * its category's text, else the generic `server` text. A code or category is never shown. A problem that says how long
- * to wait (`params.retryAfterSeconds`, Story 8.5) fills `{wait}` with it in words, and a `limit` one (Story 9.3) says its
+ * to wait (`params.retryAfterSeconds`, Story 8.5) fills `{wait}` with it in words, a too-simple password fills
+ * `{missing}` with the kinds it lacks in words, and a `limit` one (Story 9.3) says its
  * value and use with their units and fills `{reset}` with when it resets.
  */
 export function errorText(body: unknown, language: Language): string {
@@ -175,7 +200,7 @@ export function errorText(body: unknown, language: Language): string {
   const generic = errors.categories.server;
   const fields = problemFields(body);
   const { category, code } = fields;
-  const waiting = withWait(fields.params, code, language);
+  const waiting = withWait(withMissing(body, fields.params, code, language), code, language);
   const params = category === 'limit' ? limitParams(waiting, language) : waiting;
   if (category === null || !Object.hasOwn(errors.categories, category)) {
     return generic;

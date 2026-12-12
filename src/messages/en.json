@@ -863,6 +863,7 @@
         "email_invalid": "Enter a valid email address.",
         "password_too_short": "The password needs at least {min} characters.",
         "password_too_long": "The password can have up to {max} characters.",
+        "password_too_simple": "The password needs {missing}.",
         "password_breached": "This password appears in known breaches. Choose another one.",
         "confirmation_invalid": "This confirmation link is no longer valid. It expires after 24 hours and works once.",
         "recovery_invalid": "This recovery link is no longer valid. It lasts 30 minutes and works once.",
@@ -1003,7 +1004,6 @@
     "usernameHint": "3 to 24 characters: letters a to z, digits, \"_\", \".\" and \"-\".",
     "email": "Email",
     "password": "Password",
-    "passwordHint": "12 to 128 characters. Passwords known from breaches are not accepted.",
     "terms": "I have read and accept the terms of use and the privacy notice.",
     "submit": "Create account",
     "or": "or",
@@ -1019,6 +1019,28 @@
     "pendingExpired": "This request has expired.",
     "signUpAgain": "Sign up again.",
     "back": "Back to sign-in"
+  },
+  "passwordStrength": {
+    "label": "Password requirements",
+    "length": "12 to 128 characters",
+    "uppercase": "An uppercase letter",
+    "digit": "A number",
+    "special": "A special character",
+    "met": "met",
+    "unmet": "not met",
+    "strength": "Strength: {level}",
+    "empty": "Strength: type a password",
+    "levels": {
+      "weak": "weak",
+      "fair": "fair",
+      "good": "good",
+      "strong": "strong"
+    },
+    "missing": {
+      "uppercase": "an uppercase letter",
+      "digit": "a number",
+      "special": "a special character"
+    }
   },
   "confirm": {
     "title": "Confirm your account",
