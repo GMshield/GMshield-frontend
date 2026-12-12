@@ -15,7 +15,7 @@ import { PillButton, type PillVariant } from './PillButton';
 import { PillLink } from './PillLink';
 import { MOVING_STATES, type MaterialState } from './uploads/types';
 
-/** Where a guide started from this page comes back to when it is finished: this page, with its step checked. */
+/** Where the toast of a finished guide started from this page links back to: this page, with its step checked. */
 const HOME = '/questions';
 
 /** Every text of the guidance, in the interface's language (the server translates). */
@@ -71,8 +71,8 @@ export type FirstRunGuideProps = {
  * Modernization pass (2026-12-10): a step no longer does its task in place (a name form on this page). Its button
  * starts the step's interactive guide, which takes the GM to the real screens and points at each control in turn
  * ("Sistemas" in the menu, "Novo sistema", the form), so the task is learned where it lives and can be done again
- * without help. A guide that is finished comes back to this page, where its step is now checked and focus moves to the
- * next step's button. A file that failed leaves step 3 open and says so. With the three done, a closing card follows
+ * without help. A guide that is finished leaves the GM where it ended and says so in a toast that links back to this
+ * page (the screen never changes by itself); here its step is then checked and focus moves to the next step's button. A file that failed leaves step 3 open and says so. With the three done, a closing card follows
  * the material's state (being read, to review, ready), and "Fazer a primeira pergunta" ends the guidance and starts the
  * guide to asking a question.
  */
@@ -87,7 +87,7 @@ export function FirstRunGuide({ texts, system, campaignDone, material, materialF
   const closing = useRef<HTMLElement>(null);
   // What was done when the page last rendered: only a step done since moves focus, never an ordinary first load. The
   // furthest step done since wins: the closing card's first control (the review link, or "Fazer a primeira pergunta"),
-  // else step 3's button, else step 2's. A guide that has just come back here (it left a mark for this one page change)
+  // else step 3's button, else step 2's. A guide finished since (it left a mark, read once when this page next opens)
   // counts as a step done since, whichever it was: the page opens with focus on what comes next.
   const before = useRef<{ readonly system: boolean; readonly campaign: boolean; readonly material: boolean } | null>(null);
   useEffect(() => {
@@ -176,7 +176,7 @@ function returnedFromGuide(): boolean {
   }
 }
 
-/** "Mostrar como…": starts the interactive guide of a step, which comes back to this page when it is finished. */
+/** "Mostrar como…": starts the interactive guide of a step, whose closing toast links back to this page. */
 function ShowGuide({ guide, label, ref }: { readonly guide: GuideId; readonly label: string; readonly ref?: Ref<HTMLButtonElement> }) {
   const { start } = useGuides();
   return (

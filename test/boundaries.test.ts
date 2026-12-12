@@ -31,10 +31,17 @@ describe('boundaries', () => {
     for (const path of sources.filter((p) => !p.includes('/src/server/'))) {
       const text = readFileSync(path, 'utf8');
       expect(text, relative(ROOT, path)).not.toMatch(/GMSHIELD_BACKEND_URL|openapi-fetch/);
-      if (path.includes('/src/client/')) {
-        // Story 2.4: the browser's modules may call this site's own relays, by a relative /api/v1/ path only.
-        for (const [call] of text.matchAll(/\bfetch\([^,)]*/g)) {
-          expect(call, relative(ROOT, path)).toMatch(/^fetch\(`\/api\/v1\//);
+      if (path.endsWith('/src/client/session-renewal.ts')) {
+        // The one browser module that calls fetch: the renewal route, and `fetchRenewing`, which refuses any address
+        // that is not one of this site's own relays.
+        expect([...text.matchAll(/\bfetch\([^,)]*/g)].map(([call]) => call)).toEqual(['fetch(RENEWAL_PATH', 'fetch(input', 'fetch(input']);
+        expect(text).toContain("if (!input.startsWith('/api/v1/'))");
+      } else if (path.includes('/src/client/')) {
+        // Story 2.4: the browser's modules may call this site's own relays, by a relative /api/v1/ path only, and
+        // through `fetchRenewing`, so a session that must be renewed never fails a call.
+        expect(text, relative(ROOT, path)).not.toMatch(/\bfetch\(/);
+        for (const [call] of text.matchAll(/\bfetchRenewing\([^,)]*/g)) {
+          expect(call, relative(ROOT, path)).toMatch(/^fetchRenewing\(`\/api\/v1\//);
         }
       } else {
         expect(text, relative(ROOT, path)).not.toMatch(/\bfetch\(/);

@@ -1,3 +1,5 @@
+import { fetchRenewing } from '@/client/session-renewal';
+
 /** The texts of the security-incident notice shown now (Story 10.3). */
 export type IncidentTexts = { readonly id: string; readonly textPtBr: string; readonly textEn: string };
 
@@ -15,7 +17,7 @@ function isTexts(value: unknown): value is IncidentTexts {
  */
 export async function fetchIncidentNotice(signal: AbortSignal): Promise<{ readonly notice: IncidentTexts | null } | null> {
   try {
-    const response = await fetch(`/api/v1/incident-notice`, { credentials: 'same-origin', cache: 'no-store', signal });
+    const response = await fetchRenewing(`/api/v1/incident-notice`, { credentials: 'same-origin', cache: 'no-store', signal });
     const body: unknown = await response.json().catch(() => null);
     if (response.status !== 200 || typeof body !== 'object' || body === null || !Object.hasOwn(body, 'notice')) {
       return null;

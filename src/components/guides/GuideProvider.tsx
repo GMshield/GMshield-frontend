@@ -133,7 +133,14 @@ export function GuideProvider({ language, children }: { readonly language: Langu
     const finished = done.includes(place.id) ? done : [...done, place.id];
     write(GUIDE_DONE_KEY, JSON.stringify(finished));
     move(null);
-    notify({ status: 'success', message: t('guides.finished', { guide: t(guideName(place.id)) }) });
+    const name = t(guideName(place.id));
+    // A guide started from another page (the first-run page) does not go back to it by itself: the toast, kept in the
+    // bell's list, says the guidance can go on and links to it, and the GM stays where the guide ended.
+    notify(
+      place.back === undefined
+        ? { status: 'success', message: t('guides.finished', { guide: name }) }
+        : { status: 'success', message: t('guides.finishedStep', { guide: name }), link: { href: place.back, label: t('guides.continueFirstRun') } },
+    );
     return true;
   }, [place, done, move, notify, t]);
 

@@ -1,4 +1,5 @@
 import { isSourcePage, type SourcePage } from './conversation';
+import { fetchRenewing } from '@/client/session-renewal';
 
 /**
  * The browser's side of a record's references (Story 4.3), towards this site only: a page of the version a record was
@@ -21,7 +22,7 @@ export function recordPictureUrl(systemId: string, recordId: string, page: numbe
  */
 export async function fetchRecordPage(systemId: string, recordId: string, page: number, signal?: AbortSignal): Promise<SourcePage | null> {
   try {
-    const response = await fetch(`/api/v1/${recordPagePath(systemId, recordId, page)}`, {
+    const response = await fetchRenewing(`/api/v1/${recordPagePath(systemId, recordId, page)}`, {
       credentials: 'same-origin',
       cache: 'no-store',
       signal,

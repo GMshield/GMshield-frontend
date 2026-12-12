@@ -257,7 +257,8 @@ function Layer({ language }: { readonly language: Language }) {
     const home = place.back;
     primary = {
       label: last ? t('guides.finish') : t('guides.next'),
-      // Finished, a guide started from another page (the first-run page) goes back to it.
+      // Finished, a guide started from another page (the first-run page) stays where it ended: the toast links back
+      // (GuideProvider). The mark makes that page, when the GM opens it, put focus on the step that comes next.
       press: () => {
         if (next() && home !== undefined) {
           try {
@@ -265,7 +266,6 @@ function Layer({ language }: { readonly language: Language }) {
           } catch {
             // A browser that keeps nothing: the page opens with focus where the browser leaves it.
           }
-          router.push(home);
         }
       },
     };

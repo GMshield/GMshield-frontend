@@ -1,3 +1,5 @@
+import { fetchRenewing } from '@/client/session-renewal';
+
 /**
  * The browser's side of a check made before a save (Story 7.5 part B's rule check, Story 7.6 part B's balance check),
  * towards this site only: the check is started with a `POST` on a relay and read with a `GET` on another until it is
@@ -34,7 +36,7 @@ export function isCheckState(value: unknown): value is { id: string; state: 'pen
  */
 export async function startCheck(path: string, body: unknown): Promise<CheckStarted> {
   try {
-    const response = await fetch(`/api/v1/${path}`, {
+    const response = await fetchRenewing(`/api/v1/${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -57,7 +59,7 @@ export async function startCheck(path: string, body: unknown): Promise<CheckStar
  */
 export async function readCheck<C>(path: string, isCheck: (value: unknown) => value is C, signal?: AbortSignal): Promise<CheckReadOf<C>> {
   try {
-    const response = await fetch(`/api/v1/${path}`, { credentials: 'same-origin', cache: 'no-store', signal });
+    const response = await fetchRenewing(`/api/v1/${path}`, { credentials: 'same-origin', cache: 'no-store', signal });
     const body: unknown = await response.json().catch(() => null);
     if (response.status === 200 && isCheck(body)) {
       return { ok: true, check: body };

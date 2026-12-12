@@ -3,6 +3,7 @@ import { DefaultHttpStack, Upload, defaultOptions, type DetailedError, type File
 import { ChecksumHttpStack } from './checksum-stack';
 import { sha256OfFile } from './file-hash';
 import { RateWaitingHttpStack } from './rate-stack';
+import { SessionRenewingHttpStack } from './renewal-stack';
 
 /**
  * The browser side of the resumable upload (Story 1.13, AD-16). It wraps tus-js-client against this site's own relay
@@ -15,6 +16,8 @@ import { RateWaitingHttpStack } from './rate-stack';
  *   is stored goes straight to its completion. The URL is forgotten only once the completion has answered 201;
  * - a failed part is retried after each of the `retryDelays` (a part whose checksum failed too);
  * - a request refused for the request rate waits as told and is sent again ({@link RateWaitingHttpStack}, Story 9.4);
+ * - a request refused because the session must be renewed renews it and is sent again, once
+ *   ({@link SessionRenewingHttpStack});
  * - meanwhile the whole file's SHA-256 is computed slice by slice ({@link sha256OfFile}); once the last part is
  *   stored, `POST <upload>/completion` sends it, and the version moves to `waiting`.
  *
@@ -57,6 +60,8 @@ export type UploadOptions = {
   readonly endpoint?: string;
   readonly partBytes?: number;
   readonly retryDelays?: readonly number[];
+  /** How the session is renewed when a request is refused for it; the tests replace it. */
+  readonly renewSession?: () => Promise<boolean>;
   /** Further tus metadata (Story 1.14); `filename` is always the file's name. */
   readonly metadata?: Readonly<Record<string, string>>;
   /**
@@ -193,7 +198,9 @@ export function startUpload(file: UploadFile, options: UploadOptions = {}): Uplo
   // Resuming, the endpoint is the upload's parent: the fingerprint is the one its first run kept the URL under.
   const endpoint = resumeUrl === null ? absoluteEndpoint(options.endpoint) : resumeUrl.replace(/\/[^/]*$/, '');
   const retryDelays = options.retryDelays ?? RETRY_DELAYS;
-  const stack = new ChecksumHttpStack(new RateWaitingHttpStack(options.httpStack ?? new DefaultHttpStack({})));
+  const stack = new ChecksumHttpStack(
+    new RateWaitingHttpStack(new SessionRenewingHttpStack(options.httpStack ?? new DefaultHttpStack({}), options.renewSession)),
+  );
   const storage = options.urlStorage ?? defaultOptions.urlStorage;
   const fingerprint = fingerprintOf(file, endpoint);
   let upload: Upload | null = null;

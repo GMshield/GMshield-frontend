@@ -1,6 +1,7 @@
 import type { components } from '@/server/backend/generated/public';
 
 import { isSourcePage, type SourcePage, type Tier } from './conversation';
+import { fetchRenewing } from '@/client/session-renewal';
 
 /**
  * The browser's side of a search of the library (Story 3.9), towards this site only: a search is started with
@@ -91,7 +92,7 @@ function isSearch(value: unknown): value is Search {
 /** Starts a search of the campaign's scope narrowed by `filters`; answers its id, or the problem the relay answered. */
 export async function startSearch(campaignId: string, query: string, filters: SearchFilters): Promise<Started> {
   try {
-    const response = await fetch(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/searches`, {
+    const response = await fetchRenewing(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/searches`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ query, tier: filters.tier, materialId: filters.materialId, recordType: filters.recordType ?? null }),
@@ -111,7 +112,7 @@ export async function startSearch(campaignId: string, query: string, filters: Se
 /** Reads a search; the problem the relay answered (404 for one that is not the account's), or "unavailable". */
 export async function readSearch(searchId: string, signal?: AbortSignal): Promise<Read> {
   try {
-    const response = await fetch(`/api/v1/searches/${encodeURIComponent(searchId)}`, {
+    const response = await fetchRenewing(`/api/v1/searches/${encodeURIComponent(searchId)}`, {
       credentials: 'same-origin',
       cache: 'no-store',
       signal,
@@ -142,7 +143,7 @@ export function scopePictureUrl(campaignId: string, versionId: string, page: num
  */
 export async function fetchScopePage(campaignId: string, versionId: string, page: number, signal?: AbortSignal): Promise<SourcePage | null> {
   try {
-    const response = await fetch(`/api/v1/${scopePagePath(campaignId, versionId, page)}`, {
+    const response = await fetchRenewing(`/api/v1/${scopePagePath(campaignId, versionId, page)}`, {
       credentials: 'same-origin',
       cache: 'no-store',
       signal,
