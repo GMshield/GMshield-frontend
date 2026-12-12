@@ -1,3 +1,5 @@
+import { fetchRenewing } from '@/client/session-renewal';
+
 /**
  * The browser's side of an artifacts export (Story 5.7 part A), towards this site only: the file is read from
  * `GET /api/v1/campaigns/{id}/artifacts/export?ids=a,b&format=...`, whose relay adds the visitor's language and reaches
@@ -48,7 +50,7 @@ export async function fetchExport(campaignId: string, ids: readonly string[], fo
   const query = new URLSearchParams({ ids: ids.join(','), format });
   let response: Response;
   try {
-    response = await fetch(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/artifacts/export?${query.toString()}`, {
+    response = await fetchRenewing(`/api/v1/campaigns/${encodeURIComponent(campaignId)}/artifacts/export?${query.toString()}`, {
       credentials: 'same-origin',
       cache: 'no-store',
     });

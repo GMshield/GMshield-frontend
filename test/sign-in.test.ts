@@ -24,7 +24,7 @@ const { GET: callback } = await import('@/app/auth/google/callback/route');
 const { completeSignInAction, passwordSignInAction, signOutAction } = await import('@/app/sign-in/actions');
 const { POST: start } = await import('@/app/sign-in/google/route');
 const { GET: ended } = await import('@/app/sign-in/ended/route');
-const { GET: renewRoute } = await import('@/app/session/renew/route');
+const { GET: renewRoute, POST: renewCall } = await import('@/app/session/renew/route');
 const { INITIAL_PASSWORD_SIGN_IN_FORM, INITIAL_USERNAME_FORM } = await import('@/app/sign-in/form-state');
 const { signInNoticeFrom } = await import('@/app/sign-in/notice');
 const { default: SignInPage } = await import('@/app/sign-in/page');
@@ -567,6 +567,26 @@ describe('sessions that rotate and end (Story 1.10)', () => {
     expect(raced.headers.getSetCookie()).toEqual([]);
     const none = await renewRoute(new NextRequest('http://localhost:3000/session/renew?next=https%3A%2F%2Fevil.example'));
     expect(none.headers.get('location')).toBe('/sign-in/ended?next=%2F');
+  });
+
+  it('POST /session/renew, for a call the browser makes itself: 204 with the new cookie', async () => {
+    const server = await useBackend({ 'POST /api/v1/session/renewal': GRANT });
+    const response = await renewCall(new NextRequest('http://localhost:3000/session/renew', { method: 'POST', headers: { cookie: `__Host-gmshield-session=${SESSION}.1` } }));
+    expect(response.status).toBe(204);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(response.headers.getSetCookie()[0]).toMatch(new RegExp(`^__Host-gmshield-session=${RENEWED}\\.\\d+; `));
+    expect(server.calls.at(-1)!.headers['x-session-token']).toBe(SESSION);
+  });
+
+  it('POST /session/renew without a session, or when the renewal fails: 401 session.ended and no cookie', async () => {
+    await useBackend({ 'POST /api/v1/session/renewal': problem(409, 'session.already_renewed') });
+    const raced = await renewCall(new NextRequest('http://localhost:3000/session/renew', { method: 'POST', headers: { cookie: `__Host-gmshield-session=${SESSION}.1` } }));
+    const none = await renewCall(new NextRequest('http://localhost:3000/session/renew', { method: 'POST' }));
+    for (const response of [raced, none]) {
+      expect(response.status).toBe(401);
+      expect(await response.json()).toMatchObject({ category: 'session', code: 'session.ended', status: 401 });
+      expect(response.headers.getSetCookie()).toEqual([]);
+    }
   });
 
   it('an ended session on /x?y: "Sua sessão terminou.", then signing in again lands on /x?y and forgets it', async () => {

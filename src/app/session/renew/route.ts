@@ -51,3 +51,36 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   response.cookies.set(SESSION_COOKIE, cookie.value, cookie.options);
   return response;
 }
+
+/** A refusal a browser call can read: the same shape as the backend's problems, with nothing of the session in it. */
+function problem(status: number, category: string, code: string, title: string, headers: Record<string, string> = {}): NextResponse {
+  return new NextResponse(JSON.stringify({ type: `urn:gmshield:problem:${code}`, title, status, category, code, params: {} }), {
+    status,
+    headers: { 'Content-Type': 'application/problem+json', 'Cache-Control': 'no-store', ...headers },
+  });
+}
+
+/**
+ * The same renewal for a call the browser makes itself (an upload's requests, a question, a roll), which cannot follow
+ * a redirect to a page: `src/client/session-renewal.ts` posts here when one is refused with
+ * `session.renewal_required`, then sends it again. 204 with the new cookie; 401 `session.ended` when there is no
+ * session or the renewal fails (the cookie is left as it is: the next page visit ends it); 429 for the request rate.
+ * The proxy refuses a POST from another origin before it gets here.
+ */
+export async function POST(request: NextRequest): Promise<NextResponse> {
+  const session = sessionFrom(request.cookies.get(SESSION_COOKIE)?.value);
+  if (session === null) {
+    return problem(401, 'session', 'session.ended', 'Session ended');
+  }
+  const result = await renewSession(session.token);
+  if (!result.ok) {
+    const wait = rateWaitOf(result.problem);
+    return wait === null
+      ? problem(401, 'session', 'session.ended', 'Session ended')
+      : problem(429, 'limit', REQUEST_RATE, 'Too many requests', { 'Retry-After': String(wait) });
+  }
+  const cookie = sessionCookieFor(result.data);
+  const response = new NextResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+  response.cookies.set(SESSION_COOKIE, cookie.value, cookie.options);
+  return response;
+}
