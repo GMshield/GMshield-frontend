@@ -6,6 +6,7 @@ import type { SignUpField, SignUpFormState } from '@/app/sign-up/form-state';
 import { INITIAL_SIGN_UP_FORM } from '@/app/sign-up/form-state';
 import { translator, type Language } from '@/messages';
 
+import { PasswordInput } from './PasswordInput';
 import { PasswordStrength } from './PasswordStrength';
 import { SolidPillButton } from './PillButton';
 import styles from './SignUpForm.module.css';
@@ -95,10 +96,11 @@ export function SignUpForm({ language, action, legal }: SignUpFormProps) {
         <label htmlFor={`${id}-password`} className={styles.label}>
           {t('signUp.password')}
         </label>
-        <input
+        <PasswordInput
           id={`${id}-password`}
           name="password"
-          type="password"
+          language={language}
+          label={t('signUp.password')}
           className={styles.input}
           autoComplete="new-password"
           aria-invalid={errorOn('password')}

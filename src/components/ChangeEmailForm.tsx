@@ -5,6 +5,7 @@ import { useActionState, useId } from 'react';
 import { INITIAL_CHANGE_EMAIL_FORM, type ChangeEmailFormState } from '@/app/(signed-in)/account/form-state';
 import { translator, type Language } from '@/messages';
 
+import { PasswordInput } from './PasswordInput';
 import { PillButton } from './PillButton';
 // The same bordered fields as password sign-up (Story 8.1).
 import styles from './SignUpForm.module.css';
@@ -67,10 +68,11 @@ export function ChangeEmailForm({ language, action }: ChangeEmailFormProps) {
         <label htmlFor={`${id}-current`} className={styles.label}>
           {t('account.currentPassword')}
         </label>
-        <input
+        <PasswordInput
           id={`${id}-current`}
           name="currentPassword"
-          type="password"
+          language={language}
+          label={t('account.currentPassword')}
           className={styles.input}
           autoComplete="current-password"
           aria-invalid={currentError}

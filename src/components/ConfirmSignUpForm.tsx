@@ -5,6 +5,7 @@ import { useActionState, useId } from 'react';
 import { INITIAL_CONFIRM_FORM, type ConfirmFormState } from '@/app/confirm/form-state';
 import { translator, type Language } from '@/messages';
 
+import { PasswordInput } from './PasswordInput';
 import { SolidPillButton } from './PillButton';
 import styles from './SignUpForm.module.css';
 
@@ -36,10 +37,11 @@ export function ConfirmSignUpForm({ language, token, action }: ConfirmSignUpForm
         <label htmlFor={`${id}-password`} className={styles.label}>
           {t('confirm.password')}
         </label>
-        <input
+        <PasswordInput
           id={`${id}-password`}
           name="password"
-          type="password"
+          language={language}
+          label={t('confirm.password')}
           className={styles.input}
           autoComplete="current-password"
           aria-invalid={passwordError}

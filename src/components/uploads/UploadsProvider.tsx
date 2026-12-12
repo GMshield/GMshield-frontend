@@ -11,6 +11,7 @@ import {
   fill,
   problemText,
   uploadIdOf,
+  UPLOAD_LANGUAGE,
   type Answers,
   type Belonging,
   type ImageSetCalls,
@@ -198,7 +199,7 @@ function unavailable(): SetCallResult<never> {
  * under `systems`; nothing for none.
  */
 export function metadataFor(answers: Answers): Record<string, string> {
-  const metadata: Record<string, string> = { kind: answers.kind, language: answers.language };
+  const metadata: Record<string, string> = { kind: answers.kind, language: UPLOAD_LANGUAGE };
   const place = answers.belonging;
   if (place.choice === 'campaign') {
     metadata.campaign = place.campaign;
@@ -403,7 +404,7 @@ export function UploadsProvider({ texts, belonging, urlStorage, endpoint, imageS
         created = await imageSets.create(
           'material' in item.about
             ? { name: item.name, material: item.about.material, images: chosen }
-            : { name: item.name, kind: item.about.kind, language: item.about.language, ...setPlace(item.about), images: chosen },
+            : { name: item.name, kind: item.about.kind, language: UPLOAD_LANGUAGE, ...setPlace(item.about), images: chosen },
         );
       } catch {
         created = { ok: false, problem: thrown() };

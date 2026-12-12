@@ -5,6 +5,7 @@ import { useActionState, useId } from 'react';
 import { INITIAL_PASSWORD_SIGN_IN_FORM, type PasswordSignInFormState } from '@/app/sign-in/form-state';
 import { translator, type Language } from '@/messages';
 
+import { PasswordInput } from './PasswordInput';
 import { SolidPillButton } from './PillButton';
 // The same bordered fields as password sign-up (Story 8.1).
 import styles from './SignUpForm.module.css';
@@ -52,10 +53,11 @@ export function PasswordSignInForm({ language, action }: PasswordSignInFormProps
         <label htmlFor={`${id}-password`} className={styles.label}>
           {t('signIn.password')}
         </label>
-        <input
+        <PasswordInput
           id={`${id}-password`}
           name="password"
-          type="password"
+          language={language}
+          label={t('signIn.password')}
           className={styles.input}
           autoComplete="current-password"
           aria-invalid={failed}

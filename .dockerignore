@@ -14,6 +14,7 @@ coverage
 reports
 src/server/backend/generated
 *.md
+docs
 *.tsbuildinfo
 next-env.d.ts
 sonar-project.properties

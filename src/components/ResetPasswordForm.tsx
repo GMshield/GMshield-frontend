@@ -5,6 +5,7 @@ import { useActionState, useId, useState } from 'react';
 import { INITIAL_RESET_PASSWORD_FORM, type ResetPasswordFormState } from '@/app/reset-password/form-state';
 import { translator, type Language } from '@/messages';
 
+import { PasswordInput } from './PasswordInput';
 import { PasswordStrength } from './PasswordStrength';
 import { SolidPillButton } from './PillButton';
 // The same bordered fields as password sign-up (Story 8.1).
@@ -45,10 +46,11 @@ export function ResetPasswordForm({ language, token, action }: ResetPasswordForm
         <label htmlFor={`${id}-password`} className={styles.label}>
           {t('recovery.password')}
         </label>
-        <input
+        <PasswordInput
           id={`${id}-password`}
           name="password"
-          type="password"
+          language={language}
+          label={t('recovery.password')}
           className={styles.input}
           autoComplete="new-password"
           aria-invalid={passwordError}

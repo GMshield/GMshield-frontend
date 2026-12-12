@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
   headers: async () => [
     { source: '/_next/static/:path*', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }] },
     { source: '/favicon.ico', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }] },
+    { source: '/apple-icon.png', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }] },
   ],
 };
 
