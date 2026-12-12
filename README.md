@@ -1308,6 +1308,23 @@ they sit in `src/`.
     "2d6+3: 4, 5, total 12", again for an identical roll (the sentence is a new node each time). A formula that does not
     read keeps its text, gets `aria-invalid` and "Use o formato 2d6+3." under it (`role="alert"`, `aria-describedby`),
     rolls nothing and leaves the last result; the message clears when the text changes or a die button rolls.
+  - **Password rules with a live checklist (2026-12-11, public contract 1.95.0).** Dalton asked for an uppercase
+    letter, a number and a special character, with feedback while typing, and found that the old hint's sentence on breached passwords
+    read as a promise of a breach scanner.
+    - The hint under the new password on sign-up, reset and change (`signUp.passwordHint`) is gone. In its place
+      `PasswordStrength` (the field's `aria-describedby`) shows a checklist (12 or more characters, an uppercase letter,
+      a number, a special character), each item met or not met by its mark and in words for screen readers, and a
+      four-step meter, "Força: fraca / razoável / boa / forte". The region is `aria-live="polite"`.
+    - `src/password-rules.ts` mirrors the backend's `PasswordRules` on the NFC form, in code points: uppercase is
+      `\p{Uppercase}`, a number `\p{Nd}`, special any code point that is neither a letter nor an `Nd` digit, spaces
+      included. The score is local, with no library: a rule missing is weak; all four met is fair, and 16 or more
+      characters, 20 or more, and 10 or more distinct characters each add a step, up to strong.
+    - It guides only: every form still submits, and the backend decides. `request.password_too_simple` comes back under
+      the field, its `params.missing` (`uppercase`, `digit`, `special`) said in words as one list ("A senha precisa de
+      uma letra maiúscula e um número."); unknown kinds are left out. The breach refusal stays a server error, shown
+      only when the backend refuses. Each form tags what was typed with its action state, so after a refusal (React
+      empties the fields) the checklist follows the emptied field.
+    - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.95.0. Deploy order: the backend first.
   - **Any die, multiplication, and long formulas made visible (2026-12-10, public contract 1.94.0).** Dalton asked to
     roll non-standard dice such as d2 and d3, formulas such as "2d12+5+4d6+1d8+1d6", and then multiplication.
     - A term is now a product of factors joined by `*` ("2d6*3", "2*1d8", "1d4*1d6"): a `Term` is `{sign, factors}`
@@ -1492,7 +1509,7 @@ they sit in `src/`.
   username and the address trimmed, the password as typed) with the interface's language: the same 202 whatever the
   address leads to `/sign-up/sent` ("Confirme seu endereço pelo link que enviamos.", naming no address); a refusal
   comes back under its field (`username_taken`/`username_invalid`, `email_invalid`, `password_too_short`/`_too_long`/
-  `_breached`, `terms_required`; anything else above the form), with the username, the address and the terms kept and
+  `_too_simple`/`_breached`, `terms_required`; anything else above the form), with the username, the address and the terms kept and
   the password typed again; `sign_up_closed` goes back to `/sign-up`. A signed-in visitor at `/sign-up` goes on to
   `/questions`. The username and password fields have no `maxLength` (a cut would hide a pasted value); the backend
   refuses with its code. The mail's link opens `/confirm?token=` (`src/app/confirm/page.tsx`), a page that changes
@@ -1555,7 +1572,7 @@ they sit in `src/`.
     /api/v1/password-recovery/reset`. Accepted (every session of the account ended by the backend): any session the
     browser had is ended first (`endSession`), the new cookie is set, the return and pending sign-up cookies are
     cleared, the layout revalidated, and the visitor lands on `/questions`, as after a confirmation. A password the
-    rules refuse (`password_too_short`, `_too_long`, `_breached`) comes back under the field and the link stays usable;
+    rules refuse (`password_too_short`, `_too_long`, `_too_simple`, `_breached`) comes back under the field and the link stays usable;
     `recovery_invalid` goes to `/reset-password` without the token (the dead-link page), `sign_up_closed` to
     `/forgot-password` (which says recovery is not open); anything else above the form.
   - `/forgot-password` and `/reset-password` never renew (`NO_RENEWAL_PATHS`) and are never a return path
@@ -1574,7 +1591,7 @@ they sit in `src/`.
     newPassword, language}` (as typed) to `POST /api/v1/account/password`. Accepted: the new grant replaces the session
     cookie (and its stored preferences the cookies), the layout is revalidated, the toast says "Senha alterada." and the
     visitor stays on `/account`; the backend has ended every other session. `current_password_wrong` comes back under
-    "Senha atual", `password_too_short`, `_too_long` and `_breached` under "Nova senha", anything else above the form.
+    "Senha atual", `password_too_short`, `_too_long`, `_too_simple` and `_breached` under "Nova senha", anything else above the form.
     An account without a password shows "Esta conta entra com Google. Ela não tem senha para alterar." and no form.
   - "Preferências" is the account menu's `PreferencesForm`, and both post to `savePreferences`: the cookie is set at
     once (no "Aplicar") and, signed in, the one changed value is stored with `PATCH /api/v1/account/preferences`

@@ -574,7 +574,7 @@ describe('SignUpForm (Story 8.1)', () => {
     expect([email.name, email.type, email.getAttribute('autocomplete')]).toEqual(['email', 'email', 'email']);
     const password = screen.getByLabelText('Senha') as HTMLInputElement;
     expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
-    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('Pelo menos 12 caracteres');
     expect(screen.getByRole('checkbox', { name: 'Li e aceito os termos de uso e o aviso de privacidade.' })).toHaveProperty('value', 'accepted');
     expectTermsLinks();
     expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
@@ -603,6 +603,9 @@ describe('SignUpForm (Story 8.1)', () => {
     expect(password.getAttribute('aria-invalid')).toBe('true');
     expect(password.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
     expect(password.value).toBe('');
+    // The checklist follows the field, emptied by the refusal: nothing is met, and the meter waits for a password.
+    expect(screen.getByTestId('password-strength').querySelectorAll('[data-met="true"]')).toHaveLength(0);
+    expect(screen.getByTestId('password-strength').textContent).toContain('Força: digite uma senha');
     expect((screen.getByLabelText('Nome de usuário') as HTMLInputElement).value).toBe('Mestre');
     expect((screen.getByLabelText('E-mail') as HTMLInputElement).value).toBe('ana@example.test');
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(true);
@@ -678,7 +681,7 @@ describe('ResetPasswordForm (Story 8.3)', () => {
     const { container } = render(<ResetPasswordForm language="pt-BR" token={token} action={action} />);
     const password = screen.getByLabelText('Nova senha') as HTMLInputElement;
     expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
-    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('Pelo menos 12 caracteres');
     expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
       'Salvar senha',
     ]);
@@ -721,7 +724,7 @@ describe('ChangePasswordForm (Story 8.4)', () => {
     const next = () => screen.getByLabelText('Nova senha') as HTMLInputElement;
     expect([current().name, current().type, current().getAttribute('autocomplete')]).toEqual(['currentPassword', 'password', 'current-password']);
     expect([next().name, next().type, next().getAttribute('autocomplete')]).toEqual(['newPassword', 'password', 'new-password']);
-    expect(document.getElementById(next().getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
+    expect(document.getElementById(next().getAttribute('aria-describedby') ?? '')?.textContent).toContain('Pelo menos 12 caracteres');
     expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
       'Salvar senha',
     ]);

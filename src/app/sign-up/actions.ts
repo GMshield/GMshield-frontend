@@ -18,6 +18,7 @@ const FIELD_OF: Readonly<Record<string, SignUpField>> = {
   'request.email_invalid': 'email',
   'request.password_too_short': 'password',
   'request.password_too_long': 'password',
+  'request.password_too_simple': 'password',
   'request.password_breached': 'password',
   'request.terms_required': 'terms',
   'request.terms_outdated': 'terms',

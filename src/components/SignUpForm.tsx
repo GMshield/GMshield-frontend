@@ -1,11 +1,12 @@
 'use client';
 
-import { useActionState, useId } from 'react';
+import { useActionState, useId, useState } from 'react';
 
 import type { SignUpField, SignUpFormState } from '@/app/sign-up/form-state';
 import { INITIAL_SIGN_UP_FORM } from '@/app/sign-up/form-state';
 import { translator, type Language } from '@/messages';
 
+import { PasswordStrength } from './PasswordStrength';
 import { SolidPillButton } from './PillButton';
 import styles from './SignUpForm.module.css';
 import { TermsConsent, type LegalTexts } from './TermsConsent';
@@ -21,7 +22,8 @@ export type SignUpFormProps = {
  * Password sign-up (Story 8.1): the username, the email address, the password, the acceptance of the terms and the
  * privacy notice (both open in a dialog over the form, `TermsConsent`), and "Criar conta", the one solid pill of the screen. A refusal comes back as a message
  * under the field it is about (any other above the form), with the username, the address and the terms kept; the
- * password is typed again. The username and the password have no `maxLength`, which would cut a pasted value
+ * password is typed again. Under the password, a live checklist of its rules and a strength meter (`PasswordStrength`)
+ * guide without blocking: the backend decides. The username and the password have no `maxLength`, which would cut a pasted value
  * silently: the backend refuses one that is too long with its code. Without JavaScript the form still posts to the
  * Server Action.
  */
@@ -29,6 +31,10 @@ export function SignUpForm({ language, action, legal }: SignUpFormProps) {
   const t = translator(language);
   const [state, formAction, pending] = useActionState(action, INITIAL_SIGN_UP_FORM);
   const id = useId();
+  // What the password field holds, for the live checklist, tagged with the action state it was typed under: a refusal
+  // resets the form (React empties the fields), so a value typed under an earlier state is no longer there.
+  const [typed, setTyped] = useState({ value: '', state });
+  const password = typed.state === state ? typed.value : '';
   const errorOn = (field: SignUpField) => state.error !== null && state.field === field;
   const describedBy = (field: SignUpField, hint: boolean) =>
     [hint ? `${id}-${field}-hint` : null, errorOn(field) ? `${id}-${field}-error` : null].filter(Boolean).join(' ') || undefined;
@@ -96,10 +102,9 @@ export function SignUpForm({ language, action, legal }: SignUpFormProps) {
           autoComplete="new-password"
           aria-invalid={errorOn('password')}
           aria-describedby={describedBy('password', true)}
+          onInput={(event) => setTyped({ value: event.currentTarget.value, state })}
         />
-        <p id={`${id}-password-hint`} className={styles.hint}>
-          {t('signUp.passwordHint')}
-        </p>
+        <PasswordStrength language={language} id={`${id}-password-hint`} password={password} />
         {fieldError('password')}
       </div>
       <div className={styles.field}>

@@ -69,7 +69,7 @@ async function withBackend(routes: Parameters<typeof startScripted>[0]): Promise
   return backend;
 }
 
-function problem(status: number, code: string, params: Record<string, number> = {}) {
+function problem(status: number, code: string, params: Record<string, number | readonly string[]> = {}) {
   return { status, body: { type: `urn:gmshield:problem:${code}`, title: 'x', status, category: code.split('.')[0], code, params, traceId: 't' } };
 }
 
@@ -222,6 +222,7 @@ describe('the new password (resetPasswordAction)', () => {
     const cases: [ReturnType<typeof problem>, string][] = [
       [problem(400, 'request.password_too_short', { min: 12 }), 'A senha precisa ter pelo menos 12 caracteres.'],
       [problem(400, 'request.password_too_long', { max: 128 }), 'A senha pode ter até 128 caracteres.'],
+      [problem(400, 'request.password_too_simple', { missing: ['digit'] }), 'A senha precisa de um número.'],
       [problem(400, 'request.password_breached'), 'Esta senha aparece em vazamentos conhecidos. Escolha outra.'],
     ];
     for (const [answer, text] of cases) {
@@ -323,7 +324,8 @@ describe('the recovery screens', () => {
     expect(html).toContain('type="password"');
     expect(html).toMatch(/autocomplete="new-password"/i);
     expect(html).toContain(`name="token" value="${LINK_TOKEN}"`);
-    expect(html).toContain('De 12 a 128 caracteres.');
+    expect(html).toContain('Pelo menos 12 caracteres');
+    expect(html).not.toContain('vazamentos');
     expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
     expect(html).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Salvar senha</);
     expect(setCalls).toEqual([]);

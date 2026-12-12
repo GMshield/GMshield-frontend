@@ -1,10 +1,11 @@
 'use client';
 
-import { useActionState, useId } from 'react';
+import { useActionState, useId, useState } from 'react';
 
 import { INITIAL_CHANGE_PASSWORD_FORM, type ChangePasswordFormState } from '@/app/(signed-in)/account/form-state';
 import { translator, type Language } from '@/messages';
 
+import { PasswordStrength } from './PasswordStrength';
 import { SolidPillButton } from './PillButton';
 // The same bordered fields as password sign-up (Story 8.1).
 import styles from './SignUpForm.module.css';
@@ -17,7 +18,8 @@ export type ChangePasswordFormProps = {
 };
 
 /**
- * The password change on `/account` (Story 8.4): "Senha atual", "Nova senha" with the rules of sign-up under it, and
+ * The password change on `/account` (Story 8.4): "Senha atual", "Nova senha" with the live checklist of the
+ * rules and the strength meter under it (`PasswordStrength`), and
  * "Salvar senha", the one solid pill of the page. A wrong current password comes back under its field, a new one the
  * rules refuse under its own, anything else above the form. The fields have no `maxLength`, which would cut a pasted
  * password silently. Without JavaScript the form still posts to the Server Action.
@@ -26,6 +28,10 @@ export function ChangePasswordForm({ language, username, action }: ChangePasswor
   const t = translator(language);
   const [state, formAction, pending] = useActionState(action, INITIAL_CHANGE_PASSWORD_FORM);
   const id = useId();
+  // What the new password field holds, for the live checklist, tagged with the action state it was typed under: a refusal
+  // resets the form (React empties the fields), so a value typed under an earlier state is no longer there.
+  const [typed, setTyped] = useState({ value: '', state });
+  const newPassword = typed.state === state ? typed.value : '';
   const currentError = state.error !== null && state.field === 'current';
   const newError = state.error !== null && state.field === 'new';
   return (
@@ -68,10 +74,9 @@ export function ChangePasswordForm({ language, username, action }: ChangePasswor
           autoComplete="new-password"
           aria-invalid={newError}
           aria-describedby={[`${id}-new-hint`, newError ? `${id}-new-error` : null].filter(Boolean).join(' ')}
+          onInput={(event) => setTyped({ value: event.currentTarget.value, state })}
         />
-        <p id={`${id}-new-hint`} className={styles.hint}>
-          {t('signUp.passwordHint')}
-        </p>
+        <PasswordStrength language={language} id={`${id}-new-hint`} password={newPassword} />
         {newError ? (
           <p id={`${id}-new-error`} role="alert" className={styles.error}>
             {state.error}
