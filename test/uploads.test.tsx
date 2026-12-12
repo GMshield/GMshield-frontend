@@ -222,14 +222,14 @@ afterEach(() => {
 });
 
 describe('the guided upload (Story 1.14)', () => {
-  it('opens from "Adicionar Arquivo", counts four steps, and sends the files with the answers', async () => {
+  it('opens from "Adicionar Arquivo", counts three steps, and sends the files with the answers', async () => {
     const user = userEvent.setup();
     const { container } = view();
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
 
     const modal = screen.getByRole('dialog', { name: 'Adicionar arquivos' });
     expect((modal as HTMLDialogElement).open).toBe(true);
-    expect(within(modal).getByText('Passo 1 de 4')).toBeTruthy();
+    expect(within(modal).getByText('Passo 1 de 3')).toBeTruthy();
     expect(document.activeElement).toBe(within(modal).getByRole('button', { name: 'Escolher arquivos' }));
     const next = within(modal).getByRole('button', { name: 'Próximo' }) as HTMLButtonElement;
     expect(next.disabled).toBe(true);
@@ -239,7 +239,7 @@ describe('the guided upload (Story 1.14)', () => {
     expect(next.disabled).toBe(false);
 
     await user.click(next);
-    expect(within(modal).getByText('Passo 2 de 4')).toBeTruthy();
+    expect(within(modal).getByText('Passo 2 de 3')).toBeTruthy();
     const kinds = within(modal).getAllByRole('radio');
     expect(kinds).toHaveLength(5);
     // Each choice is a full row: its label and a sentence that explains it.
@@ -249,20 +249,18 @@ describe('the guided upload (Story 1.14)', () => {
     await user.click(supplement);
 
     await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
-    expect(within(modal).getByText('Passo 3 de 4')).toBeTruthy();
+    expect(within(modal).getByText('Passo 3 de 3')).toBeTruthy();
     expect((within(modal).getByRole('radio', { name: /Uma campanha/ }) as HTMLInputElement).checked).toBe(true);
     await user.click(within(modal).getByRole('radio', { name: /Um sistema/ }));
 
-    await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
-    expect(within(modal).getByText('Passo 4 de 4')).toBeTruthy();
-    expect(within(modal).getAllByRole('radio')).toHaveLength(3);
-    await user.click(within(modal).getByRole('radio', { name: /Português/ }));
+    // The last question: the language is not asked.
+    expect(within(modal).queryByRole('button', { name: 'Próximo' })).toBeNull();
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
 
     expect(within(modal).queryByText(/Passo/)).toBeNull();
     expect(within(modal).getByRole('heading', { name: 'Enviando' })).toBeTruthy();
     expect(uploads).toHaveLength(1);
-    expect(uploads[0]!.options.metadata).toEqual({ kind: 'supplement', language: 'pt-BR', systems: SYSTEM_ID });
+    expect(uploads[0]!.options.metadata).toEqual({ kind: 'supplement', language: 'detect', systems: SYSTEM_ID });
     expect(uploads[0]!.options.resumeUrl).toBeUndefined();
     expect(container.querySelectorAll('[style]')).toHaveLength(0);
   });
@@ -286,7 +284,7 @@ describe('the guided upload (Story 1.14)', () => {
     await choose(pdf());
     await user.click(within(modal).getByRole('button', { name: 'Remover campanha.zip' }));
     expect(modal.textContent).not.toContain('campanha.zip');
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     }
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
@@ -309,7 +307,7 @@ describe('the guided upload (Story 1.14)', () => {
 
     fireEvent.change(screen.getByTestId('upload-files'), { target: { files: [pdf()] } });
     await screen.findByText(/Pronto para enviar/);
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     }
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
@@ -333,7 +331,7 @@ describe('the guided upload (Story 1.14)', () => {
     expect(refresh).toHaveBeenCalled();
     // Opened again, it starts from the files.
     await user.click(add);
-    expect(within(dialog()).getByText('Passo 1 de 4')).toBeTruthy();
+    expect(within(dialog()).getByText('Passo 1 de 3')).toBeTruthy();
     expect(within(dialog()).getByText('Nenhum arquivo escolhido ainda.')).toBeTruthy();
   });
 
@@ -343,7 +341,7 @@ describe('the guided upload (Story 1.14)', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     await choose(pdf('a.pdf'), pdf('b.pdf'), new File(['# Notas\n'], 'c.md'));
     const modal = dialog();
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     }
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
@@ -377,7 +375,6 @@ describe('the guided upload (Story 1.14)', () => {
     expect(within(modal).getAllByRole('radio').map((radio) => radio.closest('label')?.textContent)).toEqual([
       'Em nenhum lugar por enquantoVocê ainda não tem campanha nem sistema, então o arquivo fica guardado sem um.',
     ]);
-    await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
     expect(uploads[0]!.options.metadata).toEqual({ kind: 'rulebook', language: 'detect' });
   });
@@ -418,14 +415,13 @@ describe('the guided upload (Story 1.14)', () => {
     expect((within(modal).getByRole('radio', { name: /Um sistema/ }) as HTMLInputElement).checked).toBe(true);
     // Several systems with none ticked cannot go on.
     await user.click(within(modal).getByRole('radio', { name: /Vários sistemas/ }));
-    const next = within(modal).getByRole('button', { name: 'Próximo' }) as HTMLButtonElement;
-    expect(next.disabled).toBe(true);
+    const send = within(modal).getByRole('button', { name: 'Enviar' }) as HTMLButtonElement;
+    expect(send.disabled).toBe(true);
     expect(within(modal).getByRole('alert').textContent).toBe('Marque pelo menos um sistema.');
     await user.click(within(modal).getByRole('checkbox', { name: 'Sistema sem nome' }));
     await user.click(within(modal).getByRole('checkbox', { name: 'Pathfinder' }));
-    expect(next.disabled).toBe(false);
-    await user.click(next);
-    await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
+    expect(send.disabled).toBe(false);
+    await user.click(send);
     // In the systems' order, whatever the order ticked.
     expect(uploads[0]!.options.metadata).toEqual({ kind: 'rulebook', language: 'detect', systems: `${PATHFINDER},${SYSTEM_ID}` });
   });
@@ -445,7 +441,6 @@ describe('the guided upload (Story 1.14)', () => {
     await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     expect((within(modal).getByRole('radio', { name: /Uma campanha/ }) as HTMLInputElement).checked).toBe(true);
-    await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
     expect(uploads[0]!.options.metadata).toEqual({ kind: 'rulebook', language: 'detect', campaign: CAMPAIGN_ID });
   });
@@ -481,7 +476,6 @@ describe('the guided upload (Story 1.14)', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     expect(await placeChosen()).toBe(CAMPAIGN_ID);
     const modal = dialog();
-    await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
     expect(uploads[0]!.options.metadata).toEqual({ kind: 'rulebook', language: 'detect', campaign: CAMPAIGN_ID });
   });
@@ -490,7 +484,7 @@ describe('the guided upload (Story 1.14)', () => {
     const user = userEvent.setup();
     view({ language: 'en' });
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
-    expect(within(dialog()).getByText('Step 1 of 4')).toBeTruthy();
+    expect(within(dialog()).getByText('Step 1 of 3')).toBeTruthy();
     expect(within(dialog()).getByRole('heading', { name: en.upload.dialog.title })).toBeTruthy();
   });
 
@@ -542,14 +536,13 @@ describe('the guided upload (Story 1.14)', () => {
     await choose(pdf());
     const modal = dialog();
     const marks = () => [...modal.querySelectorAll('[aria-hidden="true"] > span')].filter((mark) => mark.parentElement?.previousElementSibling?.textContent?.startsWith('Passo'));
-    expect(marks().map((mark) => (mark as HTMLElement).dataset.done ?? 'no')).toEqual(['true', 'no', 'no', 'no']);
+    expect(marks().map((mark) => (mark as HTMLElement).dataset.done ?? 'no')).toEqual(['true', 'no', 'no']);
     await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
-    expect(within(modal).getByText('Passo 2 de 4')).toBeTruthy();
-    expect(marks().map((mark) => (mark as HTMLElement).dataset.done ?? 'no')).toEqual(['true', 'true', 'no', 'no']);
+    expect(within(modal).getByText('Passo 2 de 3')).toBeTruthy();
+    expect(marks().map((mark) => (mark as HTMLElement).dataset.done ?? 'no')).toEqual(['true', 'true', 'no']);
     // "Voltar" comes before the main action in the actions.
     const actions = within(modal).getAllByRole('button').map((button) => button.textContent);
     expect(actions.indexOf('Voltar')).toBeLessThan(actions.indexOf('Próximo'));
-    await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
     act(() => uploads[0]!.options.onProgress?.(3000, 6000));
@@ -683,7 +676,7 @@ describe('the upload tray (Story 1.14)', () => {
     const { rerenderRows } = view();
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     await choose(pdf());
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       await user.click(within(dialog()).getByRole('button', { name: 'Próximo' }));
     }
     await user.click(within(dialog()).getByRole('button', { name: 'Enviar' }));
@@ -940,7 +933,7 @@ describe('the upload tray (Story 1.14)', () => {
     const { rerenderRows } = view();
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     await choose(pdf());
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       await user.click(within(dialog()).getByRole('button', { name: 'Próximo' }));
     }
     await user.click(within(dialog()).getByRole('button', { name: 'Enviar' }));
@@ -1021,17 +1014,17 @@ describe('photos as the pages of one material (Story 1.21)', () => {
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     await choose(jpeg('foto-1.jpg'), pdf('Regras.pdf'), png('foto-2.png'));
     const modal = dialog();
-    expect(within(modal).getByText('Passo 1 de 6')).toBeTruthy();
+    expect(within(modal).getByText('Passo 1 de 5')).toBeTruthy();
 
     await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
-    expect(within(modal).getByText('Passo 2 de 6')).toBeTruthy();
+    expect(within(modal).getByText('Passo 2 de 5')).toBeTruthy();
     expect(within(modal).getByText('Como ficam as 2 fotos?')).toBeTruthy();
     const pages = within(modal).getByRole('radio', { name: /Páginas de um material/ }) as HTMLInputElement;
     expect(pages.checked).toBe(true);
     expect(within(modal).getByRole('radio', { name: /Cada imagem é um material/ }).closest('label')?.textContent).toContain('Cada foto vira um material de uma página.');
 
     await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
-    expect(within(modal).getByText('Passo 3 de 6')).toBeTruthy();
+    expect(within(modal).getByText('Passo 3 de 5')).toBeTruthy();
     const name = within(modal).getByRole('textbox', { name: 'Nome do material' }) as HTMLInputElement;
     expect(name.value).toBe('foto-1');
     expect(document.activeElement).toBe(name);
@@ -1042,8 +1035,8 @@ describe('photos as the pages of one material (Story 1.21)', () => {
     expect(within(modal).getByRole('alert').textContent).toBe('Dê um nome ao material.');
     await user.type(name, 'Ficha do herói');
 
-    await nextSteps(modal, 3);
-    expect(within(modal).getByText('Passo 6 de 6')).toBeTruthy();
+    await nextSteps(modal, 2);
+    expect(within(modal).getByText('Passo 5 de 5')).toBeTruthy();
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
     await settle();
 
@@ -1105,7 +1098,6 @@ describe('photos as the pages of one material (Story 1.21)', () => {
       for (const name of ticked) {
         await user.click(within(modal).getByRole('checkbox', { name }));
       }
-      await nextSteps(modal, 1);
       await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
       await settle();
 
@@ -1163,7 +1155,7 @@ describe('photos as the pages of one material (Story 1.21)', () => {
     // At the top its "Subir" is disabled: focus goes to its "Descer".
     expect(document.activeElement).toBe(within(modal).getByRole('button', { name: 'Descer foto-3.png' }));
 
-    await nextSteps(modal, 3);
+    await nextSteps(modal, 2);
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
     await settle();
     expect(sets.created[0]!.name).toBe('foto-3');
@@ -1231,7 +1223,7 @@ describe('photos as the pages of one material (Story 1.21)', () => {
 
     // Exactly the limit is accepted.
     await choose(sized(pdf('Justo.pdf'), limit));
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     }
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
@@ -1260,7 +1252,7 @@ describe('photos as the pages of one material (Story 1.21)', () => {
       view({ sets });
       await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
       await choose(jpeg('a.jpg'), jpeg('b.jpg'));
-      await nextSteps(dialog(), 5);
+      await nextSteps(dialog(), 4);
       await user.click(within(dialog()).getByRole('button', { name: 'Enviar' }));
       await settle();
       expect(uploads).toHaveLength(0);
@@ -1286,7 +1278,7 @@ describe('photos as the pages of one material (Story 1.21)', () => {
     // As separate materials each one is within its own limit.
     await user.click(within(modal).getByRole('button', { name: 'Voltar' }));
     await user.click(within(modal).getByRole('radio', { name: /Cada imagem é um material/ }));
-    expect(within(modal).getByText('Passo 2 de 5')).toBeTruthy();
+    expect(within(modal).getByText('Passo 2 de 4')).toBeTruthy();
 
     cleanup();
     view({ sets: setCalls() });
@@ -1306,8 +1298,8 @@ describe('photos as the pages of one material (Story 1.21)', () => {
     const modal = dialog();
     await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
     await user.click(within(modal).getByRole('radio', { name: /Cada imagem é um material/ }));
-    await nextSteps(modal, 3);
-    expect(within(modal).getByText('Passo 5 de 5')).toBeTruthy();
+    await nextSteps(modal, 2);
+    expect(within(modal).getByText('Passo 4 de 4')).toBeTruthy();
     await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
     await settle();
     await act(async () => uploads[0]!.finish('material-1'));
@@ -1322,8 +1314,8 @@ describe('photos as the pages of one material (Story 1.21)', () => {
     view({ sets: alone });
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     await choose(png('mapa.png'));
-    expect(within(dialog()).getByText('Passo 1 de 4')).toBeTruthy();
-    await nextSteps(dialog(), 3);
+    expect(within(dialog()).getByText('Passo 1 de 3')).toBeTruthy();
+    await nextSteps(dialog(), 2);
     await user.click(within(dialog()).getByRole('button', { name: 'Enviar' }));
     await settle();
     expect(alone.created.map((set) => set.name)).toEqual(['mapa.png']);
@@ -1337,7 +1329,7 @@ describe('photos as the pages of one material (Story 1.21)', () => {
     view({ sets });
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     await choose(jpeg('a.jpg'), jpeg('b.jpg'));
-    await nextSteps(dialog(), 5);
+    await nextSteps(dialog(), 4);
     await user.click(within(dialog()).getByRole('button', { name: 'Enviar' }));
     await settle();
     expect(uploads).toHaveLength(0);
@@ -1504,7 +1496,7 @@ describe("the conversation's empty state (Story 2.4)", () => {
 
     const modal = screen.getByRole('dialog', { name: 'Adicionar arquivos' });
     expect((modal as HTMLDialogElement).open).toBe(true);
-    expect(within(modal).getByText('Passo 1 de 4')).toBeTruthy();
+    expect(within(modal).getByText('Passo 1 de 3')).toBeTruthy();
   });
 });
 
@@ -1514,7 +1506,7 @@ describe('the announcements (Story 1.14)', () => {
     view();
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     await choose(pdf('Livro.pdf', 10_000));
-    for (let step = 0; step < 3; step++) {
+    for (let step = 0; step < 2; step++) {
       await user.click(within(dialog()).getByRole('button', { name: 'Próximo' }));
     }
     await user.click(within(dialog()).getByRole('button', { name: 'Enviar' }));
@@ -1639,6 +1631,6 @@ describe('a new version of a material (Story 3.4)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Adicionar Arquivo' }));
     expect(screen.getByRole('dialog', { name: 'Adicionar arquivos' })).toBeTruthy();
-    expect(within(dialog()).getByText('Passo 1 de 4')).toBeTruthy();
+    expect(within(dialog()).getByText('Passo 1 de 3')).toBeTruthy();
   });
 });

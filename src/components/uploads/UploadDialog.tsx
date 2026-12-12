@@ -21,14 +21,12 @@ import {
   MAX_SET_IMAGES,
   problemText,
   SHOWN_FORMATS,
-  UPLOAD_LANGUAGES,
   withoutExtension,
   placeOf,
   type Answers,
   type ImageFormat,
   type Kind,
   type PlaceDraft,
-  type UploadLanguage,
   type UploadTexts,
 } from './types';
 import styles from './Uploads.module.css';
@@ -40,7 +38,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 type Checked = FileCheck | { readonly ok: false; readonly reason: 'limit' };
 type Chosen = { readonly id: number; readonly file: File; readonly check: Checked | null };
 /** The dialog's questions, in order (Story 1.21 adds the set question and the page order for several images). */
-type StepName = 'files' | 'set' | 'order' | 'kind' | 'belonging' | 'language';
+type StepName = 'files' | 'set' | 'order' | 'kind' | 'belonging';
 type SetMode = 'pages' | 'separate';
 /** What the file picker offers (any file can still be chosen: the check decides). */
 const ACCEPT = '.pdf,.txt,.md,.markdown,.jpg,.jpeg,.png,.webp,.tif,.tiff,.bmp,.heic,.heif,application/pdf,text/plain,text/markdown,image/*';
@@ -58,10 +56,11 @@ export type UploadDialogProps = {
 };
 
 /**
- * The guided upload (Story 1.14): a 560px modal dialog, one question per step with its count ("Passo N de 4"), each
- * choice a full-width row with its explanation: the files, what they are, where they belong, their language; then the
- * progress. From Story 3.3 "where it belongs" offers every campaign in use, one system or several systems
- * ({@link PlacePicker}), the current campaign chosen first; with no campaign and no system, only "nowhere yet". Built
+ * The guided upload (Story 1.14): a 560px modal dialog, one question per step with its count ("Passo N de 3"), each
+ * choice a full-width row with its explanation: the files, what they are, where they belong; then the progress.
+ * The language is not asked (2026-12-12): see `UPLOAD_LANGUAGE`. From Story 3.3 "where it belongs" offers every
+ * campaign in use, one system or several systems ({@link PlacePicker}), the current campaign chosen first; with no
+ * campaign and no system, only "nowhere yet". Built
  * like `ConfirmationDialog`: `showModal()`, Tab kept inside, Esc closes (and is marked handled, so the sidebar does not
  * also close). It never opens another dialog. Closing it never stops an upload: those belong to the provider.
  *
@@ -84,8 +83,8 @@ export type UploadDialogProps = {
  *
  * Story 3.4: opened from a material's page with "Substituir" (`openUpload({replace})`), it sends a new version of that
  * material: its title is "Substituir {name}", and it asks only for one file or one photo set (several photos are the
- * pages of the new version, in the order step, with no name to give), then sends it. There is no kind, place or
- * language step: the material keeps its own. The tray pairs the new version's row with the material, as for any upload.
+ * pages of the new version, in the order step, with no name to give), then sends it. There is no kind or
+ * place step: the material keeps its own. The tray pairs the new version's row with the material, as for any upload.
  */
 export function UploadDialog({ open, onClose }: UploadDialogProps) {
   const { texts, belonging, fileLimit, live, send, replaceMaterial, replace, announce } = useUploads();
@@ -100,7 +99,6 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
   // Campaigns and systems can come or go while the dialog stays mounted: the choice follows what there is to choose.
   const draft = fitDraft(chosenDraft, belonging);
   const place = placeOf(draft);
-  const [language, setLanguage] = useState<UploadLanguage>('detect');
   const [batch, setBatch] = useState<number | null>(null);
   const [setMode, setSetMode] = useState<SetMode>('pages');
   const [order, setOrder] = useState<readonly number[]>([]);
@@ -186,7 +184,7 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
   const nameMissing = replace === null && name.trim() === '';
   const steps: readonly StepName[] =
     replace === null
-      ? ['files', ...(imageItems.length >= 2 ? (['set'] as const) : []), ...(asSet ? (['order'] as const) : []), 'kind', 'belonging', 'language']
+      ? ['files', ...(imageItems.length >= 2 ? (['set'] as const) : []), ...(asSet ? (['order'] as const) : []), 'kind', 'belonging']
       : ['files', ...(asSet ? (['order'] as const) : [])];
   const current: StepName | null = steps[step - 1] ?? null;
   const questions = steps.length;
@@ -312,7 +310,7 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
       setStep(questions + 1);
       return;
     }
-    const answers: Answers = { kind, belonging: place ?? { choice: 'none' }, language };
+    const answers: Answers = { kind, belonging: place ?? { choice: 'none' } };
     // An image that is not a page of a set is a set of one, named as a file is.
     const sets = asSet
       ? [{ name: name.trim(), files: ordered.map((item) => item.file) }]
@@ -541,15 +539,6 @@ export function UploadDialog({ open, onClose }: UploadDialogProps) {
                 {t.belonging.systemsRequired}
               </p>
             ) : null}
-          </fieldset>
-        ) : null}
-
-        {current === 'language' ? (
-          <fieldset className={styles.question}>
-            <legend className={styles.legend}>{t.language.question}</legend>
-            <ul className={styles.choices}>
-              {UPLOAD_LANGUAGES.map((value) => choice('language', value, language, setLanguage, t.language[value].label, t.language[value].description))}
-            </ul>
           </fieldset>
         ) : null}
 

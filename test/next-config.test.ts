@@ -5,7 +5,7 @@ import nextConfig from '../next.config';
 describe('next.config headers', () => {
   it('sends nosniff on every built file and the favicon, which the proxy does not see', async () => {
     const rules = await nextConfig.headers!();
-    for (const source of ['/_next/static/:path*', '/favicon.ico']) {
+    for (const source of ['/_next/static/:path*', '/favicon.ico', '/apple-icon.png']) {
       const rule = rules.find((r) => r.source === source);
       expect(rule?.headers, source).toEqual([{ key: 'X-Content-Type-Options', value: 'nosniff' }]);
     }

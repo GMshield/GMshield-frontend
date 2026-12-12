@@ -1083,7 +1083,6 @@ describe('the shell hands the guided upload its campaign and system (Story 1.14)
       for (const name of ticked) {
         await user.click(within(modal).getByRole('checkbox', { name }));
       }
-      await user.click(within(modal).getByRole('button', { name: 'Próximo' }));
       await user.click(within(modal).getByRole('button', { name: 'Enviar' }));
       expect(startUpload).toHaveBeenCalledOnce();
       expect(startUpload.mock.calls[0]![1].metadata).toEqual({ kind: 'rulebook', language: 'detect', ...expected });
