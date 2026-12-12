@@ -18,6 +18,7 @@ const { GUIDES, GUIDE_IDS, GUIDE_ACTIVE_KEY, GUIDE_DONE_KEY, GUIDE_RETURNED_KEY,
 const { GuideLayer, cardPosition, findTarget } = await import('@/components/guides/GuideLayer');
 const { GuideProvider, useGuides } = await import('@/components/guides/GuideProvider');
 const { GuidesMenu } = await import('@/components/guides/GuidesMenu');
+const { NotificationsProvider } = await import('@/components/notifications/NotificationsProvider');
 const { NavigationProgress, startsNavigation } = await import('@/components/NavigationProgress');
 const { PROGRESS_END, PROGRESS_START, useProgress } = await import('@/components/useProgress');
 const { SubmitButton } = await import('@/components/SubmitButton');
@@ -269,16 +270,23 @@ describe('a guide, step by step', () => {
     expect(screen.getByRole('status').textContent).toBe('');
   });
 
-  it('"Concluir" finishes: the guide is marked done, and one started from another page goes back to it', async () => {
+  it('"Concluir" finishes: the guide is marked done, and one started from another page links back to it without leaving this one', async () => {
     const user = userEvent.setup();
     window.history.replaceState({}, '', '/systems/0190a0b0-0000-7000-8000-000000000030');
     localStorage.setItem(GUIDE_ACTIVE_KEY, JSON.stringify({ id: 'system', step: 3, back: '/questions' }));
-    render(<Page />);
+    render(
+      <NotificationsProvider language="pt-BR">
+        <Page />
+      </NotificationsProvider>,
+    );
     await user.click(await within(card()).findByRole('button', { name: 'Concluir' }));
     expect(layer()).toBeNull();
     expect(localStorage.getItem(GUIDE_ACTIVE_KEY)).toBeNull();
     expect(JSON.parse(localStorage.getItem(GUIDE_DONE_KEY) ?? '[]')).toEqual(['system']);
-    expect(push).toHaveBeenCalledWith('/questions');
+    expect(push).not.toHaveBeenCalled();
+    const back = screen.getByRole('link', { name: 'Continuar o guia de início' });
+    expect(back.getAttribute('href')).toBe('/questions');
+    expect(screen.getByText('Guia «Criar um sistema» concluído. Continue o guia de início quando quiser.')).toBeTruthy();
     expect(sessionStorage.getItem(GUIDE_RETURNED_KEY)).toBe('1');
     await user.click(screen.getByRole('button', { name: 'Guias' }));
     expect(within(screen.getByRole('button', { name: /^Criar um sistema/ })).getByText('Concluído')).toBeTruthy();

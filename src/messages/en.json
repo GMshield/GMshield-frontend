@@ -2373,6 +2373,8 @@
     "waiting": "The guide goes on by itself when you are done.",
     "missing": "This step's item is not on the screen now; the text above says where it is.",
     "stopped": "Guide ended. It continues under “Guides”, in the bar, whenever you want.",
+    "finishedStep": "Guide “{guide}” finished. Go on with the getting-started guide whenever you want.",
+    "continueFirstRun": "Go on with the getting-started guide",
     "finished": "Guide “{guide}” finished.",
     "announce": "{title}. {text}",
     "items": {
