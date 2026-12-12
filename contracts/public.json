@@ -3350,7 +3350,7 @@
             }, {
               "type" : "null"
             } ],
-            "description" : "The model's suggestion for a proposal that could not be approved as proposed (contract 1.96.0), for its current version; null when none"
+            "description" : "The model's advice on this proposal at its current version (contract 1.96.0); null when it has none, and always for a decided proposal"
           },
           "definition" : {
             "description" : "A term's definition, quoted from the material; for a record type, the quoted definition when the material gives one, else null",
@@ -3417,37 +3417,40 @@
         "type" : "object"
       },
       "ProposalAdvice" : {
+        "description" : "The model's advice on a pending proposal the system refused to approve as proposed because its name is taken (contract 1.96.0). It is only shown: the GM applies it through approveProposal (rename: with name), mergeProposal (merge: with targetId) or rejectProposal (reject), or decides otherwise.",
         "properties" : {
           "action" : {
-            "description" : "What the model suggests: rename, merge or reject; null unless state is ready",
-            "enum" : [ "rename", "merge", "reject", null ],
-            "example" : "rename",
+            "description" : "What it suggests; null unless ready",
+            "enum" : [ "rename", "merge", "reject" ],
+            "example" : "merge",
             "type" : [ "string", "null" ]
           },
           "name" : {
-            "description" : "rename: the suggested name; else null",
-            "example" : "Talento de combate",
+            "description" : "A rename's suggested name, free in the system's name space when the advice was made; else null",
+            "example" : "Talento de classe",
             "type" : [ "string", "null" ]
           },
           "reason" : {
-            "description" : "ready: why, in one line, at most 300 code points; else null",
-            "example" : "O sistema já tem um tipo «Talento»; este trata só dos talentos de combate.",
+            "description" : "Why, in one line of at most 300 code points, in the account's language; null unless ready",
+            "example" : "O sistema já tem o tipo Talento, com o mesmo sentido.",
             "maxLength" : 300,
             "type" : [ "string", "null" ]
           },
           "state" : {
-            "description" : "pending while the model is asked, ready with a suggestion, failed when none could be made",
+            "description" : "pending while the model is asked; ready with a suggestion; failed when none could be made or the one made could not be applied",
             "enum" : [ "pending", "ready", "failed" ],
             "example" : "ready",
             "type" : "string"
           },
           "targetId" : {
-            "description" : "merge: the record type or term to merge into; else null",
+            "description" : "A merge's target, a record type of the proposal's system for a record type proposal or a term of it for a term proposal; else null",
+            "example" : "0190a0b0-0000-7000-8000-000000000031",
             "format" : "uuid",
             "type" : [ "string", "null" ]
           },
           "targetName" : {
-            "description" : "merge: that record type's or term's name, as the lists show it; else null",
+            "description" : "That target's name: a core record type's in the account's language (pt-BR when it chose none), any other as approved; null when targetId is null",
+            "example" : "Talento",
             "type" : [ "string", "null" ]
           }
         },
@@ -3477,21 +3480,24 @@
       "ProposalApprovals" : {
         "properties" : {
           "approved" : {
-            "description" : "How many were approved as proposed",
+            "description" : "How many proposals were approved as proposed",
             "example" : 12,
             "format" : "int32",
+            "minimum" : 0,
             "type" : "integer"
           },
           "conflicts" : {
-            "description" : "How many were refused with ontology.name_taken: they stay pending, each with an advice asked for when the account may start a model job",
+            "description" : "How many the system refused for their taken name (ontology.name_taken): they stay pending, and an advice is asked for each",
             "example" : 2,
             "format" : "int32",
+            "minimum" : 0,
             "type" : "integer"
           },
           "remaining" : {
-            "description" : "How many pending ones the call did not reach (past 200)",
+            "description" : "How many pending proposals the call did not reach (it takes at most 200)",
             "example" : 0,
-            "format" : "int32",
+            "format" : "int64",
+            "minimum" : 0,
             "type" : "integer"
           }
         },
@@ -13598,7 +13604,7 @@
             "description" : "Any error"
           }
         },
-        "summary" : "Approves every pending ontology proposal of one of the account's materials, in every system it counts under, as proposed (contract 1.96.0), oldest first, at most 200 a call, each exactly as POST /api/v1/proposals/{id}/approval without a name would. One refused with ontology.name_taken stays pending and counts as a conflict, and an advice is asked for it when the account may start a model job; remaining counts the pending ones the call did not reach. request.not_found (404) for any other material id; session.required (401) without a session.",
+        "summary" : "Approves every pending ontology proposal of one of the account's materials, in every system it counts under (contract 1.96.0), oldest first, at most 200 in one call: each as proposed, exactly as approveProposal without a name does. One the system refuses for its taken name (ontology.name_taken) stays pending and is counted in conflicts; the model the account has access to is then asked how to resolve it (a rename, a merge or a rejection, with a short reason), unless the proposal already has a pending or ready advice of its version, and the answer shows as the proposal's advice in the lists. One that fails for any other reason stays as it is and is counted nowhere; none undoes another. remaining counts the pending ones past the 200. No body. Always 200 for the account's own material; request.not_found (404) for any other material id; nothing changes then; session.required (401) without a session.",
         "tags" : [ "ontology" ]
       }
     },
@@ -16039,7 +16045,7 @@
             "description" : "Any error"
           }
         },
-        "summary" : "Approves every pending ontology proposal of one of the account's systems as proposed (contract 1.96.0), oldest first, at most 200 a call, each exactly as POST /api/v1/proposals/{id}/approval without a name would. One refused with ontology.name_taken stays pending and counts as a conflict, and an advice is asked for it when the account may start a model job; remaining counts the pending ones the call did not reach. request.not_found (404) for any other system id; session.required (401) without a session.",
+        "summary" : "Approves every pending ontology proposal of one of the account's game systems (contract 1.96.0), oldest first, at most 200 in one call: each as proposed, exactly as approveProposal without a name does. One the system refuses for its taken name (ontology.name_taken) stays pending and is counted in conflicts; the model the account has access to is then asked how to resolve it (a rename, a merge or a rejection, with a short reason), unless the proposal already has a pending or ready advice of its version, and the answer shows as the proposal's advice in the lists. One that fails for any other reason stays as it is and is counted nowhere; none undoes another. remaining counts the pending ones past the 200. No body. Always 200 for the account's own system; request.not_found (404) for any other system id, a system being deleted included; nothing changes then; session.required (401) without a session.",
         "tags" : [ "ontology" ]
       }
     },
