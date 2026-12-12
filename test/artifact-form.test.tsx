@@ -69,10 +69,11 @@ describe("a new artifact's form (Story 5.1)", () => {
     expect(posted.getAll('fieldValue')).toEqual(['']);
     expect(posted.get('content')).toBe('Forjada no norte.');
     // The refusal under the field's value, with what was typed kept, and the focus on it.
-    const value = await screen.findByLabelText('Valor do campo 1');
+    const value = screen.getByLabelText('Valor do campo 1');
+    // An effect moves the focus once the refusal is shown: wait for it, then read the rest.
+    await waitFor(() => expect(document.activeElement).toBe(value));
     expect(value.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(value.getAttribute('aria-describedby')!)?.textContent).toBe('O valor do campo precisa ter de 1 a 8000 caracteres.');
-    expect(document.activeElement).toBe(value);
     expect((screen.getByLabelText('Nome') as HTMLInputElement).value).toBe('Espada de Kael');
     expect((screen.getByLabelText('Conteúdo') as HTMLTextAreaElement).value).toBe('Forjada no norte.');
     expect(screen.getByRole('link', { name: 'Cancelar' }).getAttribute('href')).toBe(`/campaigns/${CAMPAIGN}?tab=artifacts`);
@@ -114,10 +115,11 @@ describe("a new artifact's form (Story 5.1)", () => {
       />,
     );
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
-    const content = await screen.findByLabelText('Conteúdo');
+    const content = screen.getByLabelText('Conteúdo');
+    // An effect moves the focus once the refusal is shown: wait for it, then read the rest.
+    await waitFor(() => expect(document.activeElement).toBe(content));
     expect(content.getAttribute('aria-invalid')).toBe('true');
     expect(screen.getByRole('alert').textContent).toBe('O conteúdo pode ter até 20000 caracteres.');
-    expect(document.activeElement).toBe(content);
   });
 });
 
