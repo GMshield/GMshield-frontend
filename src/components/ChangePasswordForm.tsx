@@ -29,13 +29,14 @@ export function ChangePasswordForm({ language, username, action }: ChangePasswor
   const [state, formAction, pending] = useActionState(action, INITIAL_CHANGE_PASSWORD_FORM);
   const id = useId();
   // What the new password field holds, for the live checklist, tagged with the action state it was typed under: a refusal
-  // resets the form (React empties the fields), so a value typed under an earlier state is no longer there.
+  // resets the form (React empties the fields), so a value typed under an earlier state is no longer there. A submit
+  // clears it too: an accepted change may redirect back to the same page with no new state, its field emptied.
   const [typed, setTyped] = useState({ value: '', state });
   const newPassword = typed.state === state ? typed.value : '';
   const currentError = state.error !== null && state.field === 'current';
   const newError = state.error !== null && state.field === 'new';
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form action={formAction} className={styles.form} noValidate onSubmit={() => setTyped({ value: '', state })}>
       {state.error !== null && state.field === null ? (
         <p role="alert" className={styles.error}>
           {state.error}

@@ -1022,7 +1022,7 @@
   },
   "passwordStrength": {
     "label": "Requisitos da senha",
-    "length": "Pelo menos 12 caracteres",
+    "length": "De 12 a 128 caracteres",
     "uppercase": "Uma letra maiúscula",
     "digit": "Um número",
     "special": "Um caractere especial",

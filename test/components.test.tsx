@@ -574,7 +574,7 @@ describe('SignUpForm (Story 8.1)', () => {
     expect([email.name, email.type, email.getAttribute('autocomplete')]).toEqual(['email', 'email', 'email']);
     const password = screen.getByLabelText('Senha') as HTMLInputElement;
     expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
-    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('Pelo menos 12 caracteres');
+    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
     expect(screen.getByRole('checkbox', { name: 'Li e aceito os termos de uso e o aviso de privacidade.' })).toHaveProperty('value', 'accepted');
     expectTermsLinks();
     expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
@@ -681,14 +681,15 @@ describe('ResetPasswordForm (Story 8.3)', () => {
     const { container } = render(<ResetPasswordForm language="pt-BR" token={token} action={action} />);
     const password = screen.getByLabelText('Nova senha') as HTMLInputElement;
     expect([password.name, password.type, password.getAttribute('autocomplete')]).toEqual(['password', 'password', 'new-password']);
-    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('Pelo menos 12 caracteres');
+    expect(document.getElementById(password.getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
     expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
       'Salvar senha',
     ]);
     expect(screen.queryByRole('alert')).toBeNull();
     expectNoStyleAttribute(container);
 
-    await user.type(password, 'curta');
+    await user.type(password, 'Curta-1');
+    expect(screen.getByTestId('password-strength').querySelectorAll('[data-met="true"]')).toHaveLength(3);
     await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('A senha precisa ter pelo menos 12 caracteres.');
@@ -696,8 +697,11 @@ describe('ResetPasswordForm (Story 8.3)', () => {
     expect(refused.getAttribute('aria-invalid')).toBe('true');
     expect(refused.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
     expect(refused.value).toBe('');
+    // The checklist follows the field, emptied by the refusal.
+    expect(screen.getByTestId('password-strength').querySelectorAll('[data-met="true"]')).toHaveLength(0);
+    expect(screen.getByTestId('password-strength').textContent).toContain('Força: digite uma senha');
     const submitted = action.mock.calls[0]?.[1] as FormData;
-    expect([submitted.get('token'), submitted.get('password')]).toEqual([token, 'curta']);
+    expect([submitted.get('token'), submitted.get('password')]).toEqual([token, 'Curta-1']);
 
     await user.type(refused, 'aaaa bbbb eeee');
     await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
@@ -724,7 +728,7 @@ describe('ChangePasswordForm (Story 8.4)', () => {
     const next = () => screen.getByLabelText('Nova senha') as HTMLInputElement;
     expect([current().name, current().type, current().getAttribute('autocomplete')]).toEqual(['currentPassword', 'password', 'current-password']);
     expect([next().name, next().type, next().getAttribute('autocomplete')]).toEqual(['newPassword', 'password', 'new-password']);
-    expect(document.getElementById(next().getAttribute('aria-describedby') ?? '')?.textContent).toContain('Pelo menos 12 caracteres');
+    expect(document.getElementById(next().getAttribute('aria-describedby') ?? '')?.textContent).toContain('De 12 a 128 caracteres');
     expect(screen.getAllByRole('button').filter((button) => button.dataset.variant === 'solid').map((button) => button.textContent)).toEqual([
       'Salvar senha',
     ]);
@@ -732,7 +736,8 @@ describe('ChangePasswordForm (Story 8.4)', () => {
     expectNoStyleAttribute(container);
 
     await user.type(current(), 'aaaa bbbb hhhh');
-    await user.type(next(), 'aaaa bbbb gggg');
+    await user.type(next(), 'Aaaa bbbb ggg1');
+    expect(screen.getByTestId('password-strength').querySelectorAll('[data-met="true"]')).toHaveLength(4);
     await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
     let alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe('A senha atual está incorreta.');
@@ -740,8 +745,11 @@ describe('ChangePasswordForm (Story 8.4)', () => {
     expect(current().getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
     expect(next().getAttribute('aria-invalid')).toBe('false');
     expect([current().value, next().value]).toEqual(['', '']);
+    // The checklist follows the new password field, emptied by the refusal.
+    expect(screen.getByTestId('password-strength').querySelectorAll('[data-met="true"]')).toHaveLength(0);
+    expect(screen.getByTestId('password-strength').textContent).toContain('Força: digite uma senha');
     const submitted = action.mock.calls[0]?.[1] as FormData;
-    expect([submitted.get('currentPassword'), submitted.get('newPassword')]).toEqual(['aaaa bbbb hhhh', 'aaaa bbbb gggg']);
+    expect([submitted.get('currentPassword'), submitted.get('newPassword')]).toEqual(['aaaa bbbb hhhh', 'Aaaa bbbb ggg1']);
 
     await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
     await act(async () => {});

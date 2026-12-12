@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,6 +19,11 @@ describe('the password rules, as the backend checks them (contract 1.95.0)', () 
     expect(passwordChecks('dragaoverde-42x')).toEqual({ ...MET, uppercase: false });
     expect(passwordChecks('dragaoverdeazul')).toEqual({ length: true, uppercase: false, digit: false, special: false });
     expect(passwordChecks('Ab1!')).toEqual({ ...MET, length: false });
+    // The backend refuses over 128 characters (password_too_long): the length item is unmet, and the level weak.
+    expect(passwordChecks(`Aa1!${'x'.repeat(124)}`)).toEqual(MET);
+    expect(passwordChecks(`Aa1!${'x'.repeat(125)}`)).toEqual({ ...MET, length: false });
+    expect(passwordStrength(`Aa1!${'x'.repeat(125)}`).level).toBe('weak');
+    expect(passwordChecks('🎲'.repeat(128) + 'A1').length).toBe(false);
     // É is uppercase, the spaces are special, 7 is a digit.
     expect(passwordChecks('Ébano escuro 7')).toEqual(MET);
   });
@@ -29,9 +34,11 @@ describe('the password rules, as the backend checks them (contract 1.95.0)', () 
     expect(passwordChecks('Dragaoverde½')).toMatchObject({ digit: false, special: true });
     // Letters of any script are letters, not special.
     expect(passwordChecks('Ñandúcaféção').special).toBe(false);
-    // Eleven "é" typed as e + combining accent are eleven characters, as in the backend.
-    expect(passwordChecks('é'.repeat(11)).length).toBe(false);
-    expect(passwordChecks('é'.repeat(12)).length).toBe(true);
+    // Eleven "é" typed as e + combining accent (two code points each) are eleven characters once in NFC, as in the
+    // backend.
+    expect('e\u0301'.length).toBe(2);
+    expect(passwordChecks('e\u0301'.repeat(11)).length).toBe(false);
+    expect(passwordChecks('e\u0301'.repeat(12)).length).toBe(true);
     // Twelve dice are twelve characters, all special.
     expect(passwordChecks('🎲'.repeat(12))).toEqual({ length: true, uppercase: false, digit: false, special: true });
   });
@@ -53,10 +60,14 @@ describe('PasswordStrength', () => {
     const { rerender } = render(<PasswordStrength language="pt-BR" id="hint" password="" />);
     const region = screen.getByTestId('password-strength');
     expect(region.id).toBe('hint');
-    expect(region.getAttribute('aria-live')).toBe('polite');
+    // Only the level is announced: the checklist is read through aria-describedby, not on every keystroke.
+    expect(region.hasAttribute('aria-live')).toBe(false);
+    expect([...region.querySelectorAll('[aria-live]')].map((node) => [node.getAttribute('aria-live'), node.textContent])).toEqual([
+      ['polite', 'Força: digite uma senha'],
+    ]);
     const items = () => [...region.querySelectorAll('li')].map((item) => item.textContent);
     expect(items()).toEqual([
-      'Pelo menos 12 caracteres: não atendido',
+      'De 12 a 128 caracteres: não atendido',
       'Uma letra maiúscula: não atendido',
       'Um número: não atendido',
       'Um caractere especial: não atendido',
@@ -65,7 +76,7 @@ describe('PasswordStrength', () => {
 
     rerender(<PasswordStrength language="en" id="hint" password="dragaoverde-42x" />);
     expect(items()).toEqual([
-      '✓At least 12 characters: met',
+      '✓12 to 128 characters: met',
       '○An uppercase letter: not met',
       '✓A number: met',
       '✓A special character: met',
@@ -109,6 +120,22 @@ describe('PasswordStrength', () => {
     await user.type(field, 'curta');
     await user.click(screen.getByRole('button', { name: name === 'SignUpForm' ? 'Criar conta' : 'Salvar senha' }));
     expect(action).toHaveBeenCalledTimes(1);
+  });
+
+  it('a submit that brings back no new state (an accepted change redirects to the same page) empties the checklist with the field', async () => {
+    const user = userEvent.setup();
+    const { ChangePasswordForm } = await import('@/components/ChangePasswordForm');
+    const action = vi.fn(async (previous: { readonly error: string | null; readonly field: 'current' | 'new' | null }) => previous);
+    render(<ChangePasswordForm language="pt-BR" action={action} username="mestre_ana" />);
+    const field = screen.getByLabelText<HTMLInputElement>('Nova senha');
+    await user.type(field, 'Dragao-Verde42');
+    expect(screen.getByTestId('password-strength').querySelectorAll('[data-met="true"]')).toHaveLength(4);
+    await user.click(screen.getByRole('button', { name: 'Salvar senha' }));
+    await act(async () => {});
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(field.value).toBe('');
+    expect(screen.getByTestId('password-strength').querySelectorAll('[data-met="true"]')).toHaveLength(0);
+    expect(screen.getByTestId('password-strength').textContent).toContain('Força: digite uma senha');
   });
 });
 

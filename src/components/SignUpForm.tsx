@@ -32,7 +32,8 @@ export function SignUpForm({ language, action, legal }: SignUpFormProps) {
   const [state, formAction, pending] = useActionState(action, INITIAL_SIGN_UP_FORM);
   const id = useId();
   // What the password field holds, for the live checklist, tagged with the action state it was typed under: a refusal
-  // resets the form (React empties the fields), so a value typed under an earlier state is no longer there.
+  // resets the form (React empties the fields), so a value typed under an earlier state is no longer there. A submit
+  // clears it too: an accepted change may redirect back to the same page with no new state, its field emptied.
   const [typed, setTyped] = useState({ value: '', state });
   const password = typed.state === state ? typed.value : '';
   const errorOn = (field: SignUpField) => state.error !== null && state.field === field;
@@ -45,7 +46,7 @@ export function SignUpForm({ language, action, legal }: SignUpFormProps) {
       </p>
     ) : null;
   return (
-    <form action={formAction} className={styles.form} noValidate>
+    <form action={formAction} className={styles.form} noValidate onSubmit={() => setTyped({ value: '', state })}>
       {state.error !== null && state.field === null ? (
         <p role="alert" className={styles.error}>
           {state.error}

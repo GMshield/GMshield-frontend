@@ -1312,18 +1312,20 @@ they sit in `src/`.
     letter, a number and a special character, with feedback while typing, and found that the old hint's sentence on breached passwords
     read as a promise of a breach scanner.
     - The hint under the new password on sign-up, reset and change (`signUp.passwordHint`) is gone. In its place
-      `PasswordStrength` (the field's `aria-describedby`) shows a checklist (12 or more characters, an uppercase letter,
+      `PasswordStrength` (the field's `aria-describedby`) shows a checklist (12 to 128 characters, an uppercase letter,
       a number, a special character), each item met or not met by its mark and in words for screen readers, and a
-      four-step meter, "Força: fraca / razoável / boa / forte". The region is `aria-live="polite"`.
+      four-step meter, "Força: fraca / razoável / boa / forte". Only the level is `aria-live="polite"`, so typing is not
+      interrupted on every keystroke; the checklist is read through `aria-describedby`.
     - `src/password-rules.ts` mirrors the backend's `PasswordRules` on the NFC form, in code points: uppercase is
       `\p{Uppercase}`, a number `\p{Nd}`, special any code point that is neither a letter nor an `Nd` digit, spaces
-      included. The score is local, with no library: a rule missing is weak; all four met is fair, and 16 or more
+      included. The score is local, with no library: a rule missing (over 128 characters included) is weak; all four met is fair, and 16 or more
       characters, 20 or more, and 10 or more distinct characters each add a step, up to strong.
     - It guides only: every form still submits, and the backend decides. `request.password_too_simple` comes back under
       the field, its `params.missing` (`uppercase`, `digit`, `special`) said in words as one list ("A senha precisa de
       uma letra maiúscula e um número."); unknown kinds are left out. The breach refusal stays a server error, shown
       only when the backend refuses. Each form tags what was typed with its action state, so after a refusal (React
-      empties the fields) the checklist follows the emptied field.
+      empties the fields) the checklist follows the emptied field; a submit clears it too, since an accepted change
+      may redirect back to the same page with no new state.
     - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.95.0. Deploy order: the backend first.
   - **Any die, multiplication, and long formulas made visible (2026-12-10, public contract 1.94.0).** Dalton asked to
     roll non-standard dice such as d2 and d3, formulas such as "2d12+5+4d6+1d8+1d6", and then multiplication.

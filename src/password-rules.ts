@@ -8,6 +8,7 @@
  * The breach list stays on the server: a listed password is refused there, never guessed here.
  */
 export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_LENGTH = 128;
 
 /** The checklist's items, in the order it shows them. */
 export const PASSWORD_RULES = ['length', 'uppercase', 'digit', 'special'] as const;
@@ -29,8 +30,9 @@ const VARIED = 10;
 
 export function passwordChecks(password: string): PasswordChecks {
   const normalized = password.normalize('NFC');
+  const length = [...normalized].length;
   return {
-    length: [...normalized].length >= PASSWORD_MIN_LENGTH,
+    length: length >= PASSWORD_MIN_LENGTH && length <= PASSWORD_MAX_LENGTH,
     uppercase: UPPERCASE.test(normalized),
     digit: DIGIT.test(normalized),
     special: SPECIAL.test(normalized),
@@ -43,7 +45,8 @@ export type PasswordStrength = {
 };
 
 /**
- * A simple local score (Dalton, 2026-12-11; no scoring library): a password that misses a rule is weak; one that meets
+ * A simple local score (Dalton, 2026-12-11; no scoring library): a password that misses a rule (over 128 characters
+ * included, which the backend refuses) is weak; one that meets
  * all four is fair, and gains a step for 16 or more characters, another for 20 or more, and one for character variety
  * (10 or more distinct characters), up to strong.
  */

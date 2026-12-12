@@ -324,7 +324,7 @@ describe('the recovery screens', () => {
     expect(html).toContain('type="password"');
     expect(html).toMatch(/autocomplete="new-password"/i);
     expect(html).toContain(`name="token" value="${LINK_TOKEN}"`);
-    expect(html).toContain('Pelo menos 12 caracteres');
+    expect(html).toContain('De 12 a 128 caracteres');
     expect(html).not.toContain('vazamentos');
     expect(html.match(/data-variant="solid"/g)).toHaveLength(1);
     expect(html).toMatch(/data-variant="solid"[^>]*>(<[^>]+>)*Salvar senha</);

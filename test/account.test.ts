@@ -445,7 +445,7 @@ describe('/account (Story 8.4)', () => {
     );
     expect(server.calls).toHaveLength(5);
     expect(html).toMatch(/<h1[^>]*>Conta<\/h1>/);
-    for (const text of ['mestre_ana', EMAIL, 'Formas de entrar', '>Senha<', 'Plano', 'Comum', 'Senha atual', 'Nova senha', 'Pelo menos 12 caracteres']) {
+    for (const text of ['mestre_ana', EMAIL, 'Formas de entrar', '>Senha<', 'Plano', 'Comum', 'Senha atual', 'Nova senha', 'De 12 a 128 caracteres']) {
       expect(html, text).toContain(text);
     }
     expect(html).toMatch(/autocomplete="current-password"/i);
