@@ -52,7 +52,10 @@ contract too: the save routes and `saving` are new; deploy the backend, then thi
   `artifactTypeOptions`, starting empty without a proposed type), then "Editar conteúdo" (`aria-pressed`; the draft
   becomes a bordered textarea in place, `SaveContentField`), "Salvar" (solid, with its spinner) and "Agora não". The
   proposal comes from `done.proposal` (`parseDone`), the state from a stored turn's `saving` (`savingOf`). A streamed
-  draft's card is said after the draft in the polite region; focus stays in the composer.
+  draft's card is said after the draft in the polite region; focus stays in the composer. Under the title one muted
+  sentence (`conversation.save.hint`, the card's description) says what saving gives: the artifact can be edited
+  later and becomes a source of the campaign, which its other conversations use (the backend's `docs/artifacts.md`:
+  a saved artifact joins the campaign tier once indexed).
 - **Saving.** `saveDraft` posts `{name, recordType, content?}` (the content only when edited) to the relay
   `src/app/api/v1/turns/[id]/artifact/route.ts`. Saved: the toast "Artefato salvo." (`notify`), and the card becomes
   the link "Salvo como artefato: «name»", which takes focus. A refusal naming a field shows on it (`artifacts.errors.*`),

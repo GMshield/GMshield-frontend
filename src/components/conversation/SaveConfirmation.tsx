@@ -104,10 +104,16 @@ export function SaveConfirmation({
     ? types
     : [...types, { key: values.recordType, label: values.recordType }];
   return (
-    <section className={styles.saveCard} aria-labelledby={`${idPrefix}-title`} data-testid="save-card">
-      <h2 id={`${idPrefix}-title`} className={styles.saveTitle}>
-        {t('conversation.save.title')}
-      </h2>
+    <section className={styles.saveCard} aria-labelledby={`${idPrefix}-title`} aria-describedby={`${idPrefix}-hint`} data-testid="save-card">
+      <div className={styles.saveHeading}>
+        <h2 id={`${idPrefix}-title`} className={styles.saveTitle}>
+          {t('conversation.save.title')}
+        </h2>
+        {/* What saving gives (2026-12-12): the artifact stays editable and counts as a source of the campaign. */}
+        <p id={`${idPrefix}-hint`} className={styles.saveHint}>
+          {t('conversation.save.hint')}
+        </p>
+      </div>
       <div className={styles.saveFields}>
         <div className={styles.saveField}>
           <label className={formStyles.label} htmlFor={`${idPrefix}-name`}>
