@@ -817,6 +817,20 @@
   line-height: var(--font-label-line-height);
 }
 
+/* The title and, under it, what saving gives: muted, close to the title it explains. */
+.saveHeading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.saveHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+  line-height: var(--font-label-line-height);
+}
+
 .saveFields {
   display: flex;
   flex-wrap: wrap;

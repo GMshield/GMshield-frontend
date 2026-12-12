@@ -2206,8 +2206,8 @@ describe('conversations by area (Story 3.10)', () => {
     expect(screen.getByText('Que regra você quer criar?')).toBeTruthy();
     const examples = within(screen.getByRole('list', { name: 'Exemplos de perguntas' })).getAllByRole('button');
     expect(examples.map((button) => button.textContent)).toEqual([
+      'Crie uma regra da casa para o cansaço em viagens longas.',
       'Que regras já existem sobre fabricar itens?',
-      'Como o sistema define a dificuldade de um teste?',
       'Quais regras da casa esta campanha tem?',
     ]);
     // Chat sidebar (2026-12-10): a new conversation has no top line at all (no way back, no name, no "Renomear"): the
@@ -2219,11 +2219,11 @@ describe('conversations by area (Story 3.10)', () => {
     const user = userEvent.setup();
     await user.click(examples[1]!);
 
-    expect(composer().value).toBe('Como o sistema define a dificuldade de um teste?');
+    expect(composer().value).toBe('Que regras já existem sobre fabricar itens?');
     expect(document.activeElement).toBe(composer());
     expect(composer().selectionStart).toBe(composer().value.length);
     expect(postQuestion).not.toHaveBeenCalled();
-    expect(localStorage.getItem(`${DRAFT_PREFIX}${CAMPAIGN}:new:rules`)).toBe('Como o sistema define a dificuldade de um teste?');
+    expect(localStorage.getItem(`${DRAFT_PREFIX}${CAMPAIGN}:new:rules`)).toBe('Que regras já existem sobre fabricar itens?');
   });
 
   it('matrix row "First question in a new conversation": asked in its area, then the address and the slim line name it', async () => {
@@ -2235,7 +2235,7 @@ describe('conversations by area (Story 3.10)', () => {
     const user = userEvent.setup();
     await user.type(composer(), 'Que regras já existem sobre fabricar itens mágicos de alto nível em campanhas longas?{Enter}');
 
-    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Que regras já existem sobre fabricar itens mágicos de alto nível em campanhas longas?', { area: 'rules' });
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Que regras já existem sobre fabricar itens mágicos de alto nível em campanhas longas?', { area: 'rules', kind: 'auto' });
     await waitFor(() => expect(window.location.pathname).toBe(`/rules/${CONVERSATION}`));
     const top = screen.getByTestId('conversation-top');
     // The default name, as the backend gives it: the first 60 code points, cut at a word boundary.
@@ -2251,7 +2251,7 @@ describe('conversations by area (Story 3.10)', () => {
     streams[0]!.emit('done', { stopped: false, silent: true, modelKnowledge: false, references: [] }, 1);
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.type(composer(), 'E itens comuns?{Enter}');
-    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'E itens comuns?', { conversationId: CONVERSATION });
+    expect(postQuestion).toHaveBeenLastCalledWith(CAMPAIGN, 'E itens comuns?', { conversationId: CONVERSATION, kind: 'auto' });
     // A question that continues a conversation starts none.
     expect(started).toHaveLength(1);
     window.removeEventListener('gmshield:conversation-started', onStarted);
@@ -3415,7 +3415,7 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
   it('has no switch between asking and creating in any area, and each area says what its composer takes', () => {
     const placeholders = {
       questions: 'Pergunte, ou peça um conteúdo novo',
-      rules: 'Pergunte sobre as regras da campanha',
+      rules: 'Descreva a regra, ou faça uma pergunta',
       stories: 'Descreva a história, ou faça uma pergunta',
       'character-creation': 'Descreva o personagem, ou faça uma pergunta',
       monsters: 'Descreva o monstro, ou faça uma pergunta',
@@ -3427,9 +3427,8 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
       expect(screen.queryByRole('button', { name: 'Criar rascunho' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Perguntar' })).toBeNull();
       expect(composer().placeholder).toBe(placeholders[area]);
-      // Where a request to create gets a draft, the intro says so; Criação de Regras only answers.
-      const told = screen.queryByText(/Não há modo a escolher/);
-      expect(told === null).toBe(area === 'rules');
+      // A request to create gets a draft in every area, Criação de Regras too (2026-12-12): the intro says so.
+      expect(screen.getByText(/Não há modo a escolher.*vira um rascunho.*salvo como artefato da campanha/)).toBeTruthy();
       cleanup();
     }
     screenOf({ language: 'en' });
@@ -3484,13 +3483,46 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
     expect(screen.queryByTestId('save-card')).toBeNull();
   });
 
-  it('Criação de Regras asks a plain question: it takes no draft', async () => {
+  // 2026-12-12 (a GM dictated a house rule in Criação de Regras and got "the sources say nothing"): the area asks as
+  // the others do, so a rule dictated there becomes a draft with its save card.
+  it('Criação de Regras asks as "auto" too: a rule dictated there becomes a draft offered for saving', async () => {
+    window.history.replaceState(null, '', '/rules/new');
+    screenOf({ area: 'rules' });
+    expect(screen.getByText(/Descreva a regra que quer criar, ou pergunte o que as fontes já dizem/)).toBeTruthy();
+    const check = '0190a0b0-0000-7000-8000-000000000a01';
+    startRuleCheck.mockReset();
+    startRuleCheck.mockResolvedValue({ ok: true, id: check });
+    readRuleCheck.mockReset();
+    readRuleCheck.mockResolvedValue({ ok: true, check: { id: check, state: 'done', version: null, conflicts: [] } });
+    const user = userEvent.setup();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Crie uma regra de fadiga{Enter}');
+    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Crie uma regra de fadiga', { area: 'rules', kind: 'auto' });
+    await waitFor(() => expect(streams).toHaveLength(1));
+    streams[0]!.emit('delta', { text: '## Fadiga\n\nApós oito horas de marcha, teste de Constituição.' }, 1);
+    streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 10 }, 2);
+    streams[0]!.emit('done', { ...doneWith(PASSAGE_A), kind: 'draft', proposal: { name: 'Fadiga', recordType: 'rule' } }, 3);
+    expect(turns().getAllByTestId('draft-label').map((label) => label.textContent)).toEqual(['Rascunho']);
+    const card = within(await screen.findByTestId('save-card'));
+    expect(card.getByRole('heading', { name: 'Salvar como artefato?' })).toBeTruthy();
+    expect(card.getByText('Depois de salvo, o artefato pode ser editado e vira fonte desta campanha: as outras conversas passam a usá-lo.')).toBeTruthy();
+    // The card's own check of a rule not saved yet, as in every other area.
+    expect(await card.findByText('Nenhuma regra em escopo contradiz esta.', undefined, { timeout: 3000 })).toBeTruthy();
+    expect(startRuleCheck).toHaveBeenCalledTimes(1);
+  });
+
+  it('Criação de Regras against a backend that still answers "auto" there as a question shows a plain answer', async () => {
     window.history.replaceState(null, '', '/rules/new');
     screenOf({ area: 'rules' });
     const user = userEvent.setup();
     postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
     await user.type(composer(), 'Crie uma regra de fadiga{Enter}');
-    expect(postQuestion).toHaveBeenCalledWith(CAMPAIGN, 'Crie uma regra de fadiga', { area: 'rules' });
+    await waitFor(() => expect(streams).toHaveLength(1));
+    streams[0]!.emit('delta', { text: 'As fontes falam de exaustão.' }, 1);
+    streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 5 }, 2);
+    streams[0]!.emit('done', { ...doneWith(PASSAGE_A), kind: 'question' }, 3);
+    expect(turns().queryByTestId('draft-label')).toBeNull();
+    expect(screen.queryByTestId('save-card')).toBeNull();
   });
 
   it('a mode left in this browser by the earlier switch changes nothing', async () => {

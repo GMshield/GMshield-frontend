@@ -59,7 +59,7 @@
       "items": {
         "rules": {
           "title": "Regras",
-          "text": "Veja o que as fontes já dizem antes de escrever uma regra da casa, e verifique conflitos e equilíbrio."
+          "text": "Dite uma regra da casa e receba um rascunho para salvar, já comparado com as regras das suas fontes."
         },
         "stories": {
           "title": "Histórias",
@@ -1628,7 +1628,7 @@
       "send": "Enviar",
       "placeholders": {
         "questions": "Pergunte, ou peça um conteúdo novo",
-        "rules": "Pergunte sobre as regras da campanha",
+        "rules": "Descreva a regra, ou faça uma pergunta",
         "stories": "Descreva a história, ou faça uma pergunta",
         "character-creation": "Descreva o personagem, ou faça uma pergunta",
         "monsters": "Descreva o monstro, ou faça uma pergunta",
@@ -1684,13 +1684,13 @@
       "title": "O que você quer consultar?",
       "text": "Pergunte sobre as regras da campanha. Cada resposta cita o arquivo e a página de onde veio.",
       "rulesTitle": "Que regra você quer criar?",
-      "rulesText": "Veja primeiro o que as fontes já dizem. Cada resposta cita o arquivo e a página de onde veio.",
+      "rulesText": "Descreva a regra que quer criar, ou pergunte o que as fontes já dizem. Cada resposta cita o arquivo e a página de onde veio.",
       "examples": "Exemplos de perguntas",
       "storiesTitle": "Que história você quer preparar?",
       "storiesText": "Prepare a sessão passo a passo, do problema aos lugares e eventos. Cada resposta cita o arquivo e a página de onde veio.",
       "steps": "Passos da preparação",
       "stepNumber": "Passo {number}",
-      "auto": "Não há modo a escolher: uma pergunta recebe uma resposta, e um pedido de criação recebe um rascunho que pode ser salvo na campanha.",
+      "auto": "Não há modo a escolher: uma pergunta recebe uma resposta, e o que você pedir ou ditar para criar vira um rascunho, que pode ser salvo como artefato da campanha.",
       "charactersTitle": "Que personagem você quer criar?",
       "charactersText": "Crie personagens, classes, habilidades e perícias nas mecânicas do sistema. Cada resposta cita o arquivo e a página de onde veio.",
       "monstersTitle": "Que monstro você quer criar?",
@@ -1705,8 +1705,8 @@
         "three": "O que a campanha diz sobre viagens?"
       },
       "rules": {
-        "one": "Que regras já existem sobre fabricar itens?",
-        "two": "Como o sistema define a dificuldade de um teste?",
+        "one": "Crie uma regra da casa para o cansaço em viagens longas.",
+        "two": "Que regras já existem sobre fabricar itens?",
         "three": "Quais regras da casa esta campanha tem?"
       },
       "stories": {
@@ -1736,6 +1736,7 @@
     "rename": "Renomear",
     "save": {
       "title": "Salvar como artefato?",
+      "hint": "Depois de salvo, o artefato pode ser editado e vira fonte desta campanha: as outras conversas passam a usá-lo.",
       "name": "Nome",
       "type": "Tipo de registro",
       "noType": "Escolha um tipo",
@@ -2651,20 +2652,20 @@
       },
       "rules": {
         "name": "Criar regras da casa",
-        "summary": "Consulte o que já existe, escreva a regra e verifique conflitos e equilíbrio.",
+        "summary": "Consulte o que já existe, dite a regra e salve o rascunho com os conflitos verificados.",
         "steps": {
           "open": {
             "title": "Abra «Regras», em «Criação»",
-            "text": "Este tipo de conversa funciona como «Consultas», voltado a preparar regras da casa. Escolher o tipo abre uma conversa nova dele.",
+            "text": "Este tipo de conversa responde perguntas, como «Consultas», e escreve as regras da casa que você pedir. Escolher o tipo abre uma conversa nova dele.",
             "action": "Abrir uma nova conversa"
           },
           "compose": {
-            "title": "Veja primeiro o que existe",
-            "text": "Pergunte o que as fontes já dizem sobre o assunto, por exemplo «Que regras já existem sobre fabricar itens?». As respostas citam a página, como em «Consultas»."
+            "title": "Pergunte, ou descreva a regra",
+            "text": "Pergunte o que as fontes já dizem, por exemplo «Que regras já existem sobre fabricar itens?», ou descreva a regra que quer criar. Uma pergunta recebe uma resposta com a página citada; uma regra descrita vira um rascunho."
           },
           "checks": {
-            "title": "Escreva e verifique",
-            "text": "Salve a regra como artefato da campanha. Na página do artefato, «Verificar conflitos» compara a regra com as regras em escopo, e «Verificar equilíbrio» a compara com conteúdo do mesmo nível."
+            "title": "Salve e verifique",
+            "text": "Sob o rascunho, o cartão «Salvar como artefato?» compara a regra com as regras em escopo e mostra os conflitos. Salva, ela vira um artefato da campanha, que você pode editar e que as outras conversas passam a usar. Na página do artefato, «Verificar conflitos» compara de novo."
           }
         }
       }

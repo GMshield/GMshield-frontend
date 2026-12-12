@@ -76,13 +76,12 @@ entries. Public contract 1.93.0 (the creation assistants' areas, `kind: auto`, t
   route files are those of `stories` with their area.
 - **No switch between asking and creating.** The composer's "Perguntar / Criar rascunho" control is gone (and
   `conversation.mode.*` with it; `MODE_PREFIX` stays in `browser-drafts.ts` only so that sign-out still clears
-  what older pages stored). In every area that takes drafts (all but `rules`) a question is posted with
-  `kind: "auto"` (`AskedKind`; `ASKED_KINDS` in the route `api/v1/campaigns/[id]/turns`), and the worker tells
+  what older pages stored). In every area (`rules` too, from 2026-12-12; see `conversations.md`) a question is
+  posted with `kind: "auto"` (`AskedKind`; `ASKED_KINDS` in the route `api/v1/campaigns/[id]/turns`), and the worker tells
   a question from a request to create. The `done` event's `kind` (`Done.kind`, `parseDone`) says what the turn
   became: a draft gets its "Rascunho" label and its save card then, not while it is written; an event without
   `kind` leaves the turn a question. "Tentar de novo" asks a failed turn as `auto` again, and a turn stored as a
-  draft as a draft. In `rules` the question is posted without a kind. The intro of a drafts area says so in one
-  sentence (`conversation.intro.auto`).
+  draft as a draft. Every area's intro says so in one sentence (`conversation.intro.auto`).
 - **Profile menu** (`AccountMenu`, the avatar in the bar). Groups with a heading each: Biblioteca (Minhas
   Mesas, Sistemas, Personagens, Meus Arquivos, "Adicionar Arquivo"), Conta ("Minha conta", theme, language),
   Administração (an administrator only), "Guias" (on a phone, where the bar has no room for its button) and "Sair". On the four library lists, `LibraryNav` shows the
