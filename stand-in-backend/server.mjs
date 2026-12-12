@@ -1015,7 +1015,8 @@ EXAMPLES['GET /api/v1/record-types/{id}'] = CORE_RECORD_TYPES[0];
  * Story 4.4: the starter system's pending ontology proposals (a record type and a term the guide proposed, each with its
  * quoted examples), the same on the guide's material page, a decision on one (the record type approved), and the
  * system's one approved term with its alias and origin. Approve all (contract 1.96.0): the term "PV" is a conflict
- * (the approved term "Pontos de Vida" is also called so) with a ready advice, to merge it into that term; approving
+ * (the approved term "Pontos de Vida" is also called so) with a ready advice, to reject it (a term whose name is in use
+ * cannot be merged); approving
  * every proposal of the system or of the material answers one approved and that one conflict.
  */
 export const PROPOSAL_PAGE = {
@@ -1049,11 +1050,11 @@ export const PROPOSAL_PAGE = {
       version: 0,
       advice: {
         state: 'ready',
-        action: 'merge',
+        action: 'reject',
         name: null,
-        targetId: '0190a0b0-0000-7000-8000-000000000811',
-        targetName: 'Pontos de Vida',
-        reason: 'O termo «Pontos de Vida» já é chamado de «PV» neste sistema; os dois são a mesma coisa.',
+        targetId: null,
+        targetName: null,
+        reason: '«PV» já é outro nome do termo «Pontos de Vida» neste sistema: a proposta repete o que já existe.',
       },
     },
   ],

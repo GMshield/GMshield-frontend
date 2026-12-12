@@ -155,7 +155,8 @@ export function GuideProvider({ language, children }: { readonly language: Langu
       return;
     }
     move(null);
-    notify({ status: 'info', message: t('guides.stopped'), transient: true });
+    // A guide the menu does not list is taken up again where it was started.
+    notify({ status: 'info', message: t(guideOf(place.id)?.contextual === true ? 'guides.stoppedHere' : 'guides.stopped'), transient: true });
   }, [place, move, notify, t]);
 
   const value = useMemo<Guides>(

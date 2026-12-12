@@ -9,6 +9,9 @@ vi.mock('next/navigation', async (importOriginal) => ({
 }));
 
 const { ProposalList } = await import('@/components/ProposalList');
+const { ProposalsHeader } = await import('@/components/ProposalsHeader');
+const { TargetCombobox, matchingOptions, searchForm } = await import('@/components/TargetCombobox');
+const { GuideProvider, useGuides } = await import('@/components/guides/GuideProvider');
 type ProposalDecisionState = import('@/components/ProposalList').ProposalDecisionState;
 type ProposalApproveAllState = import('@/components/ProposalList').ProposalApproveAllState;
 type Proposal = import('@/server/library').Proposal;
@@ -124,19 +127,26 @@ describe('the proposal rows (Story 4.4)', () => {
     await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(document.activeElement).toBe(within(screen.getByRole('group', { name: 'Decidir sobre «Talento»' })).getByRole('button', { name: 'Renomear' }));
 
-    // Mesclar: a select of the system's types (for a type proposal), then "Mesclar".
+    // Mesclar: a field that searches the system's types (for a type proposal); "Mesclar" waits for a choice.
     await user.tab();
     await user.keyboard('{Enter}');
-    const select = screen.getByRole('combobox', { name: 'Mesclar «Talento» em' });
-    expect(document.activeElement).toBe(select);
-    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual(['Magia']);
-    await user.tab();
+    const search = screen.getByRole('combobox', { name: 'Mesclar «Talento» em (digite para buscar)' });
+    expect(document.activeElement).toBe(search);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Magia']);
+    const mergeInto = () => within(search.closest('form')!).getByRole('button', { name: 'Mesclar' }) as HTMLButtonElement;
+    expect(mergeInto().disabled).toBe(true);
+    // Typed without its capital: Enter chooses the option found, and Enter again sends the form.
+    await user.keyboard('mag{Enter}');
+    expect((search as HTMLInputElement).value).toBe('Magia');
+    expect(mergeInto().disabled).toBe(false);
     await user.keyboard('{Enter}');
     expect(sent.at(-1)).toEqual({ id: PROPOSAL, version: '0', decision: 'merge', target: SPELL });
-    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    // Esc, the list closed, gives the form up and the focus back to "Mesclar".
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(document.activeElement).toBe(within(screen.getByRole('group', { name: 'Decidir sobre «Talento»' })).getByRole('button', { name: 'Mesclar' }));
 
-    // Rejeitar.
-    await user.tab();
+    // Rejeitar: the next stop after "Mesclar".
     await user.tab();
     expect(document.activeElement).toBe(within(screen.getByRole('group', { name: 'Decidir sobre «Talento»' })).getByRole('button', { name: 'Rejeitar' }));
     await user.keyboard('{Enter}');
@@ -144,9 +154,8 @@ describe('the proposal rows (Story 4.4)', () => {
 
     // A term proposal merges into the system's terms.
     await user.click(within(screen.getByRole('group', { name: 'Decidir sobre «PV»' })).getByRole('button', { name: 'Mesclar' }));
-    expect(within(screen.getByRole('combobox', { name: 'Mesclar «PV» em' })).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Pontos de Vida',
-    ]);
+    expect(screen.getByRole('combobox', { name: 'Mesclar «PV» em (digite para buscar)' })).toBeTruthy();
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Pontos de Vida']);
   });
 
   it('when a decided row leaves while its pill held the focus, the focus goes to the row now in its place', () => {
@@ -402,5 +411,140 @@ describe('"Aprovar todas" above the proposals (approve all, 2026-12-12)', () => 
     cleanup();
     render(<ProposalList label="Propostas" items={[proposalItem(TALENT, t, TARGETS)]} texts={proposalListTexts('pt-BR')} action={vi.fn()} language="pt-BR" />);
     expect(screen.queryByRole('button', { name: 'Aprovar todas' })).toBeNull();
+  });
+});
+
+describe('the merge choice searches as the GM types (2026-12-12)', () => {
+  const OPTIONS = [
+    { id: 'a', label: 'Magia' },
+    { id: 'b', label: 'Habilidade heroica' },
+    { id: 'c', label: 'Ágil' },
+    { id: 'd', label: 'agilidade' },
+    { id: 'e', label: 'Item mágico' },
+  ];
+  const labels = (text: string) => matchingOptions(OPTIONS, text).map((option) => option.label);
+
+  function field(onCancel = vi.fn()) {
+    const chosen: (string | null)[] = [];
+    render(
+      <form>
+        <label htmlFor="target">Mesclar em</label>
+        <TargetCombobox id="target" name="target" options={OPTIONS} nothing="Nada encontrado." onChoice={(id) => chosen.push(id)} onCancel={onCancel} />
+      </form>,
+    );
+    const input = screen.getByRole('combobox', { name: 'Mesclar em' }) as HTMLInputElement;
+    const hidden = () => (document.querySelector('input[type="hidden"][name="target"]') as HTMLInputElement).value;
+    const active = () => document.getElementById(input.getAttribute('aria-activedescendant') ?? '')?.textContent ?? null;
+    return { input, hidden, active, chosen, onCancel };
+  }
+
+  it('finds without regard to case or accents, names that start with the text first, then those that hold it; nothing typed finds all', () => {
+    expect(searchForm('  ÁGIL ')).toBe('agil');
+    expect(labels('')).toEqual(OPTIONS.map((option) => option.label));
+    expect(labels('A')).toEqual(['Ágil', 'agilidade', 'Magia', 'Habilidade heroica', 'Item mágico']);
+    expect(labels('agi')).toEqual(['Ágil', 'agilidade', 'Magia', 'Item mágico']);
+    expect(labels('MÁG')).toEqual(['Magia', 'Item mágico']);
+    expect(labels('h')).toEqual(['Habilidade heroica']);
+    expect(labels('zz')).toEqual([]);
+  });
+
+  it('typing narrows the list; the arrows move through it and Enter chooses, all with the focus in the field', async () => {
+    const user = userEvent.setup();
+    const { input, hidden, active, chosen } = field();
+    await user.click(input);
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByRole('option')).toHaveLength(5);
+    expect(hidden()).toBe('');
+
+    await user.keyboard('agi');
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['Ágil', 'agilidade', 'Magia', 'Item mágico']);
+    expect(active()).toBe('Ágil');
+    await user.keyboard('{ArrowDown}');
+    expect(active()).toBe('agilidade');
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    // Past the first, the arrows go round to the last.
+    expect(active()).toBe('Item mágico');
+    await user.keyboard('{ArrowDown}{ArrowDown}{Enter}');
+    expect(document.activeElement).toBe(input);
+    expect(input.value).toBe('agilidade');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(hidden()).toBe('d');
+    expect(chosen).toEqual(['d']);
+
+    // Typing again withdraws the choice: only an option counts.
+    await user.keyboard('{Backspace}');
+    expect(hidden()).toBe('');
+    expect(chosen).toEqual(['d', null]);
+  });
+
+  it('text that finds nothing says so and chooses nothing; a press on an option chooses it', async () => {
+    const user = userEvent.setup();
+    const { input, hidden, chosen } = field();
+    await user.click(input);
+    await user.keyboard('dragão{Enter}');
+    expect(screen.getByRole('status').textContent).toBe('Nada encontrado.');
+    expect(screen.queryAllByRole('option')).toEqual([]);
+    expect(hidden()).toBe('');
+    expect(chosen).toEqual([]);
+
+    await user.clear(input);
+    expect(screen.getByRole('status').textContent).toBe('');
+    await user.click(screen.getByRole('option', { name: 'Habilidade heroica' }));
+    expect(hidden()).toBe('b');
+    expect(input.value).toBe('Habilidade heroica');
+    expect(screen.getByRole('option', { name: 'Habilidade heroica', hidden: true }).getAttribute('aria-selected')).toBe('true');
+  });
+
+  it('Esc closes the list first, and only then gives the form up', async () => {
+    const user = userEvent.setup();
+    const { input, onCancel } = field();
+    await user.click(input);
+    await user.keyboard('{Escape}');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+    expect(onCancel).not.toHaveBeenCalled();
+    await user.keyboard('{Escape}');
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+});
+
+describe('what stands above the proposals: the heading, "Como funciona?" and what they are (clarity pass, 2026-12-12)', () => {
+  function Place() {
+    const { place } = useGuides();
+    return <output>{place === null ? 'none' : `${place.id}:${place.step}`}</output>;
+  }
+
+  it('says in plain words what the proposals are and that they can wait, in both languages and on both pages', () => {
+    const texts = ptBR.systems.proposals;
+    expect(texts.introSystem).toBe(
+      'Tipos de registro (como «Talento») e termos (como «PV») que o GMshield encontrou nos arquivos e este sistema ainda não tem. Aprove os que servem à sua mesa; nada deixa de funcionar se ficar para depois.',
+    );
+    expect(texts.introMaterial).toContain('que o GMshield encontrou neste arquivo e o sistema ainda não tem.');
+    const en = translator('en');
+    expect(en('systems.proposals.introSystem')).toContain('nothing stops working if you leave it for later.');
+    expect(en('systems.proposals.help')).toBe('How does this work?');
+  });
+
+  it('"Como funciona?" stands beside the heading, is told apart by it, and starts the ontology guide on this page', async () => {
+    const user = userEvent.setup();
+    localStorage.clear();
+    render(
+      <GuideProvider language="pt-BR">
+        <ProposalsHeader id="pending" heading="Propostas pendentes" intro={ptBR.systems.proposals.introSystem} help={ptBR.systems.proposals.help} />
+        <Place />
+      </GuideProvider>,
+    );
+    const heading = screen.getByRole('heading', { level: 2, name: 'Propostas pendentes' });
+    const help = screen.getByRole('button', { name: 'Como funciona?' });
+    expect(help.getAttribute('aria-describedby')).toBe(heading.id);
+    expect(help.parentElement).toBe(heading.parentElement);
+    expect(help.closest('[data-guide="proposals-intro"]')?.textContent).toContain('nada deixa de funcionar se ficar para depois.');
+    expect(screen.getByRole('status').textContent).toBe('none');
+
+    // From the keyboard.
+    await user.tab();
+    expect(document.activeElement).toBe(help);
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('status').textContent).toBe('ontology:0');
+    localStorage.clear();
   });
 });

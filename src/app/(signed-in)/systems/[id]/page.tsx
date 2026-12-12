@@ -5,6 +5,7 @@ import { ItemList, type ListRow } from '@/components/ItemList';
 import { Notice } from '@/components/Notice';
 import { PillLink } from '@/components/PillLink';
 import { ProposalList } from '@/components/ProposalList';
+import { ProposalsHeader } from '@/components/ProposalsHeader';
 import { SystemActions } from '@/components/SystemActions';
 import { errorText, translator, type MessagePath } from '@/messages';
 import { currentPreferences, currentViews } from '@/preferences';
@@ -88,7 +89,8 @@ type TabPage =
  * Story 4.4: the last tab is "Ontologia" (`?tab=proposals`): the pending proposals of the system's materials
  * ({@link ProposalList}: approve, rename and approve, merge, reject, each with a toast), paged (`?page=`), then the
  * approved terms with their definition, other names and origin, paged on their own (`?terms=`). Each says in one
- * sentence when it is empty. "Aprovar todas", above the proposals, approves every pending one of the system as
+ * sentence when it is empty. While proposals are pending, their heading has "Como funciona?" beside it and a line that
+ * says what they are ({@link ProposalsHeader}). "Aprovar todas", above the proposals, approves every pending one of the system as
  * proposed after a confirmation; one whose name is taken stays, with the model's suggestion in its row.
  *
  * Story 10.4: the account's sample system shows the sample library instead ({@link sampleSystemPage}), read-only.
@@ -232,9 +234,19 @@ function Ontology({
   return (
     <>
       <section className={styles.ontology} aria-labelledby="ontology-pending">
-        <h2 id="ontology-pending" className={styles.sectionHeading}>
-          {t('systems.page.pending')}
-        </h2>
+        {proposals.ok && proposals.data.paging.total > 0 ? (
+          <ProposalsHeader
+            id="ontology-pending"
+            heading={t('systems.page.pending')}
+            headingClassName={styles.sectionHeading}
+            intro={t('systems.proposals.introSystem')}
+            help={t('systems.proposals.help')}
+          />
+        ) : (
+          <h2 id="ontology-pending" className={styles.sectionHeading}>
+            {t('systems.page.pending')}
+          </h2>
+        )}
         {!proposals.ok ? (
           <Notice status="danger" language={language} message={errorText(proposals.problem, language)} dismissible={false} />
         ) : proposals.data.paging.total === 0 ? (

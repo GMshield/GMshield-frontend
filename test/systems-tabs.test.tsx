@@ -234,6 +234,10 @@ describe('a system page\'s tabs (Story 3.1)', () => {
     for (const pill of ['Aprovar', 'Renomear', 'Mesclar', 'Rejeitar']) {
       expect(within(screen.getByRole('group', { name: 'Decidir sobre «PV»' })).getByRole('button', { name: pill })).toBeTruthy();
     }
+    // Clarity pass (2026-12-12): what the proposals are, in a line, and "Como funciona?" beside their heading.
+    const pending = screen.getByRole('heading', { level: 2, name: 'Propostas pendentes' });
+    expect(screen.getByRole('button', { name: 'Como funciona?' }).getAttribute('aria-describedby')).toBe(pending.id);
+    expect(screen.getByText(/que o GMshield encontrou nos arquivos e este sistema ainda não tem\./)).toBeTruthy();
     // Approve all (2026-12-12): the pill above the rows, and the suggestion of the one proposal that has one.
     expect(screen.getByRole('button', { name: 'Aprovar todas' }).getAttribute('aria-haspopup')).toBe('dialog');
     expect(screen.getByRole('group', { name: 'Sugestão para «PV»' }).textContent).toBe(

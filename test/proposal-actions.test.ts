@@ -144,6 +144,31 @@ describe('a decision on an ontology proposal (Story 4.4)', () => {
   });
 });
 
+describe('a name already in use says what to do next (2026-12-12)', () => {
+  it('by the decision that was refused: approve, rename and merge each name the ways out', async () => {
+    await useBackend({
+      [`POST /api/v1/proposals/${PROPOSAL}/approval`]: problemOf(409, 'ontology.name_taken'),
+      [`POST /api/v1/proposals/${TERM_PROPOSAL}/merge`]: problemOf(409, 'ontology.name_taken'),
+    });
+
+    const approved = await decideProposalAction(NO_DECISION, form({ id: PROPOSAL, version: '0', decision: 'approve' }));
+    const renamed = await decideProposalAction(NO_DECISION, form({ id: PROPOSAL, version: '0', decision: 'rename', name: 'Magia' }));
+    const merged = await decideProposalAction(NO_DECISION, form({ id: TERM_PROPOSAL, version: '0', decision: 'merge', target: TERM }));
+
+    expect(approved).toEqual({
+      error:
+        'O sistema já tem um tipo de registro, um termo ou um tipo básico com este nome. Use «Renomear» para aprovar com outro nome, ou «Rejeitar» se o que já existe é a mesma coisa.',
+      stale: false,
+      serial: 1,
+    });
+    expect(renamed.error).toBe('O sistema já tem um tipo de registro, um termo ou um tipo básico com este nome. Escolha outro nome.');
+    expect(merged.error).toBe(
+      'Não foi possível mesclar: o nome desta proposta já está em uso no sistema (por um tipo de registro, um termo ou um tipo básico), então não pode virar mais um nome de outro termo. Use «Renomear» para aprovar com outro nome, ou «Rejeitar» se o que já existe é a mesma coisa.',
+    );
+    expect(flashed).not.toHaveBeenCalled();
+  });
+});
+
 describe('"Aprovar todas" (approve all, 2026-12-12)', () => {
   const MATERIAL = '0190a0b0-0000-7000-8000-000000000004';
   const SYSTEM = '0190a0b0-0000-7000-8000-000000000001';

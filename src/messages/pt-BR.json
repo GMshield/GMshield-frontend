@@ -324,9 +324,10 @@
       "renameLabel": "Novo nome para «{name}»",
       "approveAs": "Aprovar como",
       "merge": "Mesclar",
-      "mergeLabel": "Mesclar «{name}» em",
+      "mergeLabel": "Mesclar «{name}» em (digite para buscar)",
       "mergeInto": "Mesclar",
       "noTerms": "Este sistema ainda não tem termos para mesclar. Aprove um termo primeiro.",
+      "noMatch": "Nada encontrado.",
       "reject": "Rejeitar",
       "cancel": "Cancelar",
       "stale": "Este item mudou em outra aba.",
@@ -341,6 +342,12 @@
       "adviceMerge": "Sugestão: mesclar em «{target}»",
       "adviceReject": "Sugestão: rejeitar",
       "adviceApply": "Aplicar sugestão",
+      "help": "Como funciona?",
+      "introSystem": "Tipos de registro (como «Talento») e termos (como «PV») que o GMshield encontrou nos arquivos e este sistema ainda não tem. Aprove os que servem à sua mesa; nada deixa de funcionar se ficar para depois.",
+      "introMaterial": "Tipos de registro (como «Talento») e termos (como «PV») que o GMshield encontrou neste arquivo e o sistema ainda não tem. Aprove os que servem à sua mesa; nada deixa de funcionar se ficar para depois.",
+      "noticeOne": "Este arquivo propôs 1 tipo de registro ou termo novo para o sistema. Você decide quando quiser.",
+      "noticeOther": "Este arquivo propôs {count} tipos de registro e termos novos para o sistema. Você decide quando quiser.",
+      "noticeLink": "Ver as propostas",
       "approveAll": "Aprovar todas",
       "approveAllTitle": "Aprovar todas as propostas?",
       "approveAllOne": "A proposta pendente será aprovada com o nome proposto. Se o nome já estiver em uso, ela continua na lista, com uma sugestão de como resolver.",
@@ -1431,7 +1438,7 @@
       "noPages": "A versão anterior continua em uso enquanto a nova não for aceita."
     },
     "notice": {
-      "needsReview": "{name} precisa de revisão.",
+      "needsReview": "{name} foi lido e precisa de revisão: confira o relatório e aceite para usá-lo nas respostas.",
       "review": "Revisar",
       "failed": "{name} falhou.",
       "open": "Abrir"
@@ -1802,6 +1809,9 @@
       "termApproved": "Termo «{name}» aprovado.",
       "merged": "«{name}» mesclado.",
       "rejected": "«{name}» rejeitado. Ele não volta a ser proposto por este material.",
+      "nameTakenApprove": "O sistema já tem um tipo de registro, um termo ou um tipo básico com este nome. Use «Renomear» para aprovar com outro nome, ou «Rejeitar» se o que já existe é a mesma coisa.",
+      "nameTakenRename": "O sistema já tem um tipo de registro, um termo ou um tipo básico com este nome. Escolha outro nome.",
+      "nameTakenMerge": "Não foi possível mesclar: o nome desta proposta já está em uso no sistema (por um tipo de registro, um termo ou um tipo básico), então não pode virar mais um nome de outro termo. Use «Renomear» para aprovar com outro nome, ou «Rejeitar» se o que já existe é a mesma coisa.",
       "allApprovedNone": "Nenhuma proposta aprovada.",
       "allApprovedOne": "1 aprovada.",
       "allApprovedOther": "{count} aprovadas.",
@@ -2392,6 +2402,7 @@
     "waiting": "O guia continua sozinho quando você terminar.",
     "missing": "O item deste passo não está na tela agora; o texto acima diz onde ele fica.",
     "stopped": "Guia encerrado. Ele continua em «Guias», na barra, quando você quiser.",
+    "stoppedHere": "Guia encerrado. «Como funciona?» o abre de novo quando você quiser.",
     "finishedStep": "Guia «{guide}» concluído. Continue o guia de início quando quiser.",
     "continueFirstRun": "Continuar o guia de início",
     "finished": "Guia «{guide}» concluído.",
@@ -2468,7 +2479,7 @@
           },
           "review": {
             "title": "Revise e aceite",
-            "text": "Abra um material que «precisa de revisão» para ver o relatório de qualidade: páginas lidas, avisos e o sumário encontrado. «Aceitar» coloca o material nas respostas; só materiais aceitos são citados."
+            "text": "Abra um material que «precisa de revisão» para ver o relatório de qualidade: páginas lidas, avisos e o sumário encontrado. «Aceitar» coloca o material nas respostas; só materiais aceitos são citados. Se o arquivo trouxer tipos de registro ou termos que o sistema ainda não tem, eles aparecem na mesma página, em «Propostas de ontologia», com o botão «Como funciona?»."
           }
         }
       },
@@ -2607,12 +2618,46 @@
           },
           "ontology": {
             "title": "A aba «Ontologia»",
-            "text": "Ao ler um livro, o GMshield propõe tipos de registro e termos novos que encontrou.",
+            "text": "A ontologia é o vocabulário do sistema: os tipos de registro (como «Magia» ou «Talento») e os termos (como «PV»). Ao ler um arquivo, o GMshield propõe aqui os que encontrou e o sistema ainda não tem.",
             "action": "Abrir Ontologia"
           },
           "proposals": {
             "title": "Decida as propostas",
-            "text": "Cada proposta mostra os trechos que a motivaram. «Aprovar» cria o tipo ou o termo, «Renomear» o aprova com outro nome, «Mesclar» o junta a um que já existe e «Rejeitar» o descarta. «Aprovar todas» aprova de uma vez as que não têm um nome já em uso; para as outras aparece uma sugestão."
+            "text": "Cada proposta espera a sua decisão: aprovar, renomear, mesclar ou rejeitar, uma a uma ou com «Aprovar todas». Nada deixa de funcionar enquanto elas esperam. «Como funciona?», acima da lista, explica cada escolha passo a passo."
+          }
+        }
+      },
+      "ontology": {
+        "name": "Propostas de ontologia",
+        "summary": "O que são os tipos de registro e os termos que um arquivo propõe, e o que cada decisão faz.",
+        "steps": {
+          "what": {
+            "title": "O que são estas propostas",
+            "text": "Enquanto lê um arquivo, o GMshield anota nomes que o livro trata como uma categoria de coisas (um tipo de registro, como «Talento» ou «Antecedente») ou como vocabulário próprio (um termo, como «PV»). Esse vocabulário é a ontologia do sistema. Como só você conhece a sua mesa, ele pergunta antes de adotar cada nome."
+          },
+          "row": {
+            "title": "Como ler uma proposta",
+            "text": "Cada linha traz o nome proposto, se é um tipo de registro ou um termo, o arquivo de onde veio e os trechos do livro que a motivaram, com a página. Um termo traz também a definição citada do livro."
+          },
+          "why": {
+            "title": "Para que serve aprovar",
+            "text": "Um tipo aprovado entra na aba «Registros» do sistema: nas leituras seguintes dos arquivos dele (um arquivo novo, ou «Reprocessar» num já lido), o GMshield separa os registros desse tipo, que passam a aparecer na busca e nas respostas. Um termo aprovado entra em «Termos aprovados» e passa a ser reconhecido nas suas perguntas, também pelos outros nomes dele."
+          },
+          "actions": {
+            "title": "As quatro decisões",
+            "text": "«Aprovar» adota o tipo ou o termo com o nome proposto. «Renomear» aprova com o nome que você escrever. «Mesclar» diz que ele é o mesmo que um que o sistema já tem (digite no campo para achar qual): um termo vira outro nome daquele, e um tipo não é criado de novo. «Rejeitar» descarta a proposta, e este arquivo não volta a fazê-la."
+          },
+          "conflict": {
+            "title": "Quando o nome já está em uso",
+            "text": "Se o sistema já tem um tipo de registro, um termo ou um tipo básico com o nome proposto, «Aprovar» é recusado e o motivo aparece na própria linha. As saídas: «Renomear», para aprovar com outro nome; «Rejeitar», se o que já existe é a mesma coisa; e, numa proposta de tipo de registro, «Mesclar» no tipo que já existe. Um termo com o nome em uso não pode ser mesclado."
+          },
+          "all": {
+            "title": "«Aprovar todas» e as sugestões",
+            "text": "«Aprovar todas» pede uma confirmação e aprova de uma vez as propostas pendentes, cada uma com o nome proposto. As que têm um nome já em uso no sistema continuam na lista, e o GMshield busca uma sugestão para cada uma: renomear, mesclar ou rejeitar, com o motivo. «Aplicar sugestão» faz o que foi sugerido; os quatro botões continuam valendo."
+          },
+          "later": {
+            "title": "Pode ficar para depois",
+            "text": "As propostas esperam sem prazo. Enquanto isso, os arquivos continuam sendo lidos, buscados e citados normalmente; só os tipos e os termos ainda não aprovados ficam de fora. Elas estão sempre na aba «Ontologia» do sistema e na página do arquivo, e «Como funciona?» abre esta explicação de novo."
           }
         }
       },

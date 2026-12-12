@@ -37,10 +37,28 @@ export type GuideStep = {
   readonly until?: RegExp;
 };
 
-export type GuideId = 'system' | 'campaign' | 'material' | 'ask' | 'stories' | 'creation' | 'scope' | 'search' | 'records' | 'characters' | 'shield' | 'rules';
+export type GuideId =
+  | 'system'
+  | 'campaign'
+  | 'material'
+  | 'ask'
+  | 'stories'
+  | 'creation'
+  | 'scope'
+  | 'search'
+  | 'records'
+  | 'ontology'
+  | 'characters'
+  | 'shield'
+  | 'rules';
 
 export type Guide = {
   readonly id: GuideId;
+  /**
+   * A guide about one part of a page, started by that part's own help button ("Como funciona?" above the ontology
+   * proposals) and not listed in the guides menu: started anywhere else it would have nothing to point at.
+   */
+  readonly contextual?: true;
   readonly steps: readonly GuideStep[];
 };
 
@@ -61,6 +79,9 @@ const NEW_CHAT = (area: string) => new RegExp(`^/${area}(/new)?(\\?.*)?$`);
 const FIRST_ROW: readonly string[] = ['main [data-guide="list"] > li', 'main [data-guide="list"]'];
 const SYSTEM_PAGE = new RegExp(`^/systems/${ID}(\\?.*)?$`);
 const CAMPAIGN_PAGE = new RegExp(`^/campaigns/${ID}(\\?.*)?$`);
+/** The pages that list pending ontology proposals: a material's page and a system's "Ontologia" tab. */
+const PROPOSAL_PAGES = new RegExp(`^/(files/${ID}(\\?.*)?|systems/${ID}\\?(.*&)?tab=proposals(&.*)?)$`);
+const PROPOSAL_ROW: readonly string[] = ['main [data-guide="proposals"] > li', 'main [data-guide="proposals"]'];
 
 export const GUIDES: readonly Guide[] = [
   {
@@ -149,7 +170,22 @@ export const GUIDES: readonly Guide[] = [
       { id: 'types', kind: 'follow', targets: ['[data-guide="tab-records"]'], where: SYSTEM_PAGE, until: /[?&]tab=records/ },
       { id: 'record', kind: 'next', targets: FIRST_ROW, where: /[?&]tab=records/ },
       { id: 'ontology', kind: 'follow', targets: ['[data-guide="tab-proposals"]'], where: SYSTEM_PAGE, until: /[?&]tab=proposals/ },
-      { id: 'proposals', kind: 'next', targets: ['main [data-guide="proposals"] > li', 'main [data-guide="proposals"]'] },
+      // "Como funciona?" stands above the list while something is pending; without it the step points at the tab's first section.
+      { id: 'proposals', kind: 'next', targets: ['main [data-guide="proposals-help"]', ...PROPOSAL_ROW] },
+    ],
+  },
+  {
+    // Clarity pass (2026-12-12): what the proposals are, for a GM who meets them when a file has just been read.
+    id: 'ontology',
+    contextual: true,
+    steps: [
+      { id: 'what', kind: 'next', targets: ['main [data-guide="proposals-intro"]'], where: PROPOSAL_PAGES },
+      { id: 'row', kind: 'next', targets: PROPOSAL_ROW, where: PROPOSAL_PAGES },
+      { id: 'why', kind: 'next', targets: PROPOSAL_ROW, where: PROPOSAL_PAGES },
+      { id: 'actions', kind: 'next', targets: ['main [data-guide="proposal-actions"]', ...PROPOSAL_ROW], where: PROPOSAL_PAGES },
+      { id: 'conflict', kind: 'next', targets: PROPOSAL_ROW, where: PROPOSAL_PAGES },
+      { id: 'all', kind: 'next', targets: ['main [data-guide="approve-all"]'], where: PROPOSAL_PAGES },
+      { id: 'later', kind: 'next', targets: ['main [data-guide="proposals-help"]'], where: PROPOSAL_PAGES },
     ],
   },
   {

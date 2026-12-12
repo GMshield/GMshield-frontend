@@ -41,8 +41,9 @@ function choiceOf(form: FormData, version: number): ProposalChoice | null {
  * tab or a material's page: approve it (as proposed, or under the typed name), merge it into a record type or term of
  * its system, or reject it, on the version the page read. Once the backend has taken it, a toast says what was done,
  * the system's and the material's pages are revalidated and the page is read again, so the proposal leaves the list
- * (and an approved type or term shows on the system). A stale version says so (another tab decided first); any other
- * refusal comes back as its text, never a code. A malformed form never reaches the backend. The proxy (src/proxy.ts)
+ * (and an approved type or term shows on the system). A stale version says so (another tab decided first); a name
+ * already in use says what to do next, by the decision that was refused (rename or reject; a term whose name is in use
+ * cannot be merged); any other refusal comes back as its text, never a code. A malformed form never reaches the backend. The proxy (src/proxy.ts)
  * and Next.js refuse a cross-origin post before this runs.
  */
 export async function decideProposalAction(previous: ProposalDecisionState, form: FormData): Promise<ProposalDecisionState> {
@@ -73,6 +74,14 @@ export async function decideProposalAction(previous: ProposalDecisionState, form
   }
   if (problemFields(result.problem).code === 'request.stale_version') {
     return { error: null, stale: true, serial };
+  }
+  if (problemFields(result.problem).code === 'ontology.name_taken') {
+    // The name is in use in the system: the row says which of its decisions gets out of it, not only that it is.
+    const keys = { approve: 'nameTakenApprove', rename: 'nameTakenRename', merge: 'nameTakenMerge' } as const;
+    const said = form.get('decision');
+    if (said === 'approve' || said === 'rename' || said === 'merge') {
+      return { error: t(`feedback.proposal.${keys[said]}`), stale: false, serial };
+    }
   }
   return { error: errorText(result.problem, language), stale: false, serial };
 }

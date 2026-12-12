@@ -126,7 +126,8 @@ Public contract 1.38.0 (the minimum backend contract too).
 - `ProposalList` (`src/components/ProposalList.tsx`): a row shows the name, its kind, where it comes from ("De
   {material}", "material removido", and the system on a material in several), a term's definition and the examples
   with their pages, then "Aprovar", "Renomear" (an inline bordered field, then "Aprovar como"), "Mesclar" (a select of
-  the system's record types or terms of the same kind, `mergeTargets`, then "Mesclar") and "Rejeitar". Every control
+  the system's record types or terms of the same kind, `mergeTargets`, then "Mesclar"; a search field from
+  2026-12-12, below) and "Rejeitar". Every control
   is a button, a field or a select, so the row works from the keyboard; a decided row that held the focus hands it to
   the next row's first pill.
 - `decideProposalAction` (`src/app/(signed-in)/proposal-actions.ts`) posts the decision on the version read
@@ -166,9 +167,55 @@ Public contract 1.96.0 (the minimum backend contract too). Added on 2026-12-12.
   (`useRefreshWhileMoving`, the hook a material's page uses while it is processed: only while the tab is visible and
   online); once none is pending it stops. The suggestion sits in a polite live region that is there from the pending
   state on, so its arrival is announced.
-- The stand-in answers the term "PV" with a ready advice (merge into "Pontos de Vida") and an approval of every
-  proposal with `{ approved: 1, conflicts: 1, remaining: 0 }`.
+- The stand-in answers the term "PV" with a ready advice (reject: "PV" is already another name of the approved term
+  "Pontos de Vida", and a term whose name is in use cannot be merged) and an approval of every proposal with
+  `{ approved: 1, conflicts: 1, remaining: 0 }`.
 - Deploy order: worker → backend → frontend.
+
+### What the proposals are: the explanation and "Como funciona?"
+
+Added on 2026-12-12, after the owner found that the step lacked clarity for a GM who arrives when a file has just
+been read. No contract change.
+
+- `ProposalsHeader` (`src/components/ProposalsHeader.tsx`) stands above the list on both screens while something is
+  pending: the section's `h2`, "Como funciona?" beside it (a quiet pill with the help icon, described by the
+  heading), and one or two lines that say what the proposals are and that they can wait
+  (`systems.proposals.introSystem`, `.introMaterial`). An empty "Ontologia" tab keeps its plain heading and its
+  empty-state sentence.
+- "Como funciona?" starts the interactive guide `ontology` (`src/components/guides/guides.ts`) on the page itself.
+  Its seven steps point at the page's own parts (`data-guide`: `proposals-intro`, the first row of `proposals`,
+  `proposal-actions`, `approve-all`, `proposals-help`): what a proposal is, how to read a row, what approving is
+  for, the four decisions, a name already in use, "Aprovar todas" with "Aplicar sugestão", and that deciding can
+  wait. The guide is `contextual`: the guides menu does not list it, and ending it says "«Como funciona?» o abre de
+  novo" (`guides.stoppedHere`). The `records` guide's last two steps say the same in short and point at the button.
+- What the texts state, checked against the backend's `docs/knowledge.md` and `docs/conversations.md`: an approved
+  type's records are extracted when a material of the system is read (a new file, or "Reprocessar"; approving does
+  not read anything again), and then show in search and in answers; an approved term is recognised in questions, by
+  its aliases too; a merged term becomes an alias, a merged type creates nothing; a rejected proposal is not raised
+  again by the same material; pending proposals wait with no effect on reading, search or answers.
+- A material's page says, in a notice under its actions, how many proposals the file made, with "Ver as propostas"
+  (`#material-proposals`): the list is the page's last part, under the quality report. The bell's line for a
+  material that was read now says what to do ("… foi lido e precisa de revisão: confira o relatório e aceite para
+  usá-lo nas respostas."), and the `material` guide's last step mentions the proposals and the button.
+- A name already in use (`ontology.name_taken`) says what to do next in the row, by the decision that was refused
+  (`feedback.proposal.nameTakenApprove`, `.nameTakenRename`, `.nameTakenMerge`): rename or reject; the backend
+  refuses the merge of a term whose name is in use, whatever the target.
+
+### The merge choice searches as the GM types
+
+Added on 2026-12-12. No contract change, no dependency.
+
+- `TargetCombobox` (`src/components/TargetCombobox.tsx`) replaces the merge form's `<select>`: a bordered field
+  with the WAI-ARIA combobox pattern (the field keeps the focus, `aria-activedescendant` names the option the
+  arrows are on, a `listbox` popover under it). `matchingOptions` compares without regard to case or accents
+  (`searchForm`: NFD, marks removed, lower case), names that start with the text first, then names that hold it;
+  an empty text lists all. Enter or a press chooses; Esc closes the list and, once closed, gives the form up (the
+  focus goes back to "Mesclar", as "Cancelar" does). "Nada encontrado." is a status under the field.
+- Only a chosen option counts: its id is the hidden `target` the form posts to `decideProposalAction`, as before;
+  typing after a choice withdraws it, and "Mesclar" is unavailable until one is chosen.
+- The options are the whole list, read on the server (`mergeTargets`: every page of the system's record types and
+  of its terms, 50 a call, at most 20 calls each, so up to 1,000 of each), so the search in the browser hides no
+  target below that bound.
 
 ## Records of approved types
 

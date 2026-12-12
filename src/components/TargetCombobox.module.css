@@ -1,0 +1,85 @@
+/*
+ * A field that searches a list as the GM types (the merge choice of an ontology proposal): a bordered field like the
+ * app's others, its options in a popover right under it, floating over what follows.
+ */
+.box {
+  position: relative;
+  width: 100%;
+}
+
+.input {
+  width: 100%;
+  min-height: var(--space-touch-target);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-field-border);
+  border-radius: var(--radius-field);
+  background-color: var(--color-field);
+  color: var(--color-text);
+  font: inherit;
+  transition: border-color var(--motion-fade) ease-out;
+}
+
+.input:hover {
+  border-color: var(--color-text);
+}
+
+.list {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  left: 0;
+  z-index: var(--layer-popover);
+  display: flex;
+  flex-direction: column;
+  max-height: min(16rem, 40dvh);
+  padding: var(--space-1);
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-popover);
+  box-shadow: var(--shadow-popover);
+}
+
+.list[hidden] {
+  display: none;
+}
+
+.option {
+  flex: none;
+  width: 100%;
+  min-height: var(--space-touch-target);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.option:hover,
+.option[data-active='true'] {
+  background-color: var(--color-hover);
+}
+
+/* The arrows' place in the list, as the focus ring marks a focused control: the focus itself stays in the field. */
+.option[data-active='true'] {
+  outline: 2px solid var(--color-accent);
+  outline-offset: -2px;
+}
+
+.option[aria-selected='true'] {
+  font-weight: var(--font-label-weight);
+}
+
+.nothing {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-label-size);
+}
+
+.nothing:empty {
+  display: none;
+}

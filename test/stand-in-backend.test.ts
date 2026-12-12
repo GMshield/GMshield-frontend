@@ -585,9 +585,10 @@ describe('stand-in backend', () => {
       ['Talento', null],
       ['PV', 'ready'],
     ]);
-    // The advice names the approved term the stand-in lists, so applying it merges into something that is there.
-    const terms = EXAMPLES['GET /api/v1/systems/{id}/terms'] as { items: { id: string; name: string }[] };
-    expect(page.items[1]!.advice).toMatchObject({ action: 'merge', targetId: terms.items[0]!.id, targetName: terms.items[0]!.name });
+    // "PV" is another name of the approved term the stand-in lists: a term whose name is in use cannot be merged.
+    const terms = EXAMPLES['GET /api/v1/systems/{id}/terms'] as { items: { aliases: string[] }[] };
+    expect(terms.items[0]!.aliases).toContain('PV');
+    expect(page.items[1]!.advice).toMatchObject({ action: 'reject', name: null, targetId: null, targetName: null });
     expect(page.items[1]!.advice!.reason.length).toBeLessThanOrEqual(300);
     const approvals = ['systems', 'materials'].map((owner) =>
       answer(contract, 'POST', `/api/v1/${owner}/0190a0b0-0000-7000-8000-000000000001/proposals/approvals`, 't'),

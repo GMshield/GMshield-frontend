@@ -185,6 +185,7 @@ export function proposalListTexts(language: Language): ProposalTexts {
     mergeLabel: texts.mergeLabel,
     mergeInto: texts.mergeInto,
     noTargets: texts.noTerms,
+    noMatch: texts.noMatch,
     reject: texts.reject,
     cancel: texts.cancel,
     stale: texts.stale,

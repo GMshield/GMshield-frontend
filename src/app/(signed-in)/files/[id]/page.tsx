@@ -10,6 +10,7 @@ import { PageHeader, PageSubtitle } from '@/components/PageHeader';
 import { PageView, pictureUrl } from '@/components/PageView';
 import { Notice } from '@/components/Notice';
 import { ProposalList } from '@/components/ProposalList';
+import { ProposalsHeader } from '@/components/ProposalsHeader';
 import { OUTLINE_FIELD, QualityReport, UNREADABLE_FIELD } from '@/components/QualityReport';
 import { StatePill } from '@/components/StatePill';
 import { SupersededVersions } from '@/components/SupersededVersions';
@@ -69,7 +70,9 @@ import styles from './page.module.css';
  * Story 4.4: after the quality report, "Propostas de ontologia" lists the record types and terms the material proposed
  * that wait for the GM ({@link ProposalList}, paged on `?proposals=`), with the same decisions as the system's
  * "Ontologia" tab; on a material in several systems each names the system it was proposed to, since each system decides
- * on its own. Nothing shows while none is pending. "Aprovar todas", above them, approves every pending proposal of the
+ * on its own. Nothing shows while none is pending. While some are, a notice under the page's actions says how many the
+ * file proposed and links to them, and their heading has "Como funciona?" beside it with a line that says what they are
+ * ({@link ProposalsHeader}). "Aprovar todas", above them, approves every pending proposal of the
  * material as proposed after a confirmation; one whose name is taken stays, with the model's suggestion in its row.
  *
  * Story 8.6 part A: "Baixar original" sits in the header before "Excluir" ({@link MaterialOriginalLink}), a plain link to
@@ -250,6 +253,21 @@ export default async function MaterialPage({
         language={language}
         action={materialAction}
       />
+      {/* The proposals are the page's last part, under the report: a GM who arrives when the reading ends is told of them here. */}
+      {proposals.ok && proposals.data.paging.total > 0 ? (
+        <Notice
+          status="info"
+          language={language}
+          message={
+            proposals.data.paging.total === 1
+              ? proposalTexts.noticeOne
+              : t('systems.proposals.noticeOther', { count: proposals.data.paging.total })
+          }
+          link={{ href: '#material-proposals', label: proposalTexts.noticeLink }}
+          dismissible={false}
+          live={false}
+        />
+      ) : null}
       <div className={styles.columns} data-preview={firstPage === null ? 'none' : 'shown'}>
         <div className={styles.facts}>
           <MaterialPlace
@@ -317,9 +335,13 @@ export default async function MaterialPage({
             <p className={styles.failure}>{errorText(proposals.problem, language)}</p>
           ) : proposals.data.paging.total === 0 ? null : (
             <section className={styles.proposals} aria-labelledby="material-proposals">
-              <h2 id="material-proposals" className={styles.sectionHeading}>
-                {proposalTexts.heading}
-              </h2>
+              <ProposalsHeader
+                id="material-proposals"
+                heading={proposalTexts.heading}
+                headingClassName={styles.sectionHeading}
+                intro={proposalTexts.introMaterial}
+                help={proposalTexts.help}
+              />
               <ProposalList
                 label={proposalTexts.heading}
                 items={proposals.data.rows.map((proposal) =>

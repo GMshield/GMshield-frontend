@@ -116,7 +116,9 @@ Public contract 1.9.0.
   be opened, with its number and the page links.
 - The signed-in layout showed a dismissible warning notice "{name} precisa de revisão." linking to the newest
   material that needs review. That is now the bell's: every material that needs
-  review or failed is listed under it, and a toast says so when one appears during the visit.
+  review or failed is listed under it, and a toast says so when one appears during the visit. From 2026-12-12 the
+  line says what to do next: "{name} foi lido e precisa de revisão: confira o relatório e aceite para usá-lo nas
+  respostas."
 
 ## Photos as the pages of one material
 

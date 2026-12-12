@@ -12,6 +12,7 @@ import { Pager } from './Pager';
 import { PillButton } from './PillButton';
 import styles from './ProposalList.module.css';
 import { SubmitButton } from './SubmitButton';
+import { TargetCombobox } from './TargetCombobox';
 import { useProgress } from './useProgress';
 import { useRefreshWhileMoving } from './useRefreshWhileMoving';
 
@@ -65,6 +66,8 @@ export type ProposalTexts = {
   readonly mergeLabel: string;
   readonly mergeInto: string;
   readonly noTargets: string;
+  /** Said when the text typed in the merge field finds nothing. */
+  readonly noMatch: string;
   readonly reject: string;
   readonly cancel: string;
   readonly stale: string;
@@ -120,7 +123,8 @@ export type ProposalListProps = {
  * A list of pending ontology proposals (Story 4.4), on a system's "Ontologia" tab and on a material's page. A row shows
  * the proposed name (label type), its kind, where it comes from, a term's definition and its examples (muted, each
  * with its page), then four pills: "Aprovar" (as proposed), "Renomear" (an inline bordered field, then "Aprovar como"),
- * "Mesclar" (a select of the system's record types or terms of the same kind, then "Mesclar") and "Rejeitar". Each
+ * "Mesclar" (a field that searches the system's record types or terms of the same kind as the GM types,
+ * {@link TargetCombobox}, then "Mesclar", unavailable until one is chosen) and "Rejeitar". Each
  * posts to one Server Action on the version the page read; the action says what it did in a toast and the page is read
  * again, so a decided proposal leaves the list. A refusal stays beside the row's pills; a stale decision (another tab
  * decided it first) says "Este item mudou em outra aba." with "Ver a versão atual", which reads the page again. Every
@@ -198,6 +202,7 @@ function ApproveAll({ approveAll, language }: { readonly approveAll: ProposalApp
   return (
     <div className={styles.all}>
       <PillButton
+        data-guide="approve-all"
         aria-haspopup="dialog"
         aria-disabled={pending}
         pending={pending}
@@ -244,20 +249,25 @@ function ProposalRow({
   const [state, formAction, pending] = useActionState(action, NO_DECISION);
   const [mode, setMode] = useState<Mode>('idle');
   const input = useRef<HTMLInputElement>(null);
-  const select = useRef<HTMLSelectElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
+  const search = useRef<HTMLInputElement>(null);
+  // The merge target chosen in the search field; text that names none is no choice.
+  const [target, setTarget] = useState<string | null>(null);
+  const renamePill = useRef<HTMLButtonElement>(null);
+  const mergePill = useRef<HTMLButtonElement>(null);
   const fieldId = useId();
   const errorId = useId();
   useEffect(() => {
     if (mode === 'rename') {
       input.current?.focus();
     } else if (mode === 'merge') {
-      select.current?.focus();
+      search.current?.focus();
     }
   }, [mode]);
   const close = () => {
-    setMode('idle');
     // Back to the pill that opened the field, once it is there again.
+    const opener = mode === 'merge' ? mergePill : renamePill;
+    setMode('idle');
+    setTarget(null);
     queueMicrotask(() => opener.current?.focus());
   };
   const hidden = (
@@ -346,45 +356,34 @@ function ProposalRow({
             </label>
           )}
           {item.targets.length === 0 ? null : (
-            <select ref={select} id={fieldId} className={styles.select} name="target" required>
-              {item.targets.map((target) => (
-                <option key={target.id} value={target.id}>
-                  {target.label}
-                </option>
-              ))}
-            </select>
+            <TargetCombobox
+              ref={search}
+              id={fieldId}
+              name="target"
+              options={item.targets}
+              nothing={texts.noMatch}
+              onChoice={setTarget}
+              onCancel={close}
+            />
           )}
           <div className={styles.pills}>
-            <PillButton type="submit" variant="solid" pending={pending} disabled={pending || item.targets.length === 0}>
+            <PillButton type="submit" variant="solid" pending={pending} disabled={pending || target === null}>
               {texts.mergeInto}
             </PillButton>
             <PillButton onClick={close}>{texts.cancel}</PillButton>
           </div>
         </form>
       ) : (
-        <div className={styles.pills} role="group" aria-label={texts.actions.replace('{name}', item.name)}>
+        <div className={styles.pills} role="group" data-guide="proposal-actions" aria-label={texts.actions.replace('{name}', item.name)}>
           <form action={formAction}>
             {hidden}
             <input type="hidden" name="decision" value="approve" />
             <SubmitButton disabled={pending}>{texts.approve}</SubmitButton>
           </form>
-          <PillButton
-            ref={opener}
-            disabled={pending}
-            onClick={(event) => {
-              opener.current = event.currentTarget;
-              setMode('rename');
-            }}
-          >
+          <PillButton ref={renamePill} disabled={pending} onClick={() => setMode('rename')}>
             {texts.rename}
           </PillButton>
-          <PillButton
-            disabled={pending}
-            onClick={(event) => {
-              opener.current = event.currentTarget;
-              setMode('merge');
-            }}
-          >
+          <PillButton ref={mergePill} disabled={pending} onClick={() => setMode('merge')}>
             {texts.merge}
           </PillButton>
           <form action={formAction}>
