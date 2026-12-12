@@ -64,7 +64,7 @@
   width: var(--space-2);
   height: var(--space-2);
   border-radius: 50%;
-  background-color: var(--color-accent);
+  background-color: var(--color-warning);
 }
 
 .tray[data-folded] .trayLabel {
