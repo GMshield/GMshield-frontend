@@ -1287,7 +1287,8 @@ describe('photos as the pages of one material (Story 1.21)', () => {
     await nextSteps(dialog(), 2);
     expect(within(dialog()).getByRole('alert').textContent).toContain('até 500 fotos, e estas são 501');
     expect((within(dialog()).getByRole('button', { name: 'Próximo' }) as HTMLButtonElement).disabled).toBe(true);
-  });
+    // Choosing 501 files takes 6 to 8 s on the CI server and passed the suite's 10 s when the server was busy.
+  }, 30_000);
 
   it('sends each image as a material of its own when asked, and a lone image as a set of one with no question', async () => {
     const user = userEvent.setup();

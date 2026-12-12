@@ -2373,6 +2373,8 @@
     "waiting": "O guia continua sozinho quando você terminar.",
     "missing": "O item deste passo não está na tela agora; o texto acima diz onde ele fica.",
     "stopped": "Guia encerrado. Ele continua em «Guias», na barra, quando você quiser.",
+    "finishedStep": "Guia «{guide}» concluído. Continue o guia de início quando quiser.",
+    "continueFirstRun": "Continuar o guia de início",
     "finished": "Guia «{guide}» concluído.",
     "announce": "{title}. {text}",
     "items": {

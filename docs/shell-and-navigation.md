@@ -95,7 +95,10 @@ entries. Public contract 1.93.0 (the creation assistants' areas, `kind: auto`, t
   dock keep free at their end.
 - **Guides.** Library steps point at the profile menu's row (`LIBRARY(key)`: the row when the menu is open, the
   avatar when it is not); there are twelve guides with "Criar uma história" and "Criar personagens, monstros e
-  encontros" (`creation`), and no step points at the removed switch.
+  encontros" (`creation`), and no step points at the removed switch. A guide started from the first-run guidance
+  does not change the screen when it ends: "Concluir" leaves the GM on the page they reached and shows a notification
+  (`guides.finishedStep`) whose link, "Continuar o guia de início", leads back to the guidance; the notification stays
+  under the bell.
 - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.93.0. Deploy order: the worker first (it must know the job kind
   `conversation.turn`), then the backend, then the frontend.
 
