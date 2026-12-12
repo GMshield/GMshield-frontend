@@ -18,8 +18,8 @@ with a new span id, or starts a new trace. No browser code calls the backend, an
 
 ## The proxy: headers, same-origin rule, allowed hosts
 
-Every answer except Next.js's static files (`/_next/static`, `/_next/image` and
-`/favicon.ico`) and the upload relay (`/api/v1/uploads`, below), which the proxy's matcher skips, carries `Cache-Control: no-store`,
+Every answer except Next.js's static files (`/_next/static`, `/_next/image`, `/favicon.ico` and
+`/apple-icon.png`) and the upload relay (`/api/v1/uploads`, below), which the proxy's matcher skips, carries `Cache-Control: no-store`,
 `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, a `Permissions-Policy` that
 turns off camera, microphone and geolocation, `Cross-Origin-Opener-Policy: same-origin` and
 `Cross-Origin-Resource-Policy: same-origin` (Google's sign-in is a full-page redirect, which
