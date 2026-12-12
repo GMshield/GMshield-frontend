@@ -1014,7 +1014,9 @@ EXAMPLES['GET /api/v1/record-types/{id}'] = CORE_RECORD_TYPES[0];
 /**
  * Story 4.4: the starter system's pending ontology proposals (a record type and a term the guide proposed, each with its
  * quoted examples), the same on the guide's material page, a decision on one (the record type approved), and the
- * system's one approved term with its alias and origin.
+ * system's one approved term with its alias and origin. Approve all (contract 1.96.0): the term "PV" is a conflict
+ * (the approved term "Pontos de Vida" is also called so) with a ready advice, to merge it into that term; approving
+ * every proposal of the system or of the material answers one approved and that one conflict.
  */
 export const PROPOSAL_PAGE = {
   items: [
@@ -1032,6 +1034,7 @@ export const PROPOSAL_PAGE = {
       ],
       state: 'pending',
       version: 0,
+      advice: null,
     },
     {
       id: '0190a0b0-0000-7000-8000-000000000801',
@@ -1044,12 +1047,23 @@ export const PROPOSAL_PAGE = {
       examples: [{ page: 12, quote: 'Pontos de Vida (PV)' }],
       state: 'pending',
       version: 0,
+      advice: {
+        state: 'ready',
+        action: 'merge',
+        name: null,
+        targetId: '0190a0b0-0000-7000-8000-000000000811',
+        targetName: 'Pontos de Vida',
+        reason: 'O termo «Pontos de Vida» já é chamado de «PV» neste sistema; os dois são a mesma coisa.',
+      },
     },
   ],
   total: 2,
 };
 EXAMPLES['GET /api/v1/systems/{id}/proposals'] = PROPOSAL_PAGE;
 EXAMPLES['GET /api/v1/materials/{id}/proposals'] = PROPOSAL_PAGE;
+export const PROPOSAL_APPROVALS = { approved: 1, conflicts: 1, remaining: 0 };
+EXAMPLES['POST /api/v1/systems/{id}/proposals/approvals'] = PROPOSAL_APPROVALS;
+EXAMPLES['POST /api/v1/materials/{id}/proposals/approvals'] = PROPOSAL_APPROVALS;
 const DECIDED = { proposal: { ...PROPOSAL_PAGE.items[0], state: 'approved', version: 1 }, resultId: '0190a0b0-0000-7000-8000-000000000810' };
 EXAMPLES['POST /api/v1/proposals/{id}/approval'] = DECIDED;
 EXAMPLES['POST /api/v1/proposals/{id}/merge'] = { proposal: { ...PROPOSAL_PAGE.items[1], state: 'merged', version: 1 }, resultId: '0190a0b0-0000-7000-8000-000000000811' };

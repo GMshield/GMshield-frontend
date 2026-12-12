@@ -333,7 +333,19 @@
       "viewCurrent": "Ver a versão atual",
       "actions": "Decidir sobre «{name}»",
       "heading": "Propostas de ontologia",
-      "aliases": "Também chamado: {aliases}"
+      "aliases": "Também chamado: {aliases}",
+      "adviceLabel": "Sugestão para «{name}»",
+      "advicePending": "Buscando uma sugestão…",
+      "adviceFailed": "Não foi possível sugerir uma saída para esta proposta. Decida pelos botões abaixo.",
+      "adviceRename": "Sugestão: renomear para «{name}»",
+      "adviceMerge": "Sugestão: mesclar em «{target}»",
+      "adviceReject": "Sugestão: rejeitar",
+      "adviceApply": "Aplicar sugestão",
+      "approveAll": "Aprovar todas",
+      "approveAllTitle": "Aprovar todas as propostas?",
+      "approveAllOne": "A proposta pendente será aprovada com o nome proposto. Se o nome já estiver em uso, ela continua na lista, com uma sugestão de como resolver.",
+      "approveAllOther": "As {count} propostas pendentes serão aprovadas com o nome proposto. As que tiverem um nome já em uso continuam na lista, cada uma com uma sugestão de como resolver.",
+      "approveAllMost": "As {count} propostas mais antigas, das {total} pendentes, serão aprovadas com o nome proposto. As que tiverem um nome já em uso continuam na lista, cada uma com uma sugestão de como resolver. Use «Aprovar todas» de novo para as demais."
     }
   },
   "campaigns": {
@@ -1789,7 +1801,14 @@
       "typeApproved": "Tipo de registro «{name}» aprovado.",
       "termApproved": "Termo «{name}» aprovado.",
       "merged": "«{name}» mesclado.",
-      "rejected": "«{name}» rejeitado. Ele não volta a ser proposto por este material."
+      "rejected": "«{name}» rejeitado. Ele não volta a ser proposto por este material.",
+      "allApprovedNone": "Nenhuma proposta aprovada.",
+      "allApprovedOne": "1 aprovada.",
+      "allApprovedOther": "{count} aprovadas.",
+      "allConflictsOne": "1 precisa da sua decisão: uma sugestão aparece nela.",
+      "allConflictsOther": "{count} precisam da sua decisão: uma sugestão aparece em cada uma.",
+      "allRemainingOne": "Outra ficou para a próxima vez: use «Aprovar todas» de novo.",
+      "allRemainingOther": "Outras {count} ficaram para a próxima vez: use «Aprovar todas» de novo."
     },
     "artifactSaved": "Artefato salvo.",
     "artifactUpdated": "Artefato atualizado.",
@@ -2593,7 +2612,7 @@
           },
           "proposals": {
             "title": "Decida as propostas",
-            "text": "Cada proposta mostra os trechos que a motivaram. «Aprovar» cria o tipo ou o termo, «Renomear» o aprova com outro nome, «Mesclar» o junta a um que já existe e «Rejeitar» o descarta."
+            "text": "Cada proposta mostra os trechos que a motivaram. «Aprovar» cria o tipo ou o termo, «Renomear» o aprova com outro nome, «Mesclar» o junta a um que já existe e «Rejeitar» o descarta. «Aprovar todas» aprova de uma vez as que não têm um nome já em uso; para as outras aparece uma sugestão."
           }
         }
       },

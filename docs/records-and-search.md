@@ -137,6 +137,39 @@ Public contract 1.38.0 (the minimum backend contract too).
   `?proposals=`), with the same decisions; nothing shows while none is pending.
 - The stand-in and the demo backend answer proposals and terms.
 
+### Approve all, and a suggestion for each conflict
+
+Public contract 1.96.0 (the minimum backend contract too). Added on 2026-12-12.
+
+- "Aprovar todas" sits above the proposals on the system's "Ontologia" tab and on a material's page, whenever at least
+  one is pending (`ProposalList`'s `approveAll`; `approveAllTexts` in `src/app/(signed-in)/systems/rows.ts`). It opens
+  a `ConfirmationDialog` (`confirmTone="solid"`: nothing is removed) that names how many will be approved, the list's
+  whole total and not the page's; past 200 it says "As 200 propostas mais antigas, das {total} pendentes", since the
+  backend approves at most 200 a call (`APPROVE_ALL_MOST`).
+- `approveAllProposalsAction` (`src/app/(signed-in)/proposal-actions.ts`) posts `scope` (`material` or `system`) and
+  `id` to `approveAllProposals` (`POST /api/v1/materials/{id}/proposals/approvals` or
+  `/api/v1/systems/{id}/proposals/approvals`, no body), which answers `{ approved, conflicts, remaining }`. The toast
+  is built from the three counts ("12 aprovadas. 2 precisam da sua decisão: uma sugestão aparece em cada uma.", with
+  "Outras {n} ficaram para a próxima vez…" when `remaining` is not zero), `success` when nothing waits and `info`
+  otherwise; then the same `revalidatePath` and `refresh()` as a single decision. A refusal shows under the pill.
+- A conflict is a proposal whose name is taken (`ontology.name_taken`): it stays pending and the backend asks the
+  model how to resolve it. Each proposal carries `advice` (null for none): `state` (`pending`, `ready`, `failed`),
+  `action` (`rename`, `merge`, `reject`), `name`, `targetId`, `targetName` and `reason`. `adviceItem` (`rows.ts`)
+  turns it into what the row shows: `pending` is "Buscando uma sugestão…"; `ready` is "Sugestão: renomear para «X»",
+  "mesclar em «Y»" or "rejeitar", the reason, and "Aplicar sugestão"; `failed` is one quiet line. A ready advice its
+  button could not post (a rename without a name, a merge without a target) reads as failed. A proposal without
+  `advice` (an older backend) or with a state unknown here shows nothing.
+- "Aplicar sugestão" posts to `decideProposalAction` exactly what the row's own controls would (`decision=rename` with
+  `name`, `decision=merge` with `target`, `decision=reject`) on the version read, so a stale version and a refusal
+  show by the row as they do for the pills. The four pills stay under the suggestion.
+- While any row on the page has a pending advice, `ProposalList` reads the page again every 5 s
+  (`useRefreshWhileMoving`, the hook a material's page uses while it is processed: only while the tab is visible and
+  online); once none is pending it stops. The suggestion sits in a polite live region that is there from the pending
+  state on, so its arrival is announced.
+- The stand-in answers the term "PV" with a ready advice (merge into "Pontos de Vida") and an approval of every
+  proposal with `{ approved: 1, conflicts: 1, remaining: 0 }`.
+- Deploy order: worker → backend → frontend.
+
 ## Records of approved types
 
 Public contract 1.39.0; the minimum backend contract stays 1.38.0,

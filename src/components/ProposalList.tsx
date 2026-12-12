@@ -1,17 +1,37 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useActionState, useEffect, useId, useRef, useState } from 'react';
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from 'react';
 
 import type { Language } from '@/messages';
 import type { Paging } from '@/paging';
 
+import { ConfirmationDialog } from './ConfirmationDialog';
 import { NamedIcon } from './Icons';
 import { Pager } from './Pager';
 import { PillButton } from './PillButton';
 import styles from './ProposalList.module.css';
 import { SubmitButton } from './SubmitButton';
 import { useProgress } from './useProgress';
+import { useRefreshWhileMoving } from './useRefreshWhileMoving';
+
+/**
+ * The model's suggestion for a proposal that could not be approved as proposed, as a row shows it: still being asked
+ * for, none could be made, or ready with its sentence ("Sugestão: renomear para «X»"), its reason and the decision
+ * "Aplicar sugestão" posts.
+ */
+export type ProposalAdviceItem =
+  | { readonly state: 'pending' }
+  | { readonly state: 'failed' }
+  | {
+      readonly state: 'ready';
+      readonly text: string;
+      readonly reason: string | null;
+      /** What the row's own controls would post: a rename with `name`, a merge with `target`, or a rejection. */
+      readonly decision: 'rename' | 'merge' | 'reject';
+      readonly name: string | null;
+      readonly target: string | null;
+    };
 
 /** One pending ontology proposal as a row shows it (Story 4.4): read by the server, every word already translated. */
 export type ProposalItem = {
@@ -30,6 +50,8 @@ export type ProposalItem = {
   readonly examples: readonly string[];
   /** What it may be merged into: the system's record types (for a type) or terms (for a term). */
   readonly targets: readonly { readonly id: string; readonly label: string }[];
+  /** The model's suggestion, when the backend asked for one; null for none. */
+  readonly advice: ProposalAdviceItem | null;
 };
 
 export type ProposalTexts = {
@@ -48,12 +70,31 @@ export type ProposalTexts = {
   readonly stale: string;
   readonly viewCurrent: string;
   readonly actions: string;
+  /** Names a row's suggestion ("Sugestão para «{name}»"). */
+  readonly adviceLabel: string;
+  readonly advicePending: string;
+  readonly adviceFailed: string;
+  readonly adviceApply: string;
 };
 
 /** What a decision answered: a refusal's text, or whether it was stale; `serial` counts the answers. */
 export type ProposalDecisionState = { readonly error: string | null; readonly stale: boolean; readonly serial: number };
 
 export const NO_DECISION: ProposalDecisionState = { error: null, stale: false, serial: 0 };
+
+/** What "Aprovar todas" left to say: the text of a refusal, or nothing (a toast said what was approved). */
+export type ProposalApproveAllState = { readonly error: string | null };
+
+export const NO_APPROVALS: ProposalApproveAllState = { error: null };
+
+/** "Aprovar todas" above the list: whose pending proposals it approves, and its words with the count already in them. */
+export type ProposalApproveAll = {
+  /** The Server Action it posts to: the form's `scope` and `id`. */
+  readonly action: (previous: ProposalApproveAllState, form: FormData) => Promise<ProposalApproveAllState>;
+  readonly scope: 'material' | 'system';
+  readonly id: string;
+  readonly texts: { readonly button: string; readonly title: string; readonly consequence: string };
+};
 
 export type ProposalListProps = {
   /** The list's accessible name. */
@@ -70,6 +111,8 @@ export type ProposalListProps = {
     /** The query field that carries the page; `page` unless the screen pages two lists. */
     readonly field?: string;
   };
+  /** "Aprovar todas", above the rows; without it the list has none. */
+  readonly approveAll?: ProposalApproveAll;
   readonly language: Language;
 };
 
@@ -83,8 +126,14 @@ export type ProposalListProps = {
  * decided it first) says "Este item mudou em outra aba." with "Ver a versão atual", which reads the page again. Every
  * control is a button, a field or a select, so the whole row works from the keyboard; when a decided row leaves the
  * list while it held the focus, the focus goes to the next row's first pill.
+ *
+ * Above the rows, "Aprovar todas" ({@link ProposalApproveAll}) approves every pending proposal as proposed after a
+ * confirmation that names how many. Those whose name is taken stay, and the backend asks the model how to resolve
+ * each: a row then shows "Buscando uma sugestão…" (the page reads itself again every 5 s while any row waits, the way
+ * a material's page does while it is processed), then the suggestion, its reason and "Aplicar sugestão", which posts
+ * the same decision the row's own controls would, to the same action. The four pills stay.
  */
-export function ProposalList({ label, items, texts, action, pages, language }: ProposalListProps) {
+export function ProposalList({ label, items, texts, action, pages, approveAll, language }: ProposalListProps) {
   const list = useRef<HTMLUListElement>(null);
   const ids = items.map((item) => item.id).join(' ');
   const shown = useRef(ids);
@@ -100,8 +149,10 @@ export function ProposalList({ label, items, texts, action, pages, language }: P
     }
     shown.current = ids;
   }, [ids]);
+  useRefreshWhileMoving(items.some((item) => item.advice?.state === 'pending'));
   return (
     <>
+      {approveAll === undefined ? null : <ApproveAll approveAll={approveAll} language={language} />}
       <ul
         ref={list}
         className={styles.list}
@@ -124,6 +175,56 @@ export function ProposalList({ label, items, texts, action, pages, language }: P
         <Pager paging={pages.paging} path={pages.path} query={pages.query} field={pages.field} language={language} />
       )}
     </>
+  );
+}
+
+/**
+ * "Aprovar todas": a pill that opens the confirmation (what will be approved, with its count, and what happens to a
+ * name already in use). Confirming posts to the Server Action, which says the outcome in a toast and reads the page
+ * again; a refusal shows as an alert under the pill. The pill stays focusable while the approval runs
+ * (`aria-disabled`, its presses ignored), so the focus the dialog gives back is still there when the answer comes.
+ */
+function ApproveAll({ approveAll, language }: { readonly approveAll: ProposalApproveAll; readonly language: Language }) {
+  const { action, scope, id, texts } = approveAll;
+  const [state, formAction, pending] = useActionState(action, NO_APPROVALS);
+  const [confirming, setConfirming] = useState(false);
+  const confirm = () => {
+    setConfirming(false);
+    const data = new FormData();
+    data.set('scope', scope);
+    data.set('id', id);
+    startTransition(() => formAction(data));
+  };
+  return (
+    <div className={styles.all}>
+      <PillButton
+        aria-haspopup="dialog"
+        aria-disabled={pending}
+        pending={pending}
+        onClick={() => {
+          if (!pending) {
+            setConfirming(true);
+          }
+        }}
+      >
+        {texts.button}
+      </PillButton>
+      {state.error === null ? null : (
+        <p role="alert" className={styles.error}>
+          {state.error}
+        </p>
+      )}
+      <ConfirmationDialog
+        open={confirming}
+        title={texts.title}
+        consequence={texts.consequence}
+        confirmLabel={texts.button}
+        confirmTone="solid"
+        language={language}
+        onConfirm={confirm}
+        onCancel={() => setConfirming(false)}
+      />
+    </div>
   );
 }
 
@@ -187,6 +288,26 @@ function ProposalRow({
             <li key={`${index}:${example}`}>{example}</li>
           ))}
         </ul>
+      )}
+      {item.advice === null ? null : (
+        // A live region that stays while the suggestion is asked for, so its arrival is announced.
+        <div className={styles.advice} role="group" aria-label={texts.adviceLabel.replace('{name}', item.name)} aria-live="polite">
+          {item.advice.state === 'ready' ? (
+            <>
+              <p className={styles.suggestion}>{item.advice.text}</p>
+              {item.advice.reason === null ? null : <p className={styles.reason}>{item.advice.reason}</p>}
+              <form className={styles.apply} action={formAction}>
+                {hidden}
+                <input type="hidden" name="decision" value={item.advice.decision} />
+                {item.advice.name === null ? null : <input type="hidden" name="name" value={item.advice.name} />}
+                {item.advice.target === null ? null : <input type="hidden" name="target" value={item.advice.target} />}
+                <SubmitButton disabled={pending}>{texts.adviceApply}</SubmitButton>
+              </form>
+            </>
+          ) : (
+            <p className={styles.note}>{item.advice.state === 'pending' ? texts.advicePending : texts.adviceFailed}</p>
+          )}
+        </div>
       )}
       {mode === 'rename' ? (
         <form className={styles.inline} action={formAction}>

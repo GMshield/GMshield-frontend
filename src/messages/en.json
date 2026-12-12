@@ -333,7 +333,19 @@
       "viewCurrent": "See the current version",
       "actions": "Decide on «{name}»",
       "heading": "Ontology proposals",
-      "aliases": "Also called: {aliases}"
+      "aliases": "Also called: {aliases}",
+      "adviceLabel": "Suggestion for «{name}»",
+      "advicePending": "Looking for a suggestion…",
+      "adviceFailed": "No way out could be suggested for this proposal. Decide with the buttons below.",
+      "adviceRename": "Suggestion: rename to «{name}»",
+      "adviceMerge": "Suggestion: merge into «{target}»",
+      "adviceReject": "Suggestion: reject",
+      "adviceApply": "Apply suggestion",
+      "approveAll": "Approve all",
+      "approveAllTitle": "Approve all proposals?",
+      "approveAllOne": "The pending proposal will be approved under its proposed name. If the name is already in use, it stays in the list with a suggestion of how to resolve it.",
+      "approveAllOther": "The {count} pending proposals will be approved under their proposed names. Those whose name is already in use stay in the list, each with a suggestion of how to resolve it.",
+      "approveAllMost": "The {count} oldest of the {total} pending proposals will be approved under their proposed names. Those whose name is already in use stay in the list, each with a suggestion of how to resolve it. Use “Approve all” again for the rest."
     }
   },
   "campaigns": {
@@ -1789,7 +1801,14 @@
       "typeApproved": "Record type «{name}» approved.",
       "termApproved": "Term «{name}» approved.",
       "merged": "«{name}» merged.",
-      "rejected": "«{name}» rejected. This material will not propose it again."
+      "rejected": "«{name}» rejected. This material will not propose it again.",
+      "allApprovedNone": "No proposal approved.",
+      "allApprovedOne": "1 approved.",
+      "allApprovedOther": "{count} approved.",
+      "allConflictsOne": "1 needs your decision: a suggestion appears on it.",
+      "allConflictsOther": "{count} need your decision: a suggestion appears on each.",
+      "allRemainingOne": "1 more was left for next time: use “Approve all” again.",
+      "allRemainingOther": "{count} more were left for next time: use “Approve all” again."
     },
     "artifactSaved": "Artifact saved.",
     "artifactUpdated": "Artifact updated.",
@@ -2593,7 +2612,7 @@
           },
           "proposals": {
             "title": "Decide the proposals",
-            "text": "Each proposal shows the passages behind it. “Approve” creates the type or term, “Rename” approves it under another name, “Merge” joins it to one that exists and “Reject” discards it."
+            "text": "Each proposal shows the passages behind it. “Approve” creates the type or term, “Rename” approves it under another name, “Merge” joins it to one that exists and “Reject” discards it. “Approve all” approves at once those whose name is not already in use; a suggestion appears for the others."
           }
         }
       },

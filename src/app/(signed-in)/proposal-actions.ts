@@ -2,11 +2,11 @@
 
 import { refresh, revalidatePath } from 'next/cache';
 
-import type { ProposalDecisionState } from '@/components/ProposalList';
+import type { ProposalApproveAllState, ProposalDecisionState } from '@/components/ProposalList';
 import { errorText, problemFields, translator } from '@/messages';
 import { currentPreferences } from '@/preferences';
 import { flash } from '@/server/flash';
-import { decideProposal, type ProposalChoice } from '@/server/library';
+import { approveAllProposals, decideProposal, type ProposalChoice } from '@/server/library';
 import { currentSessionToken } from '@/server/session-cookies';
 
 /** An id as the backend mints it; anything else is an item nowhere. */
@@ -75,4 +75,47 @@ export async function decideProposalAction(previous: ProposalDecisionState, form
     return { error: null, stale: true, serial };
   }
   return { error: errorText(result.problem, language), stale: false, serial };
+}
+
+/**
+ * "Aprovar todas" above a list of pending proposals ({@link ProposalList}): approves every pending proposal of the
+ * material or of the system as proposed (at most 200 a call, oldest first). A toast then says how many were approved,
+ * how many wait for the GM because their name is taken (the backend asks the model for a suggestion on each, which the
+ * row shows once it is there) and how many the call did not reach; the system's and the material's pages are
+ * revalidated and the page is read again. A refusal comes back as its text. A malformed form never reaches the backend.
+ */
+export async function approveAllProposalsAction(_previous: ProposalApproveAllState, form: FormData): Promise<ProposalApproveAllState> {
+  const { language } = await currentPreferences();
+  const t = translator(language);
+  const scope = form.get('scope');
+  const id = form.get('id');
+  if ((scope !== 'material' && scope !== 'system') || typeof id !== 'string' || !ID.test(id)) {
+    return { error: errorText({ category: 'request', code: 'request.invalid' }, language) };
+  }
+  // The signed-in layout has already sent a visitor without a session to the sign-in screen.
+  const token = (await currentSessionToken()) ?? '';
+  const result = await approveAllProposals(token, scope, id);
+  if (!result.ok) {
+    return { error: errorText(result.problem, language) };
+  }
+  const { approved, conflicts, remaining } = result.data;
+  const parts = [
+    approved === 0
+      ? t('feedback.proposal.allApprovedNone')
+      : approved === 1
+        ? t('feedback.proposal.allApprovedOne')
+        : t('feedback.proposal.allApprovedOther', { count: approved }),
+  ];
+  if (conflicts > 0) {
+    parts.push(conflicts === 1 ? t('feedback.proposal.allConflictsOne') : t('feedback.proposal.allConflictsOther', { count: conflicts }));
+  }
+  if (remaining > 0) {
+    parts.push(remaining === 1 ? t('feedback.proposal.allRemainingOne') : t('feedback.proposal.allRemainingOther', { count: remaining }));
+  }
+  // Something still waits for the GM: the toast says so in a tone that is not "all done".
+  await flash(conflicts > 0 || remaining > 0 ? 'info' : 'success', parts.join(' '));
+  revalidatePath('/systems/[id]', 'page');
+  revalidatePath('/files/[id]', 'page');
+  refresh();
+  return { error: null };
 }

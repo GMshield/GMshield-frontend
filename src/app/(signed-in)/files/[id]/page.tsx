@@ -26,8 +26,8 @@ import { getMaterial, getPage, getReport, materialDeletion } from '@/server/mate
 import { currentSessionToken } from '@/server/session-cookies';
 
 import { systemLabel } from '../../campaigns/rows';
-import { decideProposalAction } from '../../proposal-actions';
-import { mergeTargets, proposalItem, systemRecordTypes, type MergeTargets } from '../../systems/rows';
+import { approveAllProposalsAction, decideProposalAction } from '../../proposal-actions';
+import { approveAllTexts, mergeTargets, proposalItem, proposalListTexts, systemRecordTypes, type MergeTargets } from '../../systems/rows';
 import { belongingText } from '../rows';
 
 import { changePlaceAction, deleteMaterialAction, materialAction, removeVersionAction } from './actions';
@@ -69,7 +69,8 @@ import styles from './page.module.css';
  * Story 4.4: after the quality report, "Propostas de ontologia" lists the record types and terms the material proposed
  * that wait for the GM ({@link ProposalList}, paged on `?proposals=`), with the same decisions as the system's
  * "Ontologia" tab; on a material in several systems each names the system it was proposed to, since each system decides
- * on its own. Nothing shows while none is pending.
+ * on its own. Nothing shows while none is pending. "Aprovar todas", above them, approves every pending proposal of the
+ * material as proposed after a confirmation; one whose name is taken stays, with the model's suggestion in its row.
  *
  * Story 8.6 part A: "Baixar original" sits in the header before "Excluir" ({@link MaterialOriginalLink}), a plain link to
  * the relay route that streams the cleaned original, shown only when the material has one (`original` is not null).
@@ -329,24 +330,14 @@ export default async function MaterialPage({
                     several ? (systemNames.get(proposal.systemId) ?? null) : null,
                   ),
                 )}
-                texts={{
-                  examples: proposalTexts.examples,
-                  definition: proposalTexts.definition,
-                  approve: proposalTexts.approve,
-                  rename: proposalTexts.rename,
-                  renameLabel: proposalTexts.renameLabel,
-                  approveAs: proposalTexts.approveAs,
-                  merge: proposalTexts.merge,
-                  mergeLabel: proposalTexts.mergeLabel,
-                  mergeInto: proposalTexts.mergeInto,
-                  noTargets: proposalTexts.noTerms,
-                  reject: proposalTexts.reject,
-                  cancel: proposalTexts.cancel,
-                  stale: proposalTexts.stale,
-                  viewCurrent: proposalTexts.viewCurrent,
-                  actions: proposalTexts.actions,
-                }}
+                texts={proposalListTexts(language)}
                 action={decideProposalAction}
+                approveAll={{
+                  action: approveAllProposalsAction,
+                  scope: 'material',
+                  id: material.data.id,
+                  texts: approveAllTexts(t, proposals.data.paging.total),
+                }}
                 pages={{
                   paging: proposals.data.paging,
                   path: `/files/${encodeURIComponent(material.data.id)}`,

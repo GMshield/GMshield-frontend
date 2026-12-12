@@ -6,7 +6,7 @@ import { Notice } from '@/components/Notice';
 import { PillLink } from '@/components/PillLink';
 import { ProposalList } from '@/components/ProposalList';
 import { SystemActions } from '@/components/SystemActions';
-import { errorText, messagesFor, translator, type MessagePath } from '@/messages';
+import { errorText, translator, type MessagePath } from '@/messages';
 import { currentPreferences, currentViews } from '@/preferences';
 import { DEFAULT_PAGE_SIZE, pageParam, type Paging } from '@/paging';
 import type { Result } from '@/server/accounts';
@@ -26,9 +26,20 @@ import { currentSessionToken } from '@/server/session-cookies';
 import type { ViewList } from '@/view-cookie';
 
 import { previewPageAction } from '../../files/actions';
-import { decideProposalAction } from '../../proposal-actions';
+import { approveAllProposalsAction, decideProposalAction } from '../../proposal-actions';
 import { deleteSystemAction } from '../actions';
-import { SYSTEM_MATERIAL_STATES, campaignRow, materialRow, mergeTargets, proposalItem, recordTypeRow, termRow, type MergeTargets } from '../rows';
+import {
+  SYSTEM_MATERIAL_STATES,
+  approveAllTexts,
+  campaignRow,
+  materialRow,
+  mergeTargets,
+  proposalItem,
+  proposalListTexts,
+  recordTypeRow,
+  termRow,
+  type MergeTargets,
+} from '../rows';
 import styles from '../systems.module.css';
 
 import { sampleSystemPage } from './sample';
@@ -77,7 +88,8 @@ type TabPage =
  * Story 4.4: the last tab is "Ontologia" (`?tab=proposals`): the pending proposals of the system's materials
  * ({@link ProposalList}: approve, rename and approve, merge, reject, each with a toast), paged (`?page=`), then the
  * approved terms with their definition, other names and origin, paged on their own (`?terms=`). Each says in one
- * sentence when it is empty.
+ * sentence when it is empty. "Aprovar todas", above the proposals, approves every pending one of the system as
+ * proposed after a confirmation; one whose name is taken stays, with the model's suggestion in its row.
  *
  * Story 10.4: the account's sample system shows the sample library instead ({@link sampleSystemPage}), read-only.
  */
@@ -168,7 +180,7 @@ export default async function SystemPage({
         tabs={TABS.map((key) => ({ key, href: `${here}?tab=${key}`, label: t(`systems.page.${key}`), current: key === tab }))}
       />
       {page.ok && page.tab === 'proposals' ? (
-        <Ontology page={page} here={here} views={views} language={language} />
+        <Ontology page={page} systemId={system.data.id} here={here} views={views} language={language} />
       ) : !page.ok ? (
         <Notice status="danger" language={language} message={errorText(page.problem, language)} dismissible={false} />
       ) : page.paging.total === 0 ? (
@@ -202,17 +214,18 @@ export default async function SystemPage({
  */
 function Ontology({
   page,
+  systemId,
   here,
   views,
   language,
 }: {
   readonly page: Extract<TabPage, { readonly tab: 'proposals' }>;
+  readonly systemId: string;
   readonly here: string;
   readonly views: Awaited<ReturnType<typeof currentViews>>;
   readonly language: Parameters<typeof translator>[0];
 }) {
   const t = translator(language);
-  const texts = messagesFor(language).systems.proposals;
   const { proposals, terms, targets } = page;
   const proposalsPage = proposals.ok ? proposals.data.paging.page : 1;
   const termsPage = terms.ok ? terms.data.paging.page : 1;
@@ -230,24 +243,14 @@ function Ontology({
           <ProposalList
             label={t('systems.page.proposalList')}
             items={proposals.data.rows.map((proposal) => proposalItem(proposal, t, targets))}
-            texts={{
-              examples: texts.examples,
-              definition: texts.definition,
-              approve: texts.approve,
-              rename: texts.rename,
-              renameLabel: texts.renameLabel,
-              approveAs: texts.approveAs,
-              merge: texts.merge,
-              mergeLabel: texts.mergeLabel,
-              mergeInto: texts.mergeInto,
-              noTargets: texts.noTerms,
-              reject: texts.reject,
-              cancel: texts.cancel,
-              stale: texts.stale,
-              viewCurrent: texts.viewCurrent,
-              actions: texts.actions,
-            }}
+            texts={proposalListTexts(language)}
             action={decideProposalAction}
+            approveAll={{
+              action: approveAllProposalsAction,
+              scope: 'system',
+              id: systemId,
+              texts: approveAllTexts(t, proposals.data.paging.total),
+            }}
             pages={{
               paging: proposals.data.paging,
               path: here,

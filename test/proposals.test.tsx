@@ -1,4 +1,4 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,11 @@ vi.mock('next/navigation', async (importOriginal) => ({
 
 const { ProposalList } = await import('@/components/ProposalList');
 type ProposalDecisionState = import('@/components/ProposalList').ProposalDecisionState;
-const { proposalItem, termRow } = await import('@/app/(signed-in)/systems/rows');
+type ProposalApproveAllState = import('@/components/ProposalList').ProposalApproveAllState;
+type Proposal = import('@/server/library').Proposal;
+const { REFRESH_MS } = await import('@/components/useRefreshWhileMoving');
+const { approveAllTexts, proposalItem, proposalListTexts, termRow } = await import('@/app/(signed-in)/systems/rows');
+const { installDialogStandIn } = await import('./support/dialog');
 const { translator } = await import('@/messages');
 const ptBR = (await import('@/messages/pt-BR.json')).default;
 
@@ -35,6 +39,7 @@ const TALENT = {
   ],
   state: 'pending' as const,
   version: 0,
+  advice: null,
 };
 const HIT_POINTS = {
   ...TALENT,
@@ -47,11 +52,17 @@ const HIT_POINTS = {
 const TARGETS = { record_type: [{ id: SPELL, label: 'Magia' }], term: [{ id: TERM, label: 'Pontos de Vida' }] };
 const TEXTS = { ...ptBR.systems.proposals, noTargets: ptBR.systems.proposals.noTerms };
 
+// jsdom has no modal dialogs.
+installDialogStandIn();
+
 beforeEach(() => {
   routerRefresh.mockClear();
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 describe('the proposal rows (Story 4.4)', () => {
   const t = translator('pt-BR');
@@ -199,5 +210,197 @@ describe('the proposal rows (Story 4.4)', () => {
       href: null,
       state: null,
     });
+  });
+});
+
+describe('the model\'s suggestion for a proposal whose name is taken (approve all, 2026-12-12)', () => {
+  const t = translator('pt-BR');
+  const texts = proposalListTexts('pt-BR');
+  const REASON = 'O termo «Pontos de Vida» já é chamado de «PV» neste sistema.';
+  const advised = (advice: Proposal['advice'], proposal: Proposal = HIT_POINTS) => proposalItem({ ...proposal, advice }, t, TARGETS);
+  const ready = { state: 'ready' as const, action: null, name: null, targetId: null, targetName: null, reason: REASON };
+  const recording = () => {
+    const sent: Record<string, string>[] = [];
+    const action = vi.fn(async (previous: ProposalDecisionState, data: FormData): Promise<ProposalDecisionState> => {
+      sent.push(Object.fromEntries([...data.entries()].map(([key, value]) => [key, String(value)])));
+      return { error: null, stale: false, serial: previous.serial + 1 };
+    });
+    return { sent, action };
+  };
+
+  it('a rename, a merge and a rejection each read as a sentence with the reason, and "Aplicar sugestão" posts the row\'s own decision', async () => {
+    const user = userEvent.setup();
+    const { sent, action } = recording();
+    const third = { ...TALENT, id: '0190a0b0-0000-7000-8000-000000000802', name: 'Antecedente' };
+    render(
+      <ProposalList
+        label="Propostas"
+        items={[
+          advised({ ...ready, action: 'rename', name: ' Talento de combate ' }, TALENT),
+          advised({ ...ready, action: 'merge', targetId: TERM, targetName: 'Pontos de Vida' }),
+          advised({ ...ready, action: 'reject', reason: null }, third),
+        ]}
+        texts={texts}
+        action={action}
+        language="pt-BR"
+      />,
+    );
+
+    const rename = screen.getByRole('group', { name: 'Sugestão para «Talento»' });
+    expect(rename.textContent).toContain('Sugestão: renomear para «Talento de combate»');
+    expect(rename.textContent).toContain(REASON);
+    const merge = screen.getByRole('group', { name: 'Sugestão para «PV»' });
+    expect(merge.textContent).toContain('Sugestão: mesclar em «Pontos de Vida»');
+    const reject = screen.getByRole('group', { name: 'Sugestão para «Antecedente»' });
+    expect(reject.textContent).toBe('Sugestão: rejeitarAplicar sugestão');
+    // The four pills stay under each suggestion.
+    expect(within(screen.getByRole('group', { name: 'Decidir sobre «PV»' })).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Aprovar',
+      'Renomear',
+      'Mesclar',
+      'Rejeitar',
+    ]);
+
+    // From the keyboard: the suggestion's button comes first in its row.
+    await user.tab();
+    expect(document.activeElement).toBe(within(rename).getByRole('button', { name: 'Aplicar sugestão' }));
+    await user.keyboard('{Enter}');
+    expect(sent.at(-1)).toEqual({ id: PROPOSAL, version: '0', decision: 'rename', name: 'Talento de combate' });
+    await user.click(within(merge).getByRole('button', { name: 'Aplicar sugestão' }));
+    expect(sent.at(-1)).toEqual({ id: TERM_PROPOSAL, version: '0', decision: 'merge', target: TERM });
+    await user.click(within(reject).getByRole('button', { name: 'Aplicar sugestão' }));
+    expect(sent.at(-1)).toEqual({ id: third.id, version: '0', decision: 'reject' });
+  });
+
+  it('a suggestion applied on a version that moved says so by the row, as its pills do', async () => {
+    const user = userEvent.setup();
+    render(
+      <ProposalList
+        label="Propostas"
+        items={[advised({ ...ready, action: 'reject' })]}
+        texts={texts}
+        action={async (previous) => ({ error: null, stale: true, serial: previous.serial + 1 })}
+        language="pt-BR"
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Aplicar sugestão' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('Este item mudou em outra aba.');
+  });
+
+  it('while a suggestion is asked for the row says so and the page reads itself again every 5 s; once none waits it stops', () => {
+    vi.useFakeTimers();
+    const props = { label: 'Propostas', texts, action: vi.fn(), language: 'pt-BR' as const };
+    const pending = { state: 'pending' as const, action: null, name: null, targetId: null, targetName: null, reason: null };
+    const { rerender } = render(<ProposalList {...props} items={[proposalItem(TALENT, t, TARGETS), advised(pending)]} />);
+    const group = screen.getByRole('group', { name: 'Sugestão para «PV»' });
+    expect(group.textContent).toBe('Buscando uma sugestão…');
+    expect(group.getAttribute('aria-live')).toBe('polite');
+    expect(within(group).queryByRole('button')).toBeNull();
+    act(() => vi.advanceTimersByTime(2 * REFRESH_MS));
+    expect(routerRefresh).toHaveBeenCalledTimes(2);
+
+    // The same row, now with its suggestion: the region that waited holds it, and nothing is read again.
+    rerender(<ProposalList {...props} items={[proposalItem(TALENT, t, TARGETS), advised({ ...ready, action: 'reject' })]} />);
+    expect(screen.getByRole('group', { name: 'Sugestão para «PV»' })).toBe(group);
+    expect(group.textContent).toContain('Sugestão: rejeitar');
+    act(() => vi.advanceTimersByTime(3 * REFRESH_MS));
+    expect(routerRefresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('a list with no suggestion pending never reads the page again', () => {
+    vi.useFakeTimers();
+    render(<ProposalList label="Propostas" items={[proposalItem(TALENT, t, TARGETS)]} texts={texts} action={vi.fn()} language="pt-BR" />);
+    act(() => vi.advanceTimersByTime(3 * REFRESH_MS));
+    expect(routerRefresh).not.toHaveBeenCalled();
+    expect(screen.queryByRole('group', { name: 'Sugestão para «Talento»' })).toBeNull();
+  });
+
+  it('a failed suggestion is one quiet line; one that cannot be applied reads as failed; an older backend\'s proposal has none', () => {
+    const failed = { state: 'failed' as const, action: null, name: null, targetId: null, targetName: null, reason: null };
+    expect(advised(failed).advice).toEqual({ state: 'failed' });
+    // Ready, but with nothing its button could post.
+    expect(advised({ ...ready, action: 'rename', name: '  ' }).advice).toEqual({ state: 'failed' });
+    expect(advised({ ...ready, action: 'merge' }).advice).toEqual({ state: 'failed' });
+    expect(advised({ ...ready, action: null }).advice).toEqual({ state: 'failed' });
+    // A merge target without its name is named as the merge choices name it, or the suggestion cannot be shown.
+    expect(advised({ ...ready, action: 'merge', targetId: TERM }).advice).toMatchObject({ text: 'Sugestão: mesclar em «Pontos de Vida»', target: TERM });
+    expect(advised({ ...ready, action: 'merge', targetId: SPELL }).advice).toEqual({ state: 'failed' });
+    // A backend older than contract 1.96.0 sends no `advice`; a state not known here shows nothing either.
+    const older: Partial<Proposal> = { ...HIT_POINTS };
+    delete older.advice;
+    expect(proposalItem(older as Proposal, t, TARGETS).advice).toBeNull();
+    expect(advised({ ...failed, state: 'later' as 'failed' }).advice).toBeNull();
+
+    render(<ProposalList label="Propostas" items={[advised(failed)]} texts={texts} action={vi.fn()} language="pt-BR" />);
+    const group = screen.getByRole('group', { name: 'Sugestão para «PV»' });
+    expect(group.textContent).toBe('Não foi possível sugerir uma saída para esta proposta. Decida pelos botões abaixo.');
+    expect(within(group).queryByRole('button')).toBeNull();
+  });
+});
+
+describe('"Aprovar todas" above the proposals (approve all, 2026-12-12)', () => {
+  const t = translator('pt-BR');
+  const dialog = () => document.querySelector('dialog')!;
+
+  function list(action: (previous: ProposalApproveAllState, form: FormData) => Promise<ProposalApproveAllState>, total = 12) {
+    return render(
+      <ProposalList
+        label="Propostas"
+        items={[proposalItem(TALENT, t, TARGETS)]}
+        texts={proposalListTexts('pt-BR')}
+        action={vi.fn()}
+        approveAll={{ action, scope: 'system', id: SYSTEM, texts: approveAllTexts(t, total) }}
+        language="pt-BR"
+      />,
+    );
+  }
+
+  it('the confirmation names how many will be approved, and the oldest 200 when there are more', () => {
+    expect(approveAllTexts(t, 12).consequence).toBe(
+      'As 12 propostas pendentes serão aprovadas com o nome proposto. As que tiverem um nome já em uso continuam na lista, cada uma com uma sugestão de como resolver.',
+    );
+    expect(approveAllTexts(t, 1).consequence).toContain('A proposta pendente será aprovada com o nome proposto.');
+    expect(approveAllTexts(t, 200).consequence).toContain('As 200 propostas pendentes');
+    expect(approveAllTexts(t, 230).consequence).toContain('As 200 propostas mais antigas, das 230 pendentes,');
+    expect(approveAllTexts(translator('en'), 230).consequence).toContain('The 200 oldest of the 230 pending proposals');
+  });
+
+  it('from the keyboard: the pill opens the confirmation, Esc leaves everything as it was, and confirming posts whose proposals to approve', async () => {
+    const user = userEvent.setup();
+    const sent: Record<string, string>[] = [];
+    list(async (_previous, data) => {
+      sent.push(Object.fromEntries([...data.entries()].map(([key, value]) => [key, String(value)])));
+      return { error: null };
+    });
+    // The first stop of the list, before any row's pill.
+    await user.tab();
+    const pill = screen.getByRole('button', { name: 'Aprovar todas' });
+    expect(document.activeElement).toBe(pill);
+    expect(pill.getAttribute('aria-haspopup')).toBe('dialog');
+    await user.keyboard('{Enter}');
+    expect(dialog().hasAttribute('open')).toBe(true);
+    expect(dialog().textContent).toContain('Aprovar todas as propostas?');
+    expect(dialog().textContent).toContain('As 12 propostas pendentes serão aprovadas com o nome proposto.');
+    await user.keyboard('{Escape}');
+    expect(dialog().hasAttribute('open')).toBe(false);
+    expect(sent).toEqual([]);
+
+    await user.click(pill);
+    await user.click(within(dialog()).getByRole('button', { name: 'Aprovar todas' }));
+    expect(dialog().hasAttribute('open')).toBe(false);
+    expect(sent).toEqual([{ scope: 'system', id: SYSTEM }]);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('a refusal shows under the pill; a list without the action has no pill', async () => {
+    const user = userEvent.setup();
+    list(async () => ({ error: 'Muitos pedidos em pouco tempo.' }));
+    await user.click(screen.getByRole('button', { name: 'Aprovar todas' }));
+    await user.click(within(dialog()).getByRole('button', { name: 'Aprovar todas' }));
+    expect((await screen.findByRole('alert')).textContent).toBe('Muitos pedidos em pouco tempo.');
+
+    cleanup();
+    render(<ProposalList label="Propostas" items={[proposalItem(TALENT, t, TARGETS)]} texts={proposalListTexts('pt-BR')} action={vi.fn()} language="pt-BR" />);
+    expect(screen.queryByRole('button', { name: 'Aprovar todas' })).toBeNull();
   });
 });

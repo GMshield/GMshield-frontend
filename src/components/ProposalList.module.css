@@ -167,6 +167,40 @@
   font-weight: var(--font-label-weight);
 }
 
+/* "Aprovar todas", above the rows, with its refusal under it. */
+.all {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The model's suggestion for a name already in use: marked along its side, its reason under it, then its one button. */
+.advice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 70ch;
+  padding: var(--space-2) var(--space-4);
+  border-left: 4px solid var(--color-indicator);
+}
+
+.suggestion {
+  margin: 0;
+  font-weight: var(--font-label-weight);
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.apply {
+  display: flex;
+}
+
 /* Another tab decided it first: said beside a way to read the page again. */
 .stale {
   display: flex;
