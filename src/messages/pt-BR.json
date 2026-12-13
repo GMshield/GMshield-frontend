@@ -453,7 +453,7 @@
       "campaignTip": "Arquivos que você colocou nesta campanha, como notas de sessão e regras da casa. Quando as fontes discordam, a versão da campanha vem primeiro.",
       "systemTip": "Livros de regras e outros arquivos do sistema de jogo da campanha, comuns a todas as campanhas desse sistema.",
       "otherTip": "Todo o resto da sua biblioteca. Começa desligado, para que regras de outra mesa não entrem nas respostas desta campanha.",
-      "modelInfo": "Deixa o modelo responder com o próprio conhecimento onde suas fontes não dizem nada.",
+      "modelInfo": "Deixa o modelo responder com o próprio conhecimento quando a busca não encontra nada nas suas fontes.",
       "modelTip": "As respostas podem então incluir texto sem fontes, marcado com o rótulo do modelo.",
       "modelExample": "Esse texto não tem referência de fonte e leva este rótulo:",
       "about": "Sobre: {name}",
@@ -1685,11 +1685,11 @@
       "en": "inglês"
     },
     "link": "{text} ({address})",
-    "silent": "As fontes não dizem nada sobre isso.",
+    "silent": "Não encontrei isso nas fontes.",
     "modelSource": "Do conhecimento do modelo, sem fonte.",
     "ownPart": "Dito por você",
     "ownSource": "Dito por você nesta conversa, não vem das fontes.",
-    "ownDraft": "Neste rascunho, o que não tem número de fonte é conteúdo seu, não das fontes.",
+    "ownDraft": "Neste rascunho, o que não tem número de fonte é conteúdo seu ou foi escrito pelo assistente, não vem das fontes.",
     "offer": "Ampliar as fontes ou ligar o conhecimento do modelo",
     "openScope": "Abrir o escopo",
     "partyMissing": {
@@ -2532,7 +2532,7 @@
           },
           "sources": {
             "title": "Confira as fontes",
-            "text": "Cada número na resposta leva a uma fonte listada sob ela, com o arquivo e a página. Clique na fonte para abrir a página ao lado, com o trecho citado marcado. Se as fontes não dizem nada, a resposta diz isso em vez de inventar."
+            "text": "Cada número na resposta leva a uma fonte listada sob ela, com o arquivo e a página. Clique na fonte para abrir a página ao lado, com o trecho citado marcado. Se a busca não encontra nada nas fontes, a resposta diz isso em vez de inventar."
           },
           "save": {
             "title": "Guarde o que importa",
