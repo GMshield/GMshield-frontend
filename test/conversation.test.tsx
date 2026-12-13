@@ -2022,6 +2022,66 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     expect(turns().queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
   });
 
+  // --- contract 1.98.0: what the GM said earlier in the conversation, in an answer
+
+  it('an answer that only says what the GM said earlier is shown, with its pill and its closing line, and can be bookmarked', async () => {
+    view();
+    const stream = await ask('Qual é a margem de crítico?');
+    stream.emit('tier', { tier: 'own', offset: 0 }, 1);
+    stream.emit('delta', { text: 'Você definiu que a margem vai de 90 a 00.' }, 2);
+    // Nothing of it shows while the answer streams.
+    expect(document.querySelector('[data-tier]')).toBeNull();
+    stream.emit('done', { stopped: false, silent: false, modelKnowledge: false, kind: 'question', references: [] }, 3);
+
+    expect(blocks()).toEqual([
+      ['PILL:own:Dito por você:hidden', 'SEP:Dito por você nesta conversa, não vem das fontes. ', '#text:Você definiu que a margem vai de 90 a 00.'],
+      ['END:Dito por você nesta conversa, não vem das fontes.'],
+    ]);
+    expect(turns().queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(screen.queryByTestId('silent-offer')).toBeNull();
+    expect(screen.queryByTestId('own-draft')).toBeNull();
+    expect(screen.queryAllByRole('list', { name: 'Fontes' })).toHaveLength(0);
+    expect(turns().getByRole('button', { name: 'Salvar resposta' })).toBeTruthy();
+    expect(polite()).toContain('Dito por você nesta conversa, não vem das fontes. Você definiu que a margem vai de 90 a 00.');
+    for (const element of document.querySelectorAll<HTMLElement>('[data-tier="own"], [class*="modelEnd"]')) {
+      expect(element.getAttribute('tabindex')).toBeNull();
+      expect(element.getAttribute('role')).toBeNull();
+    }
+  });
+
+  it('beside a cited statement, the part the GM said opens after it and closes before the model\'s part', async () => {
+    view({ language: 'en' });
+    const stream = await ask('What is the critical range?', 'en');
+    stream.emit('delta', { text: 'The book says 96 to 00.' }, 1);
+    stream.emit('citation', { passageId: PASSAGE_A, offset: 23 }, 2);
+    stream.emit('delta', { text: '\n\n' }, 3);
+    stream.emit('tier', { tier: 'own', offset: 25 }, 4);
+    stream.emit('delta', { text: 'You set 90 to 00.\n\n' }, 5);
+    stream.emit('tier', { tier: 'model', offset: 44 }, 6);
+    stream.emit('delta', { text: 'Usually 95 to 00.' }, 7);
+    stream.emit('done', { silent: false, modelKnowledge: true, references: [reference(1, [PASSAGE_A], { tier: 'system' })] }, 8);
+
+    expect(blocks()).toEqual([
+      ['#text:The book says 96 to 00.', 'SUP:1'],
+      ['PILL:own:Said by you:hidden', 'SEP:Said by you in this conversation, not from the sources. ', '#text:You set 90 to 00.'],
+      ['END:Said by you in this conversation, not from the sources.'],
+      ['PILL:model:Model knowledge:hidden', 'SEP:From model knowledge, no source. ', '#text:Usually 95 to 00.'],
+      ['END:From model knowledge, no source.'],
+    ]);
+  });
+
+  it('a tier word this interface does not know is ignored: with no reference the answer is silent, as before', async () => {
+    view();
+    const stream = await ask('Quanto?');
+    stream.emit('tier', { tier: 'table', offset: 0 }, 1);
+    stream.emit('delta', { text: 'Texto sem fonte.' }, 2);
+    stream.emit('done', { stopped: false, silent: false, modelKnowledge: false, references: [] }, 3);
+
+    expect(turns().getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(turns().queryByText('Texto sem fonte.')).toBeNull();
+    expect(document.querySelector('[data-tier]')).toBeNull();
+  });
+
   it('matrix row "On, silent": the silent sentence and no offer when the turn had model knowledge on', async () => {
     viewWithPopover();
     const stream = await ask('Quanto?');
@@ -3875,6 +3935,103 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     streams[0]!.emit('done', { ...doneWith(PASSAGE_A), proposal: PROPOSAL }, 3);
     expect(screen.queryByTestId('save-card')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Salvar como artefato' })).toBeNull();
+  });
+
+  // --- contract 1.98.0: a draft of the GM's own content, with no source
+
+  const OWN_TEXT = '## Margem de crítico\n\n- Margem: de 90 a 00.';
+  const OWN_PROPOSAL = { name: 'Margem de crítico', recordType: 'rule' };
+  const OWN_NOTE = 'Neste rascunho, o que não tem número de fonte é conteúdo seu, não das fontes.';
+
+  /** Dictates a rule and streams its draft to the end, with no citation: `own` says whether the worker marked it. */
+  async function dictated(own: boolean) {
+    const user = userEvent.setup();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'A margem de crítico será de 90 a 00{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(1));
+    const stream = streams[0]!;
+    stream.emit('delta', { text: OWN_TEXT }, 1);
+    expect(screen.queryByTestId('own-draft')).toBeNull();
+    if (own) {
+      stream.emit('tier', { tier: 'own', offset: 0 }, 2);
+    }
+    stream.emit('done', { stopped: false, silent: false, modelKnowledge: false, kind: 'draft', references: [], proposal: OWN_PROPOSAL }, 3);
+    return user;
+  }
+
+  it('a draft of what the GM dictated, with no source, shows its text, the line that it is the GM\'s own and the save card', async () => {
+    screenOf();
+    await dictated(true);
+
+    // On screen (the polite region holds the draft too, for a reader).
+    expect(turns().getByRole('heading', { name: 'Margem de crítico' })).toBeTruthy();
+    expect(turns().getByText('Margem: de 90 a 00.')).toBeTruthy();
+    expect(screen.queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(screen.queryByTestId('silent-offer')).toBeNull();
+    // One line under the draft, and no pill inside it.
+    expect(screen.getByTestId('own-draft').textContent).toBe(OWN_NOTE);
+    expect(document.querySelector('[data-tier]')).toBeNull();
+    expect(document.querySelector('[class*="modelEnd"]')).toBeNull();
+    expect(screen.queryAllByRole('list', { name: 'Fontes' })).toHaveLength(0);
+    // The save card with the proposal, and the draft's actions, as for any draft.
+    expect((card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement).value).toBe('Margem de crítico');
+    expect((card().getByRole('combobox', { name: 'Tipo de registro' }) as HTMLSelectElement).value).toBe('rule');
+    expect(card().getByRole('button', { name: 'Salvar' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Salvar resposta' })).toBeTruthy();
+    // Said after the draft, before the card's sentence.
+    const said = polite();
+    expect(said).toContain(OWN_NOTE);
+    expect(said.indexOf('Margem: de 90 a 00.')).toBeLessThan(said.indexOf(OWN_NOTE));
+    expect(said.indexOf(OWN_NOTE)).toBeLessThan(said.indexOf('Você pode salvar este rascunho como artefato'));
+  });
+
+  it('the same draft without the mark is silent, as before: the sentence, no text, no line and no card', async () => {
+    screenOf();
+    await dictated(false);
+
+    expect(screen.getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(screen.queryByText('Margem: de 90 a 00.')).toBeNull();
+    expect(screen.queryByTestId('own-draft')).toBeNull();
+    expect(screen.queryByTestId('save-card')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Salvar resposta' })).toBeNull();
+  });
+
+  it('a stored draft of the GM\'s own content replays the same, and one stored without the mark stays silent', () => {
+    const events = (own: boolean): Stored['events'] =>
+      [
+        { sequence: 1, type: 'delta', data: { text: OWN_TEXT } },
+        ...(own ? [{ sequence: 2, type: 'tier', data: { tier: 'own', offset: 0 } }] : []),
+        { sequence: 3, type: 'done', data: { stopped: false, silent: false, modelKnowledge: false, kind: 'draft', references: [], proposal: OWN_PROPOSAL } },
+      ] as Stored['events'];
+    screenOf({ stored: [{ ...storedDraft(), events: events(true) }] });
+
+    expect(screen.getByText('Margem: de 90 a 00.')).toBeTruthy();
+    expect(screen.getByTestId('own-draft').textContent).toBe(OWN_NOTE);
+    expect((card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement).value).toBe('Margem de crítico');
+    expect(screen.queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(streams).toHaveLength(0);
+    cleanup();
+
+    screenOf({ stored: [{ ...storedDraft(), events: events(false) }] });
+    expect(screen.getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(screen.queryByTestId('own-draft')).toBeNull();
+    expect(screen.queryByTestId('save-card')).toBeNull();
+  });
+
+  it('a cited draft that also carries the mark keeps its references and shows the line, in the turn\'s language', async () => {
+    screenOf({ language: 'en' });
+    const user = userEvent.setup();
+    postQuestion.mockResolvedValueOnce({ ok: true, turn: { id: DRAFT_TURN, conversationId: CONVERSATION, language: 'pt-BR' } });
+    await user.type(composer(), 'Um encontro para a cripta{Enter}');
+    await waitFor(() => expect(streams).toHaveLength(1));
+    streams[0]!.emit('delta', { text: DRAFT_TEXT }, 1);
+    streams[0]!.emit('citation', { passageId: PASSAGE_A, offset: 22 }, 2);
+    streams[0]!.emit('tier', { tier: 'own', offset: 0 }, 3);
+    streams[0]!.emit('done', { stopped: false, silent: false, kind: 'draft', references: [reference(1, [PASSAGE_A])], proposal: PROPOSAL }, 4);
+
+    expect(screen.getByTestId('own-draft').textContent).toBe(OWN_NOTE);
+    expect(screen.getByTestId('save-card')).toBeTruthy();
+    expect(document.querySelector('[data-tier="own"]')).toBeNull();
   });
 
   it('starts the type empty when the proposal has none', async () => {

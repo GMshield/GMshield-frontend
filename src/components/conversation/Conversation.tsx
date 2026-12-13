@@ -6,7 +6,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type Keyboard
 
 import { DRAFT_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
 import {
-  MODEL_TIER,
+  OWN_TIER,
+  hasMarkedPart,
   defaultName,
   isArtifactReference,
   isRecordReference,
@@ -228,12 +229,15 @@ function marksOf(turn: ShownTurn): CitationMark[] {
  * tiers says the sources disagree, so the markers are tidied first: in text order, one whose tier repeats the one before
  * it is dropped, and none of campaign, system and other is drawn unless at least two of them are left. Story 3.8: the
  * model's own knowledge is always drawn, even alone, with its sentence (`tierSpoken`), and ends where the next marker
- * kept starts, or at the answer's end.
+ * kept starts, or at the answer's end. Contract 1.98.0: what the GM said earlier in the conversation (`own`) is drawn the
+ * same way in an answer ("Dito por você", closed by its sentence). In a draft (`kind`) an `own` marker draws nothing
+ * here: the whole draft carries it, and one line under the draft says so (`conversation.ownDraft`).
  */
-function tierMarksOf(starts: readonly TierStart[], t: Translate): TierMark[] {
-  const ordered = [...starts].sort((one, other) => one.offset - other.offset);
+function tierMarksOf(starts: readonly TierStart[], t: Translate, kind: TurnKind = 'question'): TierMark[] {
+  const drawn = kind === 'draft' ? starts.filter((start) => start.tier !== OWN_TIER) : starts;
+  const ordered = [...drawn].sort((one, other) => one.offset - other.offset);
   const kept = ordered.filter((start, index) => index === 0 || start.tier !== ordered[index - 1]?.tier);
-  const scoped = new Set(kept.filter((start) => start.tier !== MODEL_TIER).map((start) => start.tier));
+  const scoped = new Set(kept.filter((start) => tierSpoken(start.tier, t) === null).map((start) => start.tier));
   return kept.flatMap((start, index): TierMark[] => {
     const label = tierWord(start.tier, t);
     const spoken = tierSpoken(start.tier, t);
@@ -243,6 +247,11 @@ function tierMarksOf(starts: readonly TierStart[], t: Translate): TierMark[] {
     const next = kept[index + 1];
     return [{ offset: start.offset, tier: start.tier, label, spoken, ...(next === undefined ? {} : { end: next.offset }) }];
   });
+}
+
+/** Contract 1.98.0: whether a draft carries the mark of the GM's own content (the worker writes it at its start). */
+function ownDraft(kind: TurnKind, tiers: readonly TierStart[]): boolean {
+  return kind === 'draft' && tiers.some((start) => start.tier === OWN_TIER);
 }
 
 /** The turn's language when the interface has it, else the interface's. */
@@ -539,7 +548,7 @@ export function shownFromStored(
         break;
       }
       case 'done': {
-        const done = parseDone(data, tiers.some((start) => start.tier === MODEL_TIER));
+        const done = parseDone(data, hasMarkedPart(tiers));
         const saving = done.stopped || done.silent ? null : savingOf(stored);
         const turn: ShownTurn = {
           ...base,
@@ -1046,8 +1055,9 @@ export function Conversation({
             return;
           }
           finish();
-          // Story 3.8: a part marked as the model's own knowledge is not silent, even with no reference.
-          const done = parseDone(dataOf(event), tiers.some((start) => start.tier === MODEL_TIER));
+          // Story 3.8: a part marked as the model's own knowledge is not silent, even with no reference; contract
+          // 1.98.0: neither is one that holds the GM's own content.
+          const done = parseDone(dataOf(event), hasMarkedPart(tiers));
           const kept = [...citations];
           const opened = [...tiers];
           // What the turn became (contract 1.93.0, a turn asked as `auto`); an event that does not say leaves it as asked.
@@ -1068,7 +1078,7 @@ export function Conversation({
             if (text === '') {
               say(t('conversation.stopped'), false, done.references);
             } else {
-              say(text, true, done.references, t('conversation.stopped'), tierMarksOf(opened, t));
+              say(text, true, done.references, t('conversation.stopped'), tierMarksOf(opened, t, decided));
             }
             return;
           }
@@ -1093,7 +1103,10 @@ export function Conversation({
             say(done.modelKnowledge ? turnT('conversation.silent') : `${turnT('conversation.silent')} ${turnT('conversation.offer')}.`);
           } else {
             // Story 5.4 part A: the card is said after the draft and its references; focus stays where it is.
-            say(text, true, done.references, saving === null ? '' : t('conversation.save.offered'), tierMarksOf(opened, t));
+            // Contract 1.98.0: a draft that holds the GM's own content says so first, in the turn's language.
+            const own = ownDraft(decided, opened) ? translator(languageOf(turnLanguage, language))('conversation.ownDraft') : '';
+            const offered = saving === null ? '' : t('conversation.save.offered');
+            say(text, true, done.references, [own, offered].filter((part) => part !== '').join(' '), tierMarksOf(opened, t, decided));
           }
         });
         stream.addEventListener('error', (event) => {
@@ -1867,10 +1880,17 @@ export function Conversation({
                         linkText={linkText}
                         marks={finished ? marksOf(turn) : []}
                         citationWord={translator(languageOf(turn.language, language))('conversation.citation')}
-                        tiers={finished ? tierMarksOf(turn.tiers, t) : []}
+                        tiers={finished ? tierMarksOf(turn.tiers, t, turn.kind) : []}
                       />
                     </div>
                   )}
+                  {turn.status === 'done' && !silent && !hidden && !editingContent && ownDraft(turn.kind, turn.tiers) ? (
+                    // Contract 1.98.0: a written draft holds what the GM stated or dictated, with no source; said once
+                    // under it, in the turn's language, as the silent sentence is.
+                    <p className={styles.offer} data-testid="own-draft">
+                      {translator(languageOf(turn.language, language))('conversation.ownDraft')}
+                    </p>
+                  ) : null}
                   {finished && !silent && turn.kind === 'draft' && !turn.partySet ? (
                     // Story 7.3: a draft asked while the campaign's party was not set was not fitted to it; said in the
                     // turn's language, as the silent sentence is. A silent draft fitted nothing, so it says nothing.

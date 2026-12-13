@@ -32,7 +32,7 @@ in `src/server/contract.ts` in the same change.
 
 ## Minimum contract version
 
-`MINIMUM_BACKEND_CONTRACT_VERSION` (`src/server/contract.ts`) is `1.96.0`. The health check answers 200 only when the
+`MINIMUM_BACKEND_CONTRACT_VERSION` (`src/server/contract.ts`) is `1.98.0`. The health check answers 200 only when the
 backend's `/api/v1/version` is at least that, so a frontend deployed before its backend fails its health check and the
 deploy rolls back: the backend goes first. Where another file in this folder says "`MINIMUM_BACKEND_CONTRACT_VERSION`
 is 1.x.0" or "was 1.x.0", it gives the contract version that feature needs, not today's value.

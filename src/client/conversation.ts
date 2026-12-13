@@ -356,15 +356,31 @@ export const TIERS: readonly Tier[] = ['campaign', 'system', 'other'];
 
 /**
  * A tier word of a turn's `tier` event (`TurnTierEvent`): a tier of the scope (Story 3.7), or `model` (Story 3.8), which
- * starts a part from the model's own knowledge. A reference never carries `model`.
+ * starts a part from the model's own knowledge, or `own` (contract 1.98.0), which starts a part that holds the GM's own
+ * content. A reference never carries `model` or `own`.
  */
 export type TurnTier = components['schemas']['TurnTierEvent']['tier'];
 
 /** The tier word of a part from the model's own knowledge (Story 3.8). */
 export const MODEL_TIER = 'model' satisfies TurnTier;
 
+/**
+ * The tier word of a part that holds the GM's own content (contract 1.98.0): what the GM stated or dictated, written
+ * with no source. In an answer it opens the paragraph that says what the GM said earlier in the conversation; a written
+ * draft carries it at offset 0 (in a draft, what has no source number is the GM's own).
+ */
+export const OWN_TIER = 'own' satisfies TurnTier;
+
 /** The tier words a turn's `tier` event may carry. */
-export const TURN_TIERS: readonly TurnTier[] = [...TIERS, MODEL_TIER];
+export const TURN_TIERS: readonly TurnTier[] = [...TIERS, MODEL_TIER, OWN_TIER];
+
+/**
+ * Whether a turn's tier events mark a part that has no source and still stays on screen: one from the model's own
+ * knowledge (Story 3.8) or one that holds the GM's own content (contract 1.98.0). Such a turn is not silent.
+ */
+export function hasMarkedPart(tiers: readonly TierStart[]): boolean {
+  return tiers.some((start) => start.tier === MODEL_TIER || start.tier === OWN_TIER);
+}
 
 /**
  * The word of a tier pill for an entry the GM wrote (Story 7.2, the item encyclopedia): "Personalizado". It labels an
@@ -394,7 +410,7 @@ export type Proposal = { readonly name: string; readonly recordType: string | nu
 
 /**
  * The `done` event's data: its references, whether the GM stopped the answer (Story 2.6), whether the sources say
- * nothing (no reference, no part from the model's knowledge, and not stopped), and (Story 3.8) whether the turn's model
+ * nothing (no reference, no part from the model's knowledge, no part of the GM's own content, and not stopped), and (Story 3.8) whether the turn's model
  * knowledge was on, as frozen when the question was asked. Story 5.4 part A: a finished draft's proposal, null when it
  * has none (and always on a stopped or silent turn).
  */
@@ -477,11 +493,12 @@ export function parseReferences(value: unknown): TurnReference[] {
 /**
  * The data of a `done` event. Only what it carries is shown: a reference that is not well formed is left out, and an
  * answer with no reference left is silent, whatever the event said (no uncited text stays on screen), unless (Story 3.8)
- * the turn had a `model` tier event (`modelPart`): that part is marked, so it stays. A stopped answer (Story 2.6) is
+ * the turn had a `model` tier event or (contract 1.98.0) an `own` tier event (`markedPart`, {@link hasMarkedPart}): that
+ * part is marked, so it stays. A stopped answer (Story 2.6) is
  * never silent: its partial text stays, marked stopped, with whatever references it has. `modelKnowledge` is true only
  * when the event says so. `kind` (contract 1.93.0) is what the turn became, for one asked as `auto`.
  */
-export function parseDone(data: Record<string, unknown> | null, modelPart = false): Done {
+export function parseDone(data: Record<string, unknown> | null, markedPart = false): Done {
   const stopped = data?.stopped === true;
   const modelKnowledge = data?.modelKnowledge === true;
   const references = parseReferences(data?.references);
@@ -492,7 +509,7 @@ export function parseDone(data: Record<string, unknown> | null, modelPart = fals
   if (data?.silent === true) {
     return { stopped, silent: true, modelKnowledge, references: [], proposal: null, kind };
   }
-  const silent = references.length === 0 && !modelPart;
+  const silent = references.length === 0 && !markedPart;
   return { stopped, silent, modelKnowledge, references, proposal: silent ? null : proposalOf(data?.proposal), kind };
 }
 
@@ -513,7 +530,8 @@ export function parseCitation(data: Record<string, unknown> | null): Citation | 
 
 /**
  * The data of a `tier` event (Story 3.7), or null when it is not one: a tier word the backend writes (`model` too, Story
- * 3.8) at an offset from 0.
+ * 3.8, and `own`, contract 1.98.0) at an offset from 0. A word this interface does not know is not one: the event is
+ * ignored.
  */
 export function parseTier(data: Record<string, unknown> | null): TierStart | null {
   if (!isTurnTier(data?.tier) || !Number.isInteger(data.offset) || (data.offset as number) < 0) {
