@@ -38,6 +38,9 @@ main column (centred, at most `--width-reading`), with a slot for one right pane
   "Adicionar Arquivo" at the bottom, which opens the guided upload. Each entry's page still to
   be built says what will be there. An entry is marked current (`aria-current="page"`) on its page and on
   every page below it (Sistemas on `/systems/new` and `/systems/<id>`).
+- The context bar gives way by its own width (the `bar` container of `Shell.module.css`), since an open source view
+  narrows it at any window width: under 560px the search field is a button and the system's name goes; under 480px the
+  scope summary is its icon alone. The scope button is never narrower than its icons.
 - From 1280px its collapse control or Ctrl+B / ⌘B closes it to the handle "Abrir menu" and the
   logo mark; the state is kept in `__Host-gmshield-sidebar` (`open` | `closed`, a year, not
   `HttpOnly`: the sidebar writes it, the server reads it so nothing flashes). Under 1280px it always
