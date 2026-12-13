@@ -19,7 +19,7 @@ export const RULE = 'rule';
 export type DraftRuleCheckProps = {
   readonly campaignId: string;
   /** The card's values as they are now. */
-  readonly values: SaveValues;
+  readonly values: Omit<SaveValues, 'scope'>;
   readonly t: Translate;
   readonly recordTypes: readonly NamedRecordType[];
   /** Whether "Salvar" is under way. */

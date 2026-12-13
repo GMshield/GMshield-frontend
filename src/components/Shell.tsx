@@ -112,7 +112,7 @@ const IMAGE_SETS = { create: createImageSetAction, replace: replaceSetImageActio
  * step under way is drawn over the page (`GuideLayer`).
  * Chat sidebar (2026-12-10): the sidebar holds the conversations alone (the chat types, "Nova conversa" and the chosen
  * type's latest conversations). The library's pages are a group of the account menu, now the profile menu, in a
- * hierarchy of three labelled groups: "Biblioteca" (the tables, the systems, the characters, the files), "Conta" (the
+ * hierarchy of three labelled groups: "Biblioteca" (the tables, the systems, the characters, the artifacts, the files), "Conta" (the
  * account's page, the administration for an administrator, the theme and the language), then the way out. The files in
  * progress float at the bottom right of every page, with the guided upload's dialog (`ActivityPanel`); the campaign is
  * switched in the bar alone.
@@ -294,7 +294,7 @@ export function Shell({
                   </div>
                   <main id="content" className={styles.main}>
                     {notices}
-                    {/* On the library's four lists alone: the way to the other three. */}
+                    {/* On the library's five lists alone: the way to the other four. */}
                     <LibraryNav label={t('shell.libraryNav')} entries={library} />
                     {children}
                   </main>

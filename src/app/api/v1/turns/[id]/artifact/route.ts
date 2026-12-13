@@ -32,16 +32,21 @@ function savedOf(body: unknown): SavedDraft | null {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return null;
   }
-  const { name, recordType, content, ruleCheckId, overrides, balanceCheckId } = body as Record<string, unknown>;
+  const { name, recordType, content, ruleCheckId, overrides, balanceCheckId, scope } = body as Record<string, unknown>;
   if (typeof name !== 'string' || typeof recordType !== 'string') {
     return null;
   }
   if (!optional(content) || !optional(ruleCheckId) || !optional(overrides) || !optional(balanceCheckId)) {
     return null;
   }
+  // Contract 1.99.0: where the artifact is valid.
+  if (scope !== undefined && scope !== 'campaign' && scope !== 'system') {
+    return null;
+  }
   return {
     name,
     recordType,
+    ...(scope === undefined ? {} : { scope }),
     ...(content === undefined ? {} : { content }),
     // Story 7.5 part B: the check of the rule made before the save, and the record it overrides.
     ...(ruleCheckId === undefined ? {} : { ruleCheckId }),

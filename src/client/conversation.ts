@@ -193,6 +193,8 @@ export function savingOf(stored: StoredTurn): Saving | null {
 export type DraftSave = {
   readonly name: string;
   readonly recordType: string;
+  /** Contract 1.99.0: sent only for the whole system; absent, the artifact is its campaign's. */
+  readonly scope?: 'system';
   readonly content?: string;
   readonly ruleCheckId?: string;
   readonly overrides?: string;

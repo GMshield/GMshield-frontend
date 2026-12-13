@@ -25,6 +25,7 @@ const {
   removeOverrideAction,
   restoreArtifactAction,
   setOverrideAction,
+  scopeAction,
   shareAction,
   startBalanceCheckAction,
   startRuleCheckAction,
@@ -405,6 +406,17 @@ describe("an artifact's delete Server Action (Story 5.2 part B)", () => {
     );
   });
 
+  it('from a row of "Artefatos", it lands on the same list: its type and page kept when they are well formed, ignored otherwise', async () => {
+    await withBackend({ [`DELETE ${ONE}`]: { status: 202 } });
+    const lands = (values: Record<string, string>) => thrownDigest(() => deleteArtifactAction({ error: null }, form({ ...DELETE, ...values })));
+
+    expect(await lands({ from: 'artifacts', listType: 'item', listPage: '3' })).toMatch(/^NEXT_REDIRECT;[a-z]+;\/artifacts\?type=item&page=3;/);
+    expect(await lands({ from: 'artifacts', listPage: '1' })).toMatch(/^NEXT_REDIRECT;[a-z]+;\/artifacts;/);
+    expect(await lands({ from: 'artifacts', listType: 'https://evil', listPage: '-1' })).toMatch(/^NEXT_REDIRECT;[a-z]+;\/artifacts;/);
+    // The list's fields count for that page alone.
+    expect(await lands({ from: 'characters', listType: 'item', listPage: '3' })).toMatch(/^NEXT_REDIRECT;[a-z]+;\/characters;/);
+  });
+
   it('already deleted (another tab): it lands on the tab the same way, without the toast', async () => {
     await withBackend({ [`DELETE ${ONE}`]: problemOf(404, 'request.not_found') });
 
@@ -616,6 +628,35 @@ describe("an artifact's relation Server Actions (Story 5.5 part B)", () => {
     expect(await relationTargetsAction(CAMPAIGN, 'x', 'creature', '', 1)).toEqual({ ok: false, error: 'O pedido não é válido.' });
     expect(await relationTargetsAction(CAMPAIGN, ARTIFACT, 'Creature', '', 1)).toEqual({ ok: false, error: 'O pedido não é válido.' });
     expect(server.calls).toHaveLength(1);
+  });
+});
+
+describe("an artifact's scope Server Action (contract 1.99.0)", () => {
+  const SCOPE = `${ARTIFACTS}/${ARTIFACT}/scope`;
+  const START_SCOPE = { serial: 0, done: false, error: null };
+
+  it('stores where the artifact is valid, and its toast says which', async () => {
+    const server = await withBackend({ [`PUT ${SCOPE}`]: { status: 200, body: STORED } });
+    expect(await scopeAction(START_SCOPE, form({ campaignId: CAMPAIGN, artifactId: ARTIFACT, scope: 'system' }))).toEqual({ serial: 1, done: true, error: null });
+    expect(JSON.parse(server.calls[0]!.body)).toEqual({ scope: 'system' });
+    expect(steps).toEqual(['flash success O artefato vale no sistema inteiro a partir da próxima pergunta.', 'revalidate / layout', 'refresh']);
+  });
+
+  it('a refusal comes back in words, and a malformed form never reaches the backend', async () => {
+    const server = await withBackend({ [`PUT ${SCOPE}`]: problemOf(404, 'request.not_found') });
+    expect((await scopeAction(START_SCOPE, form({ campaignId: CAMPAIGN, artifactId: ARTIFACT, scope: 'campaign' }))).error).toBeTruthy();
+    for (const bad of [{ scope: 'world' }, { scope: 'system', campaignId: 'x' }, { scope: 'system', artifactId: 'x' }]) {
+      expect((await scopeAction(START_SCOPE, form({ campaignId: CAMPAIGN, artifactId: ARTIFACT, ...bad }))).error).toBe('O pedido não é válido.');
+    }
+    expect(server.calls).toHaveLength(1);
+    expect(steps).toEqual([]);
+  });
+
+  it('a new artifact is its campaign\'s unless the form says the whole system', async () => {
+    const server = await withBackend({ [`POST ${ARTIFACTS}`]: { status: 201, body: STORED } });
+    await thrownDigest(() => createArtifactAction(START, form(POST)));
+    await thrownDigest(() => createArtifactAction(START, form({ ...POST, scope: 'system' })));
+    expect(server.calls.map((call) => (JSON.parse(call.body) as { scope?: string }).scope)).toEqual([undefined, 'system']);
   });
 });
 

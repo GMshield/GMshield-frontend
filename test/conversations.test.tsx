@@ -473,7 +473,7 @@ describe('a new and an opened conversation (Story 3.10)', () => {
 
     // The offered draft's card: every core and approved type, by the names this interface gives them.
     const options = [...html.matchAll(/<option value="([^"]*)"[^>]*>([^<]*)<\/option>/g)].map((match) => `${match[1]}=${match[2]}`);
-    expect(options).toEqual(['=Escolha um tipo', `encounter=${ptBR.systems.recordTypes.encounter}`, 'talento=Talento']);
+    expect(options).toEqual(['=Escolha um tipo', `encounter=${ptBR.systems.recordTypes.encounter}`, 'talento=Talento', `campaign=${ptBR.artifacts.scope.campaign}`, `system=${ptBR.artifacts.scope.system}`]);
     // The saved draft's link names its artifact, read with the page.
     expect(html).toContain('Salvo como artefato: «Emboscada Salva»');
     expect(linkTo(html, `/campaigns/${CAMPAIGN}/artifacts/${ARTIFACT}`)).not.toBe('');

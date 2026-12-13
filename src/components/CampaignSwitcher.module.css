@@ -57,6 +57,18 @@
   max-width: 100%;
 }
 
+/* The narrowest bar (a 1280px window with a source view open): the name takes all the room the icons leave. */
+@container bar (max-width: 480px) {
+  .bar {
+    max-width: 100%;
+  }
+
+  .bar .trigger {
+    gap: var(--space-1);
+    padding: 0;
+  }
+}
+
 .bar .triggerName {
   overflow: hidden;
   text-overflow: ellipsis;

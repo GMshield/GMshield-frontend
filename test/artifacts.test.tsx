@@ -19,6 +19,7 @@ const { renderToStaticMarkup } = await import('react-dom/server');
 const { default: CampaignPage } = await import('@/app/(signed-in)/campaigns/[id]/page');
 const { default: NewArtifactPage } = await import('@/app/(signed-in)/campaigns/[id]/artifacts/new/page');
 const { default: ArtifactPage } = await import('@/app/(signed-in)/campaigns/[id]/artifacts/[artifactId]/page');
+const { default: ArtifactsPage } = await import('@/app/(signed-in)/artifacts/page');
 const { default: CharactersPage } = await import('@/app/(signed-in)/characters/page');
 const ptBR = (await import('@/messages/pt-BR.json')).default;
 const en = (await import('@/messages/en.json')).default;
@@ -246,7 +247,7 @@ describe("a campaign's artifacts tab (Story 5.1)", () => {
     expect(html).not.toContain(`aria-label="${ptBR.artifacts.types}"`);
 
     html = renderToStaticMarkup(await CampaignPage({ params: params(CAMPAIGN), searchParams: query({ tab: 'artifacts', type: 'spell' }) }));
-    expect(html).toContain(ptBR.view.emptyFilter);
+    expect(html).toContain(ptBR.artifacts.emptyType);
     expect(html).toContain(`>${ptBR.view.clearFilter}</a>`);
     expect(html).toContain(`aria-label="${ptBR.artifacts.types}"`);
   });
@@ -320,7 +321,7 @@ describe('"Exportar" above the lists (Story 5.7 part B)', () => {
     expect(exportRows(html)).toEqual([`Kael, ${ptBR.systems.recordTypes.character_sheet}`]);
 
     html = renderToStaticMarkup(await CampaignPage({ params: params(CAMPAIGN), searchParams: query({ tab: 'artifacts', type: 'spell' }) }));
-    expect(html).toContain(ptBR.view.emptyFilter);
+    expect(html).toContain(ptBR.artifacts.emptyType);
     expect(exportOpener(html, ptBR)).toBe('');
     expect(html).not.toContain(`>${ptBR.artifacts.export.title}</h2>`);
     await backend?.close();
@@ -476,7 +477,7 @@ describe("an artifact's page (Story 5.1)", () => {
       // The pill sits right after the Shield's line; the form (and its select) opens only when it is pressed.
       const block = html.slice(html.indexOf(`>${line.replace(/'/g, '&#x27;')}</a>`));
       expect(block).toMatch(new RegExp(`^[^]*?<button[^>]*>${messages.shields.notes.move.open}</button>`));
-      expect(html).not.toContain('<select');
+      expect(block.slice(0, block.indexOf('</section>'))).not.toContain('<select');
     }
     expect(calls(server)).toContain(`GET /api/v1/campaigns/${CAMPAIGN}/shields?limit=50`);
 
@@ -755,6 +756,23 @@ describe("an artifact's sharing (Story 5.6 part A)", () => {
     expect(calls(server)).toContain(IN_USE);
   });
 
+  it('"Onde vale" comes before it and says where the artifact is valid; valid in the whole system, nothing is left to share one by one', async () => {
+    const at = (body: object) => ({ ...BASE, [`GET ${ARTIFACTS}/${SWORD}`]: { status: 200, body }, [VERSIONS_ROUTE]: ONE_VERSION, [IN_USE]: CAMPAIGNS });
+    const shown = async () => renderToStaticMarkup(await ArtifactPage({ params: Promise.resolve({ id: CAMPAIGN, artifactId: SWORD }) }));
+    await useBackend(at({ ...SHARED, scope: 'campaign' }));
+    let html = await shown();
+    expect(heading(html, ptBR.artifacts.scope.title)).toBeGreaterThan(-1);
+    expect(heading(html, ptBR.artifacts.share.title)).toBeGreaterThan(heading(html, ptBR.artifacts.scope.title));
+    expect(html).toContain(ptBR.artifacts.scope.campaignHint);
+    await backend?.close();
+
+    await useBackend(at({ ...SHARED, scope: 'system' }));
+    html = await shown();
+    expect(html).toContain(ptBR.artifacts.scope.systemHint);
+    expect(heading(html, ptBR.artifacts.share.title)).toBe(-1);
+    expect(boxes(html)).toEqual([]);
+  });
+
   it('on an earlier version too; with no other campaign, one sentence and "Nova campanha" on the system', async () => {
     await useBackend({
       ...BASE,
@@ -770,7 +788,7 @@ describe("an artifact's sharing (Story 5.6 part A)", () => {
     expect(html).toContain(ptBR.artifacts.share.none);
     expect(linkTo(html, amp(`/campaigns/new?system=${SYSTEM}`))).not.toBe('');
     expect(boxes(html)).toEqual([]);
-    expect(html).not.toMatch(new RegExp(`<button[^>]*>${ptBR.artifacts.share.save}</button>`));
+    expect(html.slice(heading(html, ptBR.artifacts.share.title))).not.toMatch(new RegExp(`<button[^>]*>${ptBR.artifacts.share.save}</button>`));
   });
 
   it('a backend before contract 1.52.0 (no sharedWith, no sharedFrom) shows the section with nothing ticked', async () => {
@@ -1174,6 +1192,65 @@ describe('"Personagens" (Story 5.1)', () => {
     expect(html).toContain(ptBR.characters.noCampaign);
     expect(linkTo(html, '/campaigns')).not.toBe('');
     expect(solids(html)).toEqual([]);
+  });
+});
+
+describe('"Artefatos" of the profile menu', () => {
+  const FROM = '0190a0b0-0000-7000-8000-000000000040';
+  const SHIELD = '0190a0b0-0000-7000-8000-000000000903';
+
+  it('lists every artifact of the current campaign with "Editar" and "Excluir" on each own row, in both languages', async () => {
+    const shared = { id: SHIELD, recordType: 'item', name: 'Escudo de Lyra', version: 1, createdAt: '2026-11-26T12:03:00Z', sharedFrom: { campaignId: FROM, name: 'A Coroa Partida' } };
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}?limit=10`]: { status: 200, body: { items: [shared, { ...ROWS[0], scope: 'system' }, ...ROWS.slice(1)], total: 4, types: IN_USE } } });
+    for (const [language, messages] of [['pt-BR', ptBR], ['en', en]] as const) {
+      cookieJar['__Host-gmshield-lang'] = language;
+      const html = outsideDialogs(renderToStaticMarkup(await ArtifactsPage({ searchParams: query() })));
+      const texts = messages.artifacts.library;
+      expect(html).toContain(`>${messages.shell.entries.artifacts}</h1>`);
+      expect(html).toContain(texts.campaign.replace('{name}', THURSDAY.name));
+      expect(solids(html)).toEqual([messages.artifacts.new]);
+      expect(linkTo(html, `/campaigns/${CAMPAIGN}/artifacts/new?from=artifacts`)).not.toBe('');
+      // Each row opens the artifact; "Editar" opens it on its form; both lead back here.
+      expect(linkTo(html, `/campaigns/${CAMPAIGN}/artifacts/${LYRA}?from=artifacts`)).not.toBe('');
+      expect(linkTo(html, amp(`/campaigns/${CAMPAIGN}/artifacts/${LYRA}?from=artifacts&edit=1`))).toContain(`aria-label="${texts.editNamed.replace('{name}', 'Lyra')}"`);
+      expect(html).toContain(`aria-label="${texts.deleteNamed.replace('{name}', 'Lyra')}"`);
+      // One shared in from another campaign is read-only here: it only opens.
+      expect(linkTo(html, `/campaigns/${CAMPAIGN}/artifacts/${SHIELD}?from=artifacts`)).not.toBe('');
+      expect(html).not.toContain('Escudo de Lyra"');
+      // The pill of each row says where it is valid: the one shared in and the one of the whole system are "Sistema".
+      expect([...html.matchAll(/data-tier="(\w+)"/g)].map((match) => match[1])).toEqual(['system', 'system', 'campaign', 'campaign']);
+      expect(linkTo(html, '/artifacts?type=talento')).not.toBe('');
+      expect(html).not.toMatch(/<[^>]+\sstyle=/);
+    }
+  });
+
+  it('keeps the type in its links, and says what an empty list, no campaign and a refusal are', async () => {
+    const server = await useBackend({
+      ...BASE,
+      [`GET ${ARTIFACTS}?limit=10&recordType=spell`]: { status: 200, body: { items: [], total: 0, types: IN_USE } },
+      [`GET ${ARTIFACTS}?limit=10`]: { status: 200, body: { items: [], total: 0, types: [] } },
+    });
+    let html = renderToStaticMarkup(await ArtifactsPage({ searchParams: query({ type: 'spell' }) }));
+    expect(html).toContain(ptBR.artifacts.emptyType);
+    expect(linkTo(html, amp(`/campaigns/${CAMPAIGN}/artifacts/new?type=spell&from=artifacts`))).not.toBe('');
+    html = renderToStaticMarkup(await ArtifactsPage());
+    expect(html).toContain(ptBR.artifacts.empty);
+    expect(solids(html)).toEqual([ptBR.artifacts.new]);
+    expect(calls(server)).toContain(`GET ${ARTIFACTS}?limit=10&recordType=spell`);
+    await backend?.close();
+
+    await useBackend({ 'GET /api/v1/campaigns/current': problem(404, 'request.not_found') });
+    html = renderToStaticMarkup(await ArtifactsPage());
+    expect(html).toContain(ptBR.artifacts.library.noCampaign);
+    expect(linkTo(html, '/campaigns')).not.toBe('');
+    await backend?.close();
+
+    await useBackend({ 'GET /api/v1/campaigns/current': problem(503, 'server.unavailable') });
+    expect(renderToStaticMarkup(await ArtifactsPage())).toContain('O serviço está indisponível agora.');
+    await backend?.close();
+
+    await useBackend({ ...BASE, [`GET ${ARTIFACTS}?limit=10`]: problem(503, 'server.unavailable') });
+    expect(renderToStaticMarkup(await ArtifactsPage())).toContain('O serviço está indisponível agora.');
   });
 });
 

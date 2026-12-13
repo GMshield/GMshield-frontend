@@ -244,13 +244,13 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(names()).toEqual(['Iniciativa', 'Descanso']);
   });
 
-  // Chat sidebar (2026-12-10): the library's pages are rows of the profile menu, and a row of chips on its four lists.
-  it('on a library list, the other three lists are one press away; on any other page that row is absent', () => {
+  // Chat sidebar (2026-12-10): the library's pages are rows of the profile menu, and a row of tabs on its five lists.
+  it('on a library list, the other four lists are one press away; on any other page that row is absent', () => {
     pathname = '/systems';
     const view = render(shell());
     const row = within(screen.getByRole('main')).getByRole('navigation', { name: ptBR.shell.libraryNav });
     const links = within(row).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Minhas Mesas', 'Sistemas', 'Personagens', 'Meus Arquivos']);
+    expect(links.map((link) => link.textContent)).toEqual(['Minhas Mesas', 'Sistemas', 'Personagens', 'Artefatos', 'Meus Arquivos']);
     expect(links.map((link) => link.getAttribute('href'))).toEqual(LIBRARY_ENTRIES.map((entry) => entry.href));
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((link) => link.textContent)).toEqual(['Sistemas']);
     // It comes before the page's own content.
@@ -471,7 +471,7 @@ describe('the signed-in shell (Story 1.11)', () => {
       // The profile menu's groups and rows, in its closed panel.
       expect(screen.getByRole('navigation', { name: messages.shell.library, hidden: true })).toBeTruthy();
       expect(screen.getByRole('region', { name: messages.shell.accountGroup, hidden: true })).toBeTruthy();
-      for (const key of ['campaigns', 'systems', 'characters', 'files'] as const) {
+      for (const key of ['campaigns', 'systems', 'characters', 'artifacts', 'files'] as const) {
         expect(screen.getByRole('link', { name: messages.shell.entries[key], hidden: true })).toBeTruthy();
       }
       expect(screen.getByRole('button', { name: messages.shell.entries.addFile, hidden: true })).toBeTruthy();
@@ -549,13 +549,14 @@ describe('the signed-in shell (Story 1.11)', () => {
     expect(within(group).getByRole('button', { name: ptBR.preferences.themes.dark }).getAttribute('aria-pressed')).toBe('true');
     expect(within(group).getByRole('button', { name: 'English' }).getAttribute('aria-pressed')).toBe('false');
     expect(group.textContent).toContain('Conectado comoMestre_Ana');
-    // Chat sidebar (2026-12-10): three groups in order. "Biblioteca": the four library pages, then "Adicionar Arquivo".
+    // Chat sidebar (2026-12-10): three groups in order. "Biblioteca": the five library pages, then "Adicionar Arquivo".
     const library = within(group).getByRole('navigation', { name: ptBR.shell.library });
     expect(within(library).getByRole('heading', { level: 2, name: ptBR.shell.library })).toBeTruthy();
     expect(within(library).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Minhas Mesas', '/campaigns'],
       ['Sistemas', '/systems'],
       ['Personagens', '/characters'],
+      ['Artefatos', '/artifacts'],
       ['Meus Arquivos', '/files'],
     ]);
     expect(within(library).getByRole('button', { name: 'Adicionar Arquivo' }).getAttribute('aria-haspopup')).toBe('dialog');

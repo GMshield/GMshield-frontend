@@ -152,6 +152,7 @@
       "campaigns": "My Tables",
       "systems": "Systems",
       "characters": "Characters",
+      "artifacts": "Artifacts",
       "files": "My Files",
       "addFile": "Add File",
       "stories": "Story Creation",
@@ -327,6 +328,7 @@
       "mergeLabel": "Merge «{name}» into (type to search)",
       "mergeInto": "Merge",
       "noTerms": "This system has no terms to merge into yet. Approve a term first.",
+      "mergeTaken": "This term’s name already exists in the system, so it cannot be merged into another. Use “Rename” to approve it under another name, or “Reject” if it is the same thing.",
       "noMatch": "Nothing found.",
       "reject": "Reject",
       "cancel": "Cancel",
@@ -493,8 +495,19 @@
     "list": "Artifacts of this campaign",
     "new": "New artifact",
     "empty": "This campaign has no artifacts yet, such as the characters, items or notes you write.",
+    "emptyType": "No artifact of this type.",
     "types": "Record types",
     "all": "All",
+    "library": {
+      "campaign": "Campaign {name}",
+      "intro": "What you created or saved from conversations. Each artifact is a source for this campaign’s chats.",
+      "noCampaign": "Choose a campaign to see its artifacts.",
+      "campaigns": "See campaigns",
+      "edit": "Edit",
+      "editNamed": "Edit {name}",
+      "deleteNamed": "Delete {name}",
+      "deleteConsequence": "Every version of this artifact goes with it. If it applies to the whole system or is shared, it leaves the other campaigns too. Answers that cited it show «source removed». This cannot be undone."
+    },
     "form": {
       "title": "New artifact",
       "content": "Content",
@@ -683,6 +696,15 @@
       "tickNone": "Tick at least one artifact to export.",
       "tickedOne": "1 of {total} ticked",
       "tickedOther": "{count} of {total} ticked"
+    },
+    "scope": {
+      "title": "Where it applies",
+      "label": "Where this artifact applies",
+      "campaign": "This campaign only",
+      "system": "The whole system",
+      "campaignHint": "Only this campaign’s chats consult it.",
+      "systemHint": "Every campaign of this system consults it, the ones you create later too. It is edited only here.",
+      "save": "Save"
     }
   },
   "shields": {
@@ -1758,7 +1780,7 @@
     "rename": "Rename",
     "save": {
       "title": "Save as an artifact?",
-      "hint": "Once saved, the artifact can be edited and becomes a source of this campaign: its other conversations start using it.",
+      "hint": "Once saved, the artifact can be edited and becomes a source for chats. Choose whether it applies to this campaign only or to the whole system.",
       "name": "Name",
       "type": "Record type",
       "noType": "Choose a type",
@@ -1859,7 +1881,11 @@
     "firstRunDone": "Getting-started guide finished.",
     "firstRunReopened": "Getting-started guide opened.",
     "accountConfirmed": "Account confirmed. Welcome to GMshield.",
-    "passwordChanged": "Password changed. You are signed in."
+    "passwordChanged": "Password changed. You are signed in.",
+    "artifactScope": {
+      "campaign": "The artifact applies to this campaign only, from the next question.",
+      "system": "The artifact applies to the whole system, from the next question."
+    }
   },
   "notifications": {
     "title": "Notifications",

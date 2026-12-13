@@ -864,6 +864,8 @@ describe('stand-in backend', () => {
     const own = `/api/v1/campaigns/${starter}/artifacts/${ARTIFACT.id}`;
     const there = `/api/v1/campaigns/${SECOND_CAMPAIGN_ID}/artifacts/${ARTIFACT.id}`;
     expect(answer(contract, 'PUT', `${own}/sharing`, 't')).toMatchObject({ status: 200, body: SHARED_ARTIFACT });
+    // Contract 1.99.0: valid in the whole system.
+    expect(answer(contract, 'PUT', `${own}/scope`, 't')).toMatchObject({ status: 200, body: { id: ARTIFACT.id, scope: 'system' } });
     expect(SHARED_ARTIFACT.sharedWith).toEqual([{ campaignId: SECOND_CAMPAIGN_ID, name: 'Mesa de quinta', archived: false }]);
     // Its own campaign reads it as its own; another campaign, and a version there, as shared from the starter one.
     expect(answer(contract, 'GET', own, 't')).toMatchObject({ status: 200, body: ARTIFACT });

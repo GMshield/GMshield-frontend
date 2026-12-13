@@ -4,7 +4,7 @@
  * character, a class, an ability, a skill), Monstros and Encontros. An entry's key is its conversation area, its page,
  * its message (`shell.entries.<key>`), its icon and its guide mark (`nav-<key>`); the characters' assistant is
  * `character-creation`, since `characters` is the library's page of the campaign's characters. The library (the tables,
- * the systems, the characters, the files) is a group of the profile menu at the right end of the bar, and "Adicionar
+ * the systems, the characters, the artifacts, the files) is a group of the profile menu at the right end of the bar, and "Adicionar
  * Arquivo", which opens the guided upload rather than a page (Story 1.14), is the main action of the files' pages. In
  * a module of its own: the server (the shell, the pages) and the client parts both read it, and a value exported from a
  * client module would reach the server only as a reference.
@@ -22,6 +22,7 @@ export const LIBRARY_ENTRIES = [
   { key: 'campaigns', href: '/campaigns' },
   { key: 'systems', href: '/systems' },
   { key: 'characters', href: '/characters' },
+  { key: 'artifacts', href: '/artifacts' },
   { key: 'files', href: '/files' },
 ] as const;
 

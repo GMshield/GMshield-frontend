@@ -37,6 +37,8 @@ export type ListRow = {
   readonly thumbnail?: string | null;
   readonly pages?: number | null;
   readonly tier?: LabelTier | null;
+  /** Controls of the row itself ("Artefatos": "Editar" and "Excluir"), beside its link and never inside it. */
+  readonly actions?: ReactNode;
   /** When it happened (Story 9.1, the audit log): drawn before the detail as the reader's own time. */
   readonly time?: string;
   /** More lines under the detail (Story 9.8: an automatic block), each a text and any times, as the reader's own. */
@@ -225,6 +227,7 @@ export function ItemList({
                   {content}
                 </Link>
               )}
+              {row.actions === undefined ? null : <div className={styles.actions}>{row.actions}</div>}
               {preview === undefined || pageCount < 1 ? null : (
                 <button
                   type="button"

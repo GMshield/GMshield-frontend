@@ -219,9 +219,16 @@ export function approveAllTexts(t: Translate, total: number): ProposalApproveAll
  * A pending proposal's row (Story 4.4): its name, its kind in words, where it comes from (its material, or "material
  * removido"; with `system`, the system it was proposed to, for a material in several), its definition and its examples
  * with their pages, what it may be merged into, and the model's suggestion when it has one.
+ *
+ * A term whose name the system already has is never offered a merge: a merge makes the proposal's name one more name of
+ * the target, and the backend refuses a name in use. It is known by its suggestion (the backend asks for one only when
+ * the name is taken) or by a term of that name; its row says to rename or reject it.
  */
 export function proposalItem(proposal: Proposal, t: Translate, targets: MergeTargets, system: string | null = null): ProposalItem {
   const material = proposal.materialName ?? t('systems.proposals.materialRemoved');
+  const taken =
+    proposal.kind === 'term' &&
+    ((proposal.advice ?? null) !== null || targets.term.some(({ label }) => label.trim().toLowerCase() === proposal.name.trim().toLowerCase()));
   return {
     id: proposal.id,
     version: proposal.version,
@@ -231,7 +238,8 @@ export function proposalItem(proposal: Proposal, t: Translate, targets: MergeTar
     detail: system === null ? t('systems.proposals.from', { material }) : t('systems.proposals.fromIn', { material, system }),
     definition: proposal.definition,
     examples: proposal.examples.map((example) => t('systems.proposals.example', { quote: example.quote, page: example.page })),
-    targets: targets[proposal.kind],
+    targets: taken ? [] : targets[proposal.kind],
+    mergeRefused: taken ? t('systems.proposals.mergeTaken') : null,
     advice: adviceItem(proposal, t, targets),
   };
 }

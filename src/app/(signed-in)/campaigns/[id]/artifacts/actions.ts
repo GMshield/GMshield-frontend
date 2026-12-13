@@ -4,9 +4,11 @@ import { refresh, revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 
 import { fieldOf, typedText, valuesOf } from '@/app/(signed-in)/records/form-values';
-import { errorText, problemFields, translator, type Language } from '@/messages';
-import { pagingOf } from '@/paging';
+import { artifactScopeOf } from '@/artifact-scope';
+import { errorText, problemFields, translator, type Language, type Translate } from '@/messages';
+import { pageHref, pagingOf } from '@/paging';
 import { currentPreferences } from '@/preferences';
+import { isRecordTypeKey } from '@/record-types';
 import type { ArtifactDeleteState } from '@/components/ArtifactDeleteAction';
 import type { OverrideTargetsPage } from '@/components/artifacts/OverridePicker';
 import {
@@ -20,6 +22,7 @@ import {
   removeOverride,
   restoreArtifact,
   setOverride,
+  setScope,
   share,
   startBalanceCheck,
   startRuleCheck,
@@ -43,7 +46,7 @@ import type {
   RuleCheckStartState,
 } from './form-state';
 import { OVERRIDE_PAGE_SIZE, RELATION_PAGE_SIZE } from './form-state';
-import { artifactBack, fromOf } from './texts';
+import { FROM_ARTIFACTS, artifactBack, fromOf } from './texts';
 
 /** An id as the backend mints it; anything else is an item nowhere. */
 const ID = /^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/;
@@ -118,6 +121,8 @@ export async function createArtifactAction(previous: ArtifactFormState, form: Fo
     name: record.name,
     fields: [...record.fields],
     content: content === '' ? null : content,
+    // Contract 1.99.0: where it is valid; its campaign unless the form says the whole system.
+    ...(artifactScopeOf(form.get('scope')) === 'system' ? { scope: 'system' as const } : {}),
     ...(typeof ruleCheckId === 'string' && ID.test(ruleCheckId) ? { ruleCheckId } : {}),
     ...(typeof overrides === 'string' && ID.test(overrides) ? { overrides } : {}),
   });
@@ -256,6 +261,25 @@ export async function restoreArtifactAction(previous: ArtifactRestoreState, form
   return refused(typeGone ? translator(language)('artifacts.versions.typeGone') : errorText(result.problem, language), restored);
 }
 
+/** A list page's number as "Artefatos" posts it: from 1, at most nine digits. */
+const LIST_PAGE = /^[1-9]\d{0,8}$/;
+
+/**
+ * Where a delete lands: the way back of the artifact's page; from a row of "Artefatos" (the profile menu), the list as it
+ * was, its type filter (`listType`) and its page (`listPage`) kept.
+ */
+function afterDelete(campaignId: string, form: FormData, t: Translate): string {
+  const from = fromOf(form.get('from'));
+  const back = artifactBack(campaignId, from, t).href;
+  if (from !== FROM_ARTIFACTS) {
+    return back;
+  }
+  const type = form.get('listType');
+  const page = form.get('listPage');
+  const query: Record<string, string> = typeof type === 'string' && isRecordTypeKey(type) ? { type } : {};
+  return pageHref(back, query, typeof page === 'string' && LIST_PAGE.test(page) ? Number(page) : 1);
+}
+
 /** The most of an artifact's name a toast names (its limit is 200 code points); only a runaway post is cut. */
 const MOST_NAME = 1_000;
 
@@ -289,7 +313,7 @@ export async function deleteArtifactAction(_previous: ArtifactDeleteState, form:
     await flash('success', t('feedback.artifactDeleted', { name }));
   }
   revalidatePath('/', 'layout');
-  redirect(artifactBack(campaignId, fromOf(form.get('from')), t).href);
+  redirect(afterDelete(campaignId, form, t));
 }
 
 /** A record type key, as the backend takes one; anything else lists nothing. */
@@ -550,6 +574,39 @@ export async function unrelateAction(previous: ArtifactRelationState, form: Form
     return { serial, done: false, error: errorText(result.problem, language) };
   }
   await flash('success', translator(language)('feedback.artifactRelationRemoved'));
+  revalidatePath('/', 'layout');
+  refresh();
+  return { serial, done: true, error: null };
+}
+
+/**
+ * "Salvar" in an artifact's "Onde vale" (contract 1.99.0): the campaign's and the artifact's ids and `scope`, the campaign
+ * alone or the whole system. Once the backend has stored it, a toast says so and that it applies from the next question,
+ * the whole signed-in layout is revalidated and the page is read again. A refusal comes back as its text, never a code. A
+ * malformed form never reaches the backend.
+ */
+export async function scopeAction(previous: ArtifactSharingState, form: FormData): Promise<ArtifactSharingState> {
+  const { language } = await currentPreferences();
+  const serial = previous.serial + 1;
+  const campaignId = form.get('campaignId');
+  const artifactId = form.get('artifactId');
+  const scope = form.get('scope');
+  if (
+    typeof campaignId !== 'string' ||
+    !ID.test(campaignId) ||
+    typeof artifactId !== 'string' ||
+    !ID.test(artifactId) ||
+    (scope !== 'campaign' && scope !== 'system')
+  ) {
+    return { serial, done: false, error: errorText({ category: 'request', code: 'request.invalid' }, language) };
+  }
+  // The signed-in layout has already sent a visitor without a session to the sign-in screen.
+  const result = await setScope((await currentSessionToken()) ?? '', campaignId, artifactId, scope);
+  if (!result.ok) {
+    return { serial, done: false, error: errorText(result.problem, language) };
+  }
+  const t = translator(language);
+  await flash('success', t(`feedback.artifactScope.${scope}`));
   revalidatePath('/', 'layout');
   refresh();
   return { serial, done: true, error: null };

@@ -5,9 +5,11 @@ import { flushSync } from 'react-dom';
 
 import type { ArtifactFormField, ArtifactFormState } from '@/app/(signed-in)/campaigns/[id]/artifacts/form-state';
 import type { ArtifactFrom } from '@/app/(signed-in)/campaigns/[id]/artifacts/texts';
+import type { ArtifactScope } from '@/artifact-scope';
 import { RULE_CHECK_CALLS, type RuleCheckCalls } from '@/client/ruleCheck';
 import { problemFields, translator, type Language } from '@/messages';
 
+import { ArtifactScopeField } from './artifacts/ArtifactScopeField';
 import { RuleCheckResult } from './artifacts/RuleCheckResult';
 import { checkIdOf, useRuleCheck } from './artifacts/useRuleCheck';
 import { SolidPillButton } from './PillButton';
@@ -51,7 +53,7 @@ const RULE = 'rule';
 /**
  * A new artifact's form (Story 5.1), a page of its own in the main column: the record's editable body shared with a
  * record's correction ({@link RecordFieldsEditor}: the name, the type among the campaign's system's record types and
- * the fields, each with "Remover campo", then "Adicionar campo"), then "Conteúdo", a bordered free text, then "Salvar"
+ * the fields, each with "Remover campo", then "Adicionar campo"), then "Conteúdo", a bordered free text, then "Onde vale" ({@link ArtifactScopeField}), then "Salvar"
  * (the screen's one solid pill) and "Cancelar". Saved, the artifact's page opens with the toast "Artefato salvo.". A
  * refusal shows under the part it is about, with what was typed kept, and the focus goes to that part; one about the
  * whole form shows under it. The focus starts on the name. The inputs carry their form names, so the form posts them
@@ -83,6 +85,7 @@ export function ArtifactForm({
     rows: editorRows(initial.values.fields),
   });
   const [content, setContentState] = useState(initial.values.content);
+  const [scope, setScope] = useState<ArtifactScope>(initial.scope ?? 'campaign');
   const id = useId();
   const nameInput = useRef<HTMLInputElement>(null);
   const contentInput = useRef<HTMLTextAreaElement>(null);
@@ -187,6 +190,7 @@ export function ArtifactForm({
           </p>
         )}
       </div>
+      <ArtifactScopeField id={`${id}-scope`} name="scope" value={scope} onChange={setScope} t={t} />
       {view !== null && draft.recordType === RULE ? (
         <RuleCheckResult
           view={view}

@@ -1,7 +1,7 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -108,7 +108,8 @@ describe("an artifact page's editor types (Story 6.2)", () => {
     await user.click(screen.getByRole('button', { name: 'Editar' }));
 
     expect(screen.getByRole('form', { name: 'Editar «Pistas»' })).toBeTruthy();
-    expect(screen.queryByRole('combobox')).toBeNull();
+    // In the form: the page's own select, "Onde vale", is outside it.
+    expect(within(screen.getByRole('form', { name: 'Editar «Pistas»' })).queryByRole('combobox')).toBeNull();
     expect(screen.getByText('Tipo de registro')).toBeTruthy();
     expect(screen.getAllByText('Nota').some((element) => element.tagName === 'P')).toBe(true);
   });

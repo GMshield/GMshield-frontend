@@ -281,6 +281,21 @@ describe('the model\'s suggestion for a proposal whose name is taken (approve al
     expect(sent.at(-1)).toEqual({ id: third.id, version: '0', decision: 'reject' });
   });
 
+  it('a term whose name is taken is offered no merge: "Mesclar" says to rename or reject it; a type still merges', async () => {
+    const user = userEvent.setup();
+    const taken = ptBR.systems.proposals.mergeTaken;
+    // Known by its suggestion, whatever its state, or by a term of the same name.
+    expect(advised({ ...ready, state: 'pending' })).toMatchObject({ targets: [], mergeRefused: taken });
+    expect(proposalItem({ ...HIT_POINTS, name: ' pontos de vida' }, t, TARGETS)).toMatchObject({ targets: [], mergeRefused: taken });
+    expect(proposalItem(HIT_POINTS, t, TARGETS)).toMatchObject({ targets: TARGETS.term, mergeRefused: null });
+    expect(advised({ ...ready, action: 'reject' }, TALENT)).toMatchObject({ targets: TARGETS.record_type, mergeRefused: null });
+
+    render(<ProposalList label="Propostas" items={[advised({ ...ready, action: 'reject' })]} texts={texts} action={vi.fn()} language="pt-BR" />);
+    await user.click(screen.getByRole('button', { name: 'Mesclar' }));
+    expect(screen.getByText(taken)).toBeTruthy();
+    expect(screen.queryByRole('combobox')).toBeNull();
+  });
+
   it('a suggestion applied on a version that moved says so by the row, as its pills do', async () => {
     const user = userEvent.setup();
     render(

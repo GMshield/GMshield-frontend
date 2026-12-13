@@ -51,6 +51,8 @@ export type ProposalItem = {
   readonly examples: readonly string[];
   /** What it may be merged into: the system's record types (for a type) or terms (for a term). */
   readonly targets: readonly { readonly id: string; readonly label: string }[];
+  /** Why the row cannot be merged at all (a term whose name the system already has); null or absent when it can. */
+  readonly mergeRefused?: string | null;
   /** The model's suggestion, when the backend asked for one; null for none. */
   readonly advice: ProposalAdviceItem | null;
 };
@@ -349,7 +351,7 @@ function ProposalRow({
           {hidden}
           <input type="hidden" name="decision" value="merge" />
           {item.targets.length === 0 ? (
-            <p className={styles.note}>{texts.noTargets}</p>
+            <p className={styles.note}>{item.mergeRefused ?? texts.noTargets}</p>
           ) : (
             <label className={styles.fieldLabel} htmlFor={fieldId}>
               {texts.mergeLabel.replace('{name}', item.name)}
