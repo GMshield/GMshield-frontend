@@ -916,6 +916,30 @@ describe("the browser's stop call and stream address (Story 2.6)", () => {
     expect(parseTier({ tier: 'model', offset: 4 })).toEqual({ tier: 'model', offset: 4 });
     expect(parseTier({ tier: 'MODEL', offset: 4 })).toBeNull();
   });
+
+  it('contract 1.98.0: reads the own tier word, and keeps a turn with a part of the GM\'s own content from being silent', async () => {
+    const { parseDone, parseTier, hasMarkedPart, TURN_TIERS, TIERS } = await import('@/client/conversation');
+    expect(parseTier({ tier: 'own', offset: 0 })).toEqual({ tier: 'own', offset: 0 });
+    expect(parseTier({ tier: 'OWN', offset: 0 })).toBeNull();
+    expect(parseTier({ tier: 'own', offset: -1 })).toBeNull();
+    // A word this interface does not know is no tier event at all.
+    expect(parseTier({ tier: 'table', offset: 0 })).toBeNull();
+    expect(TURN_TIERS).toContain('own');
+    // A reference never carries it.
+    expect(TIERS).not.toContain('own');
+    expect(hasMarkedPart([{ tier: 'own', offset: 0 }])).toBe(true);
+    expect(hasMarkedPart([{ tier: 'model', offset: 3 }])).toBe(true);
+    expect(hasMarkedPart([{ tier: 'campaign', offset: 0 }, { tier: 'system', offset: 9 }])).toBe(false);
+    expect(hasMarkedPart([])).toBe(false);
+    // No reference and a marked part: shown, with its proposal; no marked part: silent, as before.
+    const proposal = { name: 'Margem de crítico', recordType: 'rule' };
+    const data = { stopped: false, silent: false, modelKnowledge: false, references: [], kind: 'draft', proposal };
+    expect(parseDone(data, true)).toEqual({ stopped: false, silent: false, modelKnowledge: false, references: [], proposal, kind: 'draft' });
+    expect(parseDone(data, false)).toMatchObject({ silent: true, proposal: null });
+    // The backend's silent wins, and a stopped turn is never silent.
+    expect(parseDone({ ...data, silent: true }, true)).toMatchObject({ silent: true, proposal: null });
+    expect(parseDone({ ...data, stopped: true, silent: true }, true)).toMatchObject({ stopped: true, silent: false });
+  });
 });
 
 describe('the reference page relay and the browser fetcher (Story 2.7)', () => {

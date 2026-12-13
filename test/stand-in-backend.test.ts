@@ -16,6 +16,7 @@ import {
   EXPORT_JPEG,
   SAVED_DRAFT,
   STORED_DRAFT,
+  STORED_OWN_DRAFT,
   STORED_TURN,
   NOTES_VERSION,
   RECORD,
@@ -561,7 +562,7 @@ describe('stand-in backend', () => {
     // Story 5.4 part B: the deletion with the ticked saved artifacts, one request (202, no body).
     expect(answer(contract, 'POST', `/api/v1/conversations/${CONVERSATION_ID}/deletion`, 't')).toEqual({ status: 202, type: null, body: null });
     const turns = answer(contract, 'GET', `/api/v1/conversations/${CONVERSATION_ID}/turns`, 't');
-    expect(turns).toMatchObject({ status: 200, body: { items: [STORED_TURN, STORED_DRAFT] } });
+    expect(turns).toMatchObject({ status: 200, body: { items: [STORED_TURN, STORED_DRAFT, STORED_OWN_DRAFT] } });
     for (const key of schemas.StoredTurn!.required ?? []) {
       expect(STORED_TURN, key).toHaveProperty(key);
       expect(STORED_DRAFT, key).toHaveProperty(key);
@@ -570,6 +571,18 @@ describe('stand-in backend', () => {
     expect(schemas.StoredTurn!.required).toContain('kind');
     expect(STORED_TURN.kind).toBe('question');
     expect(STORED_DRAFT.kind).toBe('draft');
+    // Contract 1.98.0: a draft of the GM's own content has no reference, and its `own` tier event keeps it from being
+    // silent (the backend's rule: a reference, a model part with model knowledge on, or an own part).
+    expect(STORED_OWN_DRAFT.kind).toBe('draft');
+    expect(STORED_OWN_DRAFT.events.map((event) => event.type)).toEqual(['delta', 'tier', 'done']);
+    expect(STORED_OWN_DRAFT.events[1]).toMatchObject({ data: { tier: 'own', offset: 0 } });
+    expect(STORED_OWN_DRAFT.events.at(-1)).toMatchObject({ data: { silent: false, references: [], proposal: { recordType: 'rule' } } });
+    for (const turn of [STORED_TURN, STORED_DRAFT, STORED_OWN_DRAFT]) {
+      const done = turn.events.at(-1)?.data as { silent: boolean; stopped: boolean; modelKnowledge: boolean; references: unknown[] };
+      const tiers = turn.events.filter((event) => event.type === 'tier').map((event) => (event.data as { tier: string }).tier);
+      const marked = tiers.includes('own') || (done.modelKnowledge && tiers.includes('model'));
+      expect(done.silent, turn.id).toBe(!done.stopped && done.references.length === 0 && !marked);
+    }
     expect(STORED_DRAFT.events.map((event) => event.type)).toEqual(['delta', 'citation', 'done']);
     expect(STORED_DRAFT.events[0]).toMatchObject({ type: 'delta', data: { text: expect.stringMatching(/^## /) } });
     // The stored events are the streamed answer's, by sequence, ending with its done.

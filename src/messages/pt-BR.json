@@ -1665,6 +1665,9 @@
     "link": "{text} ({address})",
     "silent": "As fontes não dizem nada sobre isso.",
     "modelSource": "Do conhecimento do modelo, sem fonte.",
+    "ownPart": "Dito por você",
+    "ownSource": "Dito por você nesta conversa, não vem das fontes.",
+    "ownDraft": "Neste rascunho, o que não tem número de fonte é conteúdo seu, não das fontes.",
     "offer": "Ampliar as fontes ou ligar o conhecimento do modelo",
     "openScope": "Abrir o escopo",
     "partyMissing": {

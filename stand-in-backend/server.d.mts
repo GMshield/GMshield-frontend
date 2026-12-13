@@ -113,6 +113,13 @@ export const DRAFT_HEADING: string;
 export const DRAFT_TEXT: string;
 export const DRAFT_PROPOSAL: { name: string; recordType: string | null };
 export const STORED_DRAFT: typeof STORED_TURN;
+/**
+ * Contract 1.98.0: a draft of a rule the GM dictated, stored in the same conversation: no reference, an `own` tier
+ * event at offset 0, not silent, with its proposal (type `rule`), offered for saving.
+ */
+export const OWN_DRAFT_TEXT: string;
+export const OWN_DRAFT_PROPOSAL: { name: string; recordType: string | null };
+export const STORED_OWN_DRAFT: typeof STORED_TURN;
 /** Story 4.3: a record type's records, one record as its system shows it, and that record's id. */
 export const RECORD_ID: string;
 export const RECORD_PAGE: { items: { id: string; name: string; materialName: string; page: number }[]; total: number };

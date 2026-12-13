@@ -952,7 +952,32 @@ export const STORED_DRAFT = {
   saving: { state: 'offered', artifactId: null },
   partySet: false,
 };
-EXAMPLES['GET /api/v1/conversations/{conversationId}/turns'] = { items: [STORED_TURN, STORED_DRAFT] };
+
+/**
+ * Contract 1.98.0: a draft of a rule the GM dictated, written from the GM's own content alone. No source is cited, so
+ * it has no reference; its `own` tier event (offset 0, written by the worker for a written draft) is what keeps it
+ * from being silent, as the backend's one rule says: a done turn is silent unless it was stopped, has a reference, has
+ * a `model` tier event with model knowledge on, or has an `own` tier event. It carries its proposal and is offered for
+ * saving like any other draft.
+ */
+export const OWN_DRAFT_TEXT = '## Margem de crítico\n\n- Margem: de 90 a 00.\n- Tórax: 5 números.';
+export const OWN_DRAFT_PROPOSAL = { name: 'Margem de crítico', recordType: 'rule' };
+export const STORED_OWN_DRAFT = {
+  id: '0190a0b0-0000-7000-8000-000000000023',
+  question: 'A margem de crítico será de 90 a 00, e o tórax 5 números',
+  language: 'pt-BR',
+  createdAt: '2026-12-13T12:04:00Z',
+  events: [
+    ['delta', { text: OWN_DRAFT_TEXT }],
+    ['tier', { tier: 'own', offset: 0 }],
+    ['done', { stopped: false, silent: false, modelKnowledge: false, references: [], kind: 'draft', proposal: OWN_DRAFT_PROPOSAL }],
+  ].map(([type, data], index) => ({ sequence: index + 1, type, data })),
+  bookmarked: false,
+  kind: 'draft',
+  saving: { state: 'offered', artifactId: null },
+  partySet: false,
+};
+EXAMPLES['GET /api/v1/conversations/{conversationId}/turns'] = { items: [STORED_TURN, STORED_DRAFT, STORED_OWN_DRAFT] };
 
 /** Story 3.12: the saved answers: the stored turn's, in the starter campaign, then one in another campaign. */
 EXAMPLES['GET /api/v1/saved-answers'] = {
