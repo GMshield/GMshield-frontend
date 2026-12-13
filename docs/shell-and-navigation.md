@@ -34,7 +34,7 @@ main column (centred, at most `--width-reading`), with a slot for one right pane
   logo and name (a link to `/questions`; the
   preferences and "Sair" are in the account menu in the bar above the page), the current
   campaign, the entries Consultas `/questions`, Criação de Regras `/rules`, Minhas Mesas
-  `/campaigns`, Sistemas `/systems`, Personagens `/characters`, Meus Arquivos `/files`, and
+  `/campaigns`, Sistemas `/systems`, Personagens `/characters`, Artefatos `/artifacts`, Meus Arquivos `/files`, and
   "Adicionar Arquivo" at the bottom, which opens the guided upload. Each entry's page still to
   be built says what will be there. An entry is marked current (`aria-current="page"`) on its page and on
   every page below it (Sistemas on `/systems/new` and `/systems/<id>`).
@@ -83,9 +83,9 @@ entries. Public contract 1.93.0 (the creation assistants' areas, `kind: auto`, t
   `kind` leaves the turn a question. "Tentar de novo" asks a failed turn as `auto` again, and a turn stored as a
   draft as a draft. Every area's intro says so in one sentence (`conversation.intro.auto`).
 - **Profile menu** (`AccountMenu`, the avatar in the bar). Groups with a heading each: Biblioteca (Minhas
-  Mesas, Sistemas, Personagens, Meus Arquivos, "Adicionar Arquivo"), Conta ("Minha conta", theme, language),
-  Administração (an administrator only), "Guias" (on a phone, where the bar has no room for its button) and "Sair". On the four library lists, `LibraryNav` shows the
-  same four as a tab row over the page, so one leads to the other without the menu.
+  Mesas, Sistemas, Personagens, Artefatos, Meus Arquivos, "Adicionar Arquivo"), Conta ("Minha conta", theme, language),
+  Administração (an administrator only), "Guias" (on a phone, where the bar has no room for its button) and "Sair". On the five library lists, `LibraryNav` shows the
+  same five as a tab row over the page, so one leads to the other without the menu.
 - **Files in progress** (`ActivityPanel` with `UploadTray`). Out of the sidebar: a panel fixed at the window's
   bottom right (`--layer-activity`, under the right panel, the sidebar sheet and the popovers), present only
   while a file is in motion or needs the GM. It starts folded to a mark with the count when the server is only

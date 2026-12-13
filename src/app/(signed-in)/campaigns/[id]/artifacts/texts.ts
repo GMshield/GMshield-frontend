@@ -191,31 +191,37 @@ export function artifactTypeOptions(types: readonly RecordType[], t: Translate):
   return types.map((type) => ({ key: type.key, label: recordTypeName(type, t) }));
 }
 
-/** The one page an artifact's pages may lead back to besides its campaign's tab (`from=characters`): "Personagens". */
+/** A page an artifact's pages may lead back to besides its campaign's tab (`from=characters`): "Personagens". */
 export const FROM_CHARACTERS = 'characters';
 
 /** Story 7.2: the campaign's item encyclopedia tab (`from=items`), "Enciclopédia de itens". */
 export const FROM_ITEMS = 'items';
 
+/** "Artefatos" of the profile menu (`from=artifacts`), the current campaign's artifacts of every type. */
+export const FROM_ARTIFACTS = 'artifacts';
+
 /** Where an artifact's pages may have been opened from, besides the campaign's artifacts tab. */
-export type ArtifactFrom = typeof FROM_CHARACTERS | typeof FROM_ITEMS;
+export type ArtifactFrom = typeof FROM_CHARACTERS | typeof FROM_ITEMS | typeof FROM_ARTIFACTS;
 
 /**
- * Where an artifact's pages were opened from: "Personagens" or (Story 7.2) the item encyclopedia when `from` says so,
+ * Where an artifact's pages were opened from: "Personagens", "Artefatos" or (Story 7.2) the item encyclopedia when `from` says so,
  * else nowhere in particular (null).
  */
 export function fromOf(value: unknown): ArtifactFrom | null {
-  return value === FROM_CHARACTERS || value === FROM_ITEMS ? value : null;
+  return value === FROM_CHARACTERS || value === FROM_ITEMS || value === FROM_ARTIFACTS ? value : null;
 }
 
 /**
  * The way back of a new artifact's form and of an artifact's page (Story 5.1): to "Personagens" when they were opened
- * from it, (Story 7.2) to the campaign's item encyclopedia when opened from there, else to the campaign's artifacts
+ * from it, to "Artefatos" of the profile menu when opened from there, (Story 7.2) to the campaign's item encyclopedia when opened from there, else to the campaign's artifacts
  * tab, labelled "Artefatos".
  */
 export function artifactBack(campaignId: string, from: ArtifactFrom | null, t: Translate): { href: string; label: string } {
   if (from === FROM_CHARACTERS) {
     return { href: '/characters', label: t('shell.entries.characters') };
+  }
+  if (from === FROM_ARTIFACTS) {
+    return { href: '/artifacts', label: t('shell.entries.artifacts') };
   }
   const tab = from === FROM_ITEMS ? 'items' : 'artifacts';
   return { href: `/campaigns/${encodeURIComponent(campaignId)}?tab=${tab}`, label: t(`campaigns.page.${tab}`) };

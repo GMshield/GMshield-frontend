@@ -26,6 +26,8 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Where an artifact is valid (2026-12-13): it reads `scope` on an artifact and its list, sends it with a new artifact and
+    // a saved draft, and changes it (`PUT …/artifacts/{artifactId}/scope`), added in 1.99.0.
     // The GM's own content (2026-12-13): it reads the `own` tier word of a turn's tier event, declared from 1.98.0 (a
     // done turn with one and no reference is shown, not replaced by the silent sentence). 1.97.0 (a draft in the rules
     // area) changed nothing this interface reads.
@@ -147,9 +149,10 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.98.0');
-    expect(meetsMinimum('1.98.0')).toBe(true);
-    expect(meetsMinimum('1.98.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.99.0');
+    expect(meetsMinimum('1.99.0')).toBe(true);
+    expect(meetsMinimum('1.99.1')).toBe(true);
+    expect(meetsMinimum('1.98.0')).toBe(false);
     expect(meetsMinimum('1.97.0')).toBe(false);
     expect(meetsMinimum('1.96.0')).toBe(false);
     expect(meetsMinimum('1.95.0')).toBe(false);

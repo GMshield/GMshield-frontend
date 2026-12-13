@@ -3,15 +3,20 @@
 import Link from 'next/link';
 import type { ReactNode, Ref } from 'react';
 
+import type { ArtifactScope } from '@/artifact-scope';
 import { errorText, problemFields, type Language, type Translate } from '@/messages';
 
+import { ArtifactScopeField } from '../artifacts/ArtifactScopeField';
 import { PillButton, SolidPillButton } from '../PillButton';
 import type { EditorTypeOption } from '../RecordFieldsEditor';
 import formStyles from '../SystemForm.module.css';
 import styles from './Conversation.module.css';
 
-/** What the card saves (Story 5.4 part A): the name, the record type's key ('' for none chosen) and the content. */
-export type SaveValues = { readonly name: string; readonly recordType: string; readonly content: string };
+/**
+ * What the card saves (Story 5.4 part A): the name, the record type's key ('' for none chosen), the content and (contract
+ * 1.99.0) where the artifact is valid.
+ */
+export type SaveValues = { readonly name: string; readonly recordType: string; readonly content: string; readonly scope: ArtifactScope };
 
 /** The parts of the card a refusal may name (`params.field`). */
 export type SaveField = 'name' | 'recordType' | 'content';
@@ -73,7 +78,7 @@ export type SaveConfirmationProps = {
  * The save confirmation under a finished draft (Story 5.4 part A, EXPERIENCE.md's "Save confirmation", DESIGN.md's card):
  * a surface card with a 1px accent outline, titled "Salvar como artefato?". It holds the bordered name and record type
  * fields (the type list is every core and approved type of the system, starting empty when the proposal has none),
- * then "Editar conteúdo" (opens the draft as a textarea in place, {@link SaveContentField}, which stays open, pressed,
+ * "Onde vale" (its campaign or the whole system, {@link ArtifactScopeField}), then "Editar conteúdo" (opens the draft as a textarea in place, {@link SaveContentField}, which stays open, pressed,
  * until the draft is saved or declined, so what "Salvar" sends is always on screen), "Salvar" (the solid
  * pill, with its spinner while it is sent) and "Agora não". Story 7.5 part B: the results of the checks that apply (a
  * rule's conflicts, `checks`) show between the fields and the pills. A refusal shows on its field (`aria-invalid`, its text tied
@@ -160,6 +165,7 @@ export function SaveConfirmation({
           ) : null}
         </div>
       </div>
+      <ArtifactScopeField id={`${idPrefix}-scope`} value={values.scope} onChange={(scope) => onChange({ ...values, scope })} t={t} />
       {checks}
       <div className={styles.saveActions}>
         <PillButton aria-pressed={editing} onClick={onEdit}>

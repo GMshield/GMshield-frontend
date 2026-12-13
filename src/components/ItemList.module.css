@@ -157,6 +157,16 @@
   color: var(--color-text-muted);
 }
 
+/* A row's own controls ("Editar", "Excluir"): beside its link, never inside it; a refusal goes under its pill. */
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
+}
+
 /* "Pré-visualizar": beside the row, never inside its link. */
 .preview {
   display: inline-flex;
@@ -256,6 +266,14 @@
   display: none;
 }
 
+.list[data-layout='grid'] .item:has(.actions) {
+  flex-direction: column;
+}
+
+.list[data-layout='grid'] .actions {
+  padding: 0 var(--space-3) var(--space-3);
+}
+
 .list[data-layout='grid'] .preview {
   position: absolute;
   top: var(--space-5);
@@ -279,6 +297,15 @@
 
   .preview {
     margin-right: var(--space-2);
+  }
+
+  /* A phone: the row's controls go under its link, so the name keeps the row's width. */
+  .list[data-layout='list'] .item:has(.actions) {
+    flex-direction: column;
+  }
+
+  .list[data-layout='list'] .actions {
+    padding: 0 var(--space-3) var(--space-3);
   }
 
   /* A phone: the state goes under the detail, so a long name keeps the row's width. */

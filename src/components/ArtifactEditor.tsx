@@ -45,6 +45,8 @@ export type ArtifactEditorProps = {
    */
   readonly types: readonly EditorTypeOption[];
   readonly texts: ArtifactEditorTexts;
+  /** Whether the page opens on the form (`?edit=1`: "Editar" of a row of "Artefatos"), as "Editar" opens it. */
+  readonly startOpen?: boolean;
   readonly action: (previous: ArtifactEditState, form: FormData) => Promise<ArtifactEditState>;
   /** The artifact's fields and content as the page draws them, shown until the GM chooses "Editar". */
   readonly children?: ReactNode;
@@ -82,9 +84,10 @@ function fill(text: string, params: Readonly<Record<string, string | number>>): 
  * (the connection dropped while the browser still said it had one, the server restarting) says "Sem conexão" under the
  * form instead of leaving the page, with the draft kept.
  *
- * Story 7.5 part A: {@link openArtifactEditor} opens it from elsewhere on the page, as "Editar" does.
+ * Story 7.5 part A: {@link openArtifactEditor} opens it from elsewhere on the page, as "Editar" does. With `startOpen`
+ * the page opens on the form.
  */
-export function ArtifactEditor({ campaignId, artifactId, version, values, types, texts, action, children }: ArtifactEditorProps) {
+export function ArtifactEditor({ campaignId, artifactId, version, values, types, texts, startOpen = false, action, children }: ArtifactEditorProps) {
   const router = useRouter();
   const online = useOnline();
   // A save that never got an answer comes back as a refusal of the whole form, so the page (and the draft) stays.
@@ -101,9 +104,9 @@ export function ArtifactEditor({ campaignId, artifactId, version, values, types,
   );
   const [state, dispatch, pending] = useActionState(guarded, NO_ARTIFACT_EDIT);
   // The answer the form opened after (null: closed): an edit saved since then closes it.
-  const [openedAt, setOpenedAt] = useState<number | null>(null);
-  const [draft, setDraft] = useState<EditorDraft>({ name: '', recordType: '', rows: [] });
-  const [content, setContent] = useState('');
+  const [openedAt, setOpenedAt] = useState<number | null>(startOpen ? 0 : null);
+  const [draft, setDraft] = useState<EditorDraft>(() => ({ name: values.name, recordType: values.recordType, rows: editorRows(values.fields) }));
+  const [content, setContent] = useState(values.content);
   const [base, setBase] = useState(version);
   const opener = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);

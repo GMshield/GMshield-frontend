@@ -2024,7 +2024,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
 
   // --- contract 1.98.0: what the GM said earlier in the conversation, in an answer
 
-  it('an answer that only says what the GM said earlier is shown, with its pill and its closing line, and can be bookmarked', async () => {
+  it('an answer that only says what the GM said earlier is shown, with its pill and no line repeating it, and can be bookmarked', async () => {
     view();
     const stream = await ask('Qual é a margem de crítico?');
     stream.emit('tier', { tier: 'own', offset: 0 }, 1);
@@ -2035,7 +2035,6 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
 
     expect(blocks()).toEqual([
       ['PILL:own:Dito por você:hidden', 'SEP:Dito por você nesta conversa, não vem das fontes. ', '#text:Você definiu que a margem vai de 90 a 00.'],
-      ['END:Dito por você nesta conversa, não vem das fontes.'],
     ]);
     expect(turns().queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
     expect(screen.queryByTestId('silent-offer')).toBeNull();
@@ -2049,7 +2048,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     }
   });
 
-  it('beside a cited statement, the part the GM said opens after it and closes before the model\'s part', async () => {
+  it('beside a cited statement, the part the GM said opens after it, and only the model\'s part has a closing line', async () => {
     view({ language: 'en' });
     const stream = await ask('What is the critical range?', 'en');
     stream.emit('delta', { text: 'The book says 96 to 00.' }, 1);
@@ -2064,7 +2063,6 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     expect(blocks()).toEqual([
       ['#text:The book says 96 to 00.', 'SUP:1'],
       ['PILL:own:Said by you:hidden', 'SEP:Said by you in this conversation, not from the sources. ', '#text:You set 90 to 00.'],
-      ['END:Said by you in this conversation, not from the sources.'],
       ['PILL:model:Model knowledge:hidden', 'SEP:From model knowledge, no source. ', '#text:Usually 95 to 00.'],
       ['END:From model knowledge, no source.'],
     ]);
@@ -3565,7 +3563,7 @@ describe('draft content with an agent (Story 5.3 part A)', () => {
     expect(turns().getAllByTestId('draft-label').map((label) => label.textContent)).toEqual(['Rascunho']);
     const card = within(await screen.findByTestId('save-card'));
     expect(card.getByRole('heading', { name: 'Salvar como artefato?' })).toBeTruthy();
-    expect(card.getByText('Depois de salvo, o artefato pode ser editado e vira fonte desta campanha: as outras conversas passam a usá-lo.')).toBeTruthy();
+    expect(card.getByText('Depois de salvo, o artefato pode ser editado e vira fonte dos chats. Escolha se vale só nesta campanha ou no sistema inteiro.')).toBeTruthy();
     // The card's own check of a rule not saved yet, as in every other area.
     expect(await card.findByText('Nenhuma regra em escopo contradiz esta.', undefined, { timeout: 3000 })).toBeTruthy();
     expect(startRuleCheck).toHaveBeenCalledTimes(1);
@@ -3723,6 +3721,24 @@ describe('loot and encounters that fit the party (Story 7.3)', () => {
   it('shows no notice under a draft asked with the party set', () => {
     screenOf({ stored: [stored(DRAFT_TURN, 'draft', true)] });
     expect(notices()).toEqual([]);
+  });
+
+  it('shows no notice under a draft no party changes (a rule, a spell, a note), and shows it under an item', () => {
+    const proposed = (recordType: string): Stored => {
+      const draft = stored(DRAFT_TURN, 'draft', false);
+      const events = draft.events.map((event) => (event.type === 'done' ? { ...event, data: { ...(event.data as object), proposal: { name: 'X', recordType } } } : event));
+      return { ...draft, events: events as Stored['events'] };
+    };
+    for (const type of ['rule', 'spell', 'character_sheet', 'note']) {
+      screenOf({ stored: [proposed(type)] });
+      expect(notices(), type).toEqual([]);
+      cleanup();
+    }
+    for (const type of ['item', 'creature', 'encounter', 'dungeon']) {
+      screenOf({ stored: [proposed(type)] });
+      expect(notices(), type).toHaveLength(1);
+      cleanup();
+    }
   });
 
   it('says it in the draft\'s language, as the silent sentence is, with the same link', () => {
@@ -4157,7 +4173,7 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     expect(name.value).toBe('Emboscada na Cripta');
     await user.clear(name);
     await user.type(name, 'Cripta Velha');
-    expect(JSON.parse(localStorage.getItem(`${SAVE_PREFIX}${DRAFT_TURN}`) ?? '{}')).toEqual({ name: 'Cripta Velha', recordType: 'encounter', content: DRAFT_TEXT });
+    expect(JSON.parse(localStorage.getItem(`${SAVE_PREFIX}${DRAFT_TURN}`) ?? '{}')).toEqual({ name: 'Cripta Velha', recordType: 'encounter', content: DRAFT_TEXT, scope: 'campaign' });
     cleanup();
 
     screenOf({ stored: [storedDraft()] });
@@ -4218,12 +4234,26 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     );
   });
 
+  it('"Onde vale": the campaign alone unless the GM says the whole system, which the save then sends', async () => {
+    screenOf({ stored: [storedDraft()] });
+    const user = userEvent.setup();
+    const where = card().getByRole('combobox', { name: 'Onde este artefato vale' }) as HTMLSelectElement;
+    expect(where.value).toBe('campaign');
+    expect(card().getByText('Só os chats desta campanha o consultam.')).toBeTruthy();
+    await user.selectOptions(where, 'No sistema inteiro');
+    expect(card().getByText(/Todas as campanhas deste sistema o consultam, inclusive as que você criar depois/)).toBeTruthy();
+    saveDraft.mockResolvedValueOnce({ ok: true, artifactId: ARTIFACT, name: 'Emboscada na Cripta' });
+    await user.click(card().getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(saveDraft).toHaveBeenCalledWith(DRAFT_TURN, { name: 'Emboscada na Cripta', recordType: 'encounter', scope: 'system' }));
+  });
+
   it('reaches every control of the card with Tab, in order', async () => {
     screenOf({ stored: [storedDraft()] });
     const user = userEvent.setup();
     card().getByRole('textbox', { name: 'Nome' }).focus();
     const order = [
       card().getByRole('combobox', { name: 'Tipo de registro' }),
+      card().getByRole('combobox', { name: 'Onde este artefato vale' }),
       card().getByRole('button', { name: 'Editar conteúdo' }),
       card().getByRole('button', { name: 'Salvar' }),
       card().getByRole('button', { name: 'Agora não' }),

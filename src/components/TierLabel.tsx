@@ -22,7 +22,7 @@ export function tierWord(tier: LabelTier, t: Translate): string {
  * What a reader hears for a tier's pill, in place of its word and the separator: null for a tier of the scope (the word,
  * then ": "); for the model's own knowledge (Story 3.8) the whole sentence "Do conhecimento do modelo, sem fonte.", which
  * also closes that part of an answer as a muted line; for what the GM said earlier (contract 1.98.0) the sentence "Dito
- * por você nesta conversa, não vem das fontes.", shown the same way.
+ * por você nesta conversa, não vem das fontes.", heard alone: the pill shown already says it.
  */
 export function tierSpoken(tier: LabelTier, t: Translate): string | null {
   if (tier === OWN_TIER) {

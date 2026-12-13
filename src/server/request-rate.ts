@@ -19,6 +19,7 @@ export type PageRead = 'router' | 'document' | null;
 export const SIGNED_IN_SECTIONS: readonly string[] = [
   'account',
   'administration',
+  'artifacts',
   'campaigns',
   'character-creation',
   'characters',

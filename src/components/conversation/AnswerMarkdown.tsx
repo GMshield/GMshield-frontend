@@ -29,12 +29,14 @@ export type CitationMark = { readonly offset: number; readonly number: number };
  * pill (`TierLabel`) with its word. Story 3.8: the model's own knowledge has `spoken`, what a reader hears for its pill
  * ("Do conhecimento do modelo, sem fonte."), which also closes that part as a muted line after its last block, where a
  * superscript would be: at `end` (the offset where the next tier's version starts), or at the answer's end without it.
+ * What the GM said earlier has `closed: false`: its pill says whose words they are, so no line repeats it.
  */
 export type TierMark = {
   readonly offset: number;
   readonly tier: TurnTier;
   readonly label: string;
   readonly spoken?: string;
+  readonly closed?: boolean;
   readonly end?: number;
 };
 
@@ -419,7 +421,7 @@ function remarkCitations(text: string, marks: readonly CitationMark[], word: str
     }
     // Story 3.8: the line that closes a part with a sentence of its own goes after the block holding its end.
     for (const mark of drawn) {
-      if (mark.spoken !== undefined && mark.spoken !== '') {
+      if (mark.spoken !== undefined && mark.spoken !== '' && mark.closed !== false) {
         const end = units[placeOf(points, mark.end ?? points.length)] ?? text.length;
         closeAt(tree as TreeNode, end, { kind: 'end', text: mark.spoken }, places);
       }

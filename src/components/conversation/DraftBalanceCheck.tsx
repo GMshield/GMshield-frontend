@@ -16,7 +16,7 @@ import type { SaveValues } from './SaveConfirmation';
 export type DraftBalanceCheckProps = {
   readonly campaignId: string;
   /** The card's values as they are now. */
-  readonly values: SaveValues;
+  readonly values: Omit<SaveValues, 'scope'>;
   readonly t: Translate;
   /** The campaign's system's record types, which name a compared record's type. */
   readonly recordTypes: readonly NamedRecordType[];

@@ -1,10 +1,11 @@
+import type { ArtifactScope } from '@/artifact-scope';
 import type { OverrideActionState } from '@/components/artifacts/ArtifactOverride';
 import type { CorrectionField } from '@/components/RecordCorrection';
 
 /** The part of a new artifact's form a refusal is about (Story 5.1): a record's part, or the content. */
 export type ArtifactFormField = CorrectionField | 'content';
 
-/** What the form holds: the record type's key, the name, the fields in order and the content. */
+/** What an artifact's form holds: the record type's key, the name, the fields in order and the content. */
 export type ArtifactFormValues = {
   readonly recordType: string;
   readonly name: string;
@@ -20,6 +21,8 @@ export type ArtifactFormValues = {
 export type ArtifactFormState = {
   readonly serial: number;
   readonly values: ArtifactFormValues;
+  /** Where a new artifact is valid (contract 1.99.0): its campaign when absent. */
+  readonly scope?: ArtifactScope;
   readonly error: string | null;
   readonly field: ArtifactFormField | null;
 };

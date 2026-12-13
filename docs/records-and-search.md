@@ -199,7 +199,8 @@ been read. No contract change.
   usá-lo nas respostas."), and the `material` guide's last step mentions the proposals and the button.
 - A name already in use (`ontology.name_taken`) says what to do next in the row, by the decision that was refused
   (`feedback.proposal.nameTakenApprove`, `.nameTakenRename`, `.nameTakenMerge`): rename or reject; the backend
-  refuses the merge of a term whose name is in use, whatever the target.
+  refuses the merge of a term whose name is in use, whatever the target, so such a term's "Mesclar" offers no target
+  and says why (`mergeRefused` in `systems/rows.ts`, `systems.proposals.mergeTaken`).
 
 ### The merge choice searches as the GM types
 
