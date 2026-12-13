@@ -2068,6 +2068,46 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     ]);
   });
 
+  // --- contract 1.100.0: dice the app rolled
+
+  const ROLLED = 'Os dados foram rolados pelo aplicativo.';
+
+  it('an answer that only rolls dice is shown with no source, no pill and one line that the app rolled them', async () => {
+    view();
+    const stream = await ask('Role 2d6+3');
+    stream.emit('delta', { text: '2d6+3 (4, 5) = 12' }, 1);
+    expect(screen.queryByTestId('rolled')).toBeNull();
+    stream.emit('tier', { tier: 'roll', offset: 0 }, 2);
+    stream.emit('done', { stopped: false, silent: false, modelKnowledge: false, kind: 'question', references: [] }, 3);
+
+    expect(blocks()).toEqual([['#text:2d6+3 (4, 5) = 12']]);
+    expect(screen.getAllByTestId('rolled').map((line) => line.textContent)).toEqual([ROLLED]);
+    expect(turns().queryByText('Não encontrei isso nas fontes.')).toBeNull();
+    expect(screen.queryByTestId('silent-offer')).toBeNull();
+    expect(screen.queryAllByRole('list', { name: 'Fontes' })).toHaveLength(0);
+    expect(turns().getByRole('button', { name: 'Salvar resposta' })).toBeTruthy();
+    const said = polite();
+    expect(said.indexOf('2d6+3 (4, 5) = 12')).toBeLessThan(said.indexOf(ROLLED));
+  });
+
+  it('a roll beside cited and marked parts changes none of their pills, and is said in the turn\'s language', async () => {
+    view({ language: 'en' });
+    const stream = await ask('Roll the goblin attack', 'en');
+    stream.emit('delta', { text: 'It hits on 15.' }, 1);
+    stream.emit('citation', { passageId: PASSAGE_A, offset: 14 }, 2);
+    stream.emit('delta', { text: '\n\n' }, 3);
+    stream.emit('tier', { tier: 'own', offset: 16 }, 4);
+    stream.emit('delta', { text: '1d20+4 (13) = 17' }, 5);
+    stream.emit('tier', { tier: 'roll', offset: 0 }, 6);
+    stream.emit('done', { silent: false, modelKnowledge: false, references: [reference(1, [PASSAGE_A], { tier: 'system' })] }, 7);
+
+    expect(blocks()).toEqual([
+      ['#text:It hits on 15.', 'SUP:1'],
+      ['PILL:own:Said by you:hidden', 'SEP:Said by you in this conversation, not from the sources. ', '#text:1d20+4 (13) = 17'],
+    ]);
+    expect(screen.getByTestId('rolled').textContent).toBe('The dice were rolled by the app.');
+  });
+
   it('a tier word this interface does not know is ignored: with no reference the answer is silent, as before', async () => {
     view();
     const stream = await ask('Quanto?');
@@ -4032,6 +4072,28 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     expect(screen.getByText('Não encontrei isso nas fontes.')).toBeTruthy();
     expect(screen.queryByTestId('own-draft')).toBeNull();
     expect(screen.queryByTestId('save-card')).toBeNull();
+  });
+
+  it('a stored draft with rolls replays with both lines, and no pill', () => {
+    screenOf({
+      stored: [
+        {
+          ...storedDraft(),
+          events: [
+            { sequence: 1, type: 'delta', data: { text: `${OWN_TEXT}\n- Dano: 1d8+2 (6) = 8` } },
+            { sequence: 2, type: 'tier', data: { tier: 'roll', offset: 0 } },
+            { sequence: 3, type: 'tier', data: { tier: 'own', offset: 0 } },
+            { sequence: 4, type: 'done', data: { stopped: false, silent: false, modelKnowledge: false, kind: 'draft', references: [], proposal: OWN_PROPOSAL } },
+          ] as Stored['events'],
+        },
+      ],
+    });
+
+    expect(screen.getByText('Dano: 1d8+2 (6) = 8')).toBeTruthy();
+    expect(screen.getByTestId('rolled').textContent).toBe('Os dados foram rolados pelo aplicativo.');
+    expect(screen.getByTestId('own-draft').textContent).toBe(OWN_NOTE);
+    expect(document.querySelector('[data-tier]')).toBeNull();
+    expect(screen.getByTestId('save-card')).toBeTruthy();
   });
 
   it('a cited draft that also carries the mark keeps its references and shows the line, in the turn\'s language', async () => {
