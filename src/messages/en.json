@@ -59,7 +59,7 @@
       "items": {
         "rules": {
           "title": "Rules",
-          "text": "See what the sources already say before writing a house rule, and check conflicts and balance."
+          "text": "Dictate a house rule and get a draft to save, already compared with the rules in your sources."
         },
         "stories": {
           "title": "Stories",
@@ -1647,7 +1647,7 @@
       "send": "Send",
       "placeholders": {
         "questions": "Ask, or request new content",
-        "rules": "Ask about the campaign's rules",
+        "rules": "Describe the rule, or ask a question",
         "stories": "Describe the story, or ask a question",
         "character-creation": "Describe the character, or ask a question",
         "monsters": "Describe the monster, or ask a question",
@@ -1703,13 +1703,13 @@
       "title": "What do you want to look up?",
       "text": "Ask about the campaign's rules. Every answer cites the file and the page it came from.",
       "rulesTitle": "What rule do you want to create?",
-      "rulesText": "First see what the sources already say. Every answer cites the file and the page it came from.",
+      "rulesText": "Describe the rule you want to create, or ask what the sources already say. Every answer cites the file and the page it came from.",
       "examples": "Example questions",
       "storiesTitle": "What story do you want to prepare?",
       "storiesText": "Prepare the session step by step, from the problem to the places and events. Every answer cites the file and the page it came from.",
       "steps": "Preparation steps",
       "stepNumber": "Step {number}",
-      "auto": "There is no mode to choose: a question gets an answer, and a request to create gets a draft that can be saved to the campaign.",
+      "auto": "There is no mode to choose: a question gets an answer, and what you ask for or dictate to create becomes a draft, which can be saved as an artifact of the campaign.",
       "charactersTitle": "What character do you want to create?",
       "charactersText": "Create characters, classes, abilities and skills in the system's mechanics. Every answer cites the file and the page it came from.",
       "monstersTitle": "What monster do you want to create?",
@@ -1724,8 +1724,8 @@
         "three": "What does the campaign say about travel?"
       },
       "rules": {
-        "one": "What rules already exist for crafting items?",
-        "two": "How does the system set the difficulty of a check?",
+        "one": "Create a house rule for exhaustion on long journeys.",
+        "two": "What rules already exist for crafting items?",
         "three": "What house rules does this campaign have?"
       },
       "stories": {
@@ -1755,6 +1755,7 @@
     "rename": "Rename",
     "save": {
       "title": "Save as an artifact?",
+      "hint": "Once saved, the artifact can be edited and becomes a source of this campaign: its other conversations start using it.",
       "name": "Name",
       "type": "Record type",
       "noType": "Choose a type",
@@ -2715,20 +2716,20 @@
       },
       "rules": {
         "name": "Create house rules",
-        "summary": "See what exists, write the rule and check conflicts and balance.",
+        "summary": "See what exists, dictate the rule and save the draft with its conflicts checked.",
         "steps": {
           "open": {
             "title": "Open “Rules”, under “Creation”",
-            "text": "This chat type works as “Questions” does, aimed at preparing house rules. Choosing the type opens a new conversation of it.",
+            "text": "This chat type answers questions, as “Questions” does, and writes the house rules you ask for. Choosing the type opens a new conversation of it.",
             "action": "Open a new conversation"
           },
           "compose": {
-            "title": "See what exists first",
-            "text": "Ask what the sources already say about the subject, for example “What rules exist about crafting items?”. Answers cite the page, as in “Questions”."
+            "title": "Ask, or describe the rule",
+            "text": "Ask what the sources already say, for example “What rules already exist for crafting items?”, or describe the rule you want to create. A question gets an answer that cites the page; a rule you describe becomes a draft."
           },
           "checks": {
-            "title": "Write and check",
-            "text": "Save the rule as an artifact of the campaign. On the artifact's page, “Check for conflicts” compares the rule with the rules in scope, and “Check balance” compares it with content of the same level."
+            "title": "Save and check",
+            "text": "Under the draft, the card “Save as an artifact?” compares the rule with the rules in scope and shows the conflicts. Once saved, it is an artifact of the campaign, which you can edit and which the other conversations start using. On the artifact's page, “Check for conflicts” compares again."
           }
         }
       }

@@ -378,3 +378,21 @@ set, so no notice). The fit itself is the worker's: the draft ends with its "Bas
 
 - `MINIMUM_BACKEND_CONTRACT_VERSION` is 1.63.0. The stand-in's stored turns are asked without a party
   (`partySet: false`).
+
+## A request to create gets a draft in every area
+
+From 2026-12-12 `Conversation` posts every request with `kind: "auto"`, in Criação de Regras (`rules`) as in
+Consultas and the other creation assistants; before, `rules` posted a plain question and never got a draft, so a
+house rule dictated there was answered as a question about the sources. Nothing in the component depends on the area
+any more except its texts: the intro (`conversation.intro.rulesTitle|rulesText`, which invites describing a rule or
+asking), the sentence every intro shows (`conversation.intro.auto`), the composer's placeholder and the three
+suggestions (the first one now asks for a rule). A draft in `rules` gets what a draft gets anywhere: its "Rascunho"
+label, the save card and, for the type `rule`, the card's check against the rules in scope with "Marcar como
+substituição", "Editar" and "Salvar assim" (`artifacts-and-checks.md`). The guide "Criar regras da casa" and the
+landing page's "Regras" card say the same.
+
+- **Older backend.** No higher minimum contract: `auto` exists from 1.93.0, and a backend that takes no draft in
+  `rules` records `auto` there as a question (its contract: "In the rules area auto is a question"), so the page
+  works as before until the backend that drafts there is deployed. Deploy order: worker, backend, then this frontend.
+- The stand-in never reads a question's body, so it needed no change.
+

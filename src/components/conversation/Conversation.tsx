@@ -699,8 +699,9 @@ export function NoCampaignConversation({ language, area = 'questions' }: { reado
  *   of the last, with focus on it; a turn not loaded leaves it at the last turn.
  * - Story 5.3 part A, drafts: a draft streams as an answer does (citations, tiers, references, stop, bookmark, dismiss)
  *   and is labelled "Rascunho" above its request. From 2026-12-10 (contract 1.93.0) the GM does not choose between
- *   asking and creating: the switch above the composer is gone, and in every area that takes drafts (all but Criação
- *   de Regras) a request is sent as `auto`. The service tells a question from a request for content; the turn is shown
+ *   asking and creating: the switch above the composer is gone, and in every area a request is sent as `auto`
+ *   (Criação de Regras too, from 2026-12-12: a rule the GM dictates there becomes a draft; a backend older than that
+ *   records `auto` there as a question). The service tells a question from a request for content; the turn is shown
  *   as a question while it is written, and its `done` event says what it became (`kind`), which labels it and offers a
  *   draft for saving. "Tentar de novo" asks again the same way; a turn already known as a draft is asked as one.
  * - Story 5.4 part A, the save confirmation: under a draft that is done and neither stopped nor silent (never while it
@@ -765,8 +766,6 @@ export function Conversation({
   const [use, setUse] = useState<LimitUse | null>(questionUse);
   const limited = use !== null && levelOf(use) === 'reached';
   const resetsAt = use?.resetsAt ?? null;
-  // Whether a draft may be written in this area (every one but Criação de Regras): a request is then asked as `auto`.
-  const drafts = area !== 'rules';
   // Story 3.10: the stored turns of an opened conversation, folded once; those still being written are followed below.
   const [opening] = useState(() => stored.map((turn, index) => shownFromStored(turn, index + 1, savedNames)));
   const [turns, setTurns] = useState<readonly ShownTurn[]>(() => opening.map((shown) => shown.turn));
@@ -1643,8 +1642,8 @@ export function Conversation({
     }
     setDraft('');
     writeDraft(key, '');
-    await ask(question, drafts ? 'auto' : 'question');
-  }, [ask, key, draft, drafts, limited, running]);
+    await ask(question, 'auto');
+  }, [ask, key, draft, limited, running]);
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1724,7 +1723,7 @@ export function Conversation({
               <p className={styles.introTitle}>{t(INTRO[area].title)}</p>
               <p className={styles.introText}>{t(INTRO[area].text)}</p>
               {/* No switch between asking and creating: the intro says what a request gets. */}
-              {drafts ? <p className={styles.introText}>{t('conversation.intro.auto')}</p> : null}
+              <p className={styles.introText}>{t('conversation.intro.auto')}</p>
               {/* The suggestions: each fills the composer and puts the cursor after it; none is sent. */}
               {area === 'stories' ? (
                 <ol className={styles.examples} data-guide="suggestions" aria-label={t('conversation.intro.steps')}>
@@ -1908,7 +1907,7 @@ export function Conversation({
                     <p className={styles.failed}>
                       <span>{t(`conversation.${turn.failure}`)}</span>
                       {REFUSALS.has(turn.failure) ? null : (
-                        <button type="button" className={styles.retry} disabled={running || limited} onClick={() => void ask(turn.question, drafts && turn.kind === 'question' ? 'auto' : turn.kind, turn.key)}>
+                        <button type="button" className={styles.retry} disabled={running || limited} onClick={() => void ask(turn.question, turn.kind === 'question' ? 'auto' : turn.kind, turn.key)}>
                           {t('conversation.retry')}
                         </button>
                       )}
