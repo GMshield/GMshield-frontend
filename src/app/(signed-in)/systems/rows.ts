@@ -1,8 +1,8 @@
 import 'server-only';
 
 import type { ListRow } from '@/components/ItemList';
-import type { ProposalItem } from '@/components/ProposalList';
-import type { Language, Translate } from '@/messages';
+import type { ProposalAdviceItem, ProposalApproveAll, ProposalItem, ProposalTexts } from '@/components/ProposalList';
+import { messagesFor, type Language, type Translate } from '@/messages';
 import { recordTypeName } from '@/record-types';
 import type { Result } from '@/server/accounts';
 import { everyPage } from '@/server/every-page';
@@ -12,6 +12,7 @@ import {
   type CampaignSummary,
   type GameSystem,
   type Proposal,
+  type ProposalAdvice,
   type ProposalKind,
   type RecordSummary,
   type RecordType,
@@ -137,9 +138,87 @@ export async function mergeTargets(
 }
 
 /**
+ * The model's suggestion as a row shows it (contract 1.96.0). A backend older than that sends none, which reads as no
+ * suggestion; so does a state this interface does not know. A ready one that cannot be applied (a rename without a
+ * name, a merge without a target) reads as failed, since its button would post nothing the backend takes.
+ */
+function adviceItem(proposal: Proposal, t: Translate, targets: MergeTargets): ProposalAdviceItem | null {
+  const advice: Partial<ProposalAdvice> | null | undefined = proposal.advice;
+  if (advice === null || advice === undefined) {
+    return null;
+  }
+  if (advice.state === 'pending' || advice.state === 'failed') {
+    return { state: advice.state };
+  }
+  if (advice.state !== 'ready') {
+    return null;
+  }
+  const reason = typeof advice.reason === 'string' && advice.reason.trim() !== '' ? advice.reason : null;
+  if (advice.action === 'rename' && typeof advice.name === 'string' && advice.name.trim() !== '') {
+    const name = advice.name.trim();
+    return { state: 'ready', text: t('systems.proposals.adviceRename', { name }), reason, decision: 'rename', name, target: null };
+  }
+  if (advice.action === 'merge' && typeof advice.targetId === 'string') {
+    const id = advice.targetId;
+    const target = advice.targetName ?? targets[proposal.kind].find((one) => one.id === id)?.label;
+    return target === undefined
+      ? { state: 'failed' }
+      : { state: 'ready', text: t('systems.proposals.adviceMerge', { target }), reason, decision: 'merge', name: null, target: id };
+  }
+  if (advice.action === 'reject') {
+    return { state: 'ready', text: t('systems.proposals.adviceReject'), reason, decision: 'reject', name: null, target: null };
+  }
+  return { state: 'failed' };
+}
+
+/** The words of {@link import('@/components/ProposalList').ProposalList}, the same on a system's tab and a material's page. */
+export function proposalListTexts(language: Language): ProposalTexts {
+  const texts = messagesFor(language).systems.proposals;
+  return {
+    examples: texts.examples,
+    definition: texts.definition,
+    approve: texts.approve,
+    rename: texts.rename,
+    renameLabel: texts.renameLabel,
+    approveAs: texts.approveAs,
+    merge: texts.merge,
+    mergeLabel: texts.mergeLabel,
+    mergeInto: texts.mergeInto,
+    noTargets: texts.noTerms,
+    noMatch: texts.noMatch,
+    reject: texts.reject,
+    cancel: texts.cancel,
+    stale: texts.stale,
+    viewCurrent: texts.viewCurrent,
+    actions: texts.actions,
+    adviceLabel: texts.adviceLabel,
+    advicePending: texts.advicePending,
+    adviceFailed: texts.adviceFailed,
+    adviceApply: texts.adviceApply,
+  };
+}
+
+/** How many proposals one "Aprovar todas" reaches: the backend approves at most this many a call, oldest first. */
+export const APPROVE_ALL_MOST = 200;
+
+/**
+ * The words of "Aprovar todas" for `total` pending proposals: its confirmation names how many will be approved (the
+ * oldest {@link APPROVE_ALL_MOST} of them when there are more) and what happens to a name already in use.
+ */
+export function approveAllTexts(t: Translate, total: number): ProposalApproveAll['texts'] {
+  const consequence =
+    total > APPROVE_ALL_MOST
+      ? t('systems.proposals.approveAllMost', { count: APPROVE_ALL_MOST, total })
+      : total === 1
+        ? t('systems.proposals.approveAllOne')
+        : t('systems.proposals.approveAllOther', { count: total });
+  return { button: t('systems.proposals.approveAll'), title: t('systems.proposals.approveAllTitle'), consequence };
+}
+
+/**
  * A pending proposal's row (Story 4.4): its name, its kind in words, where it comes from (its material, or "material
  * removido"; with `system`, the system it was proposed to, for a material in several), its definition and its examples
- * with their pages, and what it may be merged into.
+ * with their pages, what it may be merged into, and the model's suggestion when it has one.
  */
 export function proposalItem(proposal: Proposal, t: Translate, targets: MergeTargets, system: string | null = null): ProposalItem {
   const material = proposal.materialName ?? t('systems.proposals.materialRemoved');
@@ -153,6 +232,7 @@ export function proposalItem(proposal: Proposal, t: Translate, targets: MergeTar
     definition: proposal.definition,
     examples: proposal.examples.map((example) => t('systems.proposals.example', { quote: example.quote, page: example.page })),
     targets: targets[proposal.kind],
+    advice: adviceItem(proposal, t, targets),
   };
 }
 

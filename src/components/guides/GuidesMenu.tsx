@@ -15,7 +15,8 @@ import { GUIDES, GUIDES_OPEN, guideName, guideSummary } from './guides';
 /**
  * The guides menu in the bar (modernization pass, 2026-12-10): a question-mark button, where help is expected, that
  * lists the interactive guides. A press on one starts it (or goes on from the step it was left at) and closes the
- * menu; a finished guide is marked and can be taken again. It follows the bell's and the account menu's pattern: Esc
+ * menu; a finished guide is marked and can be taken again. A guide about one part of a page (`contextual`) is not
+ * listed: its own help button starts it there. It follows the bell's and the account menu's pattern: Esc
  * closes it and gives focus back to the button, and so does a press outside.
  */
 export function GuidesMenu({ language }: { readonly language: Language }) {
@@ -58,7 +59,7 @@ export function GuidesMenu({ language }: { readonly language: Language }) {
         </h2>
         <p className={styles.panelLead}>{t('guides.lead')}</p>
         <ul className={styles.list}>
-          {GUIDES.map((guide) => {
+          {GUIDES.filter((guide) => guide.contextual !== true).map((guide) => {
             const active = place?.id === guide.id;
             const finished = done.includes(guide.id);
             let state: 'active' | 'done' | 'new' = 'new';

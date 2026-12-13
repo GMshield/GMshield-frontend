@@ -59,7 +59,7 @@
       "items": {
         "rules": {
           "title": "Rules",
-          "text": "See what the sources already say before writing a house rule, and check conflicts and balance."
+          "text": "Dictate a house rule and get a draft to save, already compared with the rules in your sources."
         },
         "stories": {
           "title": "Stories",
@@ -324,16 +324,35 @@
       "renameLabel": "New name for «{name}»",
       "approveAs": "Approve as",
       "merge": "Merge",
-      "mergeLabel": "Merge «{name}» into",
+      "mergeLabel": "Merge «{name}» into (type to search)",
       "mergeInto": "Merge",
       "noTerms": "This system has no terms to merge into yet. Approve a term first.",
+      "noMatch": "Nothing found.",
       "reject": "Reject",
       "cancel": "Cancel",
       "stale": "This item changed in another tab.",
       "viewCurrent": "See the current version",
       "actions": "Decide on «{name}»",
       "heading": "Ontology proposals",
-      "aliases": "Also called: {aliases}"
+      "aliases": "Also called: {aliases}",
+      "adviceLabel": "Suggestion for «{name}»",
+      "advicePending": "Looking for a suggestion…",
+      "adviceFailed": "No way out could be suggested for this proposal. Decide with the buttons below.",
+      "adviceRename": "Suggestion: rename to «{name}»",
+      "adviceMerge": "Suggestion: merge into «{target}»",
+      "adviceReject": "Suggestion: reject",
+      "adviceApply": "Apply suggestion",
+      "help": "How does this work?",
+      "introSystem": "Record types (such as “Feat”) and terms (such as “HP”) that GMshield found in the files and this system does not have yet. Approve the ones that suit your table; nothing stops working if you leave it for later.",
+      "introMaterial": "Record types (such as “Feat”) and terms (such as “HP”) that GMshield found in this file and the system does not have yet. Approve the ones that suit your table; nothing stops working if you leave it for later.",
+      "noticeOne": "This file proposed 1 new record type or term for the system. You decide whenever you like.",
+      "noticeOther": "This file proposed {count} new record types and terms for the system. You decide whenever you like.",
+      "noticeLink": "See the proposals",
+      "approveAll": "Approve all",
+      "approveAllTitle": "Approve all proposals?",
+      "approveAllOne": "The pending proposal will be approved under its proposed name. If the name is already in use, it stays in the list with a suggestion of how to resolve it.",
+      "approveAllOther": "The {count} pending proposals will be approved under their proposed names. Those whose name is already in use stay in the list, each with a suggestion of how to resolve it.",
+      "approveAllMost": "The {count} oldest of the {total} pending proposals will be approved under their proposed names. Those whose name is already in use stay in the list, each with a suggestion of how to resolve it. Use “Approve all” again for the rest."
     }
   },
   "campaigns": {
@@ -1419,7 +1438,7 @@
       "noPages": "The previous version stays in use while the new one is not accepted."
     },
     "notice": {
-      "needsReview": "{name} needs review.",
+      "needsReview": "{name} was read and needs review: check the report and accept it to use it in answers.",
       "review": "Review",
       "failed": "{name} failed.",
       "open": "Open"
@@ -1628,7 +1647,7 @@
       "send": "Send",
       "placeholders": {
         "questions": "Ask, or request new content",
-        "rules": "Ask about the campaign's rules",
+        "rules": "Describe the rule, or ask a question",
         "stories": "Describe the story, or ask a question",
         "character-creation": "Describe the character, or ask a question",
         "monsters": "Describe the monster, or ask a question",
@@ -1684,13 +1703,13 @@
       "title": "What do you want to look up?",
       "text": "Ask about the campaign's rules. Every answer cites the file and the page it came from.",
       "rulesTitle": "What rule do you want to create?",
-      "rulesText": "First see what the sources already say. Every answer cites the file and the page it came from.",
+      "rulesText": "Describe the rule you want to create, or ask what the sources already say. Every answer cites the file and the page it came from.",
       "examples": "Example questions",
       "storiesTitle": "What story do you want to prepare?",
       "storiesText": "Prepare the session step by step, from the problem to the places and events. Every answer cites the file and the page it came from.",
       "steps": "Preparation steps",
       "stepNumber": "Step {number}",
-      "auto": "There is no mode to choose: a question gets an answer, and a request to create gets a draft that can be saved to the campaign.",
+      "auto": "There is no mode to choose: a question gets an answer, and what you ask for or dictate to create becomes a draft, which can be saved as an artifact of the campaign.",
       "charactersTitle": "What character do you want to create?",
       "charactersText": "Create characters, classes, abilities and skills in the system's mechanics. Every answer cites the file and the page it came from.",
       "monstersTitle": "What monster do you want to create?",
@@ -1705,8 +1724,8 @@
         "three": "What does the campaign say about travel?"
       },
       "rules": {
-        "one": "What rules already exist for crafting items?",
-        "two": "How does the system set the difficulty of a check?",
+        "one": "Create a house rule for exhaustion on long journeys.",
+        "two": "What rules already exist for crafting items?",
         "three": "What house rules does this campaign have?"
       },
       "stories": {
@@ -1736,6 +1755,7 @@
     "rename": "Rename",
     "save": {
       "title": "Save as an artifact?",
+      "hint": "Once saved, the artifact can be edited and becomes a source of this campaign: its other conversations start using it.",
       "name": "Name",
       "type": "Record type",
       "noType": "Choose a type",
@@ -1789,7 +1809,17 @@
       "typeApproved": "Record type «{name}» approved.",
       "termApproved": "Term «{name}» approved.",
       "merged": "«{name}» merged.",
-      "rejected": "«{name}» rejected. This material will not propose it again."
+      "rejected": "«{name}» rejected. This material will not propose it again.",
+      "nameTakenApprove": "The system already has a record type, a term or a core type with this name. Use “Rename” to approve it under another name, or “Reject” if what exists is the same thing.",
+      "nameTakenRename": "The system already has a record type, a term or a core type with this name. Choose another name.",
+      "nameTakenMerge": "It could not be merged: this proposal's name is already in use in the system (by a record type, a term or a core type), so it cannot become one more name of another term. Use “Rename” to approve it under another name, or “Reject” if what exists is the same thing.",
+      "allApprovedNone": "No proposal approved.",
+      "allApprovedOne": "1 approved.",
+      "allApprovedOther": "{count} approved.",
+      "allConflictsOne": "1 needs your decision: a suggestion appears on it.",
+      "allConflictsOther": "{count} need your decision: a suggestion appears on each.",
+      "allRemainingOne": "1 more was left for next time: use “Approve all” again.",
+      "allRemainingOther": "{count} more were left for next time: use “Approve all” again."
     },
     "artifactSaved": "Artifact saved.",
     "artifactUpdated": "Artifact updated.",
@@ -2373,6 +2403,7 @@
     "waiting": "The guide goes on by itself when you are done.",
     "missing": "This step's item is not on the screen now; the text above says where it is.",
     "stopped": "Guide ended. It continues under “Guides”, in the bar, whenever you want.",
+    "stoppedHere": "Guide ended. “How does this work?” opens it again whenever you want.",
     "finishedStep": "Guide “{guide}” finished. Go on with the getting-started guide whenever you want.",
     "continueFirstRun": "Go on with the getting-started guide",
     "finished": "Guide “{guide}” finished.",
@@ -2449,7 +2480,7 @@
           },
           "review": {
             "title": "Review and accept",
-            "text": "Open a material that “needs review” to see its quality report: pages read, warnings and the outline found. “Accept” puts the material into the answers; only accepted materials are cited."
+            "text": "Open a material that “needs review” to see its quality report: pages read, warnings and the outline found. “Accept” puts the material into the answers; only accepted materials are cited. If the file brings record types or terms the system does not have yet, they appear on the same page, under “Ontology proposals”, with the “How does this work?” button."
           }
         }
       },
@@ -2588,12 +2619,46 @@
           },
           "ontology": {
             "title": "The “Ontology” tab",
-            "text": "When it reads a book, GMshield proposes the new record types and terms it found.",
+            "text": "The ontology is the system's vocabulary: its record types (such as “Spell” or “Feat”) and its terms (such as “HP”). When it reads a file, GMshield proposes here the ones it found that the system does not have yet.",
             "action": "Open Ontology"
           },
           "proposals": {
             "title": "Decide the proposals",
-            "text": "Each proposal shows the passages behind it. “Approve” creates the type or term, “Rename” approves it under another name, “Merge” joins it to one that exists and “Reject” discards it."
+            "text": "Each proposal waits for your decision: approve, rename, merge or reject, one by one or with “Approve all”. Nothing stops working while they wait. “How does this work?”, above the list, explains each choice step by step."
+          }
+        }
+      },
+      "ontology": {
+        "name": "Ontology proposals",
+        "summary": "What the record types and terms a file proposes are, and what each decision does.",
+        "steps": {
+          "what": {
+            "title": "What these proposals are",
+            "text": "While it reads a file, GMshield notes names the book treats as a category of things (a record type, such as “Feat” or “Background”) or as vocabulary of its own (a term, such as “HP”). That vocabulary is the system's ontology. Since only you know your table, it asks before adopting each name."
+          },
+          "row": {
+            "title": "How to read a proposal",
+            "text": "Each row has the proposed name, whether it is a record type or a term, the file it came from and the passages of the book behind it, with their page. A term also has its definition, quoted from the book."
+          },
+          "why": {
+            "title": "What approving is for",
+            "text": "An approved type joins the system's “Records” tab: the next time its files are read (a new file, or “Reprocess” on one already read), GMshield sets apart the records of that type, which then show in search and in answers. An approved term joins “Approved terms” and is recognised in your questions from then on, by its other names too."
+          },
+          "actions": {
+            "title": "The four decisions",
+            "text": "“Approve” adopts the type or term under the proposed name. “Rename” approves it under the name you write. “Merge” says it is the same as one the system already has (type in the field to find which): a term becomes another name of that one, and a type is not created again. “Reject” discards the proposal, and this file does not make it again."
+          },
+          "conflict": {
+            "title": "When the name is already in use",
+            "text": "If the system already has a record type, a term or a core type with the proposed name, “Approve” is refused and the reason shows in the row itself. The ways out: “Rename”, to approve it under another name; “Reject”, if what exists is the same thing; and, for a record type proposal, “Merge” into the type that exists. A term whose name is in use cannot be merged."
+          },
+          "all": {
+            "title": "“Approve all” and the suggestions",
+            "text": "“Approve all” asks for a confirmation and approves the pending proposals at once, each under its proposed name. Those whose name is already in use in the system stay in the list, and GMshield looks for a suggestion for each: rename, merge or reject, with the reason. “Apply suggestion” does what was suggested; the four buttons still work."
+          },
+          "later": {
+            "title": "It can wait",
+            "text": "The proposals wait with no deadline. Meanwhile the files are still read, searched and cited as usual; only the types and terms not approved yet are left out. They are always on the system's “Ontology” tab and on the file's page, and “How does this work?” opens this explanation again."
           }
         }
       },
@@ -2651,20 +2716,20 @@
       },
       "rules": {
         "name": "Create house rules",
-        "summary": "See what exists, write the rule and check conflicts and balance.",
+        "summary": "See what exists, dictate the rule and save the draft with its conflicts checked.",
         "steps": {
           "open": {
             "title": "Open “Rules”, under “Creation”",
-            "text": "This chat type works as “Questions” does, aimed at preparing house rules. Choosing the type opens a new conversation of it.",
+            "text": "This chat type answers questions, as “Questions” does, and writes the house rules you ask for. Choosing the type opens a new conversation of it.",
             "action": "Open a new conversation"
           },
           "compose": {
-            "title": "See what exists first",
-            "text": "Ask what the sources already say about the subject, for example “What rules exist about crafting items?”. Answers cite the page, as in “Questions”."
+            "title": "Ask, or describe the rule",
+            "text": "Ask what the sources already say, for example “What rules already exist for crafting items?”, or describe the rule you want to create. A question gets an answer that cites the page; a rule you describe becomes a draft."
           },
           "checks": {
-            "title": "Write and check",
-            "text": "Save the rule as an artifact of the campaign. On the artifact's page, “Check for conflicts” compares the rule with the rules in scope, and “Check balance” compares it with content of the same level."
+            "title": "Save and check",
+            "text": "Under the draft, the card “Save as an artifact?” compares the rule with the rules in scope and shows the conflicts. Once saved, it is an artifact of the campaign, which you can edit and which the other conversations start using. On the artifact's page, “Check for conflicts” compares again."
           }
         }
       }

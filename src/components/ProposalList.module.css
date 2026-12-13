@@ -128,8 +128,7 @@
   line-height: var(--font-label-line-height);
 }
 
-.input,
-.select {
+.input {
   width: 100%;
   min-height: var(--space-touch-target);
   padding: 0 var(--space-4);
@@ -141,8 +140,7 @@
   transition: border-color var(--motion-fade) ease-out;
 }
 
-.input:hover,
-.select:hover {
+.input:hover {
   border-color: var(--color-text);
 }
 
@@ -165,6 +163,63 @@
   margin: 0;
   color: var(--color-danger);
   font-weight: var(--font-label-weight);
+}
+
+/* Above the list: the heading with "Como funciona?" beside it, then a line or two on what the proposals are. */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+}
+
+.intro {
+  max-width: 110ch;
+  margin: 0;
+  color: var(--color-text-muted);
+  line-height: var(--font-body-line-height);
+}
+
+/* "Aprovar todas", above the rows, with its refusal under it. */
+.all {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+/* The model's suggestion for a name already in use: marked along its side, its reason under it, then its one button. */
+.advice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 70ch;
+  padding: var(--space-2) var(--space-4);
+  border-left: 4px solid var(--color-indicator);
+}
+
+.suggestion {
+  margin: 0;
+  font-weight: var(--font-label-weight);
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.apply {
+  display: flex;
 }
 
 /* Another tab decided it first: said beside a way to read the page again. */

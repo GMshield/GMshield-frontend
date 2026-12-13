@@ -59,7 +59,7 @@
       "items": {
         "rules": {
           "title": "Regras",
-          "text": "Veja o que as fontes já dizem antes de escrever uma regra da casa, e verifique conflitos e equilíbrio."
+          "text": "Dite uma regra da casa e receba um rascunho para salvar, já comparado com as regras das suas fontes."
         },
         "stories": {
           "title": "Histórias",
@@ -324,16 +324,35 @@
       "renameLabel": "Novo nome para «{name}»",
       "approveAs": "Aprovar como",
       "merge": "Mesclar",
-      "mergeLabel": "Mesclar «{name}» em",
+      "mergeLabel": "Mesclar «{name}» em (digite para buscar)",
       "mergeInto": "Mesclar",
       "noTerms": "Este sistema ainda não tem termos para mesclar. Aprove um termo primeiro.",
+      "noMatch": "Nada encontrado.",
       "reject": "Rejeitar",
       "cancel": "Cancelar",
       "stale": "Este item mudou em outra aba.",
       "viewCurrent": "Ver a versão atual",
       "actions": "Decidir sobre «{name}»",
       "heading": "Propostas de ontologia",
-      "aliases": "Também chamado: {aliases}"
+      "aliases": "Também chamado: {aliases}",
+      "adviceLabel": "Sugestão para «{name}»",
+      "advicePending": "Buscando uma sugestão…",
+      "adviceFailed": "Não foi possível sugerir uma saída para esta proposta. Decida pelos botões abaixo.",
+      "adviceRename": "Sugestão: renomear para «{name}»",
+      "adviceMerge": "Sugestão: mesclar em «{target}»",
+      "adviceReject": "Sugestão: rejeitar",
+      "adviceApply": "Aplicar sugestão",
+      "help": "Como funciona?",
+      "introSystem": "Tipos de registro (como «Talento») e termos (como «PV») que o GMshield encontrou nos arquivos e este sistema ainda não tem. Aprove os que servem à sua mesa; nada deixa de funcionar se ficar para depois.",
+      "introMaterial": "Tipos de registro (como «Talento») e termos (como «PV») que o GMshield encontrou neste arquivo e o sistema ainda não tem. Aprove os que servem à sua mesa; nada deixa de funcionar se ficar para depois.",
+      "noticeOne": "Este arquivo propôs 1 tipo de registro ou termo novo para o sistema. Você decide quando quiser.",
+      "noticeOther": "Este arquivo propôs {count} tipos de registro e termos novos para o sistema. Você decide quando quiser.",
+      "noticeLink": "Ver as propostas",
+      "approveAll": "Aprovar todas",
+      "approveAllTitle": "Aprovar todas as propostas?",
+      "approveAllOne": "A proposta pendente será aprovada com o nome proposto. Se o nome já estiver em uso, ela continua na lista, com uma sugestão de como resolver.",
+      "approveAllOther": "As {count} propostas pendentes serão aprovadas com o nome proposto. As que tiverem um nome já em uso continuam na lista, cada uma com uma sugestão de como resolver.",
+      "approveAllMost": "As {count} propostas mais antigas, das {total} pendentes, serão aprovadas com o nome proposto. As que tiverem um nome já em uso continuam na lista, cada uma com uma sugestão de como resolver. Use «Aprovar todas» de novo para as demais."
     }
   },
   "campaigns": {
@@ -1419,7 +1438,7 @@
       "noPages": "A versão anterior continua em uso enquanto a nova não for aceita."
     },
     "notice": {
-      "needsReview": "{name} precisa de revisão.",
+      "needsReview": "{name} foi lido e precisa de revisão: confira o relatório e aceite para usá-lo nas respostas.",
       "review": "Revisar",
       "failed": "{name} falhou.",
       "open": "Abrir"
@@ -1628,7 +1647,7 @@
       "send": "Enviar",
       "placeholders": {
         "questions": "Pergunte, ou peça um conteúdo novo",
-        "rules": "Pergunte sobre as regras da campanha",
+        "rules": "Descreva a regra, ou faça uma pergunta",
         "stories": "Descreva a história, ou faça uma pergunta",
         "character-creation": "Descreva o personagem, ou faça uma pergunta",
         "monsters": "Descreva o monstro, ou faça uma pergunta",
@@ -1684,13 +1703,13 @@
       "title": "O que você quer consultar?",
       "text": "Pergunte sobre as regras da campanha. Cada resposta cita o arquivo e a página de onde veio.",
       "rulesTitle": "Que regra você quer criar?",
-      "rulesText": "Veja primeiro o que as fontes já dizem. Cada resposta cita o arquivo e a página de onde veio.",
+      "rulesText": "Descreva a regra que quer criar, ou pergunte o que as fontes já dizem. Cada resposta cita o arquivo e a página de onde veio.",
       "examples": "Exemplos de perguntas",
       "storiesTitle": "Que história você quer preparar?",
       "storiesText": "Prepare a sessão passo a passo, do problema aos lugares e eventos. Cada resposta cita o arquivo e a página de onde veio.",
       "steps": "Passos da preparação",
       "stepNumber": "Passo {number}",
-      "auto": "Não há modo a escolher: uma pergunta recebe uma resposta, e um pedido de criação recebe um rascunho que pode ser salvo na campanha.",
+      "auto": "Não há modo a escolher: uma pergunta recebe uma resposta, e o que você pedir ou ditar para criar vira um rascunho, que pode ser salvo como artefato da campanha.",
       "charactersTitle": "Que personagem você quer criar?",
       "charactersText": "Crie personagens, classes, habilidades e perícias nas mecânicas do sistema. Cada resposta cita o arquivo e a página de onde veio.",
       "monstersTitle": "Que monstro você quer criar?",
@@ -1705,8 +1724,8 @@
         "three": "O que a campanha diz sobre viagens?"
       },
       "rules": {
-        "one": "Que regras já existem sobre fabricar itens?",
-        "two": "Como o sistema define a dificuldade de um teste?",
+        "one": "Crie uma regra da casa para o cansaço em viagens longas.",
+        "two": "Que regras já existem sobre fabricar itens?",
         "three": "Quais regras da casa esta campanha tem?"
       },
       "stories": {
@@ -1736,6 +1755,7 @@
     "rename": "Renomear",
     "save": {
       "title": "Salvar como artefato?",
+      "hint": "Depois de salvo, o artefato pode ser editado e vira fonte desta campanha: as outras conversas passam a usá-lo.",
       "name": "Nome",
       "type": "Tipo de registro",
       "noType": "Escolha um tipo",
@@ -1789,7 +1809,17 @@
       "typeApproved": "Tipo de registro «{name}» aprovado.",
       "termApproved": "Termo «{name}» aprovado.",
       "merged": "«{name}» mesclado.",
-      "rejected": "«{name}» rejeitado. Ele não volta a ser proposto por este material."
+      "rejected": "«{name}» rejeitado. Ele não volta a ser proposto por este material.",
+      "nameTakenApprove": "O sistema já tem um tipo de registro, um termo ou um tipo básico com este nome. Use «Renomear» para aprovar com outro nome, ou «Rejeitar» se o que já existe é a mesma coisa.",
+      "nameTakenRename": "O sistema já tem um tipo de registro, um termo ou um tipo básico com este nome. Escolha outro nome.",
+      "nameTakenMerge": "Não foi possível mesclar: o nome desta proposta já está em uso no sistema (por um tipo de registro, um termo ou um tipo básico), então não pode virar mais um nome de outro termo. Use «Renomear» para aprovar com outro nome, ou «Rejeitar» se o que já existe é a mesma coisa.",
+      "allApprovedNone": "Nenhuma proposta aprovada.",
+      "allApprovedOne": "1 aprovada.",
+      "allApprovedOther": "{count} aprovadas.",
+      "allConflictsOne": "1 precisa da sua decisão: uma sugestão aparece nela.",
+      "allConflictsOther": "{count} precisam da sua decisão: uma sugestão aparece em cada uma.",
+      "allRemainingOne": "Outra ficou para a próxima vez: use «Aprovar todas» de novo.",
+      "allRemainingOther": "Outras {count} ficaram para a próxima vez: use «Aprovar todas» de novo."
     },
     "artifactSaved": "Artefato salvo.",
     "artifactUpdated": "Artefato atualizado.",
@@ -2373,6 +2403,7 @@
     "waiting": "O guia continua sozinho quando você terminar.",
     "missing": "O item deste passo não está na tela agora; o texto acima diz onde ele fica.",
     "stopped": "Guia encerrado. Ele continua em «Guias», na barra, quando você quiser.",
+    "stoppedHere": "Guia encerrado. «Como funciona?» o abre de novo quando você quiser.",
     "finishedStep": "Guia «{guide}» concluído. Continue o guia de início quando quiser.",
     "continueFirstRun": "Continuar o guia de início",
     "finished": "Guia «{guide}» concluído.",
@@ -2449,7 +2480,7 @@
           },
           "review": {
             "title": "Revise e aceite",
-            "text": "Abra um material que «precisa de revisão» para ver o relatório de qualidade: páginas lidas, avisos e o sumário encontrado. «Aceitar» coloca o material nas respostas; só materiais aceitos são citados."
+            "text": "Abra um material que «precisa de revisão» para ver o relatório de qualidade: páginas lidas, avisos e o sumário encontrado. «Aceitar» coloca o material nas respostas; só materiais aceitos são citados. Se o arquivo trouxer tipos de registro ou termos que o sistema ainda não tem, eles aparecem na mesma página, em «Propostas de ontologia», com o botão «Como funciona?»."
           }
         }
       },
@@ -2588,12 +2619,46 @@
           },
           "ontology": {
             "title": "A aba «Ontologia»",
-            "text": "Ao ler um livro, o GMshield propõe tipos de registro e termos novos que encontrou.",
+            "text": "A ontologia é o vocabulário do sistema: os tipos de registro (como «Magia» ou «Talento») e os termos (como «PV»). Ao ler um arquivo, o GMshield propõe aqui os que encontrou e o sistema ainda não tem.",
             "action": "Abrir Ontologia"
           },
           "proposals": {
             "title": "Decida as propostas",
-            "text": "Cada proposta mostra os trechos que a motivaram. «Aprovar» cria o tipo ou o termo, «Renomear» o aprova com outro nome, «Mesclar» o junta a um que já existe e «Rejeitar» o descarta."
+            "text": "Cada proposta espera a sua decisão: aprovar, renomear, mesclar ou rejeitar, uma a uma ou com «Aprovar todas». Nada deixa de funcionar enquanto elas esperam. «Como funciona?», acima da lista, explica cada escolha passo a passo."
+          }
+        }
+      },
+      "ontology": {
+        "name": "Propostas de ontologia",
+        "summary": "O que são os tipos de registro e os termos que um arquivo propõe, e o que cada decisão faz.",
+        "steps": {
+          "what": {
+            "title": "O que são estas propostas",
+            "text": "Enquanto lê um arquivo, o GMshield anota nomes que o livro trata como uma categoria de coisas (um tipo de registro, como «Talento» ou «Antecedente») ou como vocabulário próprio (um termo, como «PV»). Esse vocabulário é a ontologia do sistema. Como só você conhece a sua mesa, ele pergunta antes de adotar cada nome."
+          },
+          "row": {
+            "title": "Como ler uma proposta",
+            "text": "Cada linha traz o nome proposto, se é um tipo de registro ou um termo, o arquivo de onde veio e os trechos do livro que a motivaram, com a página. Um termo traz também a definição citada do livro."
+          },
+          "why": {
+            "title": "Para que serve aprovar",
+            "text": "Um tipo aprovado entra na aba «Registros» do sistema: nas leituras seguintes dos arquivos dele (um arquivo novo, ou «Reprocessar» num já lido), o GMshield separa os registros desse tipo, que passam a aparecer na busca e nas respostas. Um termo aprovado entra em «Termos aprovados» e passa a ser reconhecido nas suas perguntas, também pelos outros nomes dele."
+          },
+          "actions": {
+            "title": "As quatro decisões",
+            "text": "«Aprovar» adota o tipo ou o termo com o nome proposto. «Renomear» aprova com o nome que você escrever. «Mesclar» diz que ele é o mesmo que um que o sistema já tem (digite no campo para achar qual): um termo vira outro nome daquele, e um tipo não é criado de novo. «Rejeitar» descarta a proposta, e este arquivo não volta a fazê-la."
+          },
+          "conflict": {
+            "title": "Quando o nome já está em uso",
+            "text": "Se o sistema já tem um tipo de registro, um termo ou um tipo básico com o nome proposto, «Aprovar» é recusado e o motivo aparece na própria linha. As saídas: «Renomear», para aprovar com outro nome; «Rejeitar», se o que já existe é a mesma coisa; e, numa proposta de tipo de registro, «Mesclar» no tipo que já existe. Um termo com o nome em uso não pode ser mesclado."
+          },
+          "all": {
+            "title": "«Aprovar todas» e as sugestões",
+            "text": "«Aprovar todas» pede uma confirmação e aprova de uma vez as propostas pendentes, cada uma com o nome proposto. As que têm um nome já em uso no sistema continuam na lista, e o GMshield busca uma sugestão para cada uma: renomear, mesclar ou rejeitar, com o motivo. «Aplicar sugestão» faz o que foi sugerido; os quatro botões continuam valendo."
+          },
+          "later": {
+            "title": "Pode ficar para depois",
+            "text": "As propostas esperam sem prazo. Enquanto isso, os arquivos continuam sendo lidos, buscados e citados normalmente; só os tipos e os termos ainda não aprovados ficam de fora. Elas estão sempre na aba «Ontologia» do sistema e na página do arquivo, e «Como funciona?» abre esta explicação de novo."
           }
         }
       },
@@ -2651,20 +2716,20 @@
       },
       "rules": {
         "name": "Criar regras da casa",
-        "summary": "Consulte o que já existe, escreva a regra e verifique conflitos e equilíbrio.",
+        "summary": "Consulte o que já existe, dite a regra e salve o rascunho com os conflitos verificados.",
         "steps": {
           "open": {
             "title": "Abra «Regras», em «Criação»",
-            "text": "Este tipo de conversa funciona como «Consultas», voltado a preparar regras da casa. Escolher o tipo abre uma conversa nova dele.",
+            "text": "Este tipo de conversa responde perguntas, como «Consultas», e escreve as regras da casa que você pedir. Escolher o tipo abre uma conversa nova dele.",
             "action": "Abrir uma nova conversa"
           },
           "compose": {
-            "title": "Veja primeiro o que existe",
-            "text": "Pergunte o que as fontes já dizem sobre o assunto, por exemplo «Que regras já existem sobre fabricar itens?». As respostas citam a página, como em «Consultas»."
+            "title": "Pergunte, ou descreva a regra",
+            "text": "Pergunte o que as fontes já dizem, por exemplo «Que regras já existem sobre fabricar itens?», ou descreva a regra que quer criar. Uma pergunta recebe uma resposta com a página citada; uma regra descrita vira um rascunho."
           },
           "checks": {
-            "title": "Escreva e verifique",
-            "text": "Salve a regra como artefato da campanha. Na página do artefato, «Verificar conflitos» compara a regra com as regras em escopo, e «Verificar equilíbrio» a compara com conteúdo do mesmo nível."
+            "title": "Salve e verifique",
+            "text": "Sob o rascunho, o cartão «Salvar como artefato?» compara a regra com as regras em escopo e mostra os conflitos. Salva, ela vira um artefato da campanha, que você pode editar e que as outras conversas passam a usar. Na página do artefato, «Verificar conflitos» compara de novo."
           }
         }
       }

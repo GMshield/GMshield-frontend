@@ -23,7 +23,7 @@ vi.mock('@/app/(signed-in)/systems/actions', () => ({
   deleteSystemAction: (...args: unknown[]) => deleteSystemAction(...args),
 }));
 // Story 4.4: a proposal's decisions post to their own action, which these tests never call.
-vi.mock('@/app/(signed-in)/proposal-actions', () => ({ decideProposalAction: vi.fn() }));
+vi.mock('@/app/(signed-in)/proposal-actions', () => ({ approveAllProposalsAction: vi.fn(), decideProposalAction: vi.fn() }));
 
 const { default: SystemPage } = await import('@/app/(signed-in)/systems/[id]/page');
 const { recordTypeRow } = await import('@/app/(signed-in)/systems/rows');
@@ -50,7 +50,10 @@ const RECORD_TYPES = CORE.map((core, index) => ({
   version: 0,
 }));
 
-/** Story 4.4: the system's pending proposals (a type and a term), and its one approved term. */
+/**
+ * Story 4.4: the system's pending proposals (a type and a term), and its one approved term. The type is as a backend
+ * older than contract 1.96.0 sends it (no `advice`); the term carries a ready advice.
+ */
 const PROPOSALS = [
   {
     id: '0190a0b0-0000-7000-8000-000000000800',
@@ -75,6 +78,7 @@ const PROPOSALS = [
     examples: [{ page: 12, quote: 'Pontos de Vida (PV)' }],
     state: 'pending',
     version: 0,
+    advice: { state: 'ready', action: 'rename', name: 'PV atuais', targetId: null, targetName: null, reason: 'O nome «PV» já está em uso.' },
   },
 ];
 const TERMS = [
@@ -230,6 +234,16 @@ describe('a system page\'s tabs (Story 3.1)', () => {
     for (const pill of ['Aprovar', 'Renomear', 'Mesclar', 'Rejeitar']) {
       expect(within(screen.getByRole('group', { name: 'Decidir sobre «PV»' })).getByRole('button', { name: pill })).toBeTruthy();
     }
+    // Clarity pass (2026-12-12): what the proposals are, in a line, and "Como funciona?" beside their heading.
+    const pending = screen.getByRole('heading', { level: 2, name: 'Propostas pendentes' });
+    expect(screen.getByRole('button', { name: 'Como funciona?' }).getAttribute('aria-describedby')).toBe(pending.id);
+    expect(screen.getByText(/que o GMshield encontrou nos arquivos e este sistema ainda não tem\./)).toBeTruthy();
+    // Approve all (2026-12-12): the pill above the rows, and the suggestion of the one proposal that has one.
+    expect(screen.getByRole('button', { name: 'Aprovar todas' }).getAttribute('aria-haspopup')).toBe('dialog');
+    expect(screen.getByRole('group', { name: 'Sugestão para «PV»' }).textContent).toBe(
+      'Sugestão: renomear para «PV atuais»O nome «PV» já está em uso.Aplicar sugestão',
+    );
+    expect(screen.queryByRole('group', { name: 'Sugestão para «Talento»' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Termos aprovados' })).toBeTruthy();
     expect(within(screen.getByRole('list', { name: 'Termos aprovados deste sistema' })).getByRole('listitem').textContent).toBe(
       'Pontos de VidaPontos de Vida (PV) medem a saúde. · Também chamado: HP · De SRD.pdf',

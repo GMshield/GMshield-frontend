@@ -46,8 +46,9 @@ afterEach(() => {
 });
 
 describe('the guides\' data', () => {
-  it('has twelve guides, each with steps that say how they end', () => {
-    expect(GUIDE_IDS).toEqual(['system', 'campaign', 'material', 'ask', 'stories', 'creation', 'scope', 'search', 'records', 'characters', 'shield', 'rules']);
+  it('has thirteen guides, each with steps that say how they end; the one about the ontology proposals is started from its page only', () => {
+    expect(GUIDE_IDS).toEqual(['system', 'campaign', 'material', 'ask', 'stories', 'creation', 'scope', 'search', 'records', 'ontology', 'characters', 'shield', 'rules']);
+    expect(GUIDES.filter((guide) => guide.contextual === true).map((guide) => guide.id)).toEqual(['ontology']);
     for (const guide of GUIDES) {
       expect(guide.steps.length, guide.id).toBeGreaterThanOrEqual(3);
       expect(new Set(guide.steps.map((step) => step.id)).size, guide.id).toBe(guide.steps.length);
@@ -220,7 +221,11 @@ describe('a guide, step by step', () => {
     expect(opener.getAttribute('aria-expanded')).toBe('false');
     await user.click(opener);
     const list = screen.getByRole('group', { name: 'Guias' });
-    expect(within(list).getAllByRole('button').map((button) => button.querySelector('span span')?.textContent)).toEqual(GUIDES.map((guide) => ptBR.guides.items[guide.id].name));
+    expect(within(list).getAllByRole('button').map((button) => button.querySelector('span span')?.textContent)).toEqual(
+      GUIDES.filter((guide) => guide.contextual !== true).map((guide) => ptBR.guides.items[guide.id].name),
+    );
+    // The guide of one part of a page is started there, by its own help button, and not from this list.
+    expect(within(list).queryByRole('button', { name: /^Propostas de ontologia/ })).toBeNull();
 
     await user.click(within(list).getByRole('button', { name: /^Criar um sistema/ }));
     expect(opener.getAttribute('aria-expanded')).toBe('false');
@@ -315,6 +320,37 @@ describe('a guide, step by step', () => {
     expect(within(card()).getByRole('heading', { name: 'O escopo da campanha' })).toBeTruthy();
     await user.click(within(card()).getByRole('button', { name: 'Encerrar o guia' }));
     expect(layer()).toBeNull();
+  });
+
+  it('the ontology guide runs on the pages that list proposals, points at their parts in turn, and says where it starts again when ended', async () => {
+    const user = userEvent.setup();
+    const ontology = GUIDES.find((guide) => guide.id === 'ontology')!;
+    const system = '/systems/0190a0b0-0000-7000-8000-000000000001';
+    const pages = [`/files/0190a0b0-0000-7000-8000-000000000004`, `/files/0190a0b0-0000-7000-8000-000000000004?proposals=2`, `${system}?tab=proposals`, `${system}?page=2&tab=proposals`];
+    const others = [system, `${system}?tab=records`, '/files', '/systems'];
+    expect(ontology.steps.map((step) => [step.id, step.targets?.[0]])).toEqual([
+      ['what', 'main [data-guide="proposals-intro"]'],
+      ['row', 'main [data-guide="proposals"] > li'],
+      ['why', 'main [data-guide="proposals"] > li'],
+      ['actions', 'main [data-guide="proposal-actions"]'],
+      ['conflict', 'main [data-guide="proposals"] > li'],
+      ['all', 'main [data-guide="approve-all"]'],
+      ['later', 'main [data-guide="proposals-help"]'],
+    ]);
+    expect(ontology.steps.map((step) => pages.every((page) => step.where!.test(page)) && !others.some((page) => step.where!.test(page)))).toEqual(
+      ontology.steps.map(() => true),
+    );
+
+    localStorage.setItem(GUIDE_ACTIVE_KEY, JSON.stringify({ id: 'ontology', step: 0 }));
+    render(
+      <NotificationsProvider language="pt-BR">
+        <Page />
+      </NotificationsProvider>,
+    );
+    expect(await within(card()).findByRole('heading', { name: 'O que são estas propostas' })).toBeTruthy();
+    await user.click(within(card()).getByRole('button', { name: 'Encerrar o guia' }));
+    expect(layer()).toBeNull();
+    expect(await screen.findByText('Guia encerrado. «Como funciona?» o abre de novo quando você quiser.')).toBeTruthy();
   });
 
   it('steps aside while a modal dialog is open over the page', async () => {

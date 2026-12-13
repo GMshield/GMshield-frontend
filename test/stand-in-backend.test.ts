@@ -577,6 +577,28 @@ describe('stand-in backend', () => {
     expect(STORED_TURN.events.at(-1)).toEqual({ sequence: 10, type: 'done', data: ANSWER_DONE });
   });
 
+  it('answers a proposal in conflict with a ready advice, and an approval of every proposal with its counts (contract 1.96.0)', () => {
+    const page = answer(contract, 'GET', '/api/v1/systems/0190a0b0-0000-7000-8000-000000000001/proposals', 't').body as {
+      items: { name: string; advice: { state: string; action: string; targetId: string; targetName: string; reason: string } | null }[];
+    };
+    expect(page.items.map((item) => [item.name, item.advice?.state ?? null])).toEqual([
+      ['Talento', null],
+      ['PV', 'ready'],
+    ]);
+    // "PV" is another name of the approved term the stand-in lists: a term whose name is in use cannot be merged.
+    const terms = EXAMPLES['GET /api/v1/systems/{id}/terms'] as { items: { aliases: string[] }[] };
+    expect(terms.items[0]!.aliases).toContain('PV');
+    expect(page.items[1]!.advice).toMatchObject({ action: 'reject', name: null, targetId: null, targetName: null });
+    expect(page.items[1]!.advice!.reason.length).toBeLessThanOrEqual(300);
+    const approvals = ['systems', 'materials'].map((owner) =>
+      answer(contract, 'POST', `/api/v1/${owner}/0190a0b0-0000-7000-8000-000000000001/proposals/approvals`, 't'),
+    );
+    expect(approvals.map((approved) => [approved.status, approved.body])).toEqual([
+      [200, { approved: 1, conflicts: 1, remaining: 0 }],
+      [200, { approved: 1, conflicts: 1, remaining: 0 }],
+    ]);
+  });
+
   it('answers a record type\'s records, a record and its version\'s pages (Story 4.3)', async () => {
     const system = '0190a0b0-0000-7000-8000-000000000001';
     const spell = '0190a0b0-0000-7000-8000-000000000601';

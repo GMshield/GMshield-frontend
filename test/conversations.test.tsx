@@ -324,8 +324,11 @@ describe('a new and an opened conversation (Story 3.10)', () => {
       expect(html).toContain(`placeholder="${ptBR.conversation.composer.placeholders[area]}"`);
       expect(html).not.toContain('aria-pressed');
     }
-    // Criação de Regras answers only: it says nothing about drafts.
-    expect(inShell(await RulesPage())).not.toContain(ptBR.conversation.intro.auto);
+    // Criação de Regras takes drafts as they do (2026-12-12): it says the same, and invites describing a rule.
+    const rules = inShell(await RulesPage());
+    expect(rules).toContain(ptBR.conversation.intro.auto);
+    expect(rules).toContain(ptBR.conversation.intro.rulesText);
+    expect(rules).toContain(`placeholder="${ptBR.conversation.composer.placeholders.rules}"`);
   });
 
   it("the stories' history lists the stories area alone", async () => {

@@ -26,6 +26,8 @@ describe('contract version', () => {
   });
 
   it('accepts the minimum and newer, refuses older or malformed versions', () => {
+    // Approve all (2026-12-12): it approves every pending proposal of a material or a system (`POST
+    // …/proposals/approvals`) and reads each proposal's `advice`, added in 1.96.0.
     // Password rules (2026-12-11): it shows request.password_too_simple and its params.missing, from 1.95.0.
     // Dice (2026-12-10): it sends rolls of any die from d2 to d1000, which the backend keeps from 1.94.0.
     // Chat sidebar (2026-12-10): it lists and starts conversations of the `stories` area, understood from 1.93.0.
@@ -142,9 +144,10 @@ describe('contract version', () => {
     // each reference's tier and the answer's tier events, added in 1.26.0. Story 3.6: it
     // reads and changes a campaign's scope settings, added in 1.25.0 (with the current-scope page, Story 3.5); 1.24.0
     // added a material's deletion, a superseded version's removal and `superseded` (Story 3.4 part B).
-    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.95.0');
-    expect(meetsMinimum('1.95.0')).toBe(true);
-    expect(meetsMinimum('1.95.1')).toBe(true);
+    expect(MINIMUM_BACKEND_CONTRACT_VERSION).toBe('1.96.0');
+    expect(meetsMinimum('1.96.0')).toBe(true);
+    expect(meetsMinimum('1.96.1')).toBe(true);
+    expect(meetsMinimum('1.95.0')).toBe(false);
     expect(meetsMinimum('1.94.0')).toBe(false);
     expect(meetsMinimum('1.93.0')).toBe(false);
     expect(meetsMinimum('1.92.0')).toBe(false);
