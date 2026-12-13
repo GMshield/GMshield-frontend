@@ -1,4 +1,4 @@
-import { MODEL_TIER, type LabelTier } from '@/client/conversation';
+import { MODEL_TIER, OWN_TIER, type LabelTier } from '@/client/conversation';
 import type { Translate } from '@/messages';
 
 import styles from './TierLabel.module.css';
@@ -9,18 +9,25 @@ export const TIER_SEPARATOR = ': ';
 /**
  * The word of a tier, as the scope names it ("Campanha", "Sistema", "Outros"); from Story 3.8 the model's own knowledge
  * reads as its scope switch does ("Conhecimento do modelo"); from Story 7.2 an entry the GM wrote reads "Personalizado"
- * (`shell.scope.custom`).
+ * (`shell.scope.custom`); from contract 1.98.0 a part that holds what the GM said reads "Dito por você".
  */
 export function tierWord(tier: LabelTier, t: Translate): string {
+  if (tier === OWN_TIER) {
+    return t('conversation.ownPart');
+  }
   return tier === MODEL_TIER ? t('campaigns.scope.modelKnowledge') : t(`shell.scope.${tier}`);
 }
 
 /**
  * What a reader hears for a tier's pill, in place of its word and the separator: null for a tier of the scope (the word,
  * then ": "); for the model's own knowledge (Story 3.8) the whole sentence "Do conhecimento do modelo, sem fonte.", which
- * also closes that part of an answer as a muted line.
+ * also closes that part of an answer as a muted line; for what the GM said earlier (contract 1.98.0) the sentence "Dito
+ * por você nesta conversa, não vem das fontes.", shown the same way.
  */
 export function tierSpoken(tier: LabelTier, t: Translate): string | null {
+  if (tier === OWN_TIER) {
+    return t('conversation.ownSource');
+  }
   return tier === MODEL_TIER ? t('conversation.modelSource') : null;
 }
 

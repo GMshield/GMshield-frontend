@@ -46,7 +46,8 @@ Public contract 1.12.0.
   removed}]}` (`TurnDoneEvent`, `TurnSourceReference`): the backend expands the cited passage ids into numbered
   references when the answer completes, stores them with the turn, and builds the data when it streams `done`, so a
   replay shows `removed` as of then. `parseDone` (`src/client/conversation.ts`) keeps only well-formed references,
-  and an answer with none left is silent whatever the event said.
+  and an answer with none left is silent whatever the event said, unless it has a marked part (a `model` or an `own`
+  tier event: [Model knowledge](#model-knowledge-only-when-the-gm-turns-it-on), [The GM's own content](#the-gms-own-content)).
 - The screen keeps each turn's `citation` events (`parseCitation`: a passage id and a code-point offset) and shows
   nothing of them while the answer streams. At `done`, when not silent, each citation whose passage id is in a
   reference becomes a superscript with that reference's number in `--color-accent`, at its code-point offset in the
@@ -71,8 +72,9 @@ Public contract 1.13.0.
   relay `src/app/api/v1/turns/[id]/stop/route.ts` (same-origin check, `isId`, session; `stopTurn` in
   `src/server/conversations.ts` through the typed client; 204 or the backend's problem). A stop pressed before the
   turn's id is known is sent as soon as the id arrives.
-- The `done` event carries `stopped` (always present); `silent` is true exactly when the answer was not stopped and
-  has no reference. `parseDone` never makes a stopped answer silent. A stopped answer keeps the text received so far,
+- The `done` event carries `stopped` (always present); `silent` is true exactly when the answer was not stopped,
+  has no reference and has no marked part (a `model` tier event with model knowledge on, or, from contract 1.98.0, an
+  `own` tier event). `parseDone` never makes a stopped answer silent. A stopped answer keeps the text received so far,
   its superscripts and references (when it has any), and is marked "Interrompida" / "Stopped" under the text; it is
   never replaced by the silent sentence. The polite region says the answer, then "Interrompida".
 - Lost connection: an `error` with no data while the stream reconnects shows "Conexão perdida. Tentando de novo…" /
@@ -310,7 +312,8 @@ Public contract 1.31.0 (the minimum backend contract too).
 Public contract 1.32.0 (the minimum backend contract too).
 
 - **The bookmark.** Before dismiss, under each `done` answer that is not silent (none on a silent, stopped, failed or
-  running one; a silent answer cannot be saved, and the backend refuses it too): unset, a
+  running one; a silent answer cannot be saved, and the backend refuses it too; from contract 1.98.0 an answer with a
+  part of the GM's own content is not silent, even with no reference): unset, a
   filled 28px circle with an outlined bookmark (`bookmark` in `Icons.tsx`), spoken "Salvar resposta"; set, an
   outlined circle with a filled bookmark (`bookmarkFilled`, drawn filled), spoken "Remover dos itens salvos", with
   `aria-pressed`. A press changes it at once, then sends `setBookmark(turnId, 'save' | 'remove')`
@@ -365,6 +368,34 @@ Public contract 1.37.0 (the minimum backend contract too).
 - The stand-in backend's answer also cites the Fire Bolt record (reference 3). The demo backend's "magia" question
   answers with a passage and a record.
 - Deploy order: backend → worker → frontend.
+
+## The GM's own content
+
+Public contract 1.98.0 (the minimum backend contract too). Added on 2026-12-13, after production showed an uncited
+draft of a rule the GM had dictated as "As fontes não dizem nada sobre isso.", with no save card.
+
+- `TurnTierEvent.tier` may be `own` (`OWN_TIER`, in `TURN_TIERS`): the text from that offset holds what the GM stated
+  or dictated, which the worker wrote with no source. A reference never carries it. `parseDone(data, markedPart)`
+  takes `hasMarkedPart(tiers)` (a `model` or an `own` tier event): a done turn with no reference is silent only
+  without one. A `silent: true` from the backend still wins, and a stopped turn is never silent. The stored-turn path
+  (`shownFromStored`) and the live stream use the same rule.
+- An answer (a question's turn): the `own` part is drawn as the model's is. Its pill reads "Dito por você" / "Said by
+  you" (`conversation.ownPart`), drawn even alone; a reader hears "Dito por você nesta conversa, não vem das fontes." /
+  "Said by you in this conversation, not from the sources." (`conversation.ownSource`, the pill itself `aria-hidden`),
+  and the same sentence closes the part as a muted line, before the next tier's pill or at the answer's end. Such an
+  answer shows its text with no reference list when no source was cited, and can be bookmarked.
+- A draft: the worker writes the event at offset 0 of a written draft, so no pill is drawn inside it. Under the draft,
+  one muted line in the turn's language (the party notice's layout): "Neste rascunho, o que não tem número de fonte é
+  conteúdo seu, não das fontes." / "In this draft, what has no source number is your own content, not from the
+  sources." (`conversation.ownDraft`); the polite region says it after the draft, before the save card's sentence. The
+  draft's text, its save card (the proposal) and its actions show as for any draft, with no reference at all.
+- A done turn with no reference and no marked part is as before: the silent sentence, the offer, no save card.
+- A tier word this interface does not know is ignored (`parseTier`), so a later word changes nothing here. An interface
+  older than this one ignores `own` and works out silent itself: it shows such a turn as silent, as before.
+- The stand-in backend's conversation has a third stored turn, `STORED_OWN_DRAFT`: a draft of a dictated rule with an
+  `own` tier event, no reference, `silent: false` and a proposal (type `rule`), offered for saving.
+- Deploy order: backend → frontend (its health check fails against a backend before 1.98.0); the worker at any point
+  after the backend. Until the worker is updated no `own` event arrives and every turn is as before.
 
 ## Loot and encounters that fit the party
 

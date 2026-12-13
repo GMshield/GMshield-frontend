@@ -1665,6 +1665,9 @@
     "link": "{text} ({address})",
     "silent": "The sources say nothing about this.",
     "modelSource": "From model knowledge, no source.",
+    "ownPart": "Said by you",
+    "ownSource": "Said by you in this conversation, not from the sources.",
+    "ownDraft": "In this draft, what has no source number is your own content, not from the sources.",
     "offer": "Widen the sources or turn on model knowledge",
     "openScope": "Open the scope",
     "partyMissing": {
