@@ -453,7 +453,7 @@
       "campaignTip": "Files you placed in this campaign, such as session notes and house rules. When sources disagree, the campaign's version comes first.",
       "systemTip": "Rulebooks and other files of the campaign's game system, shared by every campaign of that system.",
       "otherTip": "Everything else in your library. Off at first, so another table's rules do not slip into this campaign's answers.",
-      "modelInfo": "Lets the model answer from its own knowledge where your sources say nothing.",
+      "modelInfo": "Lets the model answer from its own knowledge when the search finds nothing in your sources.",
       "modelTip": "Answers may then include text without sources, marked with the model label.",
       "modelExample": "Such text has no source reference and carries this label:",
       "about": "About: {name}",
@@ -1685,11 +1685,11 @@
       "en": "English"
     },
     "link": "{text} ({address})",
-    "silent": "The sources say nothing about this.",
+    "silent": "I did not find this in the sources.",
     "modelSource": "From model knowledge, no source.",
     "ownPart": "Said by you",
     "ownSource": "Said by you in this conversation, not from the sources.",
-    "ownDraft": "In this draft, what has no source number is your own content, not from the sources.",
+    "ownDraft": "In this draft, what has no source number is your own content or was written by the assistant, not taken from the sources.",
     "offer": "Widen the sources or turn on model knowledge",
     "openScope": "Open the scope",
     "partyMissing": {
@@ -2532,7 +2532,7 @@
           },
           "sources": {
             "title": "Check the sources",
-            "text": "Each number in the answer leads to a source listed under it, with its file and page. Click the source to open the page beside the answer, with the cited passage marked. When the sources say nothing, the answer says so instead of making something up."
+            "text": "Each number in the answer leads to a source listed under it, with its file and page. Click the source to open the page beside the answer, with the cited passage marked. When the search finds nothing in the sources, the answer says so instead of making something up."
           },
           "save": {
             "title": "Keep what matters",
