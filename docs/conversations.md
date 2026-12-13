@@ -56,8 +56,8 @@ Public contract 1.12.0.
   with no matching reference shows nothing. Under the answer and above the closing rule, `References` lists the
   references in label type, one line each: the material's name, the section path joined with " › ", and "p. N"; a
   removed one is struck through, followed by "fonte removida" / "source removed". The others open in the source view (below).
-- A silent answer (`silent: true`) replaces whatever streamed with "As fontes não dizem nada sobre isso." / "The
-  sources say nothing about this.", in the turn's language (the interface's when it is null): no list, no
+- A silent answer (`silent: true`) replaces whatever streamed with "Não encontrei isso nas fontes." / "I did
+  not find this in the sources.", in the turn's language (the interface's when it is null): no list, no
   superscript and no language label.
 - The polite region says the finished answer, then the references as a list (or the silent sentence alone).
 - The frontend renders only what it receives: it never builds a reference from a passage id.
@@ -372,7 +372,7 @@ Public contract 1.37.0 (the minimum backend contract too).
 ## The GM's own content
 
 Public contract 1.98.0 (the minimum backend contract too). Added on 2026-12-13, after production showed an uncited
-draft of a rule the GM had dictated as "As fontes não dizem nada sobre isso.", with no save card.
+draft of a rule the GM had dictated as "Não encontrei isso nas fontes.", with no save card.
 
 - `TurnTierEvent.tier` may be `own` (`OWN_TIER`, in `TURN_TIERS`): the text from that offset holds what the GM stated
   or dictated, which the worker wrote with no source. A reference never carries it. `parseDone(data, markedPart)`
@@ -386,8 +386,10 @@ draft of a rule the GM had dictated as "As fontes não dizem nada sobre isso.", 
   answer shows its text with no reference list when no source was cited, and can be bookmarked.
 - A draft: the worker writes the event at offset 0 of a written draft, so no pill is drawn inside it. Under the draft,
   one muted line in the turn's language (the party notice's layout): "Neste rascunho, o que não tem número de fonte é
-  conteúdo seu, não das fontes." / "In this draft, what has no source number is your own content, not from the
-  sources." (`conversation.ownDraft`); the polite region says it after the draft, before the save card's sentence. The
+  conteúdo seu ou foi escrito pelo assistente, não vem das fontes." / "In this draft, what has no source number is your
+  own content or was written by the assistant, not taken from the sources." (`conversation.ownDraft`: the assistant
+  writes the text that joins the parts, and a story may hold what it invented); the polite region says it after the
+  draft, before the save card's sentence. The
   draft's text, its save card (the proposal) and its actions show as for any draft, with no reference at all.
 - A done turn with no reference and no marked part is as before: the silent sentence, the offer, no save card.
 - A tier word this interface does not know is ignored (`parseTier`), so a later word changes nothing here. An interface

@@ -794,12 +794,12 @@ describe('sources under every answer (Story 2.5)', () => {
     stream.emit('done', { silent: true, references: [] });
 
     expect(turns().queryByText('Some uncited words about it.')).toBeNull();
-    expect(turns().getByText('The sources say nothing about this.')).toBeTruthy();
+    expect(turns().getByText('I did not find this in the sources.')).toBeTruthy();
     expect(screen.queryByText('Resposta em inglês')).toBeNull();
     expect(screen.queryAllByRole('list', { name: 'Fontes' })).toHaveLength(0);
     expect(document.querySelector('sup')).toBeNull();
     // Story 3.8: with model knowledge off (absent), the offer under it is said too, in the same language.
-    expect(polite()).toBe('The sources say nothing about this. Widen the sources or turn on model knowledge.');
+    expect(polite()).toBe('I did not find this in the sources. Widen the sources or turn on model knowledge.');
     expect(document.querySelector('hr')).not.toBeNull();
   });
 
@@ -812,7 +812,7 @@ describe('sources under every answer (Story 2.5)', () => {
     stream.emit('done', { silent: false, references: [{ number: 1, passageIds: [PASSAGE_A] }] });
 
     expect(turns().queryByText('Texto sem fonte.')).toBeNull();
-    expect(turns().getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(turns().getByText('Não encontrei isso nas fontes.')).toBeTruthy();
     expect(document.querySelector('sup')).toBeNull();
   });
 
@@ -867,7 +867,7 @@ describe('sources under every answer (Story 2.5)', () => {
     view({ language: 'en' });
     const silent = await ask('Quanto dano?', 'pt-BR');
     silent.emit('done', { silent: true, references: [] });
-    expect(turns().getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(turns().getByText('Não encontrei isso nas fontes.')).toBeTruthy();
   });
 });
 
@@ -904,7 +904,7 @@ describe('stop an answer, and answers that fail clearly (Story 2.6)', () => {
     expect(turns().getByText('Interrompida')).toBeTruthy();
     expect(superscripts()).toEqual(['1']);
     expect(screen.getAllByRole('list', { name: 'Fontes' })).not.toHaveLength(0);
-    expect(turns().queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(turns().queryByText('Não encontrei isso nas fontes.')).toBeNull();
     expect(polite()).toBe('Fire Bolt causa 1d10 deInterrompidaLivro do Jogador.pdf, Magias › Fire Bolt, p. 3');
     expect(document.querySelector('hr')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Enviar' })).toBeTruthy();
@@ -919,7 +919,7 @@ describe('stop an answer, and answers that fail clearly (Story 2.6)', () => {
 
     expect(turns().getByText('Fire Bolt')).toBeTruthy();
     expect(turns().getByText('Interrompida')).toBeTruthy();
-    expect(turns().queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(turns().queryByText('Não encontrei isso nas fontes.')).toBeNull();
     expect(screen.queryAllByRole('list', { name: 'Fontes' })).toHaveLength(0);
 
     cleanup();
@@ -928,7 +928,7 @@ describe('stop an answer, and answers that fail clearly (Story 2.6)', () => {
     const empty = await ask('Quanto dano?');
     empty.emit('done', { stopped: true, silent: true, references: [] }, 1);
     expect(turns().getByText('Interrompida')).toBeTruthy();
-    expect(turns().queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(turns().queryByText('Não encontrei isso nas fontes.')).toBeNull();
     expect(polite()).toBe('Interrompida');
   });
 
@@ -2005,7 +2005,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
       ['PILL:model:Model knowledge:hidden', 'SEP:From model knowledge, no source. ', '#text:Usually 1d10.'],
       ['END:From model knowledge, no source.'],
     ]);
-    expect(turns().queryByText('The sources say nothing about this.')).toBeNull();
+    expect(turns().queryByText('I did not find this in the sources.')).toBeNull();
     expect(screen.queryAllByRole('list', { name: 'Sources' })).toHaveLength(0);
     expect(screen.queryByTestId('silent-offer')).toBeNull();
   });
@@ -2019,7 +2019,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     stream.emit('done', { silent: false, references: [] }, 3);
 
     expect(turns().getByText('Em geral, 1d10.')).toBeTruthy();
-    expect(turns().queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(turns().queryByText('Não encontrei isso nas fontes.')).toBeNull();
   });
 
   // --- contract 1.98.0: what the GM said earlier in the conversation, in an answer
@@ -2036,7 +2036,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     expect(blocks()).toEqual([
       ['PILL:own:Dito por você:hidden', 'SEP:Dito por você nesta conversa, não vem das fontes. ', '#text:Você definiu que a margem vai de 90 a 00.'],
     ]);
-    expect(turns().queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(turns().queryByText('Não encontrei isso nas fontes.')).toBeNull();
     expect(screen.queryByTestId('silent-offer')).toBeNull();
     expect(screen.queryByTestId('own-draft')).toBeNull();
     expect(screen.queryAllByRole('list', { name: 'Fontes' })).toHaveLength(0);
@@ -2075,7 +2075,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     stream.emit('delta', { text: 'Texto sem fonte.' }, 2);
     stream.emit('done', { stopped: false, silent: false, modelKnowledge: false, references: [] }, 3);
 
-    expect(turns().getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(turns().getByText('Não encontrei isso nas fontes.')).toBeTruthy();
     expect(turns().queryByText('Texto sem fonte.')).toBeNull();
     expect(document.querySelector('[data-tier]')).toBeNull();
   });
@@ -2085,9 +2085,9 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     const stream = await ask('Quanto?');
     stream.emit('done', { silent: true, modelKnowledge: true, references: [] }, 1);
 
-    expect(turns().getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(turns().getByText('Não encontrei isso nas fontes.')).toBeTruthy();
     expect(screen.queryByTestId('silent-offer')).toBeNull();
-    expect(polite()).toBe('As fontes não dizem nada sobre isso.');
+    expect(polite()).toBe('Não encontrei isso nas fontes.');
   });
 
   it('matrix row "Off, silent": the offer line under the silent sentence, said too, opens the scope popover', async () => {
@@ -2099,7 +2099,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     const offer = screen.getByTestId('silent-offer');
     expect(offer.textContent).toBe('Ampliar as fontes ou ligar o conhecimento do modeloAbrir o escopo');
     expect(offer.closest('li')).not.toBeNull();
-    expect(polite()).toBe('As fontes não dizem nada sobre isso. Ampliar as fontes ou ligar o conhecimento do modelo.');
+    expect(polite()).toBe('Não encontrei isso nas fontes. Ampliar as fontes ou ligar o conhecimento do modelo.');
     const trigger = screen.getByRole('button', { name: /^Escopo:/u });
     const dialog = document.getElementById(trigger.getAttribute('aria-controls')!) as HTMLDialogElement;
     expect(dialog.open).toBe(false);
@@ -3957,7 +3957,7 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
 
   const OWN_TEXT = '## Margem de crítico\n\n- Margem: de 90 a 00.';
   const OWN_PROPOSAL = { name: 'Margem de crítico', recordType: 'rule' };
-  const OWN_NOTE = 'Neste rascunho, o que não tem número de fonte é conteúdo seu, não das fontes.';
+  const OWN_NOTE = 'Neste rascunho, o que não tem número de fonte é conteúdo seu ou foi escrito pelo assistente, não vem das fontes.';
 
   /** Dictates a rule and streams its draft to the end, with no citation: `own` says whether the worker marked it. */
   async function dictated(own: boolean) {
@@ -3982,7 +3982,7 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     // On screen (the polite region holds the draft too, for a reader).
     expect(turns().getByRole('heading', { name: 'Margem de crítico' })).toBeTruthy();
     expect(turns().getByText('Margem: de 90 a 00.')).toBeTruthy();
-    expect(screen.queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(screen.queryByText('Não encontrei isso nas fontes.')).toBeNull();
     expect(screen.queryByTestId('silent-offer')).toBeNull();
     // One line under the draft, and no pill inside it.
     expect(screen.getByTestId('own-draft').textContent).toBe(OWN_NOTE);
@@ -4005,7 +4005,7 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     screenOf();
     await dictated(false);
 
-    expect(screen.getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(screen.getByText('Não encontrei isso nas fontes.')).toBeTruthy();
     expect(screen.queryByText('Margem: de 90 a 00.')).toBeNull();
     expect(screen.queryByTestId('own-draft')).toBeNull();
     expect(screen.queryByTestId('save-card')).toBeNull();
@@ -4024,12 +4024,12 @@ describe('save a draft through the save confirmation (Story 5.4 part A)', () => 
     expect(screen.getByText('Margem: de 90 a 00.')).toBeTruthy();
     expect(screen.getByTestId('own-draft').textContent).toBe(OWN_NOTE);
     expect((card().getByRole('textbox', { name: 'Nome' }) as HTMLInputElement).value).toBe('Margem de crítico');
-    expect(screen.queryByText('As fontes não dizem nada sobre isso.')).toBeNull();
+    expect(screen.queryByText('Não encontrei isso nas fontes.')).toBeNull();
     expect(streams).toHaveLength(0);
     cleanup();
 
     screenOf({ stored: [{ ...storedDraft(), events: events(false) }] });
-    expect(screen.getByText('As fontes não dizem nada sobre isso.')).toBeTruthy();
+    expect(screen.getByText('Não encontrei isso nas fontes.')).toBeTruthy();
     expect(screen.queryByTestId('own-draft')).toBeNull();
     expect(screen.queryByTestId('save-card')).toBeNull();
   });
