@@ -1,4 +1,5 @@
 import { ArtifactExportDialog } from '@/components/artifacts/ArtifactExportDialog';
+import { ArtifactList } from '@/components/artifacts/ArtifactList';
 import { NamedIcon } from '@/components/Icons';
 import { ItemList, type ListRow } from '@/components/ItemList';
 import { EmptyState, PageHeader, PageSubtitle, Tabs } from '@/components/PageHeader';
@@ -301,8 +302,7 @@ export default async function CampaignPage({
           type={type}
           page={artifacts.data.list}
           inUse={artifacts.data.types}
-          labels={{ all: t('artifacts.all'), types: t('artifacts.types'), list: t('artifacts.list'), new: t('artifacts.new') }}
-          empty={{ all: t('artifacts.empty'), type: t('view.emptyFilter'), clear: t('view.clearFilter') }}
+          t={t}
           rows={artifacts.data.list.rows.map((artifact) => artifactRow(artifact, here, recordTypes, t))}
           typeName={(key) => typeLabel(key, recordTypes, t)}
           view={views.artifacts}
@@ -379,10 +379,9 @@ function ArtifactsTab({
   type,
   page,
   inUse,
-  labels,
-  empty,
   rows,
   typeName,
+  t,
   view,
   language,
 }: {
@@ -391,37 +390,20 @@ function ArtifactsTab({
   readonly type: string | null;
   readonly page: ListPage<ArtifactSummary>;
   readonly inUse: readonly ArtifactTypeCount[];
-  readonly labels: { readonly all: string; readonly types: string; readonly list: string; readonly new: string };
-  readonly empty: { readonly all: string; readonly type: string; readonly clear: string };
   readonly rows: readonly ListRow[];
   readonly typeName: (key: string) => string;
+  readonly t: Translate;
   readonly view: ListView;
   readonly language: Language;
 }) {
-  const tabHref = `${here}?tab=artifacts`;
   const newHref = `${here}/artifacts/new${type === null ? '' : `?type=${encodeURIComponent(type)}`}`;
   const create = (
     <PillLink href={newHref} solid>
-      {labels.new}
+      {t('artifacts.new')}
     </PillLink>
   );
-  const chips = (
-    <Tabs
-      variant="chips"
-      label={labels.types}
-      tabs={[
-        { key: 'all', href: tabHref, label: labels.all, current: type === null },
-        ...inUse.map((used) => ({
-          key: used.key,
-          href: `${tabHref}&type=${encodeURIComponent(used.key)}`,
-          label: `${typeName(used.key)} (${used.count})`,
-          current: used.key === type,
-        })),
-      ]}
-    />
-  );
   if (page.paging.total === 0 && type === null) {
-    return <EmptyState icon="rules" text={empty.all}>{create}</EmptyState>;
+    return <EmptyState icon="artifacts" text={t('artifacts.empty')}>{create}</EmptyState>;
   }
   return (
     <>
@@ -435,25 +417,18 @@ function ArtifactsTab({
           />
         ) : null}
       </div>
-      {page.paging.total === 0 ? (
-        <>
-          {chips}
-          <EmptyState icon="rules" text={empty.type}>
-            <PillLink href={tabHref}>{empty.clear}</PillLink>
-          </EmptyState>
-        </>
-      ) : (
-        <ItemList
-          label={labels.list}
-          rows={rows}
-          pages={{ paging: page.paging, path: here, query: type === null ? { tab: 'artifacts' } : { tab: 'artifacts', type } }}
-          icon="rules"
-          viewKey="artifacts"
-          view={view}
-          language={language}
-          toolbar={chips}
-        />
-      )}
+      <ArtifactList
+        rows={rows}
+        paging={page.paging}
+        path={here}
+        query={{ tab: 'artifacts' }}
+        type={type}
+        inUse={inUse}
+        typeName={typeName}
+        view={view}
+        language={language}
+        t={t}
+      />
     </>
   );
 }

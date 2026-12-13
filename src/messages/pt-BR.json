@@ -152,6 +152,7 @@
       "campaigns": "Minhas Mesas",
       "systems": "Sistemas",
       "characters": "Personagens",
+      "artifacts": "Artefatos",
       "files": "Meus Arquivos",
       "addFile": "Adicionar Arquivo",
       "stories": "Criação de Histórias",
@@ -327,6 +328,7 @@
       "mergeLabel": "Mesclar «{name}» em (digite para buscar)",
       "mergeInto": "Mesclar",
       "noTerms": "Este sistema ainda não tem termos para mesclar. Aprove um termo primeiro.",
+      "mergeTaken": "O nome deste termo já existe no sistema, então ele não pode ser mesclado a outro. Use «Renomear» para aprová-lo com outro nome ou «Rejeitar» se for a mesma coisa.",
       "noMatch": "Nada encontrado.",
       "reject": "Rejeitar",
       "cancel": "Cancelar",
@@ -493,8 +495,19 @@
     "list": "Artefatos desta campanha",
     "new": "Novo artefato",
     "empty": "Esta campanha ainda não tem artefatos, como personagens, itens ou notas que você escreve.",
+    "emptyType": "Nenhum artefato deste tipo.",
     "types": "Tipos de registro",
     "all": "Todos",
+    "library": {
+      "campaign": "Campanha {name}",
+      "intro": "O que você criou ou salvou das conversas. Cada artefato é fonte dos chats desta campanha.",
+      "noCampaign": "Escolha uma campanha para ver os artefatos dela.",
+      "campaigns": "Ver campanhas",
+      "edit": "Editar",
+      "editNamed": "Editar {name}",
+      "deleteNamed": "Excluir {name}",
+      "deleteConsequence": "Todas as versões deste artefato vão junto. Se ele vale no sistema inteiro ou é compartilhado, sai das outras campanhas também. As respostas que o citaram mostram «fonte removida». Isso não pode ser desfeito."
+    },
     "form": {
       "title": "Novo artefato",
       "content": "Conteúdo",
@@ -683,6 +696,15 @@
       "tickNone": "Marque ao menos um artefato para exportar.",
       "tickedOne": "1 de {total} marcado",
       "tickedOther": "{count} de {total} marcados"
+    },
+    "scope": {
+      "title": "Onde vale",
+      "label": "Onde este artefato vale",
+      "campaign": "Só nesta campanha",
+      "system": "No sistema inteiro",
+      "campaignHint": "Só os chats desta campanha o consultam.",
+      "systemHint": "Todas as campanhas deste sistema o consultam, inclusive as que você criar depois. Só se edita aqui.",
+      "save": "Salvar"
     }
   },
   "shields": {
@@ -1758,7 +1780,7 @@
     "rename": "Renomear",
     "save": {
       "title": "Salvar como artefato?",
-      "hint": "Depois de salvo, o artefato pode ser editado e vira fonte desta campanha: as outras conversas passam a usá-lo.",
+      "hint": "Depois de salvo, o artefato pode ser editado e vira fonte dos chats. Escolha se vale só nesta campanha ou no sistema inteiro.",
       "name": "Nome",
       "type": "Tipo de registro",
       "noType": "Escolha um tipo",
@@ -1859,7 +1881,11 @@
     "firstRunDone": "Guia de início concluído.",
     "firstRunReopened": "Guia de início aberto.",
     "accountConfirmed": "Conta confirmada. Boas-vindas ao GMshield.",
-    "passwordChanged": "Senha alterada. Você entrou na sua conta."
+    "passwordChanged": "Senha alterada. Você entrou na sua conta.",
+    "artifactScope": {
+      "campaign": "O artefato vale só nesta campanha a partir da próxima pergunta.",
+      "system": "O artefato vale no sistema inteiro a partir da próxima pergunta."
+    }
   },
   "notifications": {
     "title": "Notificações",

@@ -51,6 +51,24 @@
   min-height: var(--space-touch-target);
 }
 
+/* The narrowest bar: the gap to the search button goes to the campaign's name. */
+@container bar (max-width: 480px) {
+  .bar {
+    margin-right: calc(-1 * var(--space-3));
+  }
+}
+
+/*
+ * A narrow bar at any window width (the main column beside an open source view, Shell.module.css's `bar` container):
+ * the system's name gives its room to the campaign and the scope summary, as on a phone.
+ */
+@container bar (max-width: 560px) {
+  .system,
+  .separator {
+    display: none;
+  }
+}
+
 /* Under 768px: the campaign name only. */
 @media (max-width: 767px) {
   .system,

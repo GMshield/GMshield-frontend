@@ -9,6 +9,7 @@ import { ArtifactEditor } from '@/components/ArtifactEditor';
 import { ArtifactExport } from '@/components/artifacts/ArtifactExport';
 import { ArtifactOverride } from '@/components/artifacts/ArtifactOverride';
 import { ArtifactRelations, type ShownRelation } from '@/components/artifacts/ArtifactRelations';
+import { ArtifactScopeSection } from '@/components/artifacts/ArtifactScopeSection';
 import { ArtifactSharing, type SharingCampaign } from '@/components/artifacts/ArtifactSharing';
 import { BalanceCheckSection } from '@/components/artifacts/BalanceCheckSection';
 import { shownBalanceCheck } from '@/components/artifacts/balanceCheckView';
@@ -21,6 +22,7 @@ import { References } from '@/components/conversation/References';
 import { Notice } from '@/components/Notice';
 import { PageHeader, PageSubtitle } from '@/components/PageHeader';
 import { RecordFields } from '@/components/RecordFields';
+import { artifactScopeOf } from '@/artifact-scope';
 import { uploadDay } from '@/dates';
 import { errorText, translator, type Language, type Translate } from '@/messages';
 import { pageParam } from '@/paging';
@@ -40,6 +42,7 @@ import {
   relationTargetsAction,
   removeOverrideAction,
   restoreArtifactAction,
+  scopeAction,
   setOverrideAction,
   shareAction,
   startBalanceCheckAction,
@@ -223,6 +226,12 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
  * creature or a type the GM approved: {@link balanceOffered}) has "Equilíbrio" ({@link BalanceCheckSection}) after
  * "Conflitos", on every version shown: its newest check against the content of the same level in scope, started and run
  * again from there. An artifact shared into this campaign has none.
+ *
+ * "Onde vale" ({@link ArtifactScopeSection}, contract 1.99.0), before "Compartilhamento", on every version shown: the
+ * artifact's campaign alone, or its whole system, which leaves nothing to share one by one.
+ *
+ * Opened from "Artefatos" of the profile menu (`from=artifacts`), the way back, the delete and every link of "Versões"
+ * lead back there; "Editar" of one of its rows adds `edit=1`, which opens the page on the editor's form.
  */
 export default async function ArtifactPage({ params, searchParams }: Props) {
   const [{ id, artifactId }, query, { language }, token] = await Promise.all([
@@ -250,6 +259,7 @@ export default async function ArtifactPage({ params, searchParams }: Props) {
   const linkText = (text: string, address: string) => t('conversation.link', { text, address });
   const from = fromOf(query.from);
   const older = version !== currentVersion;
+  const scope = artifactScopeOf(artifact.data.scope);
   if (!older && versionOf(query.version) !== null) {
     redirect(artifactHref(campaignId, artifact.data.id, from, null));
   }
@@ -454,6 +464,7 @@ export default async function ArtifactPage({ params, searchParams }: Props) {
           values={{ recordType, name, fields, content: content ?? '' }}
           types={editorTypes}
           texts={artifactEditorTexts(t)}
+          startOpen={query.edit === '1'}
           action={updateArtifactAction}
         >
           {shownFields}
@@ -514,7 +525,17 @@ export default async function ArtifactPage({ params, searchParams }: Props) {
         unrelateAction={unrelateAction}
         load={relationTargetsAction}
       />
-      <ArtifactSharing
+      <ArtifactScopeSection
+        // Read back after a save, the choice starts again from what is stored.
+        key={`scope-${scope}`}
+        campaignId={campaignId}
+        artifactId={artifact.data.id}
+        scope={scope}
+        language={language}
+        action={scopeAction}
+      />
+      {/* Valid in the whole system, every campaign has it already: nothing is left to tick (the ticks made are kept). */}
+      {scope === 'system' ? null : <ArtifactSharing
         // Read back after a save, the boxes start again from what is stored.
         key={sharing.map((row) => `${row.id}:${row.shared ? 1 : 0}`).join(',')}
         campaignId={campaignId}
@@ -523,7 +544,7 @@ export default async function ArtifactPage({ params, searchParams }: Props) {
         newCampaignHref={campaign.ok ? `/campaigns/new?system=${encodeURIComponent(campaign.data.system.id)}` : '/campaigns/new'}
         texts={artifactSharingTexts(t)}
         action={shareAction}
-      />
+      />}
       {sources(types)}
       {versions.ok ? (
         <ArtifactVersions

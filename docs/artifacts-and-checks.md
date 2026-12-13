@@ -40,6 +40,36 @@ three artifact routes are new; deploy the backend, then this frontend). `src/ser
   answers the three routes (two character sheets and an item); the demo backend
   keeps artifacts in memory with the backend's checks.
 
+## See, edit and delete artifacts from the profile menu
+
+"Artefatos" (`/artifacts`, `src/app/(signed-in)/artifacts/page.tsx`) is in the profile menu and in the library tabs.
+It lists the current campaign's artifacts, the same list as the campaign's tab: both draw `ArtifactList`
+(`src/components/artifacts/ArtifactList.tsx`), with the type chips, the pages, "Novo artefato" and "Exportar".
+
+- Each of the campaign's own rows has "Editar" and "Excluir" beside its link (`ItemList`'s `actions`; on a phone and in
+  the grid they go under the name). "Editar" opens the artifact's page with its editor already open (`?edit=1`,
+  `ArtifactEditor`'s `startOpen`). "Excluir" asks first (`ArtifactDeleteAction`) and comes back to the same list, type
+  and page. An artifact that came from another campaign only opens: it is edited in its own campaign.
+- A row's pill says where the artifact is valid: "Campanha" or "Sistema".
+- Opened from this list (`from=artifacts`), the artifact's page, the form's "Cancelar" and the page a save opens lead
+  back to it. With no current campaign the page says so and links to the campaigns.
+
+## Where an artifact is valid: the campaign or the whole system
+
+Public contract 1.99.0. Every artifact has a `scope` (`src/artifact-scope.ts`): `campaign`, only its campaign's chats
+consult it, or `system`, every campaign of its system consults it, the ones created later too.
+
+- `ArtifactScopeField` ("Onde este artefato vale": "Só nesta campanha", the default, or "No sistema inteiro", with a line
+  that says what the choice gives) is on the save card, on a new artifact's form and, as the section "Onde vale"
+  (`ArtifactScopeSection`, saved by `scopeAction`), on the artifact's page.
+- `PUT /api/v1/campaigns/{campaignId}/artifacts/{artifactId}/scope` sets it (`setScope`). It makes no new version. A
+  creation and a saved draft send `scope` only when it is `system`.
+- In another campaign, the artifact counts as system material: it is cited under "Sistema" and listed as
+  "Compartilhado de {campaign}", read-only. In its own campaign it stays campaign material.
+- "Compartilhamento" (chosen campaigns) shows only while the scope is `campaign`; the campaigns chosen there are kept
+  and count again when the artifact goes back to "Só nesta campanha".
+- Deploy order: the backend, then this frontend. The worker does not change.
+
 ## Save a draft through the save confirmation
 
 Public contract 1.48.0 (the minimum backend
@@ -54,9 +84,9 @@ contract too: the save routes and `saving` are new; deploy the backend, then thi
   proposal comes from `done.proposal` (`parseDone`), the state from a stored turn's `saving` (`savingOf`). A streamed
   draft's card is said after the draft in the polite region; focus stays in the composer. Under the title one muted
   sentence (`conversation.save.hint`, the card's description) says what saving gives: the artifact can be edited
-  later and becomes a source of the campaign, which its other conversations use (the backend's `docs/artifacts.md`:
-  a saved artifact joins the campaign tier once indexed).
-- **Saving.** `saveDraft` posts `{name, recordType, content?}` (the content only when edited) to the relay
+  later and becomes a source of the chats, and that the GM chooses whether it is valid in this campaign only or in the
+  whole system (`scope`, the section above).
+- **Saving.** `saveDraft` posts `{name, recordType, content?, scope?}` (the content only when edited, the scope only when `system`) to the relay
   `src/app/api/v1/turns/[id]/artifact/route.ts`. Saved: the toast "Artefato salvo." (`notify`), and the card becomes
   the link "Salvo como artefato: «name»", which takes focus. A refusal naming a field shows on it (`artifacts.errors.*`),
   the content one under the textarea, with what was typed kept; `conversation.turn_saved` (another tab) shows the link

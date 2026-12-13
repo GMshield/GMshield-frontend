@@ -150,9 +150,13 @@ export const ARTIFACT: {
   /** Story 5.6 part A: the campaigns it is shared with, and (read in another campaign) the one it is shared from. */
   sharedWith: { campaignId: string; name: string; archived: boolean }[];
   sharedFrom: { campaignId: string; name: string } | null;
+  /** Contract 1.99.0: where it is valid. */
+  scope: string;
   /** Story 6.2 part A: the Shield holding a note (null: none). */
   shieldId: string | null;
 };
+/** Contract 1.99.0: a scope's answer. */
+export const SYSTEM_ARTIFACT: typeof ARTIFACT;
 /** Story 5.6 part A: "Mesa de quinta", a sharing's answer, and the artifact as another campaign reads it. */
 export const SECOND_CAMPAIGN_ID: string;
 export const SHARED_ARTIFACT: typeof ARTIFACT;

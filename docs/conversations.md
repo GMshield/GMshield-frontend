@@ -381,8 +381,8 @@ draft of a rule the GM had dictated as "As fontes não dizem nada sobre isso.", 
   (`shownFromStored`) and the live stream use the same rule.
 - An answer (a question's turn): the `own` part is drawn as the model's is. Its pill reads "Dito por você" / "Said by
   you" (`conversation.ownPart`), drawn even alone; a reader hears "Dito por você nesta conversa, não vem das fontes." /
-  "Said by you in this conversation, not from the sources." (`conversation.ownSource`, the pill itself `aria-hidden`),
-  and the same sentence closes the part as a muted line, before the next tier's pill or at the answer's end. Such an
+  "Said by you in this conversation, not from the sources." (`conversation.ownSource`, the pill itself `aria-hidden`).
+  No muted line closes the part, unlike the model's: the pill already says it (`AnswerMarkdown`'s `closed`). Such an
   answer shows its text with no reference list when no source was cited, and can be bookmarked.
 - A draft: the worker writes the event at offset 0 of a written draft, so no pill is drawn inside it. Under the draft,
   one muted line in the turn's language (the party notice's layout): "Neste rascunho, o que não tem número de fonte é
@@ -403,7 +403,9 @@ Public contract 1.63.0. A draft turn whose party was not set
 when it was asked (`StoredTurn.partySet` false, read from the party frozen with it; a turn from before 7.1 reads
 false) shows, under the finished draft, "O grupo desta campanha não está definido, então saques e encontros não são
 ajustados a ele." with the link "Abrir visão geral" to `/campaigns/{id}?tab=overview`
-(`conversation.partyMissing.*`, the silent offer's layout). A question never shows it. A draft asked on the page takes
+(`conversation.partyMissing.*`, the silent offer's layout). A question never shows it, and neither does a
+draft the party does not change: only an item, a creature, an encounter or a dungeon does (`fittedToParty` in
+`Conversation.tsx`, by the type proposed for the save). A draft asked on the page takes
 the campaign's party as the page read it (`partySet` prop, from `campaignRecordTypes`' campaign read; unread counts as
 set, so no notice). The fit itself is the worker's: the draft ends with its "Base do ajuste" section.
 

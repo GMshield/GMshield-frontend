@@ -99,6 +99,22 @@ function posted(form: FormData) {
 }
 
 describe("an artifact's edit (Story 5.2)", () => {
+  it('opened by "Editar" of a list (`startOpen`), it starts on the form with the newest values; saved, the form closes', async () => {
+    const user = userEvent.setup();
+    const action = vi.fn<EditAction>(async (previous) => ({ ...previous, serial: previous.serial + 1, saved: true, error: null, currentVersion: 3 }));
+    render(
+      <ArtifactEditor campaignId={CAMPAIGN} artifactId={ARTIFACT} version={2} values={VALUES} types={TYPES} texts={artifactEditorTexts(translator('pt-BR'))} startOpen action={action}>
+        <p>campos</p>
+      </ArtifactEditor>,
+    );
+    const name = screen.getByRole('textbox', { name: 'Nome' }) as HTMLInputElement;
+    expect(name.value).toBe('Espada de Kael');
+    expect(document.activeElement).toBe(name);
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeTruthy();
+    expect(posted(action.mock.calls[0]![1])).toMatchObject({ version: '2', content: 'Forjada no norte.', fieldName: ['Dano', 'Peso'] });
+  });
+
   it('shows the fields and "Editar"; the form opens in their place with the newest version\'s values, the focus on the name', async () => {
     const user = userEvent.setup();
     editor(vi.fn());

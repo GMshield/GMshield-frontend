@@ -53,6 +53,7 @@ export type IconName =
   | 'campaigns'
   | 'systems'
   | 'characters'
+  | 'artifacts'
   | 'account'
   | 'files'
   | 'file'
@@ -107,6 +108,8 @@ const PATHS: Readonly<Record<IconName, string>> = {
   campaigns: 'M4 6l5-2 6 2 5-2v14l-5 2-6-2-5 2zM9 4v14M15 6v14',
   systems: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',
   characters: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+  // A box with its lid: what the GM made and kept.
+  artifacts: 'M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9',
   // A person in a circle: the account, told from a character's sheet.
   account: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.2 18a6.5 6.5 0 0 1 11.6 0',
   files: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',

@@ -1,3 +1,4 @@
+import { artifactScopeOf } from '@/artifact-scope';
 import 'server-only';
 
 import type { ListRow } from '@/components/ItemList';
@@ -34,7 +35,8 @@ export function campaignListRow(campaign: CampaignSummary, t: Translate): ListRo
  * Story 5.6 part B: an artifact of another campaign shared into this one (`sharedFrom`, contract 1.53.0) is marked in
  * its detail, "{type} · Compartilhado de {campaign}" (the mark alone when the type is left out), so the mark is read as
  * part of the row's link. It opens the same address, where the backend answers the artifact read-only (Story 5.6 part
- * A). A row with no `sharedFrom` (null) is the campaign's own.
+ * A). A row with no `sharedFrom` (null) is the campaign's own. Its pill says where it is valid (contract 1.99.0):
+ * "Sistema" for one of the whole system or shared in, "Campanha" for the others.
  */
 export function artifactRow(
   artifact: ArtifactSummary,
@@ -51,6 +53,8 @@ export function artifactRow(
     detail: shared === null ? type : type === null ? shared : `${type} · ${shared}`,
     href: `${campaignPath}/artifacts/${encodeURIComponent(artifact.id)}${from === undefined ? '' : `?from=${from}`}`,
     state: null,
+    // Contract 1.99.0: where it is valid, as this campaign's answers cite it.
+    tier: artifact.sharedFrom || artifactScopeOf(artifact.scope) === 'system' ? 'system' : 'campaign',
   };
 }
 

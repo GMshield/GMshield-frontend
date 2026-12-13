@@ -13,8 +13,8 @@ export type LibraryNavProps = {
 };
 
 /**
- * The library's pages, side by side (chat sidebar, 2026-12-10): at the top of each of the four library lists (the
- * tables, the systems, the characters, the files), a row of tabs on a rule that lead to all four, the current one marked
+ * The library's pages, side by side (chat sidebar, 2026-12-10): at the top of each of the five library lists (the
+ * tables, the systems, the characters, the artifacts, the files), a row of tabs on a rule that lead to all five, the current one marked
  * (tabs, as a page's sections are, so they are not taken for the filter chips of the list under the title). The library
  * left the sidebar for the profile menu, so from one of its lists the others are one press away without opening the
  * menu again. On any other page (a system's own page, a form, a conversation) it shows nothing: those pages have their

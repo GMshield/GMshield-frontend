@@ -1213,6 +1213,8 @@ export const ARTIFACT = {
   // Story 5.6 part A (contract 1.52.0): it is shared with no campaign, and read in its own.
   sharedWith: [],
   sharedFrom: null,
+  // Contract 1.99.0: it is valid in its campaign alone.
+  scope: 'campaign',
   // Story 6.2 part A (contract 1.57.0): no Shield holds it.
   shieldId: null,
   // Story 7.5 part A (contract 1.64.0): an item is never checked as a rule.
@@ -1231,11 +1233,12 @@ export const ARTIFACT_PAGE = {
       version: 1,
       createdAt: '2026-11-26T12:03:00Z',
       sharedFrom: { campaignId: '0190a0b0-0000-7000-8000-000000000040', name: 'Mesa de quinta' },
+      scope: 'campaign',
       shieldId: null,
     },
-    { id: '0190a0b0-0000-7000-8000-000000000902', recordType: 'character_sheet', name: 'Lyra', version: 1, createdAt: '2026-11-26T12:02:00Z', sharedFrom: null, shieldId: null },
-    { id: '0190a0b0-0000-7000-8000-000000000901', recordType: 'character_sheet', name: 'Kael', version: 1, createdAt: '2026-11-26T12:01:00Z', sharedFrom: null, shieldId: null },
-    { id: ARTIFACT.id, recordType: ARTIFACT.recordType, name: ARTIFACT.name, version: 1, createdAt: ARTIFACT.createdAt, sharedFrom: null, shieldId: null },
+    { id: '0190a0b0-0000-7000-8000-000000000902', recordType: 'character_sheet', name: 'Lyra', version: 1, createdAt: '2026-11-26T12:02:00Z', sharedFrom: null, scope: 'campaign', shieldId: null },
+    { id: '0190a0b0-0000-7000-8000-000000000901', recordType: 'character_sheet', name: 'Kael', version: 1, createdAt: '2026-11-26T12:01:00Z', sharedFrom: null, scope: 'campaign', shieldId: null },
+    { id: ARTIFACT.id, recordType: ARTIFACT.recordType, name: ARTIFACT.name, version: 1, createdAt: ARTIFACT.createdAt, sharedFrom: null, scope: 'campaign', shieldId: null },
   ],
   total: 4,
   types: [
@@ -1300,6 +1303,7 @@ export const SAVED_DRAFT = {
   related: [],
   sharedWith: [],
   sharedFrom: null,
+  scope: 'campaign',
   shieldId: null,
   ruleCheck: null,
   // Story 7.6 part A (contract 1.66.0): no balance check yet.
@@ -1352,6 +1356,9 @@ export const SHARED_ARTIFACT = {
   sharedWith: [{ campaignId: SECOND_CAMPAIGN_ID, name: 'Mesa de quinta', archived: false }],
 };
 EXAMPLES['PUT /api/v1/campaigns/{campaignId}/artifacts/{artifactId}/sharing'] = SHARED_ARTIFACT;
+/** Contract 1.99.0: a scope's answer, the artifact valid in its whole system. */
+export const SYSTEM_ARTIFACT = { ...ARTIFACT, scope: 'system' };
+EXAMPLES['PUT /api/v1/campaigns/{campaignId}/artifacts/{artifactId}/scope'] = SYSTEM_ARTIFACT;
 /**
  * The artifact as another campaign of the system reads it (shared into it): read-only, naming the starter campaign it
  * is shared from, with no mark, relation, sharing or conversation.
@@ -1435,6 +1442,7 @@ export const SHIELD_NOTES = {
       version: 1,
       createdAt: SHIELD_NOTE.createdAt,
       sharedFrom: null,
+      scope: 'campaign',
       shieldId: FIRST_SHIELD.id,
     },
   ],

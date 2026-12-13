@@ -11,17 +11,20 @@ export function PillLink({
   href,
   solid = false,
   prefetch,
+  label,
   children,
 }: {
   readonly href: string;
   readonly solid?: boolean;
   /** As `next/link`'s: false keeps the page unread until the link is followed. */
   readonly prefetch?: false;
+  /** What a reader hears in place of the text, when the text alone does not say of which item ("Editar" on a list's row). */
+  readonly label?: string;
   readonly children: ReactNode;
 }) {
   const classes = [styles.pill, solid ? styles.solid : undefined].filter(Boolean).join(' ');
   return (
-    <Link href={href} prefetch={prefetch} className={classes} data-variant={solid ? 'solid' : 'default'}>
+    <Link href={href} prefetch={prefetch} aria-label={label} className={classes} data-variant={solid ? 'solid' : 'default'}>
       {children}
     </Link>
   );

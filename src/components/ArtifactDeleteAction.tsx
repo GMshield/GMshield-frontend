@@ -17,12 +17,18 @@ export type ArtifactDeleteActionProps = {
   readonly campaignId: string;
   readonly artifactId: string;
   readonly name: string;
-  /** Where the page was opened from (`from=characters`), so the delete lands there; null for the artifacts tab. */
+  /** Where the page was opened from (`from=characters`, `from=artifacts`), so the delete lands there; null for the artifacts tab. */
   readonly from: string | null;
   readonly language: Language;
   readonly action: (previous: ArtifactDeleteState, form: FormData) => Promise<ArtifactDeleteState>;
   /** Story 5.6 part B: the names of the campaigns the artifact is shared with, in its `sharedWith` order; none: absent. */
   readonly sharedWith?: readonly string[];
+  /**
+   * A row of "Artefatos" (the profile menu): the pill names its artifact to a reader, the consequence says it also leaves
+   * the campaigns it may be shared with (a list does not know them), and the list's filter and page are posted, so the
+   * delete lands on the same list.
+   */
+  readonly list?: { readonly type: string | null; readonly page: number };
 };
 
 const NOT_SHARED: readonly string[] = [];
@@ -38,7 +44,7 @@ const NOT_SHARED: readonly string[] = [];
  * Story 5.6 part B: when the artifact is shared, the consequence also says "Também sai de: {A} e {B}." before it says it
  * cannot be undone, naming the campaigns in `sharedWith` order as a list in the interface's language.
  */
-export function ArtifactDeleteAction({ campaignId, artifactId, name, from, language, action, sharedWith = NOT_SHARED }: ArtifactDeleteActionProps) {
+export function ArtifactDeleteAction({ campaignId, artifactId, name, from, language, action, sharedWith = NOT_SHARED, list }: ArtifactDeleteActionProps) {
   const t = translator(language);
   const [state, formAction, pending] = useActionState(action, INITIAL);
   const [confirming, setConfirming] = useState(false);
@@ -51,13 +57,26 @@ export function ArtifactDeleteAction({ campaignId, artifactId, name, from, langu
     if (from !== null) {
       data.set('from', from);
     }
+    if (list !== undefined) {
+      data.set('listPage', String(list.page));
+      if (list.type !== null) {
+        data.set('listType', list.type);
+      }
+    }
     startTransition(() => formAction(data));
   };
+  const sharedConsequence = () =>
+    sharedWith.length === 0
+      ? t('artifacts.delete.consequence')
+      : t('artifacts.delete.consequenceShared', {
+          campaigns: new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }).format(sharedWith),
+        });
   return (
     <div className={styles.actions}>
       {/* aria-disabled, not disabled, while the delete runs: the dialog gives focus back here, and a refusal keeps it. */}
       <PillButton
         variant="danger"
+        aria-label={list === undefined ? undefined : t('artifacts.library.deleteNamed', { name })}
         aria-haspopup="dialog"
         aria-disabled={pending}
         pending={pending}
@@ -77,13 +96,7 @@ export function ArtifactDeleteAction({ campaignId, artifactId, name, from, langu
       <ConfirmationDialog
         open={confirming}
         title={t('artifacts.delete.title', { name })}
-        consequence={
-          sharedWith.length === 0
-            ? t('artifacts.delete.consequence')
-            : t('artifacts.delete.consequenceShared', {
-                campaigns: new Intl.ListFormat(language, { style: 'long', type: 'conjunction' }).format(sharedWith),
-              })
-        }
+        consequence={list === undefined ? sharedConsequence() : t('artifacts.library.deleteConsequence')}
         confirmLabel={t('artifacts.delete.confirm')}
         cancelLabel={t('artifacts.delete.cancel')}
         language={language}

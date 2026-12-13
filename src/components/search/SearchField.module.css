@@ -6,7 +6,8 @@
 .form {
   position: relative;
   display: flex;
-  flex: 0 1 18rem;
+  /* At most 30% of the bar, so the campaign's name and the scope keep theirs in a middle-sized window. */
+  flex: 0 1 min(18rem, 30cqi);
   align-items: center;
   min-width: 10rem;
 }

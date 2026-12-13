@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { call, type CallOptions, type Result } from './accounts';
+import type { ArtifactScope } from '../artifact-scope';
 import type { components, operations } from './backend/generated/public';
 import { listPage, type ListPage } from './list-page';
 
@@ -393,6 +394,26 @@ export function share(
     client.PUT('/api/v1/campaigns/{campaignId}/artifacts/{artifactId}/sharing', {
       params: { header: session(sessionToken), path: { campaignId, artifactId } },
       body: { campaignIds: [...campaignIds] },
+    }),
+  );
+}
+
+/**
+ * The GM says where one of the account's campaigns' artifacts is valid (contract 1.99.0): its campaign alone, or its whole
+ * system, where every other campaign of it consults it as a source of the system tier, the ones created later too. The
+ * artifact with its `scope`; the campaigns it was shared with one by one stay as they were.
+ */
+export function setScope(
+  sessionToken: string,
+  campaignId: string,
+  artifactId: string,
+  scope: ArtifactScope,
+  options: CallOptions = {},
+): Promise<Result<Artifact>> {
+  return call('artifacts.scope', options, (client) =>
+    client.PUT('/api/v1/campaigns/{campaignId}/artifacts/{artifactId}/scope', {
+      params: { header: session(sessionToken), path: { campaignId, artifactId } },
+      body: { scope },
     }),
   );
 }

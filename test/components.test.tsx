@@ -1467,6 +1467,19 @@ describe('ArtifactDeleteAction (Story 5.2 part B)', () => {
     await vi.waitFor(() => expect(posted).toEqual([{ campaignId: CAMPAIGN, artifactId: ARTIFACT, name: 'Espada de Kael' }]));
   });
 
+  it('on a row of "Artefatos" it names its artifact, says it may leave other campaigns too, and posts the list it is on', async () => {
+    const user = userEvent.setup();
+    const { posted, action } = recorder();
+    render(<ArtifactDeleteAction {...props} from="artifacts" language="pt-BR" action={action} list={{ type: 'item', page: 2 }} />);
+    await user.click(screen.getByRole('button', { name: 'Excluir Espada de Kael' }));
+    const dialog = screen.getByRole('dialog', { name: 'Excluir «Espada de Kael»?' });
+    expect(dialog.textContent).toContain('Se ele vale no sistema inteiro ou é compartilhado, sai das outras campanhas também.');
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir artefato' }));
+    await vi.waitFor(() =>
+      expect(posted).toEqual([{ campaignId: CAMPAIGN, artifactId: ARTIFACT, name: 'Espada de Kael', from: 'artifacts', listType: 'item', listPage: '2' }]),
+    );
+  });
+
   it('Story 5.6 part B: a shared artifact\'s consequence adds the campaigns it also leaves, in the order given, in both languages', async () => {
     const user = userEvent.setup();
     const { action } = recorder();

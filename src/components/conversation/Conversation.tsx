@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 
 import { DRAFT_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
+import { artifactScopeOf } from '@/artifact-scope';
 import {
   OWN_TIER,
   hasMarkedPart,
@@ -230,7 +231,7 @@ function marksOf(turn: ShownTurn): CitationMark[] {
  * it is dropped, and none of campaign, system and other is drawn unless at least two of them are left. Story 3.8: the
  * model's own knowledge is always drawn, even alone, with its sentence (`tierSpoken`), and ends where the next marker
  * kept starts, or at the answer's end. Contract 1.98.0: what the GM said earlier in the conversation (`own`) is drawn the
- * same way in an answer ("Dito por você", closed by its sentence). In a draft (`kind`) an `own` marker draws nothing
+ * same way in an answer ("Dito por você"), with no closing line: the pill says it. In a draft (`kind`) an `own` marker draws nothing
  * here: the whole draft carries it, and one line under the draft says so (`conversation.ownDraft`).
  */
 function tierMarksOf(starts: readonly TierStart[], t: Translate, kind: TurnKind = 'question'): TierMark[] {
@@ -245,13 +246,25 @@ function tierMarksOf(starts: readonly TierStart[], t: Translate, kind: TurnKind 
       return scoped.size < 2 ? [] : [{ offset: start.offset, tier: start.tier, label }];
     }
     const next = kept[index + 1];
-    return [{ offset: start.offset, tier: start.tier, label, spoken, ...(next === undefined ? {} : { end: next.offset }) }];
+    return [{ offset: start.offset, tier: start.tier, label, spoken, ...(start.tier === OWN_TIER ? { closed: false } : {}), ...(next === undefined ? {} : { end: next.offset }) }];
   });
 }
 
 /** Contract 1.98.0: whether a draft carries the mark of the GM's own content (the worker writes it at its start). */
 function ownDraft(kind: TurnKind, tiers: readonly TierStart[]): boolean {
   return kind === 'draft' && tiers.some((start) => start.tier === OWN_TIER);
+}
+
+/** The record types a party changes: what is found (loot) and what is fought. */
+const PARTY_TYPES: ReadonlySet<string> = new Set(['item', 'creature', 'encounter', 'dungeon']);
+
+/**
+ * Whether a draft is one the campaign's party is fitted to, so that a party not set is worth saying: by the type
+ * proposed for it; without one, in any area but the rules'.
+ */
+function fittedToParty(area: Area, proposal: Proposal | null): boolean {
+  const type = proposal?.recordType ?? null;
+  return type === null ? area !== 'rules' : PARTY_TYPES.has(type);
 }
 
 /** The turn's language when the interface has it, else the interface's. */
@@ -357,8 +370,10 @@ function readSave(turnId: string): SaveValues | null {
     if (typeof parsed !== 'object' || parsed === null) {
       return null;
     }
-    const { name, recordType, content } = parsed as Record<string, unknown>;
-    return typeof name === 'string' && typeof recordType === 'string' && typeof content === 'string' ? { name, recordType, content } : null;
+    const { name, recordType, content, scope } = parsed as Record<string, unknown>;
+    return typeof name === 'string' && typeof recordType === 'string' && typeof content === 'string'
+      ? { name, recordType, content, scope: artifactScopeOf(scope) }
+      : null;
   } catch {
     return null;
   }
@@ -378,7 +393,7 @@ function writeSave(turnId: string, values: SaveValues | null): void {
 
 /** Story 5.4 part A: the save card's values: the GM's unsaved ones, else the proposal and the draft as written. */
 function saveValuesOf(turn: ShownTurn): SaveValues {
-  return turn.saveValues ?? { name: turn.proposal?.name ?? '', recordType: turn.proposal?.recordType ?? '', content: turn.text };
+  return turn.saveValues ?? { name: turn.proposal?.name ?? '', recordType: turn.proposal?.recordType ?? '', content: turn.text, scope: 'campaign' };
 }
 
 /**
@@ -1384,6 +1399,7 @@ export function Conversation({
       const result = await saveDraft(turnId, {
         name: values.name,
         recordType: values.recordType,
+        ...(values.scope === 'system' ? { scope: 'system' as const } : {}),
         ...(values.content === turn.text ? {} : { content: values.content }),
         ...(ruleCheckId === undefined ? {} : { ruleCheckId }),
         ...(balanceCheckId === undefined ? {} : { balanceCheckId }),
@@ -1891,9 +1907,10 @@ export function Conversation({
                       {translator(languageOf(turn.language, language))('conversation.ownDraft')}
                     </p>
                   ) : null}
-                  {finished && !silent && turn.kind === 'draft' && !turn.partySet ? (
+                  {finished && !silent && turn.kind === 'draft' && !turn.partySet && fittedToParty(area, turn.proposal) ? (
                     // Story 7.3: a draft asked while the campaign's party was not set was not fitted to it; said in the
-                    // turn's language, as the silent sentence is. A silent draft fitted nothing, so it says nothing.
+                    // turn's language, as the silent sentence is. A silent draft fitted nothing, so it says nothing; nor
+                    // does a rule, a spell, a character or a note, which no party changes.
                     <p className={styles.offer} data-testid="party-missing">
                       <span>{translator(languageOf(turn.language, language))('conversation.partyMissing.text')}</span>
                       <Link className={styles.offerLink} href={`/campaigns/${encodeURIComponent(campaignId)}?tab=overview`}>
