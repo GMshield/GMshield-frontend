@@ -399,6 +399,21 @@ draft of a rule the GM had dictated as "Não encontrei isso nas fontes.", with n
 - Deploy order: backend → frontend (its health check fails against a backend before 1.98.0); the worker at any point
   after the backend. Until the worker is updated no `own` event arrives and every turn is as before.
 
+## Dice in an answer
+
+Public contract 1.100.0 (the minimum backend contract too). When the GM asks for a roll, the worker's code rolls it and
+writes it into the text, "2d6+3 (4, 5) = 12"; the model never writes a result. Nothing here rolls or reads the dice of
+an answer.
+
+- `TurnTierEvent.tier` may be `roll` (`ROLL_TIER`, in `TURN_TIERS`), once, at offset 0: the text holds dice the app
+  rolled. It starts no part, so `tierMarksOf` draws no pill for it and the other marks stay as they are (`LabelTier`
+  leaves it out). `hasMarkedPart(tiers)` counts it: a turn that only rolls cites nothing and is shown.
+- Under the text of a done turn, answer or draft, one muted line in the turn's language (`conversation.rolled`,
+  `hasRolls`): "Os dados foram rolados pelo aplicativo." / "The dice were rolled by the app." The polite region says it
+  after the text. A stopped turn carries no such event, so it has no line.
+- Deploy order: backend → frontend → worker. Until the worker is updated no `roll` event arrives. An interface older
+  than this one ignores the word and shows a turn that only rolls as silent.
+
 ## Loot and encounters that fit the party
 
 Public contract 1.63.0. A draft turn whose party was not set

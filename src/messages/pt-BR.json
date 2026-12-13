@@ -1690,6 +1690,7 @@
     "ownPart": "Dito por você",
     "ownSource": "Dito por você nesta conversa, não vem das fontes.",
     "ownDraft": "Neste rascunho, o que não tem número de fonte é conteúdo seu ou foi escrito pelo assistente, não vem das fontes.",
+    "rolled": "Os dados foram rolados pelo aplicativo.",
     "offer": "Ampliar as fontes ou ligar o conhecimento do modelo",
     "openScope": "Abrir o escopo",
     "partyMissing": {

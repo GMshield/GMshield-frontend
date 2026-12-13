@@ -8,7 +8,9 @@ import { DRAFT_PREFIX, SAVE_PREFIX } from '@/client/browser-drafts';
 import { artifactScopeOf } from '@/artifact-scope';
 import {
   OWN_TIER,
+  ROLL_TIER,
   hasMarkedPart,
+  hasRolls,
   defaultName,
   isArtifactReference,
   isRecordReference,
@@ -232,10 +234,11 @@ function marksOf(turn: ShownTurn): CitationMark[] {
  * model's own knowledge is always drawn, even alone, with its sentence (`tierSpoken`), and ends where the next marker
  * kept starts, or at the answer's end. Contract 1.98.0: what the GM said earlier in the conversation (`own`) is drawn the
  * same way in an answer ("Dito por você"), with no closing line: the pill says it. In a draft (`kind`) an `own` marker draws nothing
- * here: the whole draft carries it, and one line under the draft says so (`conversation.ownDraft`).
+ * here: the whole draft carries it, and one line under the draft says so (`conversation.ownDraft`). Contract 1.100.0: a
+ * `roll` marker draws nothing either, in an answer or a draft: a line under the text says it (`conversation.rolled`).
  */
 function tierMarksOf(starts: readonly TierStart[], t: Translate, kind: TurnKind = 'question'): TierMark[] {
-  const drawn = kind === 'draft' ? starts.filter((start) => start.tier !== OWN_TIER) : starts;
+  const drawn = starts.flatMap(({ tier, offset }) => (tier === ROLL_TIER || (kind === 'draft' && tier === OWN_TIER) ? [] : [{ tier, offset }]));
   const ordered = [...drawn].sort((one, other) => one.offset - other.offset);
   const kept = ordered.filter((start, index) => index === 0 || start.tier !== ordered[index - 1]?.tier);
   const scoped = new Set(kept.filter((start) => tierSpoken(start.tier, t) === null).map((start) => start.tier));
@@ -1121,7 +1124,9 @@ export function Conversation({
             // Contract 1.98.0: a draft that holds the GM's own content says so first, in the turn's language.
             const own = ownDraft(decided, opened) ? translator(languageOf(turnLanguage, language))('conversation.ownDraft') : '';
             const offered = saving === null ? '' : t('conversation.save.offered');
-            say(text, true, done.references, [own, offered].filter((part) => part !== '').join(' '), tierMarksOf(opened, t, decided));
+            // Contract 1.100.0: dice the app rolled are said too, as the line under the text says them.
+            const rolls = hasRolls(opened) ? translator(languageOf(turnLanguage, language))('conversation.rolled') : '';
+            say(text, true, done.references, [rolls, own, offered].filter((part) => part !== '').join(' '), tierMarksOf(opened, t, decided));
           }
         });
         stream.addEventListener('error', (event) => {
@@ -1900,6 +1905,13 @@ export function Conversation({
                       />
                     </div>
                   )}
+                  {turn.status === 'done' && !silent && !hidden && !editingContent && hasRolls(turn.tiers) ? (
+                    // Contract 1.100.0: the dice in the text are real rolls, made by the app and not written by the
+                    // model; said once under it, in the turn's language.
+                    <p className={styles.offer} data-testid="rolled">
+                      {translator(languageOf(turn.language, language))('conversation.rolled')}
+                    </p>
+                  ) : null}
                   {turn.status === 'done' && !silent && !hidden && !editingContent && ownDraft(turn.kind, turn.tiers) ? (
                     // Contract 1.98.0: a written draft holds what the GM stated or dictated, with no source; said once
                     // under it, in the turn's language, as the silent sentence is.

@@ -359,7 +359,8 @@ export const TIERS: readonly Tier[] = ['campaign', 'system', 'other'];
 /**
  * A tier word of a turn's `tier` event (`TurnTierEvent`): a tier of the scope (Story 3.7), or `model` (Story 3.8), which
  * starts a part from the model's own knowledge, or `own` (contract 1.98.0), which starts a part that holds the GM's own
- * content. A reference never carries `model` or `own`.
+ * content, or `roll` (contract 1.100.0), which says the text holds dice the app rolled. A reference never carries
+ * `model`, `own` or `roll`.
  */
 export type TurnTier = components['schemas']['TurnTierEvent']['tier'];
 
@@ -373,15 +374,27 @@ export const MODEL_TIER = 'model' satisfies TurnTier;
  */
 export const OWN_TIER = 'own' satisfies TurnTier;
 
+/**
+ * The tier word of a text that holds dice the app rolled (contract 1.100.0): at offset 0, once, for the whole text. It
+ * starts no part and is drawn as no pill: one line under the text says it ({@link hasRolls}).
+ */
+export const ROLL_TIER = 'roll' satisfies TurnTier;
+
 /** The tier words a turn's `tier` event may carry. */
-export const TURN_TIERS: readonly TurnTier[] = [...TIERS, MODEL_TIER, OWN_TIER];
+export const TURN_TIERS: readonly TurnTier[] = [...TIERS, MODEL_TIER, OWN_TIER, ROLL_TIER];
 
 /**
  * Whether a turn's tier events mark a part that has no source and still stays on screen: one from the model's own
- * knowledge (Story 3.8) or one that holds the GM's own content (contract 1.98.0). Such a turn is not silent.
+ * knowledge (Story 3.8), one that holds the GM's own content (contract 1.98.0) or dice the app rolled (contract
+ * 1.100.0). Such a turn is not silent.
  */
 export function hasMarkedPart(tiers: readonly TierStart[]): boolean {
-  return tiers.some((start) => start.tier === MODEL_TIER || start.tier === OWN_TIER);
+  return tiers.some((start) => start.tier === MODEL_TIER || start.tier === OWN_TIER) || hasRolls(tiers);
+}
+
+/** Whether a turn's text holds dice the app rolled (contract 1.100.0). */
+export function hasRolls(tiers: readonly TierStart[]): boolean {
+  return tiers.some((start) => start.tier === ROLL_TIER);
 }
 
 /**
@@ -390,8 +403,11 @@ export function hasMarkedPart(tiers: readonly TierStart[]): boolean {
  */
 export const CUSTOM_TIER = 'custom';
 
-/** What a tier pill may read: a turn's tier word, or (Story 7.2) {@link CUSTOM_TIER} for an entry the GM wrote. */
-export type LabelTier = TurnTier | typeof CUSTOM_TIER;
+/**
+ * What a tier pill may read: a turn's tier word but {@link ROLL_TIER}, which is no part's label, or (Story 7.2)
+ * {@link CUSTOM_TIER} for an entry the GM wrote.
+ */
+export type LabelTier = Exclude<TurnTier, typeof ROLL_TIER> | typeof CUSTOM_TIER;
 
 /** A tier's version of the answer starts at a code-point offset of its text (Story 3.7, `TurnTierEvent`). */
 export type TierStart = { readonly tier: TurnTier; readonly offset: number };
@@ -495,8 +511,8 @@ export function parseReferences(value: unknown): TurnReference[] {
 /**
  * The data of a `done` event. Only what it carries is shown: a reference that is not well formed is left out, and an
  * answer with no reference left is silent, whatever the event said (no uncited text stays on screen), unless (Story 3.8)
- * the turn had a `model` tier event or (contract 1.98.0) an `own` tier event (`markedPart`, {@link hasMarkedPart}): that
- * part is marked, so it stays. A stopped answer (Story 2.6) is
+ * the turn had a `model`, (contract 1.98.0) an `own` or (contract 1.100.0) a `roll` tier event (`markedPart`,
+ * {@link hasMarkedPart}): that part is marked, so it stays. A stopped answer (Story 2.6) is
  * never silent: its partial text stays, marked stopped, with whatever references it has. `modelKnowledge` is true only
  * when the event says so. `kind` (contract 1.93.0) is what the turn became, for one asked as `auto`.
  */

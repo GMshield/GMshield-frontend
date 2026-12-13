@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { startTransition, useActionState, useCallback, useId, useState } from 'react';
 
-import type { TurnTier } from '@/client/conversation';
+import type { LabelTier } from '@/client/conversation';
 import { translator, type Language } from '@/messages';
 
 import { PillButton } from '../PillButton';
@@ -23,7 +23,7 @@ export type ShownRelation = {
   readonly recordId: string;
   readonly name: string;
   readonly typeLabel: string;
-  readonly tier: TurnTier | null;
+  readonly tier: LabelTier | null;
   readonly href: string;
   readonly removed: boolean;
 };
