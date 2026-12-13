@@ -594,7 +594,7 @@ describe('the upload tray and the material page (Story 1.14)', () => {
     expect(html).toContain('Retomar');
     // Usability pass: a material that needs review is no longer "in progress". It waits for the GM in the notice
     // and under the bell, and the tray keeps the files in motion.
-    expect(html).toContain('Bestiário.pdf precisa de revisão.');
+    expect(html).toContain('Bestiário.pdf foi lido e precisa de revisão: confira o relatório e aceite para usá-lo nas respostas.');
     expect(html).not.toContain('data-state="needs_review"');
     // Chat sidebar (2026-12-10): the tray is the activity panel, after the main column and outside the sidebar;
     // "Adicionar Arquivo" is a button of the profile menu; the dialog is in the page, closed.
@@ -1211,12 +1211,12 @@ describe('the quality report, the actions and the needs-review notice (Story 1.2
     const column = (text: string) => text.slice(text.indexOf('<main'));
     // Under the bell, before the main column: the ones to review first, then the failed one; each with its link.
     expect(bar(html)).toContain('aria-label="Notificações, 3 novas"');
-    expect(bar(html)).toContain('Bestiário.pdf precisa de revisão.');
+    expect(bar(html)).toContain('Bestiário.pdf foi lido e precisa de revisão: confira o relatório e aceite para usá-lo nas respostas.');
     expect(bar(html)).toContain('href="/files/0190a0b0-0000-7000-8000-000000000006">Revisar</a>');
-    expect(bar(html)).toContain('Antigo.pdf precisa de revisão.');
+    expect(bar(html)).toContain('Antigo.pdf foi lido e precisa de revisão: confira o relatório e aceite para usá-lo nas respostas.');
     expect(bar(html)).toContain('Scan.pdf falhou.');
     expect(bar(html)).toContain('href="/files/0190a0b0-0000-7000-8000-000000000008">Abrir</a>');
-    expect(bar(html).indexOf('Antigo.pdf precisa de revisão.')).toBeLessThan(bar(html).indexOf('Scan.pdf falhou.'));
+    expect(bar(html).indexOf('Antigo.pdf foi lido e precisa de revisão: confira o relatório e aceite para usá-lo nas respostas.')).toBeLessThan(bar(html).indexOf('Scan.pdf falhou.'));
     // Nothing about them across the page, and nothing announced on load.
     expect(column(html)).not.toContain('precisa de revisão');
     expect(html).not.toContain('role="status"');
@@ -1225,7 +1225,7 @@ describe('the quality report, the actions and the needs-review notice (Story 1.2
     expect(html).not.toContain('data-state="failed"');
     cookieJar['__Host-gmshield-lang'] = 'en';
     html = await layoutHtml();
-    expect(bar(html)).toContain('Bestiário.pdf needs review.');
+    expect(bar(html)).toContain('Bestiário.pdf was read and needs review: check the report and accept it to use it in answers.');
     expect(bar(html)).toContain('>Review</a>');
     expect(bar(html)).toContain('Scan.pdf failed.');
 
@@ -1241,8 +1241,8 @@ describe('the quality report, the actions and the needs-review notice (Story 1.2
     html = await layoutHtml();
     expect(html.match(/role="status"/g)).toHaveLength(1);
     expect(column(html)).toContain('data-status="danger"');
-    expect(column(html)).not.toContain('Antigo.pdf needs review.');
-    expect(bar(html)).toContain('Antigo.pdf needs review.');
+    expect(column(html)).not.toContain('Antigo.pdf was read and needs review: check the report and accept it to use it in answers.');
+    expect(bar(html)).toContain('Antigo.pdf was read and needs review: check the report and accept it to use it in answers.');
   });
 });
 
@@ -1364,7 +1364,7 @@ describe('the indexing notice', () => {
     expect(html.lastIndexOf('Dispensar aviso')).toBeLessThan(html.indexOf('Preparando as fontes'));
     expect(html).not.toMatch(/<[^>]+\sstyle=/);
     // Usability pass: the material that needs review is under the bell, before the main column.
-    expect(html.indexOf('Bestiário.pdf precisa de revisão.')).toBeLessThan(html.indexOf('<main'));
+    expect(html.indexOf('Bestiário.pdf foi lido e precisa de revisão: confira o relatório e aceite para usá-lo nas respostas.')).toBeLessThan(html.indexOf('<main'));
 
     // The campaign loads again: the spending and indexing notices stay.
     routes['GET /api/v1/campaigns/current'] = CAMPAIGN;
@@ -1629,6 +1629,14 @@ describe('"Meus Arquivos" and where a material belongs (Story 3.3)', () => {
       expect(html).toContain(`>${pill}</button>`);
     }
     expect(html).toContain(`href="/files/${MATERIAL_ID}?proposals=2"`);
+    // Clarity pass (2026-12-12): a notice under the page's actions says how many the file proposed and leads to them,
+    // before the report; above the list, what they are and "Como funciona?".
+    const notice = 'Este arquivo propôs 12 tipos de registro e termos novos para o sistema. Você decide quando quiser.';
+    expect(html).toContain(notice);
+    expect(html).toContain('href="#material-proposals">Ver as propostas</a>');
+    expect(html.indexOf(notice)).toBeLessThan(html.indexOf('id="material-proposals"'));
+    expect(html).toContain('que o GMshield encontrou neste arquivo e o sistema ainda não tem.');
+    expect(html).toMatch(/<button[^>]*data-guide="proposals-help"[^>]*aria-describedby="material-proposals"[^>]*>.*?Como funciona\?<\/button>/);
     // The merge choices read every page of the system's record types.
     expect(server.calls.map((call) => `${call.method} ${call.url}`)).toContain(`GET /api/v1/systems/${SYSTEM}/record-types?limit=50&offset=50`);
 
@@ -1636,6 +1644,8 @@ describe('"Meus Arquivos" and where a material belongs (Story 3.3)', () => {
     await useBackend(routes(0));
     const none = renderToStaticMarkup(await MaterialPage({ params: Promise.resolve({ id: MATERIAL_ID }) }));
     expect(none).not.toContain('Propostas de ontologia');
+    expect(none).not.toContain('Este arquivo propôs');
+    expect(none).not.toContain('Como funciona?');
   });
 });
 

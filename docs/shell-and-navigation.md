@@ -93,7 +93,9 @@ entries. Public contract 1.93.0 (the creation assistants' areas, `kind: auto`, t
   Folded, it tells the page its room (`--activity-room`, set through the CSSOM), which pages without a composer
   dock keep free at their end.
 - **Guides.** Library steps point at the profile menu's row (`LIBRARY(key)`: the row when the menu is open, the
-  avatar when it is not); there are twelve guides with "Criar uma história" and "Criar personagens, monstros e
+  avatar when it is not); there are twelve guides in the menu (a thirteenth, `ontology`, is `contextual`: it is about one part of a page,
+  is started by that part's "Como funciona?" and is not listed; see "Ontology proposals and terms" in
+  `records-and-search.md`) with "Criar uma história" and "Criar personagens, monstros e
   encontros" (`creation`), and no step points at the removed switch. A guide started from the first-run guidance
   does not change the screen when it ends: "Concluir" leaves the GM on the page they reached and shows a notification
   (`guides.finishedStep`) whose link, "Continuar o guia de início", leads back to the guidance; the notification stays

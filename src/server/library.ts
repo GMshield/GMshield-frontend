@@ -71,6 +71,10 @@ export type RecordSourcePage = Schemas['MaterialPageView'];
 export type Proposal = Schemas['Proposal'];
 export type ProposalPage = Schemas['ProposalPage'];
 export type ProposalDecision = Schemas['ProposalDecision'];
+/** The model's suggestion for a proposal that could not be approved as proposed (contract 1.96.0). */
+export type ProposalAdvice = NonNullable<Proposal['advice']>;
+/** What approving every pending proposal did (contract 1.96.0): how many approved, in conflict, and not reached. */
+export type ProposalApprovals = operations['approveSystemProposals']['responses'][200]['content']['application/json'];
 export type ProposalKind = Proposal['kind'];
 export type Term = Schemas['Term'];
 export type TermPage = Schemas['TermPage'];
@@ -457,6 +461,23 @@ export function decideProposal(
         client.POST('/api/v1/proposals/{id}/rejection', { params, body: { version: choice.version } }),
       );
   }
+}
+
+/**
+ * Approves every pending proposal of one of the account's materials (in every system it counts under) or systems, as
+ * proposed, at most 200 a call (contract 1.96.0). One whose name is taken stays pending and counts as a conflict; the
+ * backend asks the model for an advice on each, which the lists then carry.
+ */
+export function approveAllProposals(
+  sessionToken: string,
+  scope: 'material' | 'system',
+  id: string,
+  options: CallOptions = {},
+): Promise<Result<ProposalApprovals>> {
+  const params = { header: session(sessionToken), path: { id } };
+  return scope === 'material'
+    ? call('ontology.material_proposals_approve', options, (client) => client.POST('/api/v1/materials/{id}/proposals/approvals', { params }))
+    : call('ontology.system_proposals_approve', options, (client) => client.POST('/api/v1/systems/{id}/proposals/approvals', { params }));
 }
 
 /** The approved terms of one of the account's systems, a page at a time, oldest first (Story 4.4). */

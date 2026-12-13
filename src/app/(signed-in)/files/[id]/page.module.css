@@ -160,6 +160,8 @@
 
 /* Story 4.4: the material's pending ontology proposals, under their heading, as rows of their own card. */
 .proposals {
+  /* Reached by the notice's link: clear of the bar above the page. */
+  scroll-margin-top: var(--space-touch-target);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
