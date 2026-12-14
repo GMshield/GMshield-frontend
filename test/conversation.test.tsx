@@ -2034,14 +2034,14 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
     stream.emit('done', { stopped: false, silent: false, modelKnowledge: false, kind: 'question', references: [] }, 3);
 
     expect(blocks()).toEqual([
-      ['PILL:own:Dito por você:hidden', 'SEP:Dito por você nesta conversa, não vem das fontes. ', '#text:Você definiu que a margem vai de 90 a 00.'],
+      ['PILL:own:Desta conversa:hidden', 'SEP:Desta conversa, não vem das fontes. ', '#text:Você definiu que a margem vai de 90 a 00.'],
     ]);
     expect(turns().queryByText('Não encontrei isso nas fontes.')).toBeNull();
     expect(screen.queryByTestId('silent-offer')).toBeNull();
     expect(screen.queryByTestId('own-draft')).toBeNull();
     expect(screen.queryAllByRole('list', { name: 'Fontes' })).toHaveLength(0);
     expect(turns().getByRole('button', { name: 'Salvar resposta' })).toBeTruthy();
-    expect(polite()).toContain('Dito por você nesta conversa, não vem das fontes. Você definiu que a margem vai de 90 a 00.');
+    expect(polite()).toContain('Desta conversa, não vem das fontes. Você definiu que a margem vai de 90 a 00.');
     for (const element of document.querySelectorAll<HTMLElement>('[data-tier="own"], [class*="modelEnd"]')) {
       expect(element.getAttribute('tabindex')).toBeNull();
       expect(element.getAttribute('role')).toBeNull();
@@ -2062,7 +2062,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
 
     expect(blocks()).toEqual([
       ['#text:The book says 96 to 00.', 'SUP:1'],
-      ['PILL:own:Said by you:hidden', 'SEP:Said by you in this conversation, not from the sources. ', '#text:You set 90 to 00.'],
+      ['PILL:own:From this conversation:hidden', 'SEP:From this conversation, not from the sources. ', '#text:You set 90 to 00.'],
       ['PILL:model:Model knowledge:hidden', 'SEP:From model knowledge, no source. ', '#text:Usually 95 to 00.'],
       ['END:From model knowledge, no source.'],
     ]);
@@ -2103,7 +2103,7 @@ describe('model knowledge only when I turn it on (Story 3.8)', () => {
 
     expect(blocks()).toEqual([
       ['#text:It hits on 15.', 'SUP:1'],
-      ['PILL:own:Said by you:hidden', 'SEP:Said by you in this conversation, not from the sources. ', '#text:1d20+4 (13) = 17'],
+      ['PILL:own:From this conversation:hidden', 'SEP:From this conversation, not from the sources. ', '#text:1d20+4 (13) = 17'],
     ]);
     expect(screen.getByTestId('rolled').textContent).toBe('The dice were rolled by the app.');
   });

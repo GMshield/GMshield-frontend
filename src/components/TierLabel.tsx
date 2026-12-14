@@ -9,7 +9,8 @@ export const TIER_SEPARATOR = ': ';
 /**
  * The word of a tier, as the scope names it ("Campanha", "Sistema", "Outros"); from Story 3.8 the model's own knowledge
  * reads as its scope switch does ("Conhecimento do modelo"); from Story 7.2 an entry the GM wrote reads "Personalizado"
- * (`shell.scope.custom`); from contract 1.98.0 a part that holds what the GM said reads "Dito por você".
+ * (`shell.scope.custom`); from contract 1.98.0 a part that holds what this conversation
+ * holds (what the GM said, or a draft written in it) reads "Desta conversa".
  */
 export function tierWord(tier: LabelTier, t: Translate): string {
   if (tier === OWN_TIER) {
@@ -21,8 +22,8 @@ export function tierWord(tier: LabelTier, t: Translate): string {
 /**
  * What a reader hears for a tier's pill, in place of its word and the separator: null for a tier of the scope (the word,
  * then ": "); for the model's own knowledge (Story 3.8) the whole sentence "Do conhecimento do modelo, sem fonte.", which
- * also closes that part of an answer as a muted line; for what the GM said earlier (contract 1.98.0) the sentence "Dito
- * por você nesta conversa, não vem das fontes.", heard alone: the pill shown already says it.
+ * also closes that part of an answer as a muted line; for what this conversation holds (contract 1.98.0) the sentence
+ * "Desta conversa, não vem das fontes.", heard alone: the pill shown already says it.
  */
 export function tierSpoken(tier: LabelTier, t: Translate): string | null {
   if (tier === OWN_TIER) {

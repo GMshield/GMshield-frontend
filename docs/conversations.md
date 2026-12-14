@@ -379,9 +379,11 @@ draft of a rule the GM had dictated as "Não encontrei isso nas fontes.", with n
   takes `hasMarkedPart(tiers)` (a `model` or an `own` tier event): a done turn with no reference is silent only
   without one. A `silent: true` from the backend still wins, and a stopped turn is never silent. The stored-turn path
   (`shownFromStored`) and the live stream use the same rule.
-- An answer (a question's turn): the `own` part is drawn as the model's is. Its pill reads "Dito por você" / "Said by
-  you" (`conversation.ownPart`), drawn even alone; a reader hears "Dito por você nesta conversa, não vem das fontes." /
-  "Said by you in this conversation, not from the sources." (`conversation.ownSource`, the pill itself `aria-hidden`).
+- An answer (a question's turn): the `own` part is drawn as the model's is. Its pill reads "Desta conversa" / "From
+  this conversation" (`conversation.ownPart`), drawn even alone; a reader hears "Desta conversa, não vem das fontes." /
+  "From this conversation, not from the sources." (`conversation.ownSource`, the pill itself `aria-hidden`). Until
+  2026-12-14 it read "Dito por você"; the part may now also say what a draft of the conversation holds, which the
+  assistant wrote.
   No muted line closes the part, unlike the model's: the pill already says it (`AnswerMarkdown`'s `closed`). Such an
   answer shows its text with no reference list when no source was cited, and can be bookmarked.
 - A draft: the worker writes the event at offset 0 of a written draft, so no pill is drawn inside it. Under the draft,
