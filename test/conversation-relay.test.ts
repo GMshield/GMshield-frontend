@@ -940,6 +940,16 @@ describe("the browser's stop call and stream address (Story 2.6)", () => {
     expect(parseDone({ ...data, silent: true }, true)).toMatchObject({ silent: true, proposal: null });
     expect(parseDone({ ...data, stopped: true, silent: true }, true)).toMatchObject({ stopped: true, silent: false });
   });
+
+  it('contract 1.100.0: reads the roll tier word, which keeps a turn that only rolls dice from being silent', async () => {
+    const { parseTier, hasMarkedPart, hasRolls, TIERS } = await import('@/client/conversation');
+    expect(parseTier({ tier: 'roll', offset: 0 })).toEqual({ tier: 'roll', offset: 0 });
+    expect(TIERS).not.toContain('roll');
+    expect(hasMarkedPart([{ tier: 'roll', offset: 0 }])).toBe(true);
+    expect(hasRolls([{ tier: 'own', offset: 0 }, { tier: 'roll', offset: 0 }])).toBe(true);
+    expect(hasRolls([{ tier: 'own', offset: 0 }, { tier: 'model', offset: 9 }])).toBe(false);
+    expect(hasRolls([])).toBe(false);
+  });
 });
 
 describe('the reference page relay and the browser fetcher (Story 2.7)', () => {

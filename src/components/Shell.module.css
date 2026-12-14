@@ -148,7 +148,9 @@
     gap: var(--space-1);
   }
 
+  /* What the bell's list is anchored to on a phone (Notifications.module.css). */
   .barEnd {
+    position: relative;
     gap: 0;
   }
 }

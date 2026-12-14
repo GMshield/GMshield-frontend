@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type SyntheticEvent } from 'react';
 
-import type { TurnTier } from '@/client/conversation';
+import type { LabelTier } from '@/client/conversation';
 import { errorText, translator, type Language } from '@/messages';
 import type { Paging } from '@/paging';
 
@@ -24,7 +24,7 @@ export type OverrideTargetRow = {
   readonly id: string;
   readonly name: string;
   readonly materialName: string;
-  readonly tier?: TurnTier;
+  readonly tier?: LabelTier;
 };
 
 /** A record the picker lists, in either mode (Story 5.5 part B). */

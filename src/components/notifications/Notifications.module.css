@@ -193,6 +193,16 @@
   color: var(--color-text);
 }
 
+/*
+ * A phone: the panel is as wide as the page, and the bell is not the last button of the bar. Anchored to the bell it ran
+ * past the left of the window, so here it is anchored to the end of the bar (`.barEnd` in Shell.module.css).
+ */
+@media (max-width: 767px) {
+  .center {
+    position: static;
+  }
+}
+
 .panel[hidden] {
   display: none;
 }
