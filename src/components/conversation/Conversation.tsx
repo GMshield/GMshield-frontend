@@ -233,7 +233,7 @@ function marksOf(turn: ShownTurn): CitationMark[] {
  * it is dropped, and none of campaign, system and other is drawn unless at least two of them are left. Story 3.8: the
  * model's own knowledge is always drawn, even alone, with its sentence (`tierSpoken`), and ends where the next marker
  * kept starts, or at the answer's end. Contract 1.98.0: what the GM said earlier in the conversation (`own`) is drawn the
- * same way in an answer ("Dito por você"), with no closing line: the pill says it. In a draft (`kind`) an `own` marker draws nothing
+ * same way in an answer ("Desta conversa"), with no closing line: the pill says it. In a draft (`kind`) an `own` marker draws nothing
  * here: the whole draft carries it, and one line under the draft says so (`conversation.ownDraft`). Contract 1.100.0: a
  * `roll` marker draws nothing either, in an answer or a draft: a line under the text says it (`conversation.rolled`).
  */
