@@ -15,29 +15,29 @@ The pinned version of each dependency, where it is set, and the rule for choosin
 
 ## Versions
 
-Checked on 2026-11-13, with additions on 2026-11-16 and later ones as their features arrived.
+Checked on 2027-01-01, using the newest compatible releases that were at least two weeks old.
 
 | What | Version | Where it is set |
 |---|---|---|
 | Node.js | 26.13.0 LTS | `package.json` (`engines`), `Dockerfile` |
 | Build and runtime image | `node:26.13.0-alpine3.24`, pinned by digest | `Dockerfile` |
-| Next.js | 16.4.6 | `package.json` |
-| React and React DOM | 19.2.9 | `package.json` |
-| TypeScript | 7.0.2 | `package.json` |
+| Next.js | 16.5.3 | `package.json` |
+| React and React DOM | 19.2.9 (compatibility-tested; 19.3.1 regressed saved-turn focus) | `package.json` |
+| TypeScript | 7.1.2 | `package.json` |
 | TypeScript 6 companion (`@typescript/typescript6`) | 6.0.2 | `package.json` |
 | openapi-fetch (typed client) | 0.17.0 | `package.json` |
 | openapi-typescript (type generator) | 7.13.0 | `package.json` |
 | tus-js-client (the browser's tus client) | 4.3.1 | `package.json` |
-| hash-wasm (the whole-file SHA-256 of an upload) | 4.12.0 | `package.json` |
+| hash-wasm (the whole-file SHA-256 of an upload) | 4.13.0 | `package.json` |
 | react-markdown (an answer's sanitized Markdown; released 2025-03-07) | 10.1.0 | `package.json` |
-| DM Sans, `@fontsource-variable/dm-sans` (OFL-1.1) | 5.3.0 | `package.json` |
+| DM Sans, `@fontsource-variable/dm-sans` (OFL-1.1) | 6.0.2 | `package.json` |
 | server-only (the guard of server modules) | 0.0.1 | `package.json` |
-| Vitest and its V8 coverage (`@vitest/coverage-v8`) | 5.0.5 | `package.json` |
+| Vitest and its V8 coverage (`@vitest/coverage-v8`) | 5.1.2 | `package.json` |
 | jsdom (component tests) | 30.1.3 | `package.json` |
-| Testing Library: react, dom, user-event | 16.3.3, 10.4.2, 14.6.8 | `package.json` |
-| sharp (measures the backdrop in `test/contrast.test.ts` only) | 0.35.5 | `package.json` |
-| ESLint, with `eslint-config-next` | 10.14.0, 16.4.6 | `package.json` |
-| Types: `@types/node`, `@types/react`, `@types/react-dom` | 26.6.6, 19.2.18, 19.2.7 | `package.json` |
+| Testing Library: react, dom, user-event | 16.3.3, 10.4.2, 14.6.15 | `package.json` |
+| sharp (measures the backdrop in `test/contrast.test.ts` only) | 0.35.6 | `package.json` |
+| ESLint, with `eslint-config-next` | 10.17.0, 16.5.3 | `package.json` |
+| Types: `@types/node`, `@types/react`, `@types/react-dom` | 26.6.12, 19.3.4, 19.3.0 | `package.json` |
 
 ## Notes
 
